@@ -118,6 +118,8 @@ test("stopped, a job is still running until the engine says that it has ended", 
   desk.stop(CHECK);
   expect(engine.stopped).toEqual(["check"]);
   expect(desk.of(CHECK).run).toMatchObject({ kind: "running", stopping: true });
+  desk.stop(CHECK);
+  expect(engine.stopped).toEqual(["check"]);
   job.end({ kind: "stopped" });
   await Promise.resolve();
   expect(desk.of(CHECK).run).toMatchObject({ kind: "ended", outcome: { kind: "stopped" } });

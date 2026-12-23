@@ -18,6 +18,7 @@ test.each([
   // PowerShell takes a typographic apostrophe for a quotation mark too.
   ["the author’s", "'the author’’s'"],
   ["--out=C:\\my papers\\", "'--out=C:\\my papers\\\\'"],
+  ["--out=C:\\my papers\\\\", "'--out=C:\\my papers\\\\\\\\'"],
   ['say "hi"', "'say \"hi\"'"],
 ])("%s is written %s", (part, written) => {
   expect(typed(["set", part])).toBe(`manuscript-guard set ${written}`);

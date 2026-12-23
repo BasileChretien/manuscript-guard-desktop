@@ -18,7 +18,7 @@ export function App({ session, desk, choose }: { session: Session; desk: Desk; c
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
-  // Each press on the menu opens the page anew, so that it leads back from a tool to the list.
+  // Counted, since a press on the page the person is at leads back to its beginning.
   const [visit, setVisit] = useState(0);
   const go = (to: Page) => {
     setPage(to);
@@ -37,7 +37,7 @@ export function App({ session, desk, choose }: { session: Session; desk: Desk; c
             only what they mark. */}
         <main aria-live={ready && page !== "start" ? "off" : "polite"}>
           {ready && page === "tools" ? (
-            <Tools key={visit} capabilities={state.capabilities} desk={desk} choose={choose} />
+            <Tools capabilities={state.capabilities} desk={desk} choose={choose} visit={visit} />
           ) : (
             <Shown state={state} again={session.start} />
           )}

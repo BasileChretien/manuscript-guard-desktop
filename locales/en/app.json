@@ -127,7 +127,7 @@
     "lost": "The engine stopped, and this tool with it. What it had already written is still there.",
     "line": "The same at a terminal",
     "line_in": "In PowerShell, in this folder:",
-    "line_newer": "In PowerShell 7 or later (the one that comes with Windows leaves out the quotation marks inside a value), in this folder:",
+    "line_newer": "In PowerShell 7.3 or later (the one that comes with Windows leaves out the quotation marks inside a value), in this folder:",
     "printed": "What it printed",
     "cut": "It printed more than the app keeps. This is the last part."
   },

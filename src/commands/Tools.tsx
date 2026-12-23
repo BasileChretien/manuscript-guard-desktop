@@ -18,18 +18,20 @@ interface Given {
   capabilities: Capabilities;
   desk: Desk;
   choose: Choose;
+  /** Another number at each press on the menu, which closes the tool that is open. */
+  visit: number;
 }
 
-export function Tools({ capabilities, desk, choose }: Given) {
-  const [open, setOpen] = useState<Command | null>(null);
+export function Tools({ capabilities, desk, choose, visit }: Given) {
+  const [open, setOpen] = useState<{ command: Command; visit: number } | null>(null);
   const [came, setCame] = useState(false);
   const [looked, setLooked] = useState("");
-  if (open) {
+  if (open?.visit === visit) {
     const back = () => {
       setCame(true);
       setOpen(null);
     };
-    return <CommandScreen command={open} desk={desk} choose={choose} back={back} />;
+    return <CommandScreen command={open.command} desk={desk} choose={choose} back={back} />;
   }
   return (
     <List
@@ -37,7 +39,10 @@ export function Tools({ capabilities, desk, choose }: Given) {
       desk={desk}
       looked={looked}
       look={setLooked}
-      open={setOpen}
+      open={(command) => {
+        setCame(false);
+        setOpen({ command, visit });
+      }}
       focused={came}
     />
   );

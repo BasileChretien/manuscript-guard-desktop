@@ -102,8 +102,9 @@ function Form({ command, desk, choose }: Omit<Given, "back">) {
             {t("form.wrong", { count })}
           </p>
         )}
-        {/* It stays while the command runs, so that the keyboard keeps its place. */}
-        <Button className="main-button" type="submit" isPending={run?.kind === "running"}>
+        {/* It stays while the command runs, so that the keyboard keeps its place. React Aria's
+            `isPending` would say the button's name aloud over how the run ended. */}
+        <Button className="main-button" type="submit" aria-disabled={run?.kind === "running"}>
           {t("form.run")}
         </Button>
       </form>

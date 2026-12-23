@@ -2,6 +2,7 @@
 // command: what a field takes, and what the engine would refuse, is read from the description.
 
 import type { Argument, Command } from "../engine/capabilities.ts";
+import { wholeNumber } from "./digits.ts";
 
 export type FieldKind =
   | "switch"
@@ -121,7 +122,8 @@ function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
   if (typeof entry === "string") {
     const text = entry.trim();
     if (text === "") return undefined;
-    return kind === "number" && /^[+-]?\d+$/.test(text) ? Number(text) : text;
+    if (kind === "number") return wholeNumber(text) ?? text;
+    return argument["x-kind"] === "seconds" ? String(wholeNumber(text) ?? text) : text;
   }
   if (typeof entry === "object" && "on" in entry) {
     if (!entry.on) return undefined;
@@ -141,7 +143,7 @@ function refused(field: Field, value: unknown): Wrong | undefined {
   const { kind, argument, required } = field;
   if (value === undefined) return required ? { kind: "missing" } : undefined;
   if (kind === "number" && typeof value !== "number") return { kind: "not-a-number" };
-  if (argument["x-kind"] === "seconds" && !/^0*[1-9]\d*$/.test(String(value))) {
+  if (argument["x-kind"] === "seconds" && !/^[1-9]\d*$/.test(String(value))) {
     return { kind: "not-seconds" };
   }
   if (kind === "optional-text" && value === argument["x-const"] && !canBeBare(field)) {

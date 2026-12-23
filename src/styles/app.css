@@ -163,12 +163,12 @@ main {
   border-color: var(--teal);
 }
 
-.quiet-button[data-pending] {
+.quiet-button[aria-disabled="true"] {
   color: var(--muted);
   cursor: default;
 }
 
-.main-button[data-pending] {
+.main-button[aria-disabled="true"] {
   background: var(--teal-soft);
   color: var(--ink);
   cursor: default;
@@ -403,6 +403,10 @@ dd {
   overflow: hidden;
   border-radius: 999px;
   background: var(--teal-soft);
+}
+
+.run > .progress {
+  margin-top: 1rem;
 }
 
 .progress-fill {

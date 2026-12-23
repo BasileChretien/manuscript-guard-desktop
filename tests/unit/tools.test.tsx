@@ -225,6 +225,17 @@ test("the keyboard keeps its place when a run starts, when it is stopped and whe
   expect(screen.getByRole("region", { name: "How it goes" })).toHaveFocus();
 });
 
+test("of a run that ends its result alone is said aloud", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Run" })).toHaveFocus());
+  await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line: [], json: null } });
+  expect(screen.getByRole("status")).toHaveTextContent("finished without an error");
+  // Where React Aria puts what it says aloud by itself.
+  const said = document.querySelectorAll("[data-live-announcer] [aria-live] > *");
+  expect([...said].map((one) => one.outerHTML)).toEqual([]);
+});
+
 test("a run that ends takes the focus from nothing the person is at", async () => {
   const app = await ready();
   await SCREENS["a run"]?.(app);
@@ -263,7 +274,7 @@ test("a line that Windows' own PowerShell would change says which one it needs",
   await SCREENS["a run"]?.(app);
   const line = ["check", "--", 'the "final" one.docx'];
   await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line, json: null } });
-  expect(screen.getByText(/^In PowerShell 7 or later/)).toBeInTheDocument();
+  expect(screen.getByText(/^In PowerShell 7\.3 or later/)).toBeInTheDocument();
 });
 
 test("the menu leads back to the list from a tool", async () => {
@@ -271,6 +282,17 @@ test("the menu leads back to the list from a tool", async () => {
   await SCREENS["a form"]?.(app);
   await app.press("All tools");
   expect(await title("All tools")).toBeInTheDocument();
+});
+
+test("the menu leaves the search as it was, from the list and from a tool", async () => {
+  const app = await ready();
+  await app.press("All tools");
+  await app.user.type(screen.getByRole("searchbox"), "gate");
+  await app.press("All tools");
+  expect(screen.getByRole("searchbox")).toHaveValue("gate");
+  await app.press(/^check/);
+  await app.press("All tools");
+  expect(screen.getByRole("searchbox")).toHaveValue("gate");
 });
 
 test("an engine that stops during a run is said, and the form is still filled in after", async () => {

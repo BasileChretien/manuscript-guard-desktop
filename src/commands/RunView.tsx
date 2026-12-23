@@ -33,7 +33,7 @@ export function RunView({ run, stop }: { run: Run | null; stop: () => void }) {
       {run?.kind === "running" && (
         <>
           {run.step && <At step={run.step} />}
-          <Button className="quiet-button" onPress={stop} isPending={run.stopping}>
+          <Button className="quiet-button" onPress={stop} aria-disabled={run.stopping}>
             {t(run.stopping ? "run.stopping" : "run.stop")}
           </Button>
         </>

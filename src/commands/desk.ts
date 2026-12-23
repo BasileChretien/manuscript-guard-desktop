@@ -89,7 +89,7 @@ export class Desk {
 
   stop(command: Command): void {
     const { run } = this.of(command);
-    if (run?.kind !== "running") return;
+    if (run?.kind !== "running" || run.stopping) return;
     this.#put(command, { run: { ...run, stopping: true } });
     this.#jobs.get(command.name)?.stop();
   }

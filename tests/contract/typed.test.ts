@@ -23,7 +23,7 @@ const HARD = [
     "a | b & c > d",
     "@{a=1}",
   ],
-  ...["-a.b", "--out=C:\\my papers\\", "C:\\papers\\"],
+  ...["-a.b", "--out=C:\\my papers\\", "C:\\my papers\\\\", "C:\\papers\\"],
 ];
 
 const SHELLS =
@@ -43,7 +43,7 @@ function passedOn(shell: string, line: string[]): string[] {
   return JSON.parse(Buffer.from(stdout.trim(), "base64").toString("utf-8"));
 }
 
-/** A folder is the same with one bar at its end or two. */
+/** A folder is the same with one bar at its end or more. */
 const same = (part: string) => part.replace(/\\+$/, "\\");
 
 test.skipIf(process.platform !== "win32")("Windows has a PowerShell to ask", () => {

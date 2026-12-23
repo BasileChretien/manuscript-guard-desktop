@@ -145,6 +145,21 @@ test("what the engine would refuse is said beside its field, before anything run
   });
 });
 
+test.each(["90", " +90 ", "９０", "＋９０", "٩٠", "۹۰", "९०", "๙๐"])(
+  "a whole number is read in the digits of the person's keyboard: %s",
+  (typed) => {
+    expect(given({ limit: typed })).toMatchObject({ values: { limit: 90 }, wrong: {} });
+    expect(given({ timeout: typed })).toMatchObject({ values: { timeout: "90" }, wrong: {} });
+  },
+);
+
+test("what only looks like a number is none", () => {
+  for (const limit of ["９０分", "²", "½", "九十", "1e3", "--1", "0x10"]) {
+    expect(given({ limit }).wrong, limit).toEqual({ limit: { kind: "not-a-number" } });
+  }
+  expect(given({ limit: "-3" }).values).toMatchObject({ limit: -3 });
+});
+
 test("an option whose bare meaning the engine would refuse needs its value", () => {
   const odd = structuredClone(COMMAND);
   odd.arguments.properties = {
