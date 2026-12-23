@@ -6,11 +6,9 @@
 
 import {
   createMessageConnection,
-  ErrorCodes,
   type MessageReader,
   type MessageWriter,
   NullLogger,
-  ResponseError,
 } from "vscode-jsonrpc";
 import type { AppMap, Parity } from "./map.ts";
 
@@ -20,11 +18,6 @@ export interface EngineClient {
   parity: (map: AppMap) => Promise<Parity>;
   /** Stops listening, and refuses the requests still waiting for an answer. */
   dispose: () => void;
-}
-
-/** Whether a request failed because the engine could not be written to, and not by its answer. */
-export function unsent(error: unknown): boolean {
-  return error instanceof ResponseError && error.code === ErrorCodes.MessageWriteError;
 }
 
 export function connect(reader: MessageReader, writer: MessageWriter): EngineClient {

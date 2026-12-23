@@ -20,14 +20,19 @@ export interface Start {
 
 export class StandInShell implements Shell {
   readonly starts: Start[] = [];
+  /** What was asked of it, in order. */
+  readonly asked: ("start" | "stop")[] = [];
   /** The answer to `capabilities`; left undefined, none comes. */
   document: unknown = DOCUMENT;
   /** Why the engine cannot be started, where it cannot. */
-  failure: string | undefined;
+  failure: unknown;
   /** Why no message can be sent, where none can. */
-  unsent: string | undefined;
+  unsent: unknown;
+  /** What `stop` waits for. */
+  stopping: Promise<void> = Promise.resolve();
 
   start(on: (event: EngineEvent) => void): Promise<void> {
+    this.asked.push("start");
     this.starts.push({ say: on, sent: [] });
     return this.failure === undefined ? Promise.resolve() : Promise.reject(this.failure);
   }
@@ -35,7 +40,6 @@ export class StandInShell implements Shell {
   send(message: string): Promise<void> {
     const engine = this.latest;
     engine.sent.push(message);
-    // As Tauri does, with the text alone and no Error around it.
     if (this.unsent !== undefined) return Promise.reject(this.unsent);
     const { id, method } = JSON.parse(message);
     if (method === "capabilities" && this.document !== undefined) {
@@ -43,6 +47,11 @@ export class StandInShell implements Shell {
       queueMicrotask(() => engine.say({ kind: "message", text }));
     }
     return Promise.resolve();
+  }
+
+  stop(): Promise<void> {
+    this.asked.push("stop");
+    return this.stopping;
   }
 
   get latest(): Start {

@@ -1,10 +1,10 @@
 import "vscode-jsonrpc/node";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
-import { Session } from "../../src/engine/session.ts";
+import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { DOCUMENT, StandInShell } from "../support/shell.ts";
@@ -15,7 +15,14 @@ const STATES = {
   ready: { heading: /ready/i, shell: {} },
   refused: { heading: /cannot use/i, shell: { document: { ...DOCUMENT, version: 2 } } },
   "refused, with no name": { heading: /cannot use/i, shell: { document: {} } },
-  "not started": { heading: /could not start/i, shell: { failure: "no python.exe" } },
+  "not started": {
+    heading: /could not start/i,
+    shell: { failure: { code: "not-started", quoted: "python.exe: not found" } },
+  },
+  "not started, for a reason with no words": {
+    heading: /could not start/i,
+    shell: { failure: "not allowed" },
+  },
   "an answer of another shape": {
     heading: /stopped/i,
     shell: { document: { ...DOCUMENT, gates: 5 } },
@@ -27,9 +34,12 @@ async function drawn(name: keyof typeof STATES) {
   const state: { heading: RegExp; shell: Partial<StandInShell>; end?: boolean } = STATES[name];
   const shell = Object.assign(new StandInShell(), state.shell);
   const view = render(<App session={new Session(shell)} />);
+  await waitFor(() => shell.latest);
   if (state.end) {
-    shell.latest.say({ kind: "log", line: "ModuleNotFoundError: pygls" });
-    shell.latest.say({ kind: "ended", status: 3, broken: null });
+    act(() => {
+      shell.latest.say({ kind: "log", line: "ModuleNotFoundError: pygls" });
+      shell.latest.say({ kind: "ended", status: 3, broken: null });
+    });
   }
   const level = { level: 1 };
   await screen.findByRole(
@@ -75,6 +85,28 @@ test("refused, it says both numbers and shows nothing of the document", async ()
   await drawn("refused");
   expect(screen.getByText(/9\.9\.9/)).toBeInTheDocument();
   expect(screen.queryByText(/commands/)).not.toBeInTheDocument();
+});
+
+test("not started, it says why in words of its own, and quotes Windows", async () => {
+  await drawn("not started");
+  expect(screen.getByText(/Windows could not start/)).toBeInTheDocument();
+  expect(screen.getByText("python.exe: not found")).toHaveAttribute("data-from", "outside");
+});
+
+test("slow to start, it shows the log and starts the engine again when asked", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { shell } = await drawn("starting");
+    act(() => shell.latest.say({ kind: "log", line: "loading" }));
+    await act(() => vi.advanceTimersByTimeAsync(SLOW));
+    expect(screen.getByRole("heading", { level: 1, name: /starting/i })).toBeInTheDocument();
+    expect(screen.getByText("loading")).toHaveAttribute("data-from", "engine");
+    shell.document = DOCUMENT;
+    screen.getByRole("button", { name: /start the engine again/i }).click();
+    expect(await screen.findByRole("heading", { level: 1, name: /ready/i })).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("stopped, it shows the log and starts the engine again when asked", async () => {

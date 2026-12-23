@@ -12,8 +12,16 @@ describe("the app", () => {
   let app: RunningApp;
   const heading = (name: RegExp) => app.page.getByRole("heading", { level: 1, name });
 
+  /** What the window's console says is wrong, on every screen the tests below go through. What the
+   * content policy refuses is said there too. */
+  const faults: string[] = [];
+
   before(async () => {
     app = await RunningApp.start();
+    app.page.on("console", (one) => {
+      if (one.type() === "error") faults.push(one.text());
+    });
+    app.page.on("pageerror", (error) => faults.push(String(error)));
   }, LONG);
   after(() => app?.crash());
 
@@ -24,22 +32,12 @@ describe("the app", () => {
     assert.match(said, new RegExp(`${map.commands.length} commands`));
   });
 
-  test("a page loaded again has one engine, and breaks no rule of the window", LONG, async () => {
+  test("a page loaded again has one engine", LONG, async () => {
     const first = app.engine();
     assert.notEqual(first.length, 0);
-    const faults: string[] = [];
-    app.page.on("console", (one) => {
-      if (one.type() === "error") faults.push(one.text());
-    });
-    app.page.on("pageerror", (error) => faults.push(String(error)));
     await app.page.reload();
     await heading(/ready/i).waitFor(LONG);
     assert.deepEqual(alive(first), []);
-    assert.deepEqual(faults, []);
-    // What the content policy refuses is among them: a style that is not in the app's own files.
-    await app.page.evaluate("document.head.append(document.createElement('style'))");
-    await app.page.evaluate("document.head.lastChild.textContent = 'p { color: red }'");
-    await until("the refusal is said", () => faults.find((one) => /style-src/.test(one)));
   });
 
   for (const colorScheme of ["light", "dark"] as const) {
@@ -65,6 +63,14 @@ describe("the app", () => {
     await heading(/stopped/i).waitFor(LONG);
     await app.page.getByRole("button", { name: /start the engine again/i }).click();
     await heading(/ready/i).waitFor(LONG);
+  });
+
+  test("no screen broke a rule of the window, and one that does is noticed", LONG, async () => {
+    assert.deepEqual(faults, []);
+    // A style that is neither in the app's files nor the one React Aria adds.
+    await app.page.evaluate("document.head.append(document.createElement('style'))");
+    await app.page.evaluate("document.head.lastChild.textContent = 'p { color: red }'");
+    await until("the refusal is said", () => faults.find((one) => /style-src/.test(one)));
   });
 
   test("closed, it leaves no engine behind", LONG, async () => {

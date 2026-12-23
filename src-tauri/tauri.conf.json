@@ -23,7 +23,7 @@
       "csp": {
         "default-src": "'none'",
         "script-src": "'self'",
-        "style-src": "'self'",
+        "style-src": "'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='",
         "img-src": "'self'",
         "font-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost",

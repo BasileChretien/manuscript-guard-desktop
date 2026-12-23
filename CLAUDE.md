@@ -25,9 +25,10 @@ which installs the pinned engine in `engine/.venv`.
 ## Layout
 
 - `docs/`: the design of each release, with the decisions and their dates. `design-0.1.md` first.
-- `engine/`: the engine's pin (`pyproject.toml`, `uv.lock`) and the app's map of it (`app-map.json`).
+- `engine/`: the engine's pin (`pyproject.toml`, `uv.lock`), how it is started (`launch.json`, read by
+  the shell and the tests) and the app's map of it (`app-map.json`).
 - `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
-- `src-tauri/`: the shell. Its two commands are in `src/engine.rs`; `capabilities/` says who may call
+- `src-tauri/`: the shell. Its three commands are in `src/engine.rs`; `capabilities/` says who may call
   them.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/`: the screens. `locales/en/app.json`: every string they say.
@@ -43,7 +44,10 @@ which installs the pinned engine in `engine/.venv`.
 - The app asks before it installs anything or sends anything off the machine.
 - Inside the app, Claude is used with an API key only, never with a subscription's sign-in.
 - Every string of the interface goes through the translation catalogue. English only for now. What the
-  engine says is shown inside `EngineText`.
+  engine says is shown inside `EngineText`, and what Windows says inside `OutsideText`. The shell
+  sends a code for what went wrong, never a sentence.
+- What the content policy refuses fails the window's test. A library's own style is allowed by its
+  hash in `tauri.conf.json`, never with `unsafe-inline`.
 - Import React Aria by component (`react-aria-components/Button`), never the whole package.
 - The repository is public: no personal path, no real manuscript, no key or certificate. Signing
   keys, store accounts and secrets are the owner's; write the steps, never do them.

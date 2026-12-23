@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use engine_host::{Ended, Engine, EngineError, Event, Launch};
+use engine_host::{Ended, Engine, EngineError, Event, Fault, Launch};
 
 const SOON: Duration = Duration::from_secs(20);
 
@@ -165,6 +165,28 @@ fn what_an_engine_that_crashed_left_running_ends_before_another_starts() {
 }
 
 #[test]
+fn closed_after_a_crash_it_leaves_nothing_running_unseen() {
+    let held = Held::new("crash-close");
+    let (engine, from) = start(&stand_in(&["crash", held.arg()]));
+    engine.send("{}").unwrap();
+    ended(&from);
+    engine.finish(SOON);
+    assert!(held.ends_soon());
+}
+
+#[test]
+fn ended_it_is_no_longer_there_once_the_call_comes_back() {
+    let held = Held::new("end");
+    let (engine, _from) = start(&stand_in(&["hold", held.arg()]));
+    while !held.0.exists() {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(held.runs());
+    engine.end();
+    assert!(!held.runs());
+}
+
+#[test]
 fn a_message_to_an_engine_that_has_ended_is_an_error() {
     let held = Held::new("late");
     let (engine, from) = start(&stand_in(&["crash", held.arg()]));
@@ -177,7 +199,10 @@ fn a_message_to_an_engine_that_has_ended_is_an_error() {
 fn output_that_is_no_message_ends_it_and_says_so() {
     let (_engine, from) = start(&stand_in(&["chatter"]));
     match ended(&from) {
-        Ended::Broken(why) => assert!(why.contains("Hello from a library"), "{why}"),
+        Ended::Broken(fault) => {
+            assert_eq!(fault.code, "not-a-header");
+            assert!(fault.quoted.unwrap().contains("Hello from a library"));
+        }
         other => panic!("{other:?}"),
     }
 }
@@ -194,5 +219,7 @@ fn its_environment_is_the_app_s_with_what_the_launch_changes() {
 fn a_program_that_is_not_there_is_named() {
     let error = Engine::start(&Launch::new("no/such/python.exe"), |_| {}).err().unwrap();
     assert!(matches!(&error, EngineError::Start { .. }));
-    assert!(error.to_string().contains("python.exe"), "{error}");
+    let fault = Fault::from(&error);
+    assert_eq!(fault.code, "not-started");
+    assert!(fault.quoted.unwrap().contains("python.exe"));
 }

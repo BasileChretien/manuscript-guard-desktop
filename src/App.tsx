@@ -3,9 +3,9 @@ import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import map from "../engine/app-map.json" with { type: "json" };
-import { EngineText } from "./EngineText.tsx";
 import { type Capabilities, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
+import { EngineText, OutsideText } from "./quoted.tsx";
 
 export function App({ session }: { session: Session }) {
   const { t } = useTranslation();
@@ -27,6 +27,8 @@ function Shown({ state, again }: { state: SessionState; again: () => void }) {
   switch (state.kind) {
     case "starting":
       return <Starting />;
+    case "slow":
+      return <Slow log={state.log} again={again} />;
     case "ready":
       return <Ready capabilities={state.capabilities} />;
     case "refused":
@@ -50,10 +52,51 @@ function Starting() {
   return (
     <Card title={t("starting.title")}>
       <p>{t("starting.says")}</p>
-      <ProgressBar className="progress" isIndeterminate aria-label={t("starting.title")}>
-        <div className="progress-fill" />
-      </ProgressBar>
+      <Waiting />
     </Card>
+  );
+}
+
+function Slow({ log, again }: { log: readonly string[]; again: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card title={t("starting.title")}>
+      <p>{t("starting.slow")}</p>
+      <Waiting />
+      <Again again={again} />
+      <Log log={log} />
+    </Card>
+  );
+}
+
+function Waiting() {
+  const { t } = useTranslation();
+  return (
+    <ProgressBar className="progress" isIndeterminate aria-label={t("starting.title")}>
+      <div className="progress-fill" />
+    </ProgressBar>
+  );
+}
+
+function Again({ again }: { again: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button className="main-button" onPress={again}>
+      {t("again")}
+    </Button>
+  );
+}
+
+function Log({ log }: { log: readonly string[] }) {
+  const { t } = useTranslation();
+  if (log.length === 0) return null;
+  return (
+    <>
+      <h2>{t("log")}</h2>
+      <pre>
+        <EngineText>{log.join("\n")}</EngineText>
+      </pre>
+    </>
   );
 }
 
@@ -100,29 +143,37 @@ function Stopped({ state, again }: { state: StoppedState; again: () => void }) {
   return (
     <Card title={t(why === "start" ? "stopped.title_start" : "stopped.title_ended")}>
       <p>{t(`stopped.says_${why}`)}</p>
-      <Button className="main-button" onPress={again}>
-        {t("stopped.again")}
-      </Button>
+      <Again again={again} />
       <h2>{t("stopped.reason")}</h2>
-      <p>
-        <Because reason={reason} />
-      </p>
-      {log.length > 0 && (
-        <>
-          <h2>{t("stopped.log")}</h2>
-          <pre>
-            <EngineText>{log.join("\n")}</EngineText>
-          </pre>
-        </>
-      )}
+      <Because reason={reason} />
+      <Log log={log} />
     </Card>
   );
 }
 
 function Because({ reason }: { reason: Reason }) {
   const { t } = useTranslation();
-  if ("said" in reason) return <EngineText>{reason.said}</EngineText>;
-  if ("part" in reason) return t("stopped.part", { part: reason.part });
-  if (reason.status === null) return t("stopped.no_status");
-  return t("stopped.status", { status: reason.status });
+  if ("said" in reason) {
+    return (
+      <p>
+        <EngineText>{reason.said}</EngineText>
+      </p>
+    );
+  }
+  if ("part" in reason) return <p>{t("stopped.part", { part: reason.part })}</p>;
+  if ("status" in reason) {
+    const { status } = reason;
+    return <p>{status === null ? t("stopped.no_status") : t("stopped.status", { status })}</p>;
+  }
+  const { code, quoted } = reason.fault;
+  return (
+    <>
+      <p>{t(`stopped.faults.${code}`)}</p>
+      {quoted !== null && (
+        <pre>
+          <OutsideText>{quoted}</OutsideText>
+        </pre>
+      )}
+    </>
+  );
 }

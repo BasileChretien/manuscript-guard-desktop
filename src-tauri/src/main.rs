@@ -6,16 +6,20 @@
 
 mod engine;
 
-use tauri::RunEvent;
+use tauri::{Manager, RunEvent};
 
 fn main() -> tauri::Result<()> {
     let app = tauri::Builder::default()
         .manage(engine::Running::default())
-        .invoke_handler(tauri::generate_handler![engine::engine_start, engine::engine_send])
+        .invoke_handler(tauri::generate_handler![
+            engine::engine_start,
+            engine::engine_send,
+            engine::engine_stop
+        ])
         .build(tauri::generate_context!())?;
     app.run(|app, event| {
         if matches!(event, RunEvent::Exit) {
-            engine::finish(app);
+            app.state::<engine::Running>().finish();
         }
     });
     Ok(())

@@ -2,7 +2,8 @@
   "name": "Manuscript Guard",
   "starting": {
     "title": "Starting the engine",
-    "says": "This can take half a minute on a busy computer."
+    "says": "This can take half a minute on a busy computer.",
+    "slow": "It is taking longer than it should. You can go on waiting, or start it again."
   },
   "ready": {
     "title": "The engine is ready",
@@ -31,12 +32,26 @@
     "says_start": "The app does its work through manuscript-guard, its engine, and Windows did not start it.",
     "says_ended": "It ended by itself. Your files are as it left them.",
     "says_broken": "It wrote something the app could not read, so the app ended it. Your files are as it left them.",
-    "says_answer": "It answered in a form the app could not read. Your files are as it left them.",
+    "says_answer": "It answered in a form the app could not read, so the app ended it. Your files are as it left them.",
     "reason": "What is known",
     "status": "Its exit status was {{status}}. Whoever helps you can use this number.",
     "no_status": "Windows gave no exit status.",
     "part": "The part it could not read is named “{{part}}”.",
-    "log": "What the engine wrote last",
-    "again": "Start the engine again"
-  }
+    "faults": {
+      "pipe": "The app could not read what the engine wrote.",
+      "not-a-header": "The engine wrote a line that is no message.",
+      "no-length": "The engine wrote a message without its length.",
+      "too-long": "The engine announced a message longer than the app takes. Its length in bytes:",
+      "cut-short": "The engine stopped in the middle of a message.",
+      "not-text": "The engine wrote a message that is not text.",
+      "not-json": "The engine wrote a message the app cannot read.",
+      "not-started": "Windows could not start the engine’s program.",
+      "no-job": "Windows could not keep the engine together with the programs it starts, so the app did not start it.",
+      "no-pipes": "The engine started with no way to talk to it.",
+      "gone": "The engine takes no more messages.",
+      "unknown": "The app has no words for what went wrong. This is what it was told:"
+    }
+  },
+  "again": "Start the engine again",
+  "log": "What the engine wrote last"
 }

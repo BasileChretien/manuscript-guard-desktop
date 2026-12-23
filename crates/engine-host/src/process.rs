@@ -1,6 +1,6 @@
 //! The engine's process, in a Windows job object of its own.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, BufReader, Read};
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use win32job::{ExtendedLimitInfo, Job, JobError};
 
+use crate::fault::Fault;
 use crate::frames::{FrameError, read_frame, write_frame};
 
 /// No console window opens beside the app's own (Windows' `CREATE_NO_WINDOW`).
@@ -24,6 +25,8 @@ const PAUSE: Duration = Duration::from_millis(15);
 const WATCH: Duration = Duration::from_millis(100);
 /// How long the last messages and lines of an engine that has ended are waited for.
 const DRAIN: Duration = Duration::from_secs(1);
+/// How long an engine that was ended is waited for, which takes Windows a moment.
+const GONE: Duration = Duration::from_secs(5);
 /// The longest piece of the log passed on at once.
 const LOG_LINE: u64 = 8192;
 
@@ -42,8 +45,8 @@ impl Launch {
     }
 
     #[must_use]
-    pub fn args(mut self, args: &[&str]) -> Self {
-        self.args.extend(args.iter().map(OsString::from));
+    pub fn args(mut self, args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Self {
+        self.args.extend(args.into_iter().map(|one| one.as_ref().to_owned()));
         self
     }
 
@@ -96,7 +99,7 @@ pub enum Ended {
     /// It ended, with this status where Windows gives one.
     Exit(Option<i32>),
     /// It wrote what is no message, so nothing after it could be read, and it was ended.
-    Broken(String),
+    Broken(Fault),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -133,6 +136,8 @@ impl Engine {
         limits.limit_kill_on_job_close();
         let job = Job::create_with_limit_info(&limits)?;
         let started = launch.command().spawn();
+        // It joins the job a moment after it starts. The app's own Python starts no program that
+        // soon. In a development build a launcher starts it, whose job of its own ends it then.
         let mut child =
             started.map_err(|why| EngineError::Start { program: launch.program.clone(), why })?;
         if let Err(error) = job.assign_process(child.as_raw_handle() as isize) {
@@ -184,6 +189,11 @@ impl Engine {
     /// it opened for the person, such as a browser, then stays open. An engine that has not ended
     /// within `grace` is ended with everything it started.
     pub fn finish(self, grace: Duration) {
+        if has_ended(&self.child) {
+            // It ended by itself, so it stopped none of its jobs. They end here, as when it is
+            // dropped.
+            return;
+        }
         drop(self.input);
         let until = Instant::now() + grace;
         while Instant::now() < until {
@@ -193,6 +203,16 @@ impl Engine {
                 let _ = self.job.set_extended_limit_info(&ExtendedLimitInfo::new());
                 return;
             }
+            thread::sleep(PAUSE);
+        }
+    }
+
+    /// Ends it at once with everything it started, and comes back once it has ended.
+    pub fn end(self) {
+        let Self { child, job, .. } = self;
+        drop(job);
+        let until = Instant::now() + GONE;
+        while !has_ended(&child) && Instant::now() < until {
             thread::sleep(PAUSE);
         }
     }
@@ -230,7 +250,7 @@ fn read_messages<F: Fn(Event)>(
     output: ChildStdout,
     child: &Mutex<Child>,
     says: &Says<F>,
-) -> Option<String> {
+) -> Option<Fault> {
     let mut output = BufReader::new(output);
     loop {
         match read_frame(&mut output) {
@@ -238,7 +258,7 @@ fn read_messages<F: Fn(Event)>(
             Ok(None) | Err(FrameError::CutShort) => return None,
             Err(error) => {
                 let _ = held(child).kill();
-                return Some(error.to_string());
+                return Some(Fault::from(&error));
             }
         }
     }
