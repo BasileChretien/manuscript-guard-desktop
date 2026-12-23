@@ -1,0 +1,21 @@
+# One pull request a week for each kind, so that the shared runners are not kept busy.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups: { npm: { patterns: ["*"] } }
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly }
+    groups: { cargo: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
+  # The engine: `npm run map` then says what its new release has that the app does not show.
+  - package-ecosystem: uv
+    directory: /engine
+    schedule: { interval: weekly }
+    allow:
+      - dependency-name: manuscript-guard

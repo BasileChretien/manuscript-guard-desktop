@@ -1,0 +1,9 @@
+use std::error::Error;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    // Once a command is declared here, no page can call it unless a file of `capabilities/` says so.
+    let own =
+        tauri_build::AppManifest::new().commands(&["engine_start", "engine_send", "engine_stop"]);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
+    Ok(())
+}

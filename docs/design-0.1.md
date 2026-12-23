@@ -231,27 +231,27 @@ means beyond its frame.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-| Needed by | What is missing at 0.2.568 |
-|---|---|
+| Needed by | What is missing at 0.2.568                                                                                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
-| All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog. |
-| Project | One run that gives both `check`'s findings and `next`'s answer, which today take two. |
-| Findings | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to. |
-| Providers | A way for `run` to give one job a key, so that no other job has it. |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data. |
-| All tools | `verify` runs a Python analysis with the engine's own Python. In the app that is the bundled one, which has none of the packages an analysis uses. |
+| All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
+| Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
+| Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
+| Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |
+| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                          |
+| All tools | `verify` runs a Python analysis with the engine's own Python. In the app that is the bundled one, which has none of the packages an analysis uses.                                                                                  |
 
 ## How it is tested
 
 Tests are written first. Each promise has a case that shows it can fail.
 
-| What | With | Where |
-|---|---|---|
-| The screens and the client, against a stand-in engine | Vitest, Testing Library, axe-core | Linux and Windows |
-| Parity, the document's version, each screen's calls | Vitest, against the pinned engine itself | Linux and Windows |
-| Frames, starting and stopping the engine, settings, keys | `cargo test` | Windows |
-| The app itself: it opens, the engine answers, a paper is audited | Playwright, joined to the app's own WebView2 | Windows |
-| The installed app on a computer with no Python, under a Japanese user name, in a OneDrive folder, and beside another Python 3.13 | By hand, from a list | Before each release |
+| What                                                                                                                             | With                                         | Where               |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------- |
+| The screens and the client, against a stand-in engine                                                                            | Vitest, Testing Library, axe-core            | Linux and Windows   |
+| Parity, the document's version, each screen's calls                                                                              | Vitest, against the pinned engine itself     | Linux and Windows   |
+| Frames, starting and stopping the engine, settings, keys                                                                         | `cargo test`                                 | Windows             |
+| The app itself: it opens, the engine answers, a paper is audited                                                                 | Playwright, joined to the app's own WebView2 | Windows             |
+| The installed app on a computer with no Python, under a Japanese user name, in a OneDrive folder, and beside another Python 3.13 | By hand, from a list                         | Before each release |
 
 The example papers in the tests are invented.
 

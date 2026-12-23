@@ -1,0 +1,15 @@
+import type { ReactNode } from "react";
+
+/** What the engine said, in the engine's English whatever the app's language. */
+export function EngineText({ children }: { children: ReactNode }) {
+  return (
+    <span data-from="engine" lang="en">
+      {children}
+    </span>
+  );
+}
+
+/** What the app quotes and cannot translate: what Windows said, or a line that is no message. */
+export function OutsideText({ children }: { children: ReactNode }) {
+  return <span data-from="outside">{children}</span>;
+}

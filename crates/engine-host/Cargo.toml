@@ -1,0 +1,18 @@
+[package]
+name = "engine-host"
+description = "Starts the engine, passes its frames on, and ends it with everything it started"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.22"
+
+[target.'cfg(windows)'.dependencies]
+win32job = "2.1.0"
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+import "vscode-jsonrpc/browser";
+import "./styles/tokens.css";
+import "./styles/app.css";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App.tsx";
+import { Session } from "./engine/session.ts";
+import { i18n } from "./i18n/index.ts";
+import { tauriShell } from "./shell/tauri.ts";
+
+document.documentElement.lang = i18n.language;
+document.title = i18n.t("name");
+
+const root = document.getElementById("root");
+if (!root) throw new Error("index.html has no #root");
+createRoot(root).render(
+  <StrictMode>
+    <App session={new Session(tauriShell)} />
+  </StrictMode>,
+);

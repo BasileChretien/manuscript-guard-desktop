@@ -1,0 +1,11 @@
+# The engine the app is made for. One release, named exactly; uv.lock pins it and everything it
+# needs with their hashes. `npm run engine` installs it into engine/.venv for development and tests.
+[project]
+name = "manuscript-guard-desktop-engine"
+version = "0"
+description = "The manuscript-guard release the desktop app pins"
+requires-python = ">=3.13,<3.14"
+dependencies = ["manuscript-guard[editor]==0.2.568"]
+
+[tool.uv]
+package = false

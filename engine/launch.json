@@ -1,0 +1,5 @@
+{
+  "args": ["-E", "-X", "utf8", "-P", "-m", "manuscript_guard", "serve"],
+  "remove": ["PYTHONHOME", "PYTHONPATH"],
+  "set": { "MANUSCRIPT_GUARD_NO_UPDATES": "1" }
+}

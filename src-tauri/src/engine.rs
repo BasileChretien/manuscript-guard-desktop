@@ -1,0 +1,197 @@
+//! The three commands the window has, and which engine they are for.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use engine_host::{Ended, Engine, Event, Fault, Launch};
+use serde::{Deserialize, Serialize};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+
+/// How long the engine is given to stop its jobs and end.
+const GRACE: Duration = Duration::from_secs(3);
+
+/// How the engine is started, which the tests of the web side read too. `-X utf8`: its log is in
+/// UTF-8 from its first line. `-E`: no variable a person has set for Python changes that, and yet
+/// the analyses the engine runs still have it. `-P`: a file in the folder the app was started from
+/// is not taken for one of the engine's. The two variables removed would lead the engine's jobs,
+/// which start without `-E`, to another Python's files. The app brings its engine, so no newer one
+/// is offered.
+const LAUNCH: &str = include_str!("../../engine/launch.json");
+
+/// The engine that runs, where one does.
+#[derive(Default)]
+pub struct Running(Mutex<Option<Engine>>);
+
+impl Running {
+    fn held(&self) -> MutexGuard<'_, Option<Engine>> {
+        // The lock guards a handle, which is whole even where a thread that held it panicked.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The ordinary end of the engine, where one runs. The lock is kept until it has ended, so that
+    /// none starts before.
+    pub fn finish(&self) {
+        let mut held = self.held();
+        if let Some(engine) = held.take() {
+            engine.finish(GRACE);
+        }
+    }
+}
+
+/// What the window is told, in the shape of `EngineEvent` in src/engine/shell.ts.
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Told {
+    Message { text: String },
+    Log { line: String },
+    Ended { status: Option<i32>, broken: Option<Fault> },
+}
+
+impl From<Event> for Told {
+    fn from(event: Event) -> Self {
+        match event {
+            Event::Message(text) => Self::Message { text },
+            Event::Log(line) => Self::Log { line },
+            Event::Ended(Ended::Exit(status)) => Self::Ended { status, broken: None },
+            Event::Ended(Ended::Broken(fault)) => Self::Ended { status: None, broken: Some(fault) },
+        }
+    }
+}
+
+/// Starts the engine. The one before it is ended first, with everything it started: two would not
+/// know of each other's jobs, and could work in the same folder.
+#[tauri::command(async)]
+pub fn engine_start(
+    app: AppHandle,
+    running: State<'_, Running>,
+    events: Channel<Told>,
+) -> Result<(), Fault> {
+    let mut held = running.held();
+    if let Some(before) = held.take() {
+        before.end();
+    }
+    let engine = Engine::start(&launch(python(&app)?)?, move |event| {
+        // It fails once the window is gone, and then there is nobody to tell.
+        let _ = events.send(event.into());
+    });
+    *held = Some(engine.map_err(|error| Fault::from(&error))?);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn engine_send(running: State<'_, Running>, message: String) -> Result<(), Fault> {
+    match running.held().as_ref() {
+        Some(engine) => engine.send(message).map_err(|error| Fault::from(&error)),
+        None => Err(Fault::new("gone", None)),
+    }
+}
+
+/// Stops an engine the window has no more use for.
+#[tauri::command(async)]
+pub fn engine_stop(running: State<'_, Running>) {
+    running.finish();
+}
+
+#[derive(Deserialize)]
+struct Described {
+    args: Vec<String>,
+    remove: Vec<String>,
+    set: BTreeMap<String, String>,
+}
+
+fn launch(python: PathBuf) -> Result<Launch, Fault> {
+    let described: Described = serde_json::from_str(LAUNCH)
+        .map_err(|error| Fault::new("not-started", Some(error.to_string())))?;
+    let launch = Launch::new(python).args(described.args);
+    let launch = described.remove.iter().fold(launch, |launch, name| launch.remove(name));
+    Ok(described.set.iter().fold(launch, |launch, (name, value)| launch.set(name, value)))
+}
+
+/// The engine's Python: the one the app brings with it, or in a build made to work on the app, the
+/// one `npm run engine` installs.
+fn python(app: &AppHandle) -> Result<PathBuf, Fault> {
+    let bundled = bundled(app);
+    #[cfg(debug_assertions)]
+    let bundled = bundled.map(|_| installed_here());
+    bundled
+}
+
+fn bundled(app: &AppHandle) -> Result<PathBuf, Fault> {
+    let resources = app.path().resource_dir();
+    let resources =
+        resources.map_err(|error| Fault::new("not-started", Some(error.to_string())))?;
+    Ok(resources.join("engine").join("python").join("python.exe"))
+}
+
+/// Not in a release, which would carry the path of the computer it was built on.
+#[cfg(debug_assertions)]
+fn installed_here() -> PathBuf {
+    let repository = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/.."));
+    repository.join("engine").join(".venv").join("Scripts").join("python.exe")
+}
+
+#[cfg(test)]
+mod tests {
+    // Clippy lets a test stop at once, but not the functions the tests share.
+    #![allow(clippy::unwrap_used)]
+
+    use std::io;
+
+    use engine_host::{EngineError, FrameError};
+
+    use super::*;
+
+    fn told(event: Event) -> String {
+        serde_json::to_string(&Told::from(event)).unwrap()
+    }
+
+    #[test]
+    fn the_window_is_told_in_the_shape_it_reads() {
+        assert_eq!(told(Event::Message("{}".into())), r#"{"kind":"message","text":"{}"}"#);
+        assert_eq!(told(Event::Log("a line".into())), r#"{"kind":"log","line":"a line"}"#);
+        assert_eq!(
+            told(Event::Ended(Ended::Exit(Some(3)))),
+            r#"{"kind":"ended","status":3,"broken":null}"#
+        );
+        assert_eq!(
+            told(Event::Ended(Ended::Broken(Fault::new("no-length", None)))),
+            r#"{"kind":"ended","status":null,"broken":{"code":"no-length","quoted":null}}"#
+        );
+    }
+
+    #[test]
+    fn the_catalogue_has_words_for_every_fault() {
+        let words = include_str!("../../locales/en/app.json");
+        let words: serde_json::Value = serde_json::from_str(words).unwrap();
+        let odd = || io::Error::other("odd");
+        let frames = [
+            FrameError::Io(odd()),
+            FrameError::NotAHeader("x".into()),
+            FrameError::NoLength,
+            FrameError::TooLong(9),
+            FrameError::CutShort,
+            FrameError::NotText(String::from_utf8(vec![0xff]).unwrap_err()),
+        ];
+        let engine = [
+            EngineError::Start { program: "python.exe".into(), why: odd() },
+            EngineError::Job(win32job::JobError::CreateFailed(odd())),
+            EngineError::Pipes,
+            EngineError::Gone,
+        ];
+        let faults = frames.iter().map(Fault::from).chain(engine.iter().map(Fault::from));
+        for fault in faults {
+            assert!(words["stopped"]["faults"][fault.code].is_string(), "{}", fault.code);
+        }
+    }
+
+    #[test]
+    fn the_engine_is_started_as_its_file_says() {
+        let launch = format!("{:?}", launch("python.exe".into()).unwrap());
+        for part in ["utf8", "-P", "manuscript_guard", "serve", "PYTHONPATH", "NO_UPDATES"] {
+            assert!(launch.contains(part), "{part}: {launch}");
+        }
+    }
+}
