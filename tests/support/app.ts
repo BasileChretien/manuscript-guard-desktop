@@ -3,12 +3,14 @@
 
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { type Browser, chromium, type Page } from "playwright-core";
 
+/** The port already set for the whole machine, as CI does on its runner. */
+const PORT_SET = process.env.WINDOW_PORT;
 const PROGRAM = join(import.meta.dirname, "../../target/debug/manuscript-guard-desktop.exe");
 
 interface Process {
@@ -21,19 +23,32 @@ export class RunningApp {
   readonly #process: ChildProcess;
   readonly #browser: Browser;
   readonly #data: string;
+  readonly #port: number;
   readonly page: Page;
 
-  private constructor(process: ChildProcess, browser: Browser, page: Page, data: string) {
+  private constructor(
+    process: ChildProcess,
+    browser: Browser,
+    page: Page,
+    { data, port }: { data: string; port: number },
+  ) {
     this.#process = process;
     this.#browser = browser;
     this.#data = data;
+    this.#port = port;
     this.page = page;
   }
 
   static async start(): Promise<RunningApp> {
     if (!existsSync(PROGRAM)) throw new Error("the app is not built: npm run app:build");
+    if (!PORT_SET && elevated()) {
+      throw new Error(
+        "WebView2 takes no environment variable from an administrator's process: run the tests from " +
+          "an ordinary terminal, or set the port in the registry as .github/workflows/ci.yml does",
+      );
+    }
     const data = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-"));
-    const port = await freePort();
+    const port = PORT_SET ? Number(PORT_SET) : await freePort();
     const app = spawn(PROGRAM, {
       stdio: "inherit",
       env: {
@@ -52,7 +67,7 @@ export class RunningApp {
           ?.pages()
           .find((one) => one.url().startsWith("http://tauri.localhost")),
       );
-      return new RunningApp(app, browser, page, data);
+      return new RunningApp(app, browser, page, { data, port });
     } catch (error) {
       app.kill();
       throw error;
@@ -85,6 +100,8 @@ export class RunningApp {
   async #ended(): Promise<void> {
     await until("the app has ended", () => this.#process.exitCode ?? this.#process.signalCode);
     await this.#browser.close();
+    // The next app may have the same port, and must not be taken for this one.
+    await until("the window's port is closed", async () => !(await answers(this.#port)) || null);
     // WebView2's processes hold their files for a moment after the app has ended, and after a crash
     // its crash reporter does for minutes. What cannot be removed by then stays among the
     // computer's temporary files.
@@ -126,6 +143,25 @@ function processes(): Process[] {
     "ConvertTo-Json -Compress";
   const shell = ["-NoProfile", "-NonInteractive", "-Command", ask];
   return JSON.parse(execFileSync("powershell.exe", shell, { encoding: "utf-8" }));
+}
+
+/** Whether this process runs as an administrator: its integrity level is high, or the system's. */
+function elevated(): boolean {
+  // By its path: Git has a `whoami` of its own, which may come first.
+  const whoami = join(process.env.SystemRoot ?? "C:/Windows", "System32/whoami.exe");
+  const groups = execFileSync(whoami, ["/groups", "/fo", "csv"], { encoding: "utf-8" });
+  return /S-1-16-(12288|16384)/.test(groups);
+}
+
+function answers(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1")
+      .once("connect", () => {
+        socket.destroy();
+        resolve(true);
+      })
+      .once("error", () => resolve(false));
+  });
 }
 
 function freePort(): Promise<number> {

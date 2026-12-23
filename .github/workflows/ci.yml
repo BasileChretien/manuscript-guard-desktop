@@ -74,4 +74,12 @@ jobs:
       - run: cargo test --workspace --locked
       - run: npm run test:contract
       - run: npm run app:build
+      # The runner works as an administrator, and from such a process WebView2 takes no environment
+      # variable. So the port the tests drive the window through is set for this whole machine, which
+      # is gone when the job ends.
+      - run: >-
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments
+          /v manuscript-guard-desktop.exe /t REG_SZ /d --remote-debugging-port=9222 /f
       - run: npm run test:e2e
+        env:
+          WINDOW_PORT: 9222
