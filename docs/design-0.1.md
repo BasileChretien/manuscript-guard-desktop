@@ -99,13 +99,14 @@ day the app pins that engine. Three commands are shown and explained but not sta
 waits for a program at the other end: `serve`, `lsp` and `mcp`.
 
 **Settings.** The AI providers and their keys; the programs on this computer, through `doctor`, with
+looked at when the person asks, since `doctor` may ask a package manager over the network, and with
 the plan shown and agreed before anything is installed; what leaves this computer, and when; the
 versions and the licences.
 
 Every string of the app goes through the catalogue in `locales/`. What the engine says (a finding, a
-command's help, what it printed) is shown through one component that marks it as the engine's. A
-test draws each screen in an invented language and fails on a word that is neither from the
-catalogue nor marked.
+command's help, what it printed) is shown through one component that marks it as the engine's, and
+what is the person's (a file's name, a project's title) through another. A test draws each screen in
+an invented language and fails on a word that is neither from the catalogue nor marked.
 
 ## Asking the person
 
@@ -123,11 +124,13 @@ asked every time:
 The engine does not say yet which commands and options do one of these. `search` sends its words as
 soon as it runs, and nothing in its description marks it. The app could keep a list of its own, but
 that would be a rule of the app's, and wrong the day the engine adds a command. So the engine is
-asked to say it (below). Until it does, All tools asks before every command, showing the command
-line and saying that the engine does not say whether it sends anything. The screens made for
-`check`, `next`, `audit` and `build` ask only where those commands' own options send something. The
-app starts nothing by itself but `check` and `next`. On the engine's example each opened one
-connection, to Zotero on the same computer (watched on 2026-12-23).
+asked to say it (below). Until it does, All tools asks before every command. It shows the command
+line, and says that the command may send something, install something or be an act for an author
+alone, and that the engine does not say which. A form whose command has a flag for the person's yes
+shows that flag as any other. The screens the app makes for a command (`check`, `next`, `audit`,
+`build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of the
+three. The app starts nothing by itself but `check` and `next`. On the engine's example each opened
+one connection, to Zotero on the same computer (watched on 2026-12-23).
 
 ## The map and the parity test
 
@@ -151,12 +154,16 @@ which engine it was made for and which it found, and draws nothing from the docu
 **Python** is python-build-standalone 3.13, the "install only, stripped" build (22 MB). The engine
 supports 3.10 and later, and its CI tests 3.13 first. It is laid out as a virtual environment is:
 Python in `python/` with a `pyvenv.cfg` beside it, and the packages in `Lib/site-packages` next to
-that folder. So it never reads packages the person has installed for another Python. Tried on
-2026-12-23: the engine starts and runs a job from this layout, and a script run by the same Python
-still imports a file beside it. A `python313._pth` file, the usual way, failed both: that script
-could not find the file, so `verify` would have failed in the app and passed at a terminal, and the
-person's own packages were still read. The shell also takes `PYTHONHOME` and `PYTHONPATH` out of the
-engine's environment, since they name another Python's files.
+that folder. The file says `include-system-site-packages = false`, so packages the person has
+installed for another Python are not read. Tried on 2026-12-23: the engine starts and runs a job
+from this layout, and a script run by the same Python still imports a file beside it. A
+`python313._pth` file, the usual way, failed both: that script could not find the file, so `verify`
+would have failed in the app and passed at a terminal, and the person's own packages were still
+read. The shell also takes `PYTHONHOME` and `PYTHONPATH` out of the engine's environment, since they
+name another Python's files. Two limits follow. An analysis that finds its own module through
+`PYTHONPATH` passes `verify` at a terminal and not in the app. And Windows' registry can name
+folders that every Python 3.13 reads, which this layout does not stop: it is on the list tried by
+hand before each release.
 
 **The engine** and what it needs come from PyPI. `engine/pyproject.toml` names one release,
 `manuscript-guard[editor]`, and `engine/uv.lock` pins every package with its hash. Dependabot opens
@@ -171,12 +178,14 @@ the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`.
 and the shell's few. This is the sum of the parts as measured on 2026-12-23. The installer has not
 been built yet.
 
-**The app fetches no program after the install**, but for the pandoc filter of a build with live
-citations, which the engine holds to a recorded hash. `npm run engine` prepares the folder at build
-time and checks every file's hash. The engine never updates itself inside the app: a new engine is a
-new release of the app. The Store requires as much. Its policy 10.2.2 (version 7.20, read on
-2026-12-23) forbids adding features against its policies "through any form of dynamic inclusion of
-code". The installer's pull request decides whether the Store's build carries that filter instead.
+**The app fetches no program after the install but those the person agrees to**: what `doctor`
+installs, and the pandoc filter of a build with live citations, which the engine holds to a recorded
+hash. `npm run engine` prepares the folder at build time and checks every file's hash. The engine
+never updates itself inside the app: a new engine is a new release of the app. The Store's policy
+10.2.2 (version 7.20, read on 2026-12-23) forbids a product to change what it is described to do, or
+to add what breaks a policy, "through any form of dynamic inclusion of code"; an engine that never
+changes between releases raises no question under it. The installer's pull request holds the filter
+and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
 
 **Licences.** pandoc and poppler are under the GPL and run as programs of their own. Each release
 publishes the exact source of both beside the installer, and the app lists every licence it carries.
@@ -224,7 +233,7 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 
 | Needed by | What is missing at 0.2.568 |
 |---|---|
-| All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal. Until the engine says it, All tools asks before every command. |
+| All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
 | All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog. |
 | Project | One run that gives both `check`'s findings and `next`'s answer, which today take two. |
 | Findings | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to. |
@@ -242,7 +251,7 @@ Tests are written first. Each promise has a case that shows it can fail.
 | Parity, the document's version, each screen's calls | Vitest, against the pinned engine itself | Linux and Windows |
 | Frames, starting and stopping the engine, settings, keys | `cargo test` | Windows |
 | The app itself: it opens, the engine answers, a paper is audited | Playwright, joined to the app's own WebView2 | Windows |
-| The installed app on a computer with no Python, under a Japanese user name and in a OneDrive folder | By hand, from a list | Before each release |
+| The installed app on a computer with no Python, under a Japanese user name, in a OneDrive folder, and beside another Python 3.13 | By hand, from a list | Before each release |
 
 The example papers in the tests are invented.
 
