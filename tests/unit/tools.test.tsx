@@ -77,6 +77,7 @@ const SCREENS: Record<string, (app: Ready) => Promise<void>> = {
     const id = app.runs()[0]?.id;
     await app.says({ method: "job/output", params: { id, stream: "stdout", text: "Reading\n" } });
     await app.says({ method: "job/step", params: { id, step: "lookup", done: 2, total: 9 } });
+    await screen.findByText("Reading");
   },
   "a run that has ended": async (app) => {
     await SCREENS["a run"]?.(app);
@@ -305,6 +306,30 @@ test("an engine that stops during a run is said, and the form is still filled in
   await app.press(/^check/);
   expect(screen.getByRole("status")).toHaveTextContent("The engine stopped");
   expect(screen.getByLabelText(/^paper/)).toHaveValue("p.docx");
+});
+
+test.each(["the list of tools", "a form"])(
+  "the engine started again from %s, the title says that the tools are back",
+  async (screenBefore) => {
+    const app = await ready();
+    await SCREENS[screenBefore]?.(app);
+    act(() => app.shell.latest.say({ kind: "ended", status: 1, broken: null }));
+    await app.press("Start the engine again");
+    expect(await title("All tools")).toHaveFocus();
+  },
+);
+
+test("from the menu the tools take no focus, also after the engine was started again", async () => {
+  const app = await ready();
+  const menu = () => screen.getByRole("button", { name: "All tools" });
+  await app.press("All tools");
+  expect(menu()).toHaveFocus();
+  act(() => app.shell.latest.say({ kind: "ended", status: 1, broken: null }));
+  await app.press("Start the engine again");
+  await title("All tools");
+  await app.press("Start");
+  await app.press("All tools");
+  expect(menu()).toHaveFocus();
 });
 
 test("a path can be chosen, and choosing nothing leaves what was there", async () => {

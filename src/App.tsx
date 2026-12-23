@@ -20,12 +20,17 @@ export function App({ session, desk, choose }: { session: Session; desk: Desk; c
   const [page, setPage] = useState<Page>("start");
   // Counted, since a press on the page the person is at leads back to its beginning.
   const [visit, setVisit] = useState(0);
+  // Whether the engine was lost since the person came to this page. Ready again, the page comes back
+  // with no press of theirs, and has to say so.
+  const [lost, setLost] = useState(false);
   const go = (to: Page) => {
+    setLost(false);
     setPage(to);
     setVisit(visit + 1);
   };
   useEffect(() => session.start(), [session]);
   const ready = state.kind === "ready";
+  if (!ready && page !== "start" && !lost) setLost(true);
   return (
     <>
       <header className="bar">
@@ -37,7 +42,13 @@ export function App({ session, desk, choose }: { session: Session; desk: Desk; c
             only what they mark. */}
         <main aria-live={ready && page !== "start" ? "off" : "polite"}>
           {ready && page === "tools" ? (
-            <Tools capabilities={state.capabilities} desk={desk} choose={choose} visit={visit} />
+            <Tools
+              capabilities={state.capabilities}
+              desk={desk}
+              choose={choose}
+              visit={visit}
+              back={lost}
+            />
           ) : (
             <Shown state={state} again={session.start} />
           )}

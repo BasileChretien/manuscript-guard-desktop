@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { Desk, PRINTED_KEPT } from "../../src/commands/desk.ts";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Desk, PRINTED_KEPT, TOLD_EVERY } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { DOCUMENT } from "../support/shell.ts";
@@ -17,6 +17,9 @@ function runner() {
   };
   return { run, jobs, stopped };
 }
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
 
 const DONE: Outcome = { kind: "done", exit: 0, line: ["check", "p.docx"], json: null };
 
@@ -75,6 +78,7 @@ test("what a job prints is kept in order, with the step it is at, and then how i
   job.say({ kind: "output", stream: "stdout", text: "one\n" });
   job.say({ kind: "output", stream: "stderr", text: "two\n" });
   job.say({ kind: "step", step: "lookup", done: 2, total: 9 });
+  vi.advanceTimersByTime(TOLD_EVERY);
   expect(desk.of(CHECK).run).toEqual({
     kind: "running",
     folder: "C:/papers/one",
@@ -99,12 +103,58 @@ test("what a job prints is kept in order, with the step it is at, and then how i
 test("of a job that prints without end the last part is kept, and that is said", () => {
   const { desk, job } = running();
   job.say({ kind: "output", stream: "stdout", text: "x".repeat(PRINTED_KEPT) });
+  vi.advanceTimersByTime(TOLD_EVERY);
   expect(desk.of(CHECK).run).toMatchObject({ cut: false });
   job.say({ kind: "output", stream: "stdout", text: "the end" });
+  vi.advanceTimersByTime(TOLD_EVERY);
   const { run } = desk.of(CHECK);
   expect(run).toMatchObject({ cut: true });
   expect(run?.printed).toHaveLength(PRINTED_KEPT);
   expect(run?.printed.endsWith("xthe end")).toBe(true);
+});
+
+test("thousands of lines are told a few times, and all of them are there at the end", async () => {
+  const { desk, job } = running();
+  const told = vi.fn();
+  desk.subscribe(told);
+  const lines = Array.from({ length: 4000 }, (_, n) => `${n}\n`);
+  for (const [n, text] of lines.entries()) {
+    job.say({ kind: "output", stream: "stdout", text });
+    if (n % 1000 === 999) vi.advanceTimersByTime(TOLD_EVERY);
+  }
+  job.say({ kind: "output", stream: "stdout", text: "the end" });
+  expect(told).toHaveBeenCalledTimes(4);
+  job.end(DONE);
+  await Promise.resolve();
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "ended", printed: `${lines.join("")}the end` });
+  // Nothing is left to be told after the end.
+  vi.advanceTimersByTime(10 * TOLD_EVERY);
+  expect(told).toHaveBeenCalledTimes(5);
+});
+
+test("what two commands print is told together, to each its own", () => {
+  const { engine, desk, job } = running();
+  desk.fill(AUDIT, "paper", "p.docx");
+  desk.run(AUDIT);
+  const told = vi.fn();
+  desk.subscribe(told);
+  job.say({ kind: "output", stream: "stdout", text: "checked" });
+  engine.jobs[1]?.say({ kind: "output", stream: "stdout", text: "audited" });
+  vi.advanceTimersByTime(TOLD_EVERY);
+  expect(told).toHaveBeenCalledTimes(1);
+  expect(desk.of(CHECK).run?.printed).toBe("checked");
+  expect(desk.of(AUDIT).run?.printed).toBe("audited");
+});
+
+test("a step and a stop are told at once, whatever has just been printed", () => {
+  const { desk, job } = running();
+  job.say({ kind: "output", stream: "stdout", text: "one" });
+  job.say({ kind: "step", step: "lookup", done: 2, total: 9 });
+  expect(desk.of(CHECK).run).toMatchObject({ step: { step: "lookup" } });
+  desk.stop(CHECK);
+  expect(desk.of(CHECK).run).toMatchObject({ stopping: true });
+  vi.advanceTimersByTime(TOLD_EVERY);
+  expect(desk.of(CHECK).run).toMatchObject({ printed: "one", stopping: true });
 });
 
 test("a command that runs is not started a second time", () => {

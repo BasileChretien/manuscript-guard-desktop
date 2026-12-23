@@ -8,6 +8,11 @@ import { begin, type Entries, type Entry, filled } from "./form.ts";
 /** How much of what a job printed is kept, in characters. */
 export const PRINTED_KEPT = 200_000;
 
+/** How long, in milliseconds, what jobs print is gathered before it is told. The engine sends each
+ * line by itself and a command can print thousands: a window that draws all of it again at each one
+ * falls behind, and answers nothing. */
+export const TOLD_EVERY = 100;
+
 export type Step = Omit<Extract<JobEvent, { kind: "step" }>, "kind">;
 
 interface Kept {
@@ -36,6 +41,9 @@ export class Desk {
   readonly #engine: Pick<EngineClient, "run">;
   readonly #watchers = new Set<() => void>();
   readonly #jobs = new Map<string, RunningJob>();
+  /** What each job has printed since it was last told. */
+  readonly #gathered = new Map<string, string>();
+  #telling: ReturnType<typeof setTimeout> | undefined;
   #state: DeskState = { folder: "", commands: {} };
 
   constructor(engine: Pick<EngineClient, "run">) {
@@ -82,7 +90,8 @@ export class Desk {
     this.#jobs.set(command.name, job);
     void job.ended.then((outcome) => {
       this.#jobs.delete(command.name);
-      const { printed = "", cut = false } = this.of(command).run ?? {};
+      const { run } = this.of(command);
+      const { printed = "", cut = false } = run ? this.#withGathered(command.name, run) : {};
       this.#put(command, { run: { kind: "ended", outcome, folder, printed, cut } });
     });
   }
@@ -102,9 +111,28 @@ export class Desk {
       this.#put(command, { run: { ...run, step } });
       return;
     }
-    const all = run.printed + event.text;
+    this.#gathered.set(command.name, (this.#gathered.get(command.name) ?? "") + event.text);
+    this.#telling ??= setTimeout(() => this.#tell(), TOLD_EVERY);
+  }
+
+  /** Tells what all the jobs have printed, at once. */
+  #tell(): void {
+    this.#telling = undefined;
+    if (this.#gathered.size === 0) return;
+    const commands = { ...this.#state.commands };
+    for (const name of [...this.#gathered.keys()]) {
+      const one = commands[name];
+      if (one?.run) commands[name] = { ...one, run: this.#withGathered(name, one.run) };
+    }
+    this.#become({ ...this.#state, commands });
+  }
+
+  /** The run with what it has printed since, which is then no longer to be told. */
+  #withGathered(name: string, run: Run): Run {
+    const all = run.printed + (this.#gathered.get(name) ?? "");
+    this.#gathered.delete(name);
     const cut = run.cut || all.length > PRINTED_KEPT;
-    this.#put(command, { run: { ...run, printed: all.slice(-PRINTED_KEPT), cut } });
+    return { ...run, printed: all.slice(-PRINTED_KEPT), cut };
   }
 
   #put(command: Command, change: Partial<OnDesk>): void {

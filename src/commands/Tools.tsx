@@ -20,18 +20,20 @@ interface Given {
   choose: Choose;
   /** Another number at each press on the menu, which closes the tool that is open. */
   visit: number;
+  /** Whether the tools come back by themselves, to a person whose focus is on nothing. */
+  back: boolean;
 }
 
-export function Tools({ capabilities, desk, choose, visit }: Given) {
+export function Tools({ capabilities, desk, choose, visit, back }: Given) {
   const [open, setOpen] = useState<{ command: Command; visit: number } | null>(null);
-  const [came, setCame] = useState(false);
+  const [came, setCame] = useState(back);
   const [looked, setLooked] = useState("");
   if (open?.visit === visit) {
-    const back = () => {
+    const close = () => {
       setCame(true);
       setOpen(null);
     };
-    return <CommandScreen command={open.command} desk={desk} choose={choose} back={back} />;
+    return <CommandScreen command={open.command} desk={desk} choose={choose} back={close} />;
   }
   return (
     <List
