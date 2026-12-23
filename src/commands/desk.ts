@@ -3,6 +3,7 @@
 
 import type { Command } from "../engine/capabilities.ts";
 import type { EngineClient, JobEvent, Outcome, RunningJob } from "../engine/client.ts";
+import { type Report, readReport } from "../findings/findings.ts";
 import { begin, type Entries, type Entry, filled } from "./form.ts";
 
 /** How much of what a job printed is kept, in characters. */
@@ -24,7 +25,17 @@ interface Kept {
 }
 
 export type Run = Kept &
-  ({ kind: "running"; step: Step | null; stopping: boolean } | { kind: "ended"; outcome: Outcome });
+  (
+    | { kind: "running"; step: Step | null; stopping: boolean }
+    | {
+        kind: "ended";
+        outcome: Outcome;
+        /** What it found, where it gives findings. */
+        report: Report | null;
+        /** What the same command found the time before, with the same values in the same folder. */
+        before: Report | null;
+      }
+  );
 
 export interface OnDesk {
   entries: Entries;
@@ -44,6 +55,8 @@ export class Desk {
   /** What each job has printed since it was last told. */
   readonly #gathered = new Map<string, string>();
   #telling: ReturnType<typeof setTimeout> | undefined;
+  /** What each run found last, by all that was asked of it. */
+  readonly #reports = new Map<string, Report>();
   #state: DeskState = { folder: "", commands: {} };
 
   constructor(engine: Pick<EngineClient, "run">) {
@@ -88,11 +101,15 @@ export class Desk {
       this.#hear(command, event),
     );
     this.#jobs.set(command.name, job);
+    const asked = JSON.stringify([command.name, folder, values]);
     void job.ended.then((outcome) => {
       this.#jobs.delete(command.name);
+      const report = outcome.kind === "done" ? readReport(outcome.json) : null;
+      const before = (report && this.#reports.get(asked)) ?? null;
+      if (report) this.#reports.set(asked, report);
       const { run } = this.of(command);
       const { printed = "", cut = false } = run ? this.#withGathered(command.name, run) : {};
-      this.#put(command, { run: { kind: "ended", outcome, folder, printed, cut } });
+      this.#put(command, { run: { kind: "ended", outcome, report, before, folder, printed, cut } });
     });
   }
 

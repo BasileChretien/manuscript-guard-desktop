@@ -51,9 +51,21 @@ export interface Capabilities {
   engine: string;
   work_stages: WorkStage[];
   commands: Command[];
-  gates: { id: string }[];
+  gates: Gate[];
   features: { id: string; stage: string; commands?: string[] }[];
-  codes: { code: string }[];
+  codes: { code: string; route?: Route }[];
+}
+
+/** A group of checks, and what they hold the paper to. */
+export interface Gate {
+  id: string;
+  says?: string;
+}
+
+/** What answers a finding: a skill, for an agent, and a command, with its first words. */
+export interface Route {
+  skill: string | null;
+  command: string[] | null;
 }
 
 export type Taken =

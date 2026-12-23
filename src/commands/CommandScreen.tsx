@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Card } from "../card.tsx";
-import type { Command } from "../engine/capabilities.ts";
+import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { EngineText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { Ask } from "./Ask.tsx";
@@ -16,12 +16,16 @@ import { waitsForAnother } from "./stages.ts";
 
 interface Given {
   command: Command;
+  capabilities: Capabilities;
   desk: Desk;
   choose: Choose;
   back: () => void;
+  /** Opens another tool. */
+  open: (command: Command) => void;
 }
 
-export function CommandScreen({ command, desk, choose, back }: Given) {
+export function CommandScreen({ back, ...given }: Given) {
+  const { command } = given;
   const { t } = useTranslation();
   const { name, help, description } = command;
   return (
@@ -41,17 +45,13 @@ export function CommandScreen({ command, desk, choose, back }: Given) {
             </p>
           </details>
         )}
-        {waitsForAnother(command) ? (
-          <p className="note">{t("form.waits")}</p>
-        ) : (
-          <Form command={command} desk={desk} choose={choose} />
-        )}
+        {waitsForAnother(command) ? <p className="note">{t("form.waits")}</p> : <Form {...given} />}
       </Card>
     </>
   );
 }
 
-function Form({ command, desk, choose }: Omit<Given, "back">) {
+function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { entries, run } = desk.of(command);
@@ -108,7 +108,7 @@ function Form({ command, desk, choose }: Omit<Given, "back">) {
           {t("form.run")}
         </Button>
       </form>
-      <RunView run={run} stop={() => desk.stop(command)} />
+      <RunView run={run} stop={() => desk.stop(command)} capabilities={capabilities} open={open} />
       <Ask
         command={command}
         folder={folder}

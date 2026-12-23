@@ -1,7 +1,9 @@
 // The app as a person starts it: its window, its shell and the pinned engine together.
 
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
@@ -12,6 +14,7 @@ const LONG = { timeout: 120_000 };
 describe("the app", () => {
   let app: RunningApp;
   const heading = (name: RegExp) => app.page.getByRole("heading", { level: 1, name });
+  const press = (name: string | RegExp) => app.page.getByRole("button", { name }).first().click();
 
   /** What the window's console says is wrong, on every screen the tests below go through. What the
    * content policy refuses is said there too. */
@@ -55,7 +58,6 @@ describe("the app", () => {
   test("can be read by everyone", LONG, () => readable("the first screen"));
 
   test("a tool is found, asked about and run, and says how it went", LONG, async () => {
-    const press = (name: string | RegExp) => app.page.getByRole("button", { name }).first().click();
     await press("All tools");
     await heading(/all tools/i).waitFor();
     // Hidden while it is empty, what it says later could go unsaid by a screen reader.
@@ -82,6 +84,29 @@ describe("the app", () => {
       /manuscript-guard stages[\s\S]*submission/,
     );
     await readable("a run that has ended");
+  });
+
+  test("a paper is audited, and what was found is shown to everyone", LONG, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    writeFileSync(join(folder, "paper.md"), "# Results\n\nOf 120 patients, 45 improved.\n");
+    writeFileSync(join(folder, "results.csv"), "group,n,improved\nall,120,46\n");
+    await press("All tools");
+    await app.page.getByRole("searchbox").fill("");
+    await press(/^audit /);
+    await app.page.getByLabel(/^Folder to work in/).fill(folder);
+    await app.page.getByLabel(/^paper/).fill("paper.md");
+    await app.page.getByLabel(/^--against/).fill("results.csv");
+    await app.page.getByText("--json", { exact: true }).click();
+    await press("Run");
+    await press("Run it");
+    const found = app.page.getByRole("list", { name: "What it found" });
+    await found.waitFor(LONG);
+    assert.match(
+      await found.innerText(),
+      /^Fix now\s+45 is in no output given\s+paper\.md \(line 3\)/,
+    );
+    await readable("what was found");
+    rmSync(folder, { recursive: true, force: true });
   });
 
   test(

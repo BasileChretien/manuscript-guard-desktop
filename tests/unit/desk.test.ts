@@ -97,6 +97,8 @@ test("what a job prints is kept in order, with the step it is at, and then how i
     folder: "C:/papers/one",
     printed: "one\ntwo\n",
     cut: false,
+    report: null,
+    before: null,
   });
 });
 
@@ -161,6 +163,46 @@ test("a command that runs is not started a second time", () => {
   const { engine, desk } = running();
   desk.run(CHECK);
   expect(engine.jobs).toHaveLength(1);
+});
+
+const FOUND = {
+  gate: "G3",
+  code: "unclassified-number",
+  severity: "fail",
+  message: "45 is bound to nothing",
+  key: "G3|45",
+};
+const found = (...findings: object[]) => ({
+  ...DONE,
+  json: { ok: false, findings },
+});
+
+test("what a run found is read, beside what the same run found the time before", async () => {
+  const { engine, desk, job } = running();
+  job.end(found(FOUND));
+  await Promise.resolve();
+  expect(desk.of(CHECK).run).toMatchObject({ report: { findings: [FOUND] }, before: null });
+  // Another paper in between is no earlier run of this one.
+  for (const [paper, key] of [
+    ["other.docx", "G3|7"],
+    ["p.docx", "G3|46"],
+  ]) {
+    desk.fill(CHECK, "paper", paper ?? "");
+    desk.run(CHECK);
+    engine.jobs.at(-1)?.end(found({ ...FOUND, key }));
+    await Promise.resolve();
+    expect(desk.of(CHECK).run).toMatchObject({
+      report: { findings: [{ key }] },
+      before: paper === "p.docx" ? { findings: [FOUND] } : null,
+    });
+  }
+});
+
+test("a run that gives no findings that can be read has none", async () => {
+  const { desk, job } = running();
+  job.end({ ...DONE, json: { ok: true } });
+  await Promise.resolve();
+  expect(desk.of(CHECK).run).toMatchObject({ report: null, before: null });
 });
 
 test("stopped, a job is still running until the engine says that it has ended", async () => {

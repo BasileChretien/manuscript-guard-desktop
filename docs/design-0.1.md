@@ -85,7 +85,8 @@ and goes first.
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
 (the engine's `route`, left out where the engine gives none). They can be filtered by gate and
 severity. A finding is recognised from one run to the next by its key, so the view can say what is
-new and what is gone. It never says that a paper is right: it shows the engine's own statement of
+new and what is gone. The engine makes the key of the finding's sentence, so all that stands in a
+sentence the person has changed is new, and the view says that. It never says that a paper is right: it shows the engine's own statement of
 what was checked and what was not.
 
 **All tools.** Every command of the engine, under the nine stages of the work the engine names. The
@@ -241,6 +242,7 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 | All tools | The most a number of seconds may be (`verify --timeout` takes seven days), and what `checker --check` means without its file: the description says `true`, which the engine then refuses.                                           |
 | Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
 | Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
+| Findings  | `audit` and `compare` give codes the capabilities document does not list (`not-found`, `abstract-found`, `version-read`), so the view can name no skill and no command for them.                                                    |
 | Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |
 | Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                          |
 | All tools | `verify` runs a Python analysis with the engine's own Python. In the app that is the bundled one, which has none of the packages an analysis uses.                                                                                  |
