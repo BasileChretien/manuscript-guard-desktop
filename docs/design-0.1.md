@@ -207,10 +207,10 @@ means beyond its frame.
   words, with its log to hand and a button that starts it again. Before a new engine starts, the old
   one's job object is ended: an engine that is killed leaves its jobs running, and the new one would
   not know that they hold the folder.
-- **Ending.** The app sends `shutdown` and `exit`, which stop the engine's jobs. The engine also
-  runs in a Windows job object, so if the app crashes, the engine and its jobs end with it. On an
-  ordinary close the job object lets go first, so a browser the engine opened for the person stays
-  open.
+- **Ending.** The shell closes the engine's input, which `serve` takes as `shutdown` and `exit`
+  together: it stops its jobs and ends. The engine also runs in a Windows job object, so if the app
+  crashes, the engine and its jobs end with it. On an ordinary close the job object lets go first,
+  so a browser the engine opened for the person stays open.
 - **What the window may do.** Tauri refuses what its capabilities file does not name. The window
   gets the engine's messages, the file dialogs, opening a file or link the person clicked, and the
   settings. It has no shell command and no network: its content policy allows its own files only.
