@@ -88,8 +88,9 @@ export class RunningApp {
 
   /** Asks the window to close, as a click on its cross does. */
   async close(): Promise<void> {
-    execFileSync("taskkill", ["/PID", String(this.#process.pid)]);
-    // Seen once in some twenty closings, and not explained: what is left then may say why.
+    const script = join(import.meta.dirname, "close-window.ps1");
+    const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    execFileSync("powershell.exe", [...shell, "-Id", String(this.#process.pid)]);
     await this.#ended().catch((error) => {
       throw new Error(`${error.message}. Still there: ${this.#left()}`);
     });
