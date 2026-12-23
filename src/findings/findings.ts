@@ -6,13 +6,22 @@
 export const SEVERITIES = ["fail", "warn", "info"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
+/** Where in a file: at a line of a text, at a line of a PDF's page, which the PDF may number
+ * otherwise, or at a paragraph of a Word file under its heading, where 0 is the heading itself. */
+export type Place =
+  | { kind: "line"; line: number }
+  | { kind: "page"; page: number; line: number; printed: number | null }
+  | { kind: "paragraph"; heading: string | null; paragraph: number };
+
 /** What is said of one place. */
 export interface Part {
   message: string;
   path: string | null;
-  line: number | null;
+  place: Place | null;
   /** The words of the paper it is about. */
   context: string | null;
+  /** The same from one run to the next, wherever it has moved. Not every place of a finding has one. */
+  key: string | null;
 }
 
 export interface Finding extends Part {
@@ -21,14 +30,29 @@ export interface Finding extends Part {
   severity: Severity;
   /** What to do about it. */
   hint: string | null;
-  /** The same from one run to the next, wherever the finding has moved. */
   key: string;
   /** The part of an audit or a comparison it belongs to. */
   section: string | null;
   /** Whether it asks the author something, and says of nothing that it is wrong. */
   question: boolean;
+  /** Whether a comparison says it is new in the second version or stood in the first. */
+  mark: string | null;
   /** Each place, for one finding on several, such as the short forms never defined. */
   parts: Part[];
+}
+
+/** What a statement of the engine's is about: what was checked, or what a match is worth. */
+export const ABOUT = {
+  what_a_match_is_worth: "match",
+  what_a_rounding_is_worth: "rounding",
+  what_a_percentage_is_worth: "percentage",
+  what_an_abstract_match_is_worth: "abstract",
+} as const;
+export type About = "checked" | "package" | (typeof ABOUT)[keyof typeof ABOUT];
+
+export interface Statement {
+  about: About;
+  says: string;
 }
 
 export interface Report {
@@ -36,8 +60,9 @@ export interface Report {
    * thing to go by: `mustFix`. */
   ok: boolean;
   findings: Finding[];
-  /** What the engine says it checked and did not, a line each, or what its matches are worth. */
-  statement: string[];
+  /** Whether the engine says that it compared no number with the analysis. */
+  uncompared: boolean;
+  statements: Statement[];
 }
 
 /** The report, or `null` where any of it cannot be read: a finding left out would be one the person
@@ -45,22 +70,25 @@ export interface Report {
 export function readReport(json: unknown): Report | null {
   if (!isObject(json) || typeof json.ok !== "boolean" || !Array.isArray(json.findings)) return null;
   const findings = json.findings.map(readFinding);
-  const statement = readStatement(json);
-  if (!statement || !findings.every((one) => one !== null)) return null;
-  return { ok: json.ok, findings, statement };
+  const statements = readStatements(json);
+  if (!statements || !findings.every((one) => one !== null)) return null;
+  return { ok: json.ok, findings, uncompared: json.compared === false, statements };
 }
 
-/** `check` says what was checked in lines, and `audit` says what a match is worth. */
-function readStatement(json: Record<string, unknown>): string[] | null {
-  const { assurance } = json;
-  if (assurance !== undefined) {
-    return Array.isArray(assurance) && assurance.every((one) => typeof one === "string")
-      ? assurance
-      : null;
+/** `check` says what was checked in lines, and `audit` says what each kind of match is worth. */
+function readStatements(json: Record<string, unknown>): Statement[] | null {
+  const { assurance = [], package_said } = json;
+  if (!Array.isArray(assurance) || !assurance.every((one) => typeof one === "string")) return null;
+  const said: Statement[] = [];
+  if (assurance.length > 0) said.push({ about: "checked", says: assurance.join("\n") });
+  for (const [name, about] of Object.entries(ABOUT)) {
+    const worth = json[name] ?? null;
+    if (worth === null) continue;
+    if (!isObject(worth) || !isText(worth.verdict)) return null;
+    said.push({ about, says: worth.verdict });
   }
-  const worth = [json.what_a_match_is_worth, json.what_an_abstract_match_is_worth];
-  const verdicts = worth.map((one) => (isObject(one) ? one.verdict : null)).filter(isText);
-  return [...new Set(verdicts)];
+  if (isText(package_said)) said.push({ about: "package", says: package_said });
+  return said;
 }
 
 function readFinding(one: unknown): Finding | null {
@@ -74,26 +102,40 @@ function readFinding(one: unknown): Finding | null {
   if (!isText(gate) || !isText(code) || !isText(key) || !severity || !part) return null;
   if (!parts.every((each) => each !== null)) return null;
   return {
-    ...{ gate, code, severity, key, ...part, parts },
+    ...{ gate, code, severity, ...part, key, parts },
     hint: text(one.hint),
     section: text(one.section),
     question: one.question === true,
+    mark: text(one.mark),
   };
 }
 
 function readPart(one: unknown): Part | null {
   if (!isObject(one) || !isText(one.message)) return null;
-  const { message, line } = one;
   return {
-    message,
+    message: one.message,
     path: text(one.path),
-    line: typeof line === "number" ? line : null,
+    place: readPlace(one),
     context: text(one.context),
+    key: text(one.key),
   };
+}
+
+function readPlace({ line, page, printed_line, heading, paragraph }: Record<string, unknown>) {
+  if (isNumber(paragraph)) return { kind: "paragraph", heading: text(heading), paragraph } as const;
+  if (!isNumber(line)) return null;
+  if (!isNumber(page)) return { kind: "line", line } as const;
+  return {
+    kind: "page",
+    page,
+    line,
+    printed: isNumber(printed_line) ? printed_line : null,
+  } as const;
 }
 
 const isObject = (one: unknown): one is Record<string, unknown> =>
   typeof one === "object" && one !== null && !Array.isArray(one);
+const isNumber = (one: unknown): one is number => typeof one === "number";
 const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
 const text = (one: unknown) => (isText(one) ? one : null);
 
@@ -114,27 +156,42 @@ export function filtered(findings: readonly Finding[], { gate, severity }: Filte
 }
 
 export interface Change {
-  /** Those that were not there before. */
-  fresh: ReadonlySet<Finding>;
-  gone: Finding[];
+  /** Those that were not there before: findings, and places of a finding that was. */
+  fresh: ReadonlySet<Part>;
+  gone: Part[];
 }
 
-/** What has changed from one run to the next. Two findings can share a key, so they are counted. The
- * engine makes the key of the sentence the finding stands in: change it, and all it holds is new. */
+/** What has changed from one run to the next. The engine makes the key of the sentence the finding
+ * stands in: change it, and all it holds is new. */
 export function compared(before: readonly Finding[], now: readonly Finding[]): Change {
-  return { fresh: new Set(beyond(now, before)), gone: beyond(before, now) };
+  const fresh = beyond(now, before);
+  const gone = beyond(before, now);
+  // Of a finding on several places the key can stay while they change, and each has its own.
+  const places = (all: readonly Finding[], but: readonly Finding[]) =>
+    all.filter((one) => !but.includes(one)).flatMap((one) => one.parts);
+  return {
+    fresh: new Set<Part>([...fresh, ...beyond(places(now, fresh), places(before, []))]),
+    gone: [...gone, ...beyond(places(before, gone), places(now, []))],
+  };
 }
 
-/** Those of `these` that `those` do not match, one for one. */
-function beyond(these: readonly Finding[], those: readonly Finding[]): Finding[] {
+/** Those of `these` that `those` do not match, one for one: two can share a key. */
+function beyond<One extends Part>(these: readonly One[], those: readonly One[]): One[] {
   const left = new Map<string, number>();
-  for (const { key } of those) left.set(key, (left.get(key) ?? 0) + 1);
+  for (const { key } of those) {
+    if (key !== null) left.set(alike(key), (left.get(alike(key)) ?? 0) + 1);
+  }
   return these.filter(({ key }) => {
-    const count = left.get(key) ?? 0;
-    left.set(key, count - 1);
+    if (key === null) return false;
+    const count = left.get(alike(key)) ?? 0;
+    left.set(alike(key), count - 1);
     return count <= 0;
   });
 }
+
+/** The key without the number the engine gives to two alike in one sentence, `45#2`, and to neither
+ * once one of them is put right. */
+const alike = (key: string) => key.replace(/(?<=\S)#\d+(?=\|[^|]*$)/, "");
 
 /** A path as a person knows it: from the folder it ran in, where it is there. */
 export function placed(path: string, folder: string): string {

@@ -1,7 +1,8 @@
 // What a check, an audit or a comparison found: what must be fixed first, where it is and what to do
 // about it. It says of no paper that it is right, and shows what the engine says of its own checks.
 
-import { type ReactNode, useState } from "react";
+import type { TFunction } from "i18next";
+import { Fragment, type ReactNode, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Label } from "react-aria-components/Label";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
@@ -11,7 +12,7 @@ import { ToggleButton } from "react-aria-components/ToggleButton";
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
-import type { Capabilities, Command, Gate } from "../engine/capabilities.ts";
+import { type Capabilities, type Command, routeOf } from "../engine/capabilities.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
 import {
   compared,
@@ -19,6 +20,7 @@ import {
   filtered,
   mustFix,
   type Part,
+  type Place,
   placed,
   type Report,
   SEVERITIES,
@@ -32,25 +34,29 @@ interface Given {
   /** Where it ran. */
   folder: string;
   capabilities: Capabilities;
+  /** The tool these were found with, which is open. */
+  tool: string;
   /** Opens the tool that answers a finding. */
   open: (command: Command) => void;
 }
 
-export function Findings({ report, before, folder, capabilities, open }: Given) {
+export function Findings({ report, before, folder, capabilities, tool, open }: Given) {
   const { t } = useTranslation();
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [gate, setGate] = useState<string | null>(null);
-  const { findings, statement } = report;
+  const { findings, uncompared, statements } = report;
   const change = before && compared(before.findings, findings);
+  const named = (id: string) => <GateName id={id} capabilities={capabilities} />;
   const shown = filtered(findings, { severity, gate });
   return (
     <>
       <h2>{t("findings.title")}</h2>
       <p>{t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
+      {uncompared && <p>{t("findings.uncompared")}</p>}
       {findings.length > 0 && (
         <div className="filters">
           <Grave findings={findings} chosen={severity} choose={setSeverity} />
-          <Gates findings={findings} known={capabilities.gates} chosen={gate} choose={setGate} />
+          <Gates findings={findings} known={capabilities} chosen={gate} choose={setGate} />
         </div>
       )}
       {change && change.fresh.size > 0 && <p>{t("findings.why_fresh")}</p>}
@@ -66,10 +72,12 @@ export function Findings({ report, before, folder, capabilities, open }: Given) 
               <One
                 finding={one}
                 folder={folder}
-                fresh={change?.fresh.has(one) ?? false}
-                from={one.section ?? named(one.gate, capabilities.gates)}
+                fresh={change?.fresh ?? NONE}
+                from={
+                  one.section === null ? named(one.gate) : <EngineText>{one.section}</EngineText>
+                }
               >
-                <Answer code={one.code} capabilities={capabilities} open={open} />
+                <Answer code={one.code} capabilities={capabilities} tool={tool} open={open} />
               </One>
             </li>
           ))}
@@ -78,28 +86,25 @@ export function Findings({ report, before, folder, capabilities, open }: Given) 
       {change && change.gone.length > 0 && (
         <details>
           <summary>{t("findings.gone", { count: change.gone.length })}</summary>
-          <Parts parts={change.gone} folder={folder} />
+          <Parts parts={change.gone} folder={folder} fresh={NONE} />
         </details>
       )}
-      {statement.length > 0 && (
-        <>
-          <h2>{t("findings.statement")}</h2>
-          <Box label={t("findings.statement")}>
-            <EngineText>{statement.join("\n")}</EngineText>
+      {statements.length > 0 && <h2>{t("findings.statements")}</h2>}
+      {statements.map(({ about, says }) => (
+        <Fragment key={about}>
+          <h3>{t(`findings.about_${about}`)}</h3>
+          <Box label={t(`findings.about_${about}`)}>
+            <EngineText>{says}</EngineText>
           </Box>
-        </>
-      )}
+        </Fragment>
+      ))}
     </>
   );
 }
 
 const ALL = "all";
 
-/** A group of checks as the engine describes it, where it does. */
-function named(id: string, gates: readonly Gate[]): string {
-  const says = gates.find((one) => one.id === id)?.says;
-  return says === undefined ? id : `${id}: ${says}`;
-}
+const NONE: ReadonlySet<Part> = new Set();
 
 function Grave({
   findings,
@@ -132,6 +137,23 @@ function Grave({
   );
 }
 
+/** What a gate is about, in the engine's words. A command that has findings of its own gives its name
+ * for their gate. */
+function gateWords(t: TFunction, id: string, { gates, commands }: Capabilities) {
+  const says = gates.find((one) => one.id === id)?.says;
+  if (says !== undefined) return { says: `${id}: ${says}`, by: "engine" } as const;
+  if (commands.some((one) => one.name === id)) {
+    return { says: t("findings.own", { command: id }), by: "app" } as const;
+  }
+  return { says: id, by: "engine" } as const;
+}
+
+function GateName({ id, capabilities }: { id: string; capabilities: Capabilities }) {
+  const { t } = useTranslation();
+  const { says, by } = gateWords(t, id, capabilities);
+  return by === "app" ? says : <EngineText>{says}</EngineText>;
+}
+
 function Gates({
   findings,
   known,
@@ -139,7 +161,7 @@ function Gates({
   choose,
 }: {
   findings: readonly Finding[];
-  known: readonly Gate[];
+  known: Capabilities;
   chosen: string | null;
   choose: (gate: string | null) => void;
 }) {
@@ -163,8 +185,8 @@ function Gates({
             {every}
           </ListBoxItem>
           {gates.map((id) => (
-            <ListBoxItem key={id} id={id} textValue={named(id, known)}>
-              <EngineText>{named(id, known)}</EngineText>
+            <ListBoxItem key={id} id={id} textValue={gateWords(t, id, known).says}>
+              <GateName id={id} capabilities={known} />
             </ListBoxItem>
           ))}
         </ListBox>
@@ -182,13 +204,17 @@ function One({
 }: {
   finding: Finding;
   folder: string;
-  fresh: boolean;
+  /** Those that were not there before, findings and places. */
+  fresh: ReadonlySet<Part>;
   /** The check it comes from. */
-  from: string;
+  from: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { severity, question, message, hint, parts } = finding;
+  const { severity, question, mark, message, hint, parts } = finding;
+  // The message of a finding on one place says it, so the place is not shown again by itself.
+  const [only, ...more] = parts;
+  const isFresh = fresh.has(finding) || (only && more.length === 0 && fresh.has(only));
   return (
     <>
       <p className="chips">
@@ -196,16 +222,19 @@ function One({
           {t(`findings.${severity}`)}
         </span>
         {question && <span className="chip">{t("findings.question")}</span>}
-        {fresh && <span className="chip">{t("findings.fresh")}</span>}
-        <span className="from">
-          <EngineText>{from}</EngineText>
-        </span>
+        {isFresh && <Fresh />}
+        {mark && (
+          <span className="chip">
+            <EngineText>{mark}</EngineText>
+          </span>
+        )}
+        <span className="from">{from}</span>
       </p>
       <p className="finding-says">
         <EngineText>{message}</EngineText>
       </p>
       <Where part={finding} folder={folder} />
-      {parts.length > 1 && <Parts parts={parts} folder={folder} />}
+      {more.length > 0 && <Parts parts={parts} folder={folder} fresh={fresh} />}
       {hint && (
         <p>
           {t("findings.hint")} <EngineText>{hint}</EngineText>
@@ -216,15 +245,18 @@ function One({
   );
 }
 
-/** Where it is, and the words of the paper there. */
-function Where({ part: { path, line, context }, folder }: { part: Part; folder: string }) {
+function Fresh() {
   const { t } = useTranslation();
+  return <span className="chip">{t("findings.fresh")}</span>;
+}
+
+/** Where it is, and the words of the paper there. */
+function Where({ part: { path, place, context }, folder }: { part: Part; folder: string }) {
   return (
     <>
       {path !== null && (
         <p className="where">
-          <PersonText>{placed(path, folder)}</PersonText>{" "}
-          {line !== null && t("findings.line", { line })}
+          <PersonText>{placed(path, folder)}</PersonText> {place && <At place={place} />}
         </p>
       )}
       {context !== null && (
@@ -236,13 +268,40 @@ function Where({ part: { path, line, context }, folder }: { part: Part; folder: 
   );
 }
 
-function Parts({ parts, folder }: { parts: readonly Part[]; folder: string }) {
+function At({ place }: { place: Place }) {
+  const { t } = useTranslation();
+  if (place.kind === "line") return t("findings.line", place);
+  if (place.kind === "page") {
+    const { page, line, printed } = place;
+    return printed === null
+      ? t("findings.page", { page, line })
+      : t("findings.page_numbered", { page, line, printed });
+  }
+  const { heading, paragraph } = place;
+  if (heading === null) return t("findings.no_heading", { paragraph });
+  return (
+    <>
+      <PersonText>{heading}</PersonText>{" "}
+      {paragraph === 0 ? t("findings.heading") : t("findings.paragraph", { paragraph })}
+    </>
+  );
+}
+
+function Parts({
+  parts,
+  folder,
+  fresh,
+}: {
+  parts: readonly Part[];
+  folder: string;
+  fresh: ReadonlySet<Part>;
+}) {
   return (
     <ul className="parts">
       {parts.map((one, at) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: they are never moved
         <li key={at}>
-          <EngineText>{one.message}</EngineText>
+          <EngineText>{one.message}</EngineText> {fresh.has(one) && <Fresh />}
           <Where part={one} folder={folder} />
         </li>
       ))}
@@ -253,26 +312,32 @@ function Parts({ parts, folder }: { parts: readonly Part[]; folder: string }) {
 /** What answers a finding, where the engine says it: a tool, which opens, and a skill, by its name. */
 function Answer({
   code,
-  capabilities: { codes, commands },
+  capabilities,
+  tool,
   open,
 }: {
   code: string;
   capabilities: Capabilities;
+  tool: string;
   open: (command: Command) => void;
 }) {
   const { t } = useTranslation();
-  const route = codes.find((one) => one.code === code)?.route;
-  const tool = commands.find((one) => one.name === route?.command?.[0]);
+  const route = routeOf(code, capabilities);
+  // The tool these were found with is open: it is run again, and not opened.
+  const other = capabilities.commands.find(
+    (one) => one.name === route?.command?.[0] && one.name !== tool,
+  );
   return (
     <>
       {route?.skill && (
         <p>
-          {t("findings.skill")} <EngineText>{route.skill}</EngineText>
+          {t(route.who === "author" ? "findings.skill_author" : "findings.skill")}{" "}
+          <EngineText>{route.skill}</EngineText>
         </p>
       )}
-      {tool && (
-        <Button className="quiet-button" onPress={() => open(tool)}>
-          {t("findings.tool", { command: tool.name })}
+      {other && (
+        <Button className="quiet-button" onPress={() => open(other)}>
+          {t("findings.tool", { command: other.name })}
         </Button>
       )}
     </>

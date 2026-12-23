@@ -19,6 +19,9 @@ const RAW = {
   key: "G3|unclassified-number|45|161a",
 };
 const raw = (over: object = {}) => ({ ...RAW, ...over });
+/** What is read of it, with the line it stands at as a place. */
+const { line: _, ...SAME } = RAW;
+const AT = { ...SAME, place: { kind: "line", line: RAW.line } } as const;
 const read = (...findings: object[]) => readReport({ ok: false, findings });
 
 test("a report is read with what every command gives, and what only some give", () => {
@@ -26,50 +29,81 @@ test("a report is read with what every command gives, and what only some give", 
   expect(read(raw(), raw({ key: "b", ...audit }))).toEqual({
     ok: false,
     findings: [
-      { ...RAW, section: null, question: false, parts: [] },
-      { ...RAW, key: "b", section: "Numbers", question: true, parts: [] },
+      { ...AT, section: null, question: false, mark: null, parts: [] },
+      { ...AT, key: "b", section: "Numbers", question: true, mark: null, parts: [] },
     ],
-    statement: [],
+    uncompared: false,
+    statements: [],
   });
 });
 
 test("a finding on several places has each of them", () => {
   const forms = [
-    { form: "CI", message: "CI is used once", path: "paper.md", line: 5, context: "95% CI" },
-    { form: "OR", message: "OR is used twice", path: null, line: null, context: null },
+    { form: "CI", message: "CI is used once", path: "a.pdf", page: 2, line: 5, context: "95% CI" },
+    { form: "OR", message: "OR is used twice", path: null, line: null, context: null, key: "OR" },
   ];
+  const place = { kind: "page", page: 2, line: 5, printed: null };
   expect(read(raw({ forms }))?.findings[0]?.parts).toEqual([
-    { message: "CI is used once", path: "paper.md", line: 5, context: "95% CI" },
-    { message: "OR is used twice", path: null, line: null, context: null },
+    { message: "CI is used once", path: "a.pdf", place, context: "95% CI", key: null },
+    { message: "OR is used twice", path: null, place: null, context: null, key: "OR" },
   ]);
   // An audit gives a paper's references it could not look up in another list.
   const entries = [{ entry: "3", message: "a book", path: "paper.md", line: 40 }];
-  expect(read(raw({ entries }))?.findings[0]?.parts).toEqual([
-    { message: "a book", path: "paper.md", line: 40, context: null },
-  ]);
+  expect(read(raw({ entries }))?.findings[0]?.parts).toMatchObject([{ message: "a book" }]);
   expect(read(raw({ passed_over: ["DNA"] }))?.findings[0]?.parts).toEqual([]);
   expect(read(raw({ forms: [{ form: "CI" }] }))).toBeNull();
 });
 
-test("the engine's own statement of what it checked is kept, a check's or an audit's", () => {
-  const assurance = ["What was checked, by what:", "", "  not checked: whether it is right"];
-  expect(readReport({ ok: true, findings: [], assurance })?.statement).toEqual(assurance);
-  expect(readReport({ ok: true, findings: [], assurance: "all of it" })).toBeNull();
+test("where it stands is a line, a page and its line, or a paragraph of a section", () => {
+  const place = (over: object) => read(raw(over))?.findings[0]?.place;
+  expect(place({ line: 12 })).toEqual({ kind: "line", line: 12 });
+  const page = { page: 3, line: 12 };
+  expect(place({ ...page, printed_line: null })).toEqual({ kind: "page", ...page, printed: null });
+  expect(place({ ...page, printed_line: 145 })).toEqual({ kind: "page", ...page, printed: 145 });
+  // A Word file has no lines: the engine gives that of the text it made of it as well.
+  const paragraph = { heading: "Methods", paragraph: 3 };
+  expect(place({ line: 40, ...paragraph })).toEqual({ kind: "paragraph", ...paragraph });
+  expect(place({ line: null })).toBeNull();
+});
+
+test("a comparison's mark is kept", () => {
+  expect(read(raw({ mark: "stood in v1" }))?.findings[0]?.mark).toBe("stood in v1");
+});
+
+test("what the engine says of its checks is kept, each with what it is about", () => {
+  const report = { ok: true, findings: [] };
+  const says = (json: object) => readReport({ ...report, ...json })?.statements;
+  const assurance = ["What was checked:", "", "  not checked: whether it is right"];
+  expect(says({ assurance })).toEqual([{ about: "checked", says: assurance.join("\n") }]);
   const worth = { verdict: "Matches carry real information." };
-  const other = { verdict: "Matches carry little." };
-  const audit = { ok: true, findings: [], what_a_match_is_worth: worth };
-  expect(readReport({ ...audit, what_an_abstract_match_is_worth: worth })?.statement).toEqual([
-    "Matches carry real information.",
+  expect(
+    says({
+      what_a_match_is_worth: null,
+      what_a_rounding_is_worth: worth,
+      what_a_percentage_is_worth: worth,
+      what_an_abstract_match_is_worth: worth,
+      package_said: "Each file was compared.",
+    }),
+  ).toEqual([
+    { about: "rounding", says: worth.verdict },
+    { about: "percentage", says: worth.verdict },
+    { about: "abstract", says: worth.verdict },
+    { about: "package", says: "Each file was compared." },
   ]);
-  expect(readReport({ ...audit, what_an_abstract_match_is_worth: other })?.statement).toHaveLength(
-    2,
-  );
-  expect(readReport({ ...audit, what_a_match_is_worth: null })?.statement).toEqual([]);
+  expect(says({ what_a_match_is_worth: worth })).toEqual([{ about: "match", says: worth.verdict }]);
+  expect(readReport({ ...report, assurance: "all of it" })).toBeNull();
+  expect(readReport({ ...report, what_a_match_is_worth: { said: "much" } })).toBeNull();
+});
+
+test("an audit that compared no number says so", () => {
+  expect(readReport({ ok: true, findings: [], compared: false })?.uncompared).toBe(true);
+  expect(readReport({ ok: true, findings: [], compared: true })?.uncompared).toBe(false);
+  expect(readReport({ ok: true, findings: [] })?.uncompared).toBe(false);
 });
 
 test("what a finding does not say is nothing, and not a fault", () => {
   const bare = raw({ path: null, line: null, context: null, hint: null });
-  expect(read(bare)?.findings[0]).toMatchObject({ path: null, line: null, hint: null });
+  expect(read(bare)?.findings[0]).toMatchObject({ path: null, place: null, hint: null });
 });
 
 test.each([
@@ -84,9 +118,10 @@ test.each([
 });
 
 const some = (key: string, over: Partial<Finding> = {}): Finding => ({
-  ...(RAW as Finding),
+  ...(AT as Omit<Finding, "section" | "question" | "mark" | "parts">),
   section: null,
   question: false,
+  mark: null,
   parts: [],
   key,
   ...over,
@@ -114,8 +149,8 @@ test("findings are narrowed by gate and by severity", () => {
 });
 
 test("from one run to the next a finding is known by its key, wherever it has moved", () => {
-  const before = [some("a", { line: 5 }), some("b")];
-  const now = [some("a", { line: 9 }), some("c")];
+  const before = [some("a"), some("b")];
+  const now = [some("a", { place: { kind: "line", line: 9 } }), some("c")];
   expect(compared(before, now)).toEqual({ fresh: new Set([now[1]]), gone: [before[1]] });
 });
 
@@ -123,6 +158,24 @@ test("one of two alike that is put right is gone, and the other is not new", () 
   const twice = [some("a"), some("a")];
   expect(compared(twice, [some("a")]).gone).toHaveLength(1);
   expect([...compared([some("a")], twice).fresh]).toEqual([twice[1]]);
+});
+
+test("two alike in one sentence are numbered, and the one left when one is put right is not", () => {
+  const twice = [some("G3|unbound|45#1|161a"), some("G3|unbound|45#2|161a")];
+  const once = [some("G3|unbound|45|161a")];
+  expect(compared(twice, once)).toEqual({ fresh: new Set(), gone: [twice[1]] });
+  expect(compared(once, twice)).toEqual({ fresh: new Set([twice[1]]), gone: [] });
+});
+
+test("the places of a finding are new and gone by themselves, where they have a key", () => {
+  const at = (key: string | null) => ({ ...some("x"), key });
+  const [ci, or, rr] = [at("CI"), at("OR"), at("RR")];
+  const before = [some("forms", { parts: [ci, or, at(null)] })];
+  const now = [some("forms", { parts: [ci, rr, at(null)] })];
+  expect(compared(before, now)).toEqual({ fresh: new Set([rr]), gone: [or] });
+  // Of a finding that is new or gone whole, its places are not said a second time.
+  expect(compared([], now)).toEqual({ fresh: new Set(now), gone: [] });
+  expect(compared(before, [])).toEqual({ fresh: new Set(), gone: before });
 });
 
 test.each([

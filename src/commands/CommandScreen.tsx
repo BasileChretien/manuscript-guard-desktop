@@ -108,7 +108,13 @@ function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">
           {t("form.run")}
         </Button>
       </form>
-      <RunView run={run} stop={() => desk.stop(command)} capabilities={capabilities} open={open} />
+      <RunView
+        command={command}
+        run={run}
+        stop={() => desk.stop(command)}
+        capabilities={capabilities}
+        open={open}
+      />
       <Ask
         command={command}
         folder={folder}

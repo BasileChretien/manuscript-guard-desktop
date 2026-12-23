@@ -25,6 +25,7 @@ test.each([
   ["gates", { ...DOCUMENT, gates: undefined }],
   ["features", { ...DOCUMENT, features: ["editor"] }],
   ["codes", { ...DOCUMENT, codes: {} }],
+  ["code_prefixes", { ...DOCUMENT, code_prefixes: [{ route: null }] }],
   ["work_stages", { ...DOCUMENT, work_stages: [{ title: "Start" }] }],
 ])("a wrong %s is named", (where, document) => {
   expect(accept(document)).toEqual({ kind: "malformed", where });

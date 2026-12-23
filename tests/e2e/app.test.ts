@@ -103,7 +103,7 @@ describe("the app", () => {
     await found.waitFor(LONG);
     assert.match(
       await found.innerText(),
-      /^Fix now\s+45 is in no output given\s+paper\.md \(line 3\)/,
+      /^Fix now\s+Numbers in the outputs\s+45 is in no output given\s+paper\.md \(line 3\)/,
     );
     await readable("what was found");
     rmSync(folder, { recursive: true, force: true });

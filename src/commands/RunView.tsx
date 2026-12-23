@@ -13,6 +13,7 @@ import type { Run, Step } from "./desk.ts";
 import { losesQuotes, typed } from "./typed.ts";
 
 interface Given {
+  command: Command;
   run: Run | null;
   stop: () => void;
   capabilities: Capabilities;
@@ -20,7 +21,7 @@ interface Given {
   open: (command: Command) => void;
 }
 
-export function RunView({ run, stop, capabilities, open }: Given) {
+export function RunView({ command, run, stop, capabilities, open }: Given) {
   const { t } = useTranslation();
   const section = useRef<HTMLElement>(null);
   const kind = run?.kind;
@@ -54,6 +55,7 @@ export function RunView({ run, stop, capabilities, open }: Given) {
           before={run.before}
           folder={run.folder}
           capabilities={capabilities}
+          tool={command.name}
           open={open}
         />
       )}

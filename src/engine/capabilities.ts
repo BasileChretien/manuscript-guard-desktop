@@ -53,7 +53,9 @@ export interface Capabilities {
   commands: Command[];
   gates: Gate[];
   features: { id: string; stage: string; commands?: string[] }[];
-  codes: { code: string; route?: Route }[];
+  codes: { code: string; route?: Route | null }[];
+  /** What answers the codes that begin so and are not listed by themselves. */
+  code_prefixes: { prefix: string; route?: Route | null }[];
 }
 
 /** A group of checks, and what they hold the paper to. */
@@ -66,6 +68,16 @@ export interface Gate {
 export interface Route {
   skill: string | null;
   command: string[] | null;
+  /** Who may settle it: an agent, or only a named person. */
+  who?: string;
+}
+
+/** What answers a finding of this code, where the engine says it. */
+export function routeOf(code: string, { codes, code_prefixes }: Capabilities): Route | null {
+  const said =
+    codes.find((one) => one.code === code) ??
+    code_prefixes.find((one) => code.startsWith(one.prefix));
+  return said?.route ?? null;
 }
 
 export type Taken =
@@ -80,6 +92,7 @@ const LISTS = {
   gates: "id",
   features: "id",
   codes: "code",
+  code_prefixes: "prefix",
   work_stages: "id",
 } as const;
 

@@ -40,7 +40,7 @@ const STATEMENT = ["What was checked, by what:", "  not checked: whether it is r
 
 const CAPABILITIES = {
   ...DOCUMENT,
-  commands: [command("bind", "bind a number")],
+  commands: [command("bind", "bind a number"), command("check", "run every gate")],
   gates: [{ id: "G3", says: "figure sources" }, { id: "G14" }],
   codes: [
     { code: RAW.code, route: { skill: "results-binding", command: ["bind"], who: "agent" } },
@@ -48,6 +48,13 @@ const CAPABILITIES = {
       code: ABBREVIATION.code,
       route: { skill: "manuscript-writing", command: null, who: "agent" },
     },
+    { code: "unsigned", route: { skill: "literature-verify", command: null, who: "author" } },
+    { code: "stale", route: { skill: "guide", command: ["check"], who: "agent" } },
+    { code: "design-known", route: { skill: "analysis-plan", command: null, who: "agent" } },
+    { code: "design-asks-nothing", route: null },
+  ],
+  code_prefixes: [
+    { prefix: "design-", route: { skill: "review-panel", command: ["bind"], who: "agent" } },
   ],
 } as unknown as Capabilities;
 
@@ -65,6 +72,7 @@ function shown(now = report(ABBREVIATION, WARNED, RAW), before = null as typeof 
       before={before}
       folder="C:\papers\one"
       capabilities={CAPABILITIES}
+      tool="check"
       open={open}
     />,
   );
@@ -103,6 +111,84 @@ test("a finding on several places shows each, and a question is said to be one",
   expect(screen.getByText("OR is used twice").closest("li")).toHaveTextContent("paper.md (line 7)");
 });
 
+test("where a finding stands is said as a reader of that kind of file finds it", () => {
+  const at = (over: object) => ({ ...RAW, line: 12, ...over });
+  shown(
+    report(
+      at({ path: "a.pdf", page: 3, printed_line: null }),
+      at({ path: "b.pdf", page: 3, printed_line: 145 }),
+      at({ path: "c.docx", heading: "Méthodes", paragraph: 2 }),
+      at({ path: "d.docx", heading: "Méthodes", paragraph: 0 }),
+      at({ path: "e.docx", heading: null, paragraph: 1 }),
+    ),
+  );
+  expect(items().map((one) => one.querySelector(".where")?.textContent)).toEqual([
+    "a.pdf (page 3, line 12)",
+    "b.pdf (page 3, line 12, which the PDF numbers 145)",
+    "c.docx Méthodes (paragraph 2)",
+    "d.docx Méthodes (the heading)",
+    "e.docx (paragraph 1, before any heading)",
+  ]);
+});
+
+test("what a comparison says of a finding is not what the app says of its runs", () => {
+  shown(report({ ...RAW, mark: "stood in v1" }), report(WARNED));
+  expect(items()[0]).toHaveTextContent("New since the last run");
+  expect(screen.getByText("stood in v1")).toHaveAttribute("data-from", "engine");
+});
+
+test("a place that is new is marked in the finding that was there, and one gone is listed", () => {
+  const [ci, or] = ABBREVIATION.forms.map((one) => ({ ...one, key: one.message }));
+  const rr = { ...or, message: "RR is used once", key: "RR" };
+  const { unmount } = shown(
+    report({ ...ABBREVIATION, forms: [ci, rr] }),
+    report({ ...ABBREVIATION, forms: [ci, or] }),
+  );
+  expect(screen.getAllByText("New since the last run")).toHaveLength(1);
+  expect(screen.getByText("RR is used once").closest("li")).toHaveTextContent("New since");
+  expect(screen.getByText(/is gone/).closest("details")).toHaveTextContent("OR is used twice");
+  unmount();
+  // Of a finding on one place alone, the finding itself carries what is said of it.
+  shown(report({ ...ABBREVIATION, forms: [rr] }), report({ ...ABBREVIATION, forms: [or] }));
+  expect(items()[0]).toHaveTextContent("New since the last run");
+});
+
+test("a code the engine knows by its first words has the tool they lead to", () => {
+  const answer = (code: string) => {
+    const { unmount } = shown(report({ ...RAW, code }));
+    const said = items()[0]?.textContent;
+    unmount();
+    return said;
+  };
+  expect(answer("design-power")).toMatch(/review-panel.*Open the tool bind/);
+  // What it says of the whole code goes first, also where that is that nothing answers it.
+  expect(answer("design-known")).toMatch(/analysis-plan/);
+  expect(answer("design-asks-nothing")).not.toMatch(/review-panel|Open the tool/);
+});
+
+test("what only a person may settle is not said to be for an AI agent", () => {
+  shown(report({ ...RAW, code: "unsigned" }));
+  expect(items()[0]).toHaveTextContent("Only a person can settle it");
+  expect(items()[0]).not.toHaveTextContent("AI agent");
+});
+
+test("the tool that is open is not offered again", () => {
+  shown(report({ ...RAW, code: "stale" }));
+  expect(items()[0]).toHaveTextContent("guide");
+  expect(within(items()[0] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("that no number was compared is said, and each verdict with what it is about", () => {
+  const verdict = "Matches carry real information in this project.";
+  const json = { ok: true, compared: false, findings: [], what_a_match_is_worth: null };
+  const read = readReport({ ...json, what_an_abstract_match_is_worth: { verdict } });
+  shown(read ?? undefined);
+  expect(screen.getByText(/no number was compared with the analysis/)).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: /Abstract is in the Results/ })).toHaveTextContent(
+    verdict,
+  );
+});
+
 test("findings are narrowed by how grave they are and by gate", async () => {
   const { user } = shown();
   await user.click(screen.getByRole("radio", { name: "To look at (1)" }));
@@ -118,7 +204,7 @@ test("findings are narrowed by how grave they are and by gate", async () => {
 test("after another run it says what is new and what is gone", () => {
   shown(report(RAW, WARNED), report(RAW, ABBREVIATION));
   expect(items()[0]).not.toHaveTextContent("New");
-  expect(items()[1]).toHaveTextContent("New");
+  expect(items()[1]).toHaveTextContent("New since the last run");
   const gone = screen.getByText("1 finding of the run before is gone").closest("details");
   expect(gone).toHaveTextContent(ABBREVIATION.message);
 });
@@ -126,7 +212,7 @@ test("after another run it says what is new and what is gone", () => {
 test("a finding is not new because it shares its key with one that is", () => {
   const twice = { ...RAW, line: 9 };
   shown(report(RAW, twice), report(RAW));
-  expect(screen.getAllByText("New")).toHaveLength(1);
+  expect(screen.getAllByText("New since the last run")).toHaveLength(1);
 });
 
 test("it says why a finding nobody touched can be new", () => {
@@ -146,18 +232,21 @@ test("what an audit does not count is still something to fix now", () => {
 });
 
 test("each finding says which check it comes from, in words", async () => {
-  const { user } = shown(report(RAW, { ...ABBREVIATION, section: "Language (G14)" }));
+  const { user } = shown(
+    report(RAW, { ...ABBREVIATION, section: "Language (G14)" }, { ...WARNED, gate: "check" }),
+  );
   expect(items()[0]).toHaveTextContent("G3: figure sources");
-  expect(items()[1]).toHaveTextContent("Language (G14)");
+  expect(items()[2]).toHaveTextContent("Language (G14)");
   await user.click(screen.getByRole("button", { name: /^All of them/ }));
   expect(await screen.findByRole("option", { name: "G3: figure sources" })).toBeInTheDocument();
-  // The engine says nothing more of this one.
+  // A command's own findings carry its name for a gate, of which the engine says nothing.
+  expect(screen.getByRole("option", { name: "The checks of check itself" })).toBeInTheDocument();
   expect(screen.getByRole("option", { name: "G14" })).toBeInTheDocument();
 });
 
 test("on a first run nothing is said to be new or gone", () => {
   shown();
-  expect(screen.queryByText("New")).not.toBeInTheDocument();
+  expect(screen.queryByText(/^New/)).not.toBeInTheDocument();
   expect(screen.queryByText(/is gone|are gone/)).not.toBeInTheDocument();
 });
 
@@ -168,7 +257,7 @@ test("it never says that a paper is right, and shows the engine's statement of w
     "That does not say that the paper is right.",
   );
   expect(
-    screen.getByRole("region", { name: /What the engine says of its checks/ }),
+    screen.getByRole("region", { name: /What was checked, and what was not/ }),
   ).toHaveTextContent("not checked: whether it is right");
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });
