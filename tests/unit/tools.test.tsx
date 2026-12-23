@@ -1,0 +1,274 @@
+import "vscode-jsonrpc/node";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { App } from "../../src/App.tsx";
+import { Desk } from "../../src/commands/desk.ts";
+import { Session } from "../../src/engine/session.ts";
+import { i18n } from "../../src/i18n/index.ts";
+import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { command, DOCUMENT, StandInShell } from "../support/shell.ts";
+
+const SERVE = command("serve", "wait for an editor");
+const WITH_SERVE = {
+  ...DOCUMENT,
+  commands: [...DOCUMENT.commands, SERVE],
+  features: [{ id: "checks", stage: "check", commands: ["check", "audit", "serve"] }],
+};
+
+/** The app with its engine ready, and what the tests ask of it. */
+async function ready() {
+  const shell = new StandInShell();
+  shell.document = WITH_SERVE;
+  const session = new Session(shell);
+  const choose = {
+    file: vi.fn(async (): Promise<string | null> => "C:/papers/論文.docx"),
+    folder: vi.fn(async (): Promise<string | null> => "C:/papers"),
+    newFile: vi.fn(async (): Promise<string | null> => "C:/papers/report.pdf"),
+  };
+  const view = render(<App session={session} desk={new Desk(session)} choose={choose} />);
+  const user = userEvent.setup();
+  const press = async (name: string | RegExp) =>
+    user.click(await screen.findByRole("button", { name }));
+  const runs = () => shell.latest.sent.map((one) => JSON.parse(one)).filter(isRun);
+  const says = (message: object) =>
+    act(async () => {
+      shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
+    });
+  return { shell, view, user, press, runs, says, choose };
+}
+
+const isRun = ({ method }: { method?: string }) => method === "run";
+const title = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
+const words = (key: string, given = {}) => i18n.t(key as "name", given);
+
+type Ready = Awaited<ReturnType<typeof ready>>;
+
+/** Each screen of this part, reached as a person reaches it. */
+const SCREENS: Record<string, (app: Ready) => Promise<void>> = {
+  "the list of tools": async ({ press }) => press(words("menu.tools")),
+  "a list with nothing found": async ({ press, user }) => {
+    await press(words("menu.tools"));
+    await user.type(screen.getByRole("searchbox"), "zzz");
+  },
+  "a command that another program waits for": async (app) => {
+    await SCREENS["the list of tools"]?.(app);
+    await app.press(/^serve/);
+  },
+  "a form": async (app) => {
+    await SCREENS["the list of tools"]?.(app);
+    await app.press(/^check/);
+  },
+  "a form with something missing": async (app) => {
+    await SCREENS["a form"]?.(app);
+    await app.press(words("form.run"));
+  },
+  "the question before a run": async (app) => {
+    await SCREENS["a form"]?.(app);
+    await app.user.type(screen.getByLabelText(new RegExp(`^${words("form.folder")}`)), "C:/papers");
+    await app.user.type(screen.getByLabelText(/^paper/), "p.docx");
+    await app.press(words("form.run"));
+    await screen.findByRole("alertdialog");
+  },
+  "a run": async (app) => {
+    await SCREENS["the question before a run"]?.(app);
+    await app.press(words("ask.yes"));
+    const id = app.runs()[0]?.id;
+    await app.says({ method: "job/output", params: { id, stream: "stdout", text: "Reading\n" } });
+    await app.says({ method: "job/step", params: { id, step: "lookup", done: 2, total: 9 } });
+  },
+  "a run that has ended": async (app) => {
+    await SCREENS["a run"]?.(app);
+    const line = ["check", "--", "my paper.docx"];
+    await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line, json: null } });
+  },
+};
+
+afterEach(() => i18n.changeLanguage("en"));
+
+describe.each(Object.entries(SCREENS))("%s", (_, reach) => {
+  test("can be used with a screen reader", async () => {
+    const app = await ready();
+    await reach(app);
+    const { violations } = await axe.run(document.body, {
+      // jsdom draws nothing, so no colour can be measured in it; the app's own test does.
+      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+    });
+    expect(violations.map((one) => [one.id, one.nodes.map((node) => node.html)])).toEqual([]);
+  });
+
+  test("says nothing that is not in the catalogue, but what the engine said", async () => {
+    await i18n.changeLanguage(INVENTED);
+    const app = await ready();
+    await reach(app);
+    expect(notTranslated(document.body)).toEqual([]);
+  });
+});
+
+test("every tool is listed under its stage of the work, with the engine's own words", async () => {
+  const app = await ready();
+  await app.press("All tools");
+  await title("All tools");
+  const stage = screen.getByRole("region", { name: "Check" });
+  expect(
+    within(stage)
+      .getAllByRole("button")
+      .map((one) => one.textContent),
+  ).toEqual(["check run every gate", "audit read a paper", "serve wait for an editor"]);
+});
+
+test("the list is narrowed by what the person looks for, and says when nothing is left", async () => {
+  const app = await ready();
+  await app.press("All tools");
+  await app.user.type(screen.getByRole("searchbox"), "gate");
+  expect(screen.getByRole("button", { name: /^check/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^audit/ })).not.toBeInTheDocument();
+  await app.user.type(screen.getByRole("searchbox"), "zzz");
+  expect(screen.getByRole("status")).toHaveTextContent("No tool has these words");
+});
+
+test("a tool opens at its title, and the way back leaves the search as it was", async () => {
+  const app = await ready();
+  await app.press("All tools");
+  await app.user.type(screen.getByRole("searchbox"), "gate");
+  await app.press(/^check/);
+  expect(await title("check")).toHaveFocus();
+  expect(screen.getByText("What check does, at length.")).toHaveAttribute("lang", "en");
+  await app.press("Back to all tools");
+  expect(screen.getByRole("searchbox")).toHaveValue("gate");
+});
+
+test("nothing is asked or run while something is missing, and the first such field has the focus", async () => {
+  const app = await ready();
+  await SCREENS["a form with something missing"]?.(app);
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("2 fields need something");
+  expect(screen.getByLabelText(/^Folder/)).toHaveFocus();
+  expect(screen.getByLabelText(/^paper/)).toBeInvalid();
+  expect(app.runs()).toEqual([]);
+});
+
+test("a form nobody has tried to run says nothing is wrong", async () => {
+  const app = await ready();
+  await SCREENS["a form"]?.(app);
+  expect(screen.getByLabelText(/^paper/)).toBeValid();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("before a run the app asks, says what it does not know, and shows what was filled in", async () => {
+  const app = await ready();
+  await SCREENS["the question before a run"]?.(app);
+  const question = screen.getByRole("alertdialog", { name: /run check/i });
+  expect(question).toHaveTextContent(/send something/);
+  expect(within(question).getByText("p.docx")).toBeInTheDocument();
+  expect(within(question).getByText("C:/papers")).toBeInTheDocument();
+  expect(app.runs()).toEqual([]);
+  await app.press("Not now");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(app.runs()).toEqual([]);
+});
+
+test("on a yes the command runs with what was filled in, in the folder", async () => {
+  const app = await ready();
+  await SCREENS["a form"]?.(app);
+  await app.user.click(screen.getByLabelText(/^--json/));
+  await app.press(/--stage/);
+  await app.user.click(await screen.findByRole("option", { name: "draft" }));
+  await app.user.type(screen.getByLabelText(/^Folder/), "C:/papers");
+  await app.user.type(screen.getByLabelText(/^paper/), "p.docx");
+  await app.press("Run");
+  await app.press("Run it");
+  expect(app.runs().map((one) => one.params)).toEqual([
+    {
+      command: "check",
+      values: { paper: "p.docx", stage: "draft", json: true },
+      folder: "C:/papers",
+    },
+  ]);
+});
+
+test("a run shows what it prints and the step it is at, on this screen and after another", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  expect(screen.getByText("Reading")).toHaveAttribute("data-from", "engine");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+  expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
+  await app.press("Back to all tools");
+  await app.press(/^check.*running/i);
+  expect(await screen.findByText("Reading")).toBeInTheDocument();
+});
+
+test("stopped, it says that it is stopping until the engine says that it has ended", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  await app.press("Stop");
+  expect(screen.getByRole("button", { name: "Stopping" })).toBeDisabled();
+  await app.says({ id: app.runs()[0]?.id, error: { code: -32800, message: "cancelled" } });
+  expect(screen.getByRole("status")).toHaveTextContent("You stopped it");
+});
+
+const answer = (code: number, data = {}) => ({ error: { code, message: "why: 論文", data } });
+
+test.each([
+  ["it succeeded", { result: { exit: 0, line: [], json: null } }, /finished without an error/],
+  ["it did not", { result: { exit: 1, line: [], json: null } }, /exit status 1/],
+  ["another job is there", answer(-32001, { command: "build" }), /build.*still runs/],
+  ["it took too long", answer(-32002), /time/],
+  ["the engine refused", answer(-32602), /did not run it.*why: 論文/],
+])("how a run ended is said: %s", async (_, end, said) => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  await app.says({ id: app.runs()[0]?.id, ...end });
+  expect(screen.getByRole("status")).toHaveTextContent(said);
+  expect(screen.getByRole("button", { name: "Run" })).toBeEnabled();
+});
+
+test("once it has run, the same command is shown as it is typed at a terminal", async () => {
+  const app = await ready();
+  await SCREENS["a run that has ended"]?.(app);
+  expect(screen.getByText('manuscript-guard check -- "my paper.docx"')).toBeInTheDocument();
+});
+
+test("an engine that stops during a run is said, and the form is still filled in after", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  act(() => app.shell.latest.say({ kind: "ended", status: 1, broken: null }));
+  await title(/stopped/i);
+  await app.press("Start the engine again");
+  await app.press("All tools");
+  await app.press(/^check/);
+  expect(screen.getByRole("status")).toHaveTextContent("The engine stopped");
+  expect(screen.getByLabelText(/^paper/)).toHaveValue("p.docx");
+});
+
+test("a path can be chosen, and choosing nothing leaves what was there", async () => {
+  const app = await ready();
+  await SCREENS["a form"]?.(app);
+  await app.press("Choose a file: paper");
+  expect(screen.getByLabelText(/^paper/)).toHaveValue("C:/papers/論文.docx");
+  await app.press("Name a new file: paper");
+  expect(screen.getByLabelText(/^paper/)).toHaveValue("C:/papers/report.pdf");
+  app.choose.folder.mockResolvedValue(null);
+  await app.press("Choose a folder: paper");
+  expect(screen.getByLabelText(/^paper/)).toHaveValue("C:/papers/report.pdf");
+});
+
+test("a command that waits for another program is explained, and cannot be started", async () => {
+  const app = await ready();
+  await SCREENS["a command that another program waits for"]?.(app);
+  expect(await title("serve")).toBeInTheDocument();
+  expect(screen.getByText(/waits for another program/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
+});
+
+test("a window for choosing that does not open is said, until one does", async () => {
+  const app = await ready();
+  await SCREENS["a form"]?.(app);
+  app.choose.file.mockRejectedValueOnce(new Error("no window"));
+  await app.press("Choose a file: paper");
+  expect(await screen.findByText(/Type or paste the path/)).toBeInTheDocument();
+  await app.press("Choose a file: paper");
+  await waitFor(() => expect(screen.getByLabelText(/^paper/)).toHaveValue("C:/papers/論文.docx"));
+  expect(screen.queryByText(/Type or paste the path/)).not.toBeInTheDocument();
+});

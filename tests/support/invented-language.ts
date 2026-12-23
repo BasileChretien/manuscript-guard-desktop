@@ -29,7 +29,8 @@ export function notTranslated(root: Element): string[] {
     if (/\p{L}/u.test(said) && !(said.startsWith("⟦") && said.endsWith("⟧"))) found.push(said);
   };
   for (const element of [root, ...root.querySelectorAll("*")]) {
-    if (element.closest("[data-from]")) continue;
+    // The second is a list React Aria keeps for the browser, which nobody sees or hears.
+    if (element.closest("[data-from], [aria-hidden=true] select")) continue;
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) look(node.textContent);
     }

@@ -92,11 +92,13 @@ what was checked and what was not.
 stages are those of the features that name the command, and a command with features in two stages,
 as nine have, is listed under both. Each opens a form drawn from its arguments: a switch for a flag,
 a list for a fixed choice, a field for a path with buttons to choose a file, choose a folder or name
-a new file. Beside the form is the command line the engine will run; after it, what it printed, and
-whether it succeeded. A command that needs an answer typed at a terminal, as `deposit --publish`
-does, refuses in a job, and the app shows what it says. A command added to the engine is here the
-day the app pins that engine. Three commands are shown and explained but not started, since each
-waits for a program at the other end: `serve`, `lsp` and `mcp`.
+a new file. After a run the screen shows what the command printed, whether it succeeded, and the
+same command as it is typed at a terminal. The line belongs beside the form, before the run, and
+moves there when the engine can give it without running it (below). A command that needs an answer
+typed at a terminal, as `deposit --publish` does, refuses in a job, and the app shows what it says.
+A command added to the engine is here the day the app pins that engine. Three commands are shown and
+explained but not started, since each waits for a program at the other end: `serve`, `lsp` and
+`mcp`.
 
 **Settings.** The AI providers and their keys; the programs on this computer, through `doctor`, with
 looked at when the person asks, since `doctor` may ask a package manager over the network, and with
@@ -124,13 +126,13 @@ asked every time:
 The engine does not say yet which commands and options do one of these. `search` sends its words as
 soon as it runs, and nothing in its description marks it. The app could keep a list of its own, but
 that would be a rule of the app's, and wrong the day the engine adds a command. So the engine is
-asked to say it (below). Until it does, All tools asks before every command. It shows the command
-line, and says that the command may send something, install something or be an act for an author
-alone, and that the engine does not say which. A form whose command has a flag for the person's yes
-shows that flag as any other. The screens the app makes for a command (`check`, `next`, `audit`,
-`build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of the
-three. The app starts nothing by itself but `check` and `next`. On the engine's example each opened
-one connection, to Zotero on the same computer (watched on 2026-12-23).
+asked to say it (below). Until it does, All tools asks before every command. It shows what was
+filled in, and says that the command may send something, install something or be an act for an
+author alone, and that the engine does not say which. A form whose command has a flag for the
+person's yes shows that flag as any other. The screens the app makes for a command (`check`, `next`,
+`audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of
+the three. The app starts nothing by itself but `check` and `next`. On the engine's example each
+opened one connection, to Zotero on the same computer (watched on 2026-12-23).
 
 ## The map and the parity test
 
@@ -235,6 +237,7 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
 | All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
+| All tools | The command line for a form's values without running it. `run` gives the line in its answer, once the command has ended.                                                                                                            |
 | Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
 | Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
 | Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |

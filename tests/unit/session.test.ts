@@ -234,3 +234,14 @@ test("an engine that is ready in time is not said to be slow later", async () =>
   await vi.advanceTimersByTimeAsync(SLOW * 2);
   expect(session.state.kind).toBe("ready");
 });
+
+test("a command runs on an engine that is ready, and on no other", async () => {
+  const job = { command: "check", values: {}, folder: "C:/papers" };
+  const { shell, session } = await silent();
+  expect(await session.run(job, () => {}).ended).toEqual({ kind: "lost" });
+  expect(shell.latest.sent.filter((one) => one.includes('"run"'))).toEqual([]);
+  const other = await begun();
+  await reaches(other.session, "ready");
+  other.session.run(job, () => {});
+  expect(other.shell.latest.sent.map((one) => JSON.parse(one).method)).toContain("run");
+});

@@ -1,0 +1,124 @@
+// The screen of any command: what it does, its form, the question before it runs, and its run.
+
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "react-aria-components/Button";
+import { useTranslation } from "react-i18next";
+import { Card } from "../card.tsx";
+import type { Command } from "../engine/capabilities.ts";
+import { EngineText } from "../quoted.tsx";
+import type { Choose } from "../shell/choose.ts";
+import { Ask } from "./Ask.tsx";
+import type { Desk } from "./desk.ts";
+import { FieldInput, PathInput } from "./FieldInput.tsx";
+import { fieldsOf, filled } from "./form.ts";
+import { RunView } from "./RunView.tsx";
+import { waitsForAnother } from "./stages.ts";
+
+interface Given {
+  command: Command;
+  desk: Desk;
+  choose: Choose;
+  back: () => void;
+}
+
+export function CommandScreen({ command, desk, choose, back }: Given) {
+  const { t } = useTranslation();
+  const { name, help, description } = command;
+  return (
+    <>
+      <Button className="quiet-button" onPress={back}>
+        {t("form.back")}
+      </Button>
+      <Card title={<EngineText>{name}</EngineText>} focused>
+        <p>
+          <EngineText>{help}</EngineText>
+        </p>
+        {description && (
+          <details>
+            <summary>{t("form.more")}</summary>
+            <p className="description">
+              <EngineText>{description}</EngineText>
+            </p>
+          </details>
+        )}
+        {waitsForAnother(command) ? (
+          <p className="note">{t("form.waits")}</p>
+        ) : (
+          <Form command={command} desk={desk} choose={choose} />
+        )}
+      </Card>
+    </>
+  );
+}
+
+function Form({ command, desk, choose }: Omit<Given, "back">) {
+  const { t } = useTranslation();
+  const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
+  const { entries, run } = desk.of(command);
+  const [tries, setTries] = useState(0);
+  const [asking, setAsking] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const { values, wrong } = filled(command, entries);
+  const homeless = folder.trim() === "";
+  const count = Object.keys(wrong).length + (homeless ? 1 : 0);
+  useEffect(() => {
+    if (tries === 0) return;
+    const first = form.current?.querySelector("[data-invalid] :is(input, textarea, button)");
+    if (first instanceof HTMLElement) first.focus();
+  }, [tries]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (run?.kind === "running") return;
+    if (count > 0) setTries(tries + 1);
+    else setAsking(true);
+  };
+  const tried = tries > 0;
+  return (
+    <>
+      <form ref={form} onSubmit={submit} noValidate>
+        <PathInput
+          label={t("form.folder")}
+          name={t("form.folder")}
+          help={t("form.folder_help")}
+          value={folder}
+          change={(text) => desk.setFolder(text)}
+          choices={["folder"]}
+          choose={choose}
+          wrong={tried && homeless ? t("wrong.missing") : null}
+        />
+        {fieldsOf(command).map((field) => (
+          <FieldInput
+            key={field.name}
+            field={field}
+            entry={entries[field.name] ?? ""}
+            fill={(entry) => desk.fill(command, field.name, entry)}
+            choose={choose}
+            wrong={tried ? (wrong[field.name] ?? null) : null}
+          />
+        ))}
+        {tried && count > 0 && (
+          <p role="alert" className="wrong">
+            {t("form.wrong", { count })}
+          </p>
+        )}
+        {run?.kind !== "running" && (
+          <Button className="main-button" type="submit">
+            {t("form.run")}
+          </Button>
+        )}
+      </form>
+      <RunView run={run} stop={() => desk.stop(command)} />
+      <Ask
+        command={command}
+        folder={folder}
+        values={values}
+        open={asking}
+        answer={(yes) => {
+          setAsking(false);
+          if (yes) desk.run(command);
+        }}
+      />
+    </>
+  );
+}

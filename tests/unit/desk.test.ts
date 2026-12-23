@@ -1,0 +1,133 @@
+import { expect, test } from "vitest";
+import { Desk, PRINTED_KEPT } from "../../src/commands/desk.ts";
+import type { Command } from "../../src/engine/capabilities.ts";
+import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
+import { DOCUMENT } from "../support/shell.ts";
+
+const [CHECK, AUDIT] = DOCUMENT.commands as [Command, Command];
+
+/** An engine whose jobs say and end as the test makes them. */
+function runner() {
+  const jobs: { job: Job; say: (event: JobEvent) => void; end: (how: Outcome) => void }[] = [];
+  const stopped: string[] = [];
+  const run = (job: Job, say: (event: JobEvent) => void) => {
+    const { promise, resolve } = Promise.withResolvers<Outcome>();
+    jobs.push({ job, say, end: resolve });
+    return { ended: promise, stop: () => stopped.push(job.command) };
+  };
+  return { run, jobs, stopped };
+}
+
+const DONE: Outcome = { kind: "done", exit: 0, line: ["check", "p.docx"], json: null };
+
+test("what is filled in for a command is kept, each command its own", () => {
+  const desk = new Desk(runner());
+  desk.fill(CHECK, "paper", "p.docx");
+  desk.fill(AUDIT, "json", true);
+  expect(desk.of(CHECK).entries).toEqual({ paper: "p.docx", stage: "", json: false });
+  expect(desk.of(AUDIT).entries).toEqual({ paper: "", stage: "", json: true });
+});
+
+test("the folder is one for every command, as a person works on one paper at a time", () => {
+  const desk = new Desk(runner());
+  desk.setFolder("C:/papers/論文");
+  expect(desk.folder).toBe("C:/papers/論文");
+});
+
+test("a command is run with the values of its form, in the folder", () => {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.setFolder(" C:/papers/one ");
+  desk.fill(CHECK, "paper", "p.docx");
+  desk.run(CHECK);
+  expect(engine.jobs.map((one) => one.job)).toEqual([
+    { command: "check", values: { paper: "p.docx" }, folder: "C:/papers/one" },
+  ]);
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "running", stopping: false });
+});
+
+test("nothing runs while the engine would refuse the form, or no folder is named", () => {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.setFolder("C:/papers/one");
+  desk.run(CHECK);
+  desk.fill(CHECK, "paper", "p.docx");
+  desk.setFolder("  ");
+  desk.run(CHECK);
+  expect(engine.jobs).toEqual([]);
+  expect(desk.of(CHECK).run).toBeNull();
+});
+
+/** A desk with `check` running. */
+function running() {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.setFolder("C:/papers/one");
+  desk.fill(CHECK, "paper", "p.docx");
+  desk.run(CHECK);
+  const [job] = engine.jobs;
+  if (!job) throw new Error("the job was not started");
+  return { engine, desk, job };
+}
+
+test("what a job prints is kept in order, with the step it is at, and then how it ended", async () => {
+  const { desk, job } = running();
+  job.say({ kind: "output", stream: "stdout", text: "one\n" });
+  job.say({ kind: "output", stream: "stderr", text: "two\n" });
+  job.say({ kind: "step", step: "lookup", done: 2, total: 9 });
+  expect(desk.of(CHECK).run).toEqual({
+    kind: "running",
+    stopping: false,
+    printed: "one\ntwo\n",
+    cut: false,
+    step: { step: "lookup", done: 2, total: 9 },
+  });
+  job.end(DONE);
+  await Promise.resolve();
+  expect(desk.of(CHECK).run).toEqual({
+    kind: "ended",
+    outcome: DONE,
+    printed: "one\ntwo\n",
+    cut: false,
+  });
+});
+
+test("of a job that prints without end the last part is kept, and that is said", () => {
+  const { desk, job } = running();
+  job.say({ kind: "output", stream: "stdout", text: "x".repeat(PRINTED_KEPT) });
+  expect(desk.of(CHECK).run).toMatchObject({ cut: false });
+  job.say({ kind: "output", stream: "stdout", text: "the end" });
+  const { run } = desk.of(CHECK);
+  expect(run).toMatchObject({ cut: true });
+  expect(run?.printed).toHaveLength(PRINTED_KEPT);
+  expect(run?.printed.endsWith("xthe end")).toBe(true);
+});
+
+test("a command that runs is not started a second time", () => {
+  const { engine, desk } = running();
+  desk.run(CHECK);
+  expect(engine.jobs).toHaveLength(1);
+});
+
+test("stopped, a job is still running until the engine says that it has ended", async () => {
+  const { engine, desk, job } = running();
+  desk.stop(CHECK);
+  expect(engine.stopped).toEqual(["check"]);
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "running", stopping: true });
+  job.end({ kind: "stopped" });
+  await Promise.resolve();
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "ended", outcome: { kind: "stopped" } });
+});
+
+test("whoever watches is told of each change, and of none after", () => {
+  const desk = new Desk(runner());
+  let told = 0;
+  const leave = desk.subscribe(() => told++);
+  const before = desk.state;
+  desk.fill(CHECK, "paper", "p.docx");
+  expect(told).toBe(1);
+  expect(desk.state).not.toBe(before);
+  leave();
+  desk.setFolder("C:/papers/one");
+  expect(told).toBe(1);
+});

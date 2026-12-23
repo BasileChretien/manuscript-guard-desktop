@@ -1,7 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, and to have Windows ask for the name of a file or a folder.",
   "windows": ["main"],
-  "permissions": ["allow-engine-start", "allow-engine-send", "allow-engine-stop"]
+  "permissions": [
+    "allow-engine-start",
+    "allow-engine-send",
+    "allow-engine-stop",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ]
 }

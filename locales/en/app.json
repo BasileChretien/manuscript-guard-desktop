@@ -1,5 +1,10 @@
 {
   "name": "Manuscript Guard",
+  "menu": {
+    "title": "Menu",
+    "start": "Start",
+    "tools": "All tools"
+  },
   "starting": {
     "title": "Starting the engine",
     "says": "This can take half a minute on a busy computer.",
@@ -17,7 +22,7 @@
     "features_other": "{{count, number}} features",
     "codes_one": "{{count, number}} kind of finding",
     "codes_other": "{{count, number}} kinds of finding",
-    "development": "This app is in development. Its screens for papers are not here yet."
+    "development": "This app is in development. Its screens for a paper are not here yet: All tools has everything the engine can do."
   },
   "refused": {
     "title": "This app cannot use the engine it found",
@@ -51,6 +56,76 @@
       "gone": "The engine takes no more messages.",
       "unknown": "The app has no words for what went wrong. This is what it was told:"
     }
+  },
+  "tools": {
+    "says": "Everything the engine can do, in the order of the work on a paper. The names and descriptions are the engine’s own, in English.",
+    "look": "Look for a tool",
+    "none": "No tool has these words in its name or its short description.",
+    "no_stage": "Other tools",
+    "running": "Running"
+  },
+  "form": {
+    "back": "Back to all tools",
+    "more": "More about this tool",
+    "waits": "This tool waits for another program to talk to it, such as an editor, so there is nothing to start here.",
+    "folder": "Folder to work in",
+    "folder_help": "The folder of the paper’s project, or the one that holds your files. The engine runs one tool at a time in a folder.",
+    "run": "Run",
+    "wrong_one": "{{count, number}} field needs something before this can run.",
+    "wrong_other": "{{count, number}} fields need something before this can run."
+  },
+  "field": {
+    "required": "needed",
+    "left_empty": "If left empty:",
+    "lines": "One on each line.",
+    "none": "Not chosen",
+    "value": "Value for {{field}}",
+    "bare": "It can be left empty.",
+    "bare_list": "One on each line. It can be left empty."
+  },
+  "wrong": {
+    "missing": "This is needed.",
+    "not-a-number": "This takes a whole number.",
+    "at_least_one": "This takes at least {{count, number}} line.",
+    "at_least_other": "This takes at least {{count, number}} lines.",
+    "exactly_one": "This takes {{count, number}} line, no more and no less.",
+    "exactly_other": "This takes {{count, number}} lines, no more and no less.",
+    "between": "This takes from {{least, number}} to {{most, number}} lines.",
+    "together": "This cannot be given together with {{others}}."
+  },
+  "choose": {
+    "file": "Choose a file",
+    "folder": "Choose a folder",
+    "newFile": "Name a new file",
+    "failed": "Windows could not open its window for choosing. Type or paste the path instead.",
+    "file_for": "Choose a file: {{field}}",
+    "folder_for": "Choose a folder: {{field}}",
+    "newFile_for": "Name a new file: {{field}}"
+  },
+  "ask": {
+    "title": "Run {{command}}?",
+    "unknown": "A tool may change files in the folder, send something off this computer, install something, or do what only an author should do. The engine does not say yet which tools do, so the app asks each time. “More about this tool” says what this one does.",
+    "on": "yes",
+    "bare": "given without a value",
+    "yes": "Run it",
+    "no": "Not now"
+  },
+  "run": {
+    "title": "How it goes",
+    "running": "Running.",
+    "counted": "{{done, number}} of {{total, number}}",
+    "stop": "Stop",
+    "stopping": "Stopping",
+    "done": "It finished without an error.",
+    "failed": "It finished with exit status {{exit}}. For a check, that can mean it found something to put right. What it printed says more.",
+    "stopped": "You stopped it. What it had already written is still there.",
+    "busy": "It did not run: {{command}} still runs in this folder. Wait for it, or stop it first.",
+    "late": "It ran past its time limit, and the engine ended it.",
+    "refused": "The engine did not run it, and says why:",
+    "lost": "The engine stopped, and this tool with it. What it had already written is still there.",
+    "line": "The same at a terminal",
+    "printed": "What it printed",
+    "cut": "It printed more than the app keeps. This is the last part."
   },
   "again": "Start the engine again",
   "log": "What the engine wrote last"

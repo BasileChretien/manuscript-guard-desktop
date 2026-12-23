@@ -1,6 +1,7 @@
 // The app as a person starts it: its window, its shell and the pinned engine together.
 
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
 import { after, before, describe, test } from "node:test";
 import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
@@ -40,29 +41,69 @@ describe("the app", () => {
     assert.deepEqual(alive(first), []);
   });
 
-  for (const colorScheme of ["light", "dark"] as const) {
-    test(`can be read by everyone, in ${colorScheme}`, LONG, async () => {
+  /** Whether everyone can read and use what the window shows now, in light and in dark. */
+  async function readable(what: string) {
+    await app.page.evaluate(axe.source);
+    for (const colorScheme of ["light", "dark"] as const) {
       await app.page.emulateMedia({ colorScheme });
-      await app.page.evaluate(axe.source);
-      const found = await app.page.evaluate("axe.run()");
-      assert.deepEqual((found as axe.AxeResults).violations, []);
-    });
+      const found = (await app.page.evaluate("axe.run()")) as axe.AxeResults;
+      const said = found.violations.map((one) => [one.id, one.nodes.map((node) => node.html)]);
+      assert.deepEqual(said, [], `${what}, in ${colorScheme}`);
+    }
   }
 
-  test("the window can ask the shell for nothing but its engine", LONG, async () => {
-    for (const command of ["plugin:window|close", "plugin:app|version", "plugin:event|emit"]) {
-      const answer = await app.page.evaluate(
-        `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}).then(() => "done", String)`,
-      );
-      assert.match(String(answer), /not allowed/, command);
-    }
+  test("can be read by everyone", LONG, () => readable("the first screen"));
+
+  test("a tool is found, asked about and run, and says how it went", LONG, async () => {
+    const press = (name: string | RegExp) => app.page.getByRole("button", { name }).first().click();
+    await press("All tools");
+    await heading(/all tools/i).waitFor();
+    await readable("the list of tools");
+    await press(/^audit /);
+    await heading(/^audit$/).waitFor();
+    await press("Run");
+    await app.page.getByRole("alert").waitFor();
+    await readable("the longest form, with something missing");
+    await press("Back to all tools");
+    await app.page.getByRole("searchbox").fill("each stage means");
+    await press(/^stages /);
+    await app.page.getByLabel(/^Folder to work in/).fill(tmpdir());
+    await press("Run");
+    await app.page.getByRole("alertdialog").waitFor();
+    await readable("the question");
+    await press("Run it");
+    await app.page.getByText("It finished without an error.").waitFor(LONG);
+    assert.match(
+      await app.page.getByRole("main").innerText(),
+      /manuscript-guard stages[\s\S]*submission/,
+    );
+    await readable("a run that has ended");
   });
+
+  test(
+    "the window can ask the shell for nothing but its engine and the name of a file",
+    LONG,
+    async () => {
+      for (const command of [
+        "plugin:window|close",
+        "plugin:app|version",
+        "plugin:event|emit",
+        "plugin:dialog|message",
+      ]) {
+        const answer = await app.page.evaluate(
+          `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}).then(() => "done", String)`,
+        );
+        assert.match(String(answer), /not allowed/, command);
+      }
+    },
+  );
 
   test("an engine that dies is said, and one press starts another", LONG, async () => {
     for (const id of app.engine()) process.kill(id);
     await heading(/stopped/i).waitFor(LONG);
     await app.page.getByRole("button", { name: /start the engine again/i }).click();
-    await heading(/ready/i).waitFor(LONG);
+    // The person comes back to the page they were on.
+    await heading(/all tools/i).waitFor(LONG);
   });
 
   test("no screen broke a rule of the window, and one that does is noticed", LONG, async () => {

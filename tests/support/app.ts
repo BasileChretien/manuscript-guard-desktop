@@ -1,7 +1,7 @@
 // The app itself, started for a test: its window is driven through WebView2's debugging port, and
 // what it keeps goes to a folder of the test's own.
 
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -70,6 +70,7 @@ export class RunningApp {
       return new RunningApp(app, browser, page, { data, port });
     } catch (error) {
       app.kill();
+      await portClosed(port).catch(() => undefined);
       throw error;
     }
   }
@@ -88,7 +89,20 @@ export class RunningApp {
   /** Asks the window to close, as a click on its cross does. */
   async close(): Promise<void> {
     execFileSync("taskkill", ["/PID", String(this.#process.pid)]);
-    await this.#ended();
+    // Seen once in some twenty closings, and not explained: what is left then may say why.
+    await this.#ended().catch((error) => {
+      throw new Error(`${error.message}. Still there: ${this.#left()}`);
+    });
+  }
+
+  /** The app and what it started, where they still run, and whether its window answers. */
+  #left(): string {
+    const { pid } = this.#process;
+    const ask = `(Get-Process -Id ${pid}) | Select-Object Responding, MainWindowTitle, CPU | Out-String`;
+    const shell = ["-NoProfile", "-NonInteractive", "-Command", ask];
+    const window = spawnSync("powershell.exe", shell, { encoding: "utf-8" }).stdout.trim();
+    const started = processes().filter((one) => one.parent === pid);
+    return `${window}; started: ${started.map((one) => one.name).join(", ")}`;
   }
 
   /** Ends the app with no warning, as a crash does. */
@@ -100,8 +114,7 @@ export class RunningApp {
   async #ended(): Promise<void> {
     await until("the app has ended", () => this.#process.exitCode ?? this.#process.signalCode);
     await this.#browser.close();
-    // The next app may have the same port, and must not be taken for this one.
-    await until("the window's port is closed", async () => !(await answers(this.#port)) || null);
+    await portClosed(this.#port);
     // WebView2's processes hold their files for a moment after the app has ended, and after a crash
     // its crash reporter does for minutes. What cannot be removed by then stays among the
     // computer's temporary files.
@@ -151,6 +164,12 @@ function elevated(): boolean {
   const whoami = join(process.env.SystemRoot ?? "C:/Windows", "System32/whoami.exe");
   const groups = execFileSync(whoami, ["/groups", "/fo", "csv"], { encoding: "utf-8" });
   return /S-1-16-(12288|16384)/.test(groups);
+}
+
+/** Comes back once the window of an app that has ended no longer answers: the next app may have the
+ * same port, and must not be taken for that one. */
+async function portClosed(port: number): Promise<void> {
+  await until("the window's port is closed", async () => !(await answers(port)) || null);
 }
 
 function answers(port: number): Promise<boolean> {

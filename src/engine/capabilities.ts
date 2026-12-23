@@ -4,11 +4,55 @@
 /** The number of the document's shape this app reads. */
 export const KNOWN_VERSION = 1;
 
+/** An argument of a command, as the engine describes it (its docs/serve.md, "Arguments"). */
+export interface Argument {
+  type: "boolean" | "integer" | "string" | "array";
+  description?: string;
+  enum?: string[];
+  items?: { type: string; "x-kind"?: string };
+  minItems?: number;
+  maxItems?: number;
+  default?: unknown;
+  /** How it is written: an option, with the value a flag gives when it is written, or a position. */
+  "x-argv": { option: string; sets?: unknown; each?: boolean } | { position: number };
+  "x-kind"?: string;
+  /** What an option that can be given without its value then means. */
+  "x-const"?: unknown;
+  /** A default in words, where it is no value. */
+  "x-default"?: string;
+}
+
+export interface Command {
+  name: string;
+  group: string;
+  daily: boolean;
+  help: string;
+  description: string;
+  arguments: {
+    type: "object";
+    properties: Record<string, Argument>;
+    additionalProperties: boolean;
+    required?: string[];
+    /** The arguments that cannot be given together. */
+    "x-exclusive"?: string[][];
+  };
+  output: { json: boolean; schemas: string[] };
+  features: string[];
+}
+
+/** A stage of the work on a paper, under which the engine puts its features. */
+export interface WorkStage {
+  id: string;
+  title: string;
+  says: string;
+}
+
 export interface Capabilities {
   engine: string;
-  commands: { name: string }[];
+  work_stages: WorkStage[];
+  commands: Command[];
   gates: { id: string }[];
-  features: { id: string }[];
+  features: { id: string; stage: string; commands?: string[] }[];
   codes: { code: string }[];
 }
 
@@ -19,7 +63,13 @@ export type Taken =
   | { kind: "malformed"; where: string };
 
 /** The lists the app reads, each with the field that names one of its items. */
-const LISTS = { commands: "name", gates: "id", features: "id", codes: "code" } as const;
+const LISTS = {
+  commands: "name",
+  gates: "id",
+  features: "id",
+  codes: "code",
+  work_stages: "id",
+} as const;
 
 export function accept(document: unknown): Taken {
   const given = isObject(document) ? document : {};

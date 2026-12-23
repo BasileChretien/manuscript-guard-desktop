@@ -31,7 +31,10 @@ which installs the pinned engine in `engine/.venv`.
 - `src-tauri/`: the shell. Its three commands are in `src/engine.rs`; `capabilities/` says who may call
   them.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
-- `src/`: the screens. `locales/en/app.json`: every string they say.
+- `src/commands/`: All tools, and the screen of any command: its form, the question before it runs and
+  its run. The form is drawn from the engine's description. The only commands named there are the
+  three that wait for another program (`WAITING`).
+- `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `e2e` (the built app), `support`.
 
 ## Rules

@@ -1,0 +1,151 @@
+import { expect, test } from "vitest";
+import { begin, type Field, fieldsOf, filled } from "../../src/commands/form.ts";
+import type { Command } from "../../src/engine/capabilities.ts";
+
+/** A command with one argument of each kind the engine describes. */
+const COMMAND: Command = {
+  name: "invented",
+  group: "Checking & Audit",
+  daily: false,
+  help: "does nothing",
+  description: "Does nothing.",
+  arguments: {
+    type: "object",
+    properties: {
+      paper: { type: "string", "x-kind": "path", "x-argv": { position: 0 } },
+      latex: { type: "boolean", default: false, "x-argv": { option: "--latex", sets: true } },
+      stage: { type: "string", enum: ["design", "draft"], "x-argv": { option: "--stage" } },
+      limit: { type: "integer", default: 10, "x-argv": { option: "--limit" } },
+      timeout: { type: "string", "x-kind": "seconds", "x-argv": { option: "--timeout" } },
+      only: {
+        type: "array",
+        items: { type: "string", "x-kind": "text" },
+        "x-argv": { option: "--only", each: true },
+      },
+      mark: {
+        type: "array",
+        items: { type: "string", "x-kind": "text" },
+        minItems: 2,
+        maxItems: 2,
+        "x-argv": { option: "--mark" },
+      },
+      flagged: {
+        type: "string",
+        "x-kind": "text",
+        "x-const": "",
+        "x-argv": { option: "--flagged" },
+      },
+      steps: {
+        type: "array",
+        items: { type: "string", "x-kind": "text" },
+        "x-argv": { option: "--steps" },
+      },
+      files: {
+        type: "array",
+        items: { type: "string", "x-kind": "path" },
+        "x-argv": { position: 2 },
+      },
+      path: {
+        type: "string",
+        "x-kind": "path",
+        "x-default": "the folder the command runs in",
+        "x-argv": { position: 1 },
+      },
+    },
+    additionalProperties: false,
+    required: ["paper"],
+    "x-exclusive": [["mark", "flagged"]],
+  },
+  output: { json: false, schemas: [] },
+  features: [],
+};
+
+const fields = fieldsOf(COMMAND);
+const field = (name: string) => fields.find((one) => one.name === name) as Field;
+const given = (changes: object) =>
+  filled(COMMAND, { ...begin(COMMAND), paper: "p.docx", ...changes });
+
+test("each argument is the kind of field its description says, those that must be given first", () => {
+  expect(fields.map(({ name, kind }) => [name, kind])).toEqual([
+    ["paper", "path"],
+    ["latex", "switch"],
+    ["stage", "choice"],
+    ["limit", "number"],
+    ["timeout", "text"],
+    ["only", "list"],
+    ["mark", "list"],
+    ["flagged", "optional-text"],
+    // The engine writes an empty list as the option given bare, which a position cannot be.
+    ["steps", "optional-list"],
+    ["files", "list"],
+    ["path", "path"],
+  ]);
+  expect(field("paper").required).toBe(true);
+  expect(field("path").required).toBe(false);
+});
+
+test("a field is named as a person would type it at a terminal, or by its own name", () => {
+  expect(field("stage").written).toBe("--stage");
+  expect(field("paper").written).toBe("paper");
+});
+
+test("what is left as it was is left out, so that the engine's own default holds", () => {
+  expect(given({})).toEqual({ values: { paper: "p.docx" }, wrong: {} });
+});
+
+test("each kind of field gives the value the engine takes", () => {
+  const { values, wrong } = given({
+    latex: true,
+    stage: "draft",
+    limit: "25",
+    timeout: "90",
+    only: ["pandoc", " ", "poppler"],
+    path: "C:/論文 one",
+  });
+  expect(wrong).toEqual({});
+  expect(values).toEqual({
+    paper: "p.docx",
+    latex: true,
+    stage: "draft",
+    limit: 25,
+    timeout: "90",
+    only: ["pandoc", "poppler"],
+    path: "C:/論文 one",
+  });
+});
+
+test("an option that can be given without its value is given bare, or with it", () => {
+  expect(given({ flagged: { on: true, text: "" } }).values).toMatchObject({ flagged: "" });
+  expect(given({ flagged: { on: true, text: "a word" } }).values).toMatchObject({
+    flagged: "a word",
+  });
+  expect(given({ flagged: { on: false, text: "a word" } }).values).not.toHaveProperty("flagged");
+});
+
+test("a list that can be given bare is given empty, or with its lines", () => {
+  expect(given({ steps: { on: true, text: "\n" } }).values).toMatchObject({ steps: [] });
+  expect(given({ steps: { on: true, text: "one\n\n two " } }).values).toMatchObject({
+    steps: ["one", "two"],
+  });
+  expect(given({ steps: { on: false, text: "one" } }).values).not.toHaveProperty("steps");
+});
+
+test("what the engine would refuse is said beside its field, before anything runs", () => {
+  expect(given({ paper: "  " }).wrong).toEqual({ paper: { kind: "missing" } });
+  expect(given({ limit: "ten" }).wrong).toEqual({ limit: { kind: "not-a-number" } });
+  expect(given({ limit: "2.5" }).wrong).toEqual({ limit: { kind: "not-a-number" } });
+  expect(given({ mark: ["one"] }).wrong).toEqual({ mark: { kind: "count", least: 2, most: 2 } });
+  expect(given({ mark: ["a", "b"], flagged: { on: true, text: "" } }).wrong).toEqual({
+    mark: { kind: "together", others: ["--flagged"] },
+    flagged: { kind: "together", others: ["--mark"] },
+  });
+});
+
+test("a kind of argument the app does not know is shown as text, and not left out", () => {
+  const odd = structuredClone(COMMAND);
+  odd.arguments.properties = {
+    size: { type: "number", "x-argv": { option: "--size" } } as never,
+  };
+  odd.arguments.required = [];
+  expect(fieldsOf(odd)).toMatchObject([{ name: "size", kind: "text" }]);
+});
