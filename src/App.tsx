@@ -18,6 +18,12 @@ export function App({ session, desk, choose }: { session: Session; desk: Desk; c
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
+  // Each press on the menu opens the page anew, so that it leads back from a tool to the list.
+  const [visit, setVisit] = useState(0);
+  const go = (to: Page) => {
+    setPage(to);
+    setVisit(visit + 1);
+  };
   useEffect(() => session.start(), [session]);
   const ready = state.kind === "ready";
   return (
@@ -26,12 +32,12 @@ export function App({ session, desk, choose }: { session: Session; desk: Desk; c
         <p>{t("name")}</p>
       </header>
       <div className="below">
-        {ready && <Menu page={page} go={setPage} />}
+        {ready && <Menu page={page} go={go} />}
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && page !== "start" ? "off" : "polite"}>
           {ready && page === "tools" ? (
-            <Tools capabilities={state.capabilities} desk={desk} choose={choose} />
+            <Tools key={visit} capabilities={state.capabilities} desk={desk} choose={choose} />
           ) : (
             <Shown state={state} again={session.start} />
           )}

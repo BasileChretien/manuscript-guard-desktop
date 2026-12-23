@@ -15,7 +15,7 @@ import { TextField } from "react-aria-components/TextField";
 import { useTranslation } from "react-i18next";
 import { EngineText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import type { Entry, Field, Wrong } from "./form.ts";
+import { canBeBare, type Entry, type Field, type Wrong } from "./form.ts";
 
 interface Given {
   field: Field;
@@ -36,17 +36,19 @@ export function FieldInput({ field, entry, fill, choose, wrong }: Given) {
   if (typeof entry === "object" && "on" in entry) {
     const { on, text } = entry;
     const turn = (now: boolean) => fill({ on: now, text });
+    const empty = wrong?.kind === "missing";
+    const long = field.kind === "optional-list";
     return (
       <>
-        <OnOff label={label} help={help} on={on} turn={turn} wrong={why} />
+        <OnOff label={label} help={help} on={on} turn={turn} wrong={empty ? null : why} />
         {on && (
           <TextInput
             label={t("field.value", { field: field.written })}
-            help={t(field.kind === "optional-list" ? "field.bare_list" : "field.bare")}
+            help={canBeBare(field) && t(long ? "field.bare_list" : "field.bare")}
             value={text}
             change={(now) => fill({ on, text: now })}
-            long={field.kind === "optional-list"}
-            wrong={null}
+            long={long}
+            wrong={empty ? why : null}
           />
         )}
       </>
@@ -183,8 +185,12 @@ export function PathInput({ name, choices, choose, ...typed }: PathGiven) {
       setFailed(true);
     }
   };
+  const type = (text: string) => {
+    setFailed(false);
+    change(text);
+  };
   return (
-    <TextInput {...typed} wrong={failed ? t("choose.failed") : wrong}>
+    <TextInput {...typed} change={type} wrong={failed ? t("choose.failed") : wrong}>
       <div className="buttons">
         {choices.map((choice) => (
           <Button

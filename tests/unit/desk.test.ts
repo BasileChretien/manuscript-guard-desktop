@@ -77,16 +77,20 @@ test("what a job prints is kept in order, with the step it is at, and then how i
   job.say({ kind: "step", step: "lookup", done: 2, total: 9 });
   expect(desk.of(CHECK).run).toEqual({
     kind: "running",
+    folder: "C:/papers/one",
     stopping: false,
     printed: "one\ntwo\n",
     cut: false,
     step: { step: "lookup", done: 2, total: 9 },
   });
+  // It ran where it ran, whatever is filled in since.
+  desk.setFolder("C:/papers/two");
   job.end(DONE);
   await Promise.resolve();
   expect(desk.of(CHECK).run).toEqual({
     kind: "ended",
     outcome: DONE,
+    folder: "C:/papers/one",
     printed: "one\ntwo\n",
     cut: false,
   });

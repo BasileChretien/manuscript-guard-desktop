@@ -31,6 +31,7 @@ export type Entries = Readonly<Record<string, Entry>>;
 export type Wrong =
   | { kind: "missing" }
   | { kind: "not-a-number" }
+  | { kind: "not-seconds" }
   | { kind: "count"; least: number; most: number | null }
   | { kind: "together"; others: string[] };
 
@@ -69,6 +70,12 @@ function kindOf(argument: Argument): FieldKind {
 function isBare(argument: Argument): boolean {
   const how = argument["x-argv"];
   return "option" in how && !how.each && !argument.minItems && argument.default === undefined;
+}
+
+/** Whether the engine takes the option without its value: what it then means has to be a value it
+ * takes. */
+export function canBeBare({ kind, argument }: Field): boolean {
+  return kind === "optional-list" || typeof argument["x-const"] === "string";
 }
 
 /** A form nobody has filled in yet. */
@@ -130,9 +137,16 @@ function lines(all: readonly string[]): string[] {
   return all.map((one) => one.trim()).filter((one) => one !== "");
 }
 
-function refused({ kind, argument, required }: Field, value: unknown): Wrong | undefined {
+function refused(field: Field, value: unknown): Wrong | undefined {
+  const { kind, argument, required } = field;
   if (value === undefined) return required ? { kind: "missing" } : undefined;
   if (kind === "number" && typeof value !== "number") return { kind: "not-a-number" };
+  if (argument["x-kind"] === "seconds" && !/^0*[1-9]\d*$/.test(String(value))) {
+    return { kind: "not-seconds" };
+  }
+  if (kind === "optional-text" && value === argument["x-const"] && !canBeBare(field)) {
+    return { kind: "missing" };
+  }
   if (!Array.isArray(value)) return undefined;
   const { minItems: least = 0, maxItems: most = null } = argument;
   const fits = value.length >= least && (most === null || value.length <= most);

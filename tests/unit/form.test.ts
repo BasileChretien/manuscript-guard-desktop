@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { begin, type Field, fieldsOf, filled } from "../../src/commands/form.ts";
+import { begin, canBeBare, type Field, fieldsOf, filled } from "../../src/commands/form.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 
 /** A command with one argument of each kind the engine describes. */
@@ -134,11 +134,27 @@ test("what the engine would refuse is said beside its field, before anything run
   expect(given({ paper: "  " }).wrong).toEqual({ paper: { kind: "missing" } });
   expect(given({ limit: "ten" }).wrong).toEqual({ limit: { kind: "not-a-number" } });
   expect(given({ limit: "2.5" }).wrong).toEqual({ limit: { kind: "not-a-number" } });
+  for (const timeout of ["ten", "1.5", "0", "-3"]) {
+    expect(given({ timeout }).wrong).toEqual({ timeout: { kind: "not-seconds" } });
+  }
+  expect(given({ timeout: "90" })).toMatchObject({ values: { timeout: "90" }, wrong: {} });
   expect(given({ mark: ["one"] }).wrong).toEqual({ mark: { kind: "count", least: 2, most: 2 } });
   expect(given({ mark: ["a", "b"], flagged: { on: true, text: "" } }).wrong).toEqual({
     mark: { kind: "together", others: ["--flagged"] },
     flagged: { kind: "together", others: ["--mark"] },
   });
+});
+
+test("an option whose bare meaning the engine would refuse needs its value", () => {
+  const odd = structuredClone(COMMAND);
+  odd.arguments.properties = {
+    check: { type: "string", "x-const": true, "x-argv": { option: "--check" } },
+  };
+  odd.arguments.required = [];
+  const wrong = (text: string) => filled(odd, { check: { on: true, text } }).wrong;
+  expect(wrong("")).toEqual({ check: { kind: "missing" } });
+  expect(wrong("recap.md")).toEqual({});
+  expect(fieldsOf(odd).map(canBeBare)).toEqual([false]);
 });
 
 test("a kind of argument the app does not know is shown as text, and not left out", () => {

@@ -102,11 +102,10 @@ function Form({ command, desk, choose }: Omit<Given, "back">) {
             {t("form.wrong", { count })}
           </p>
         )}
-        {run?.kind !== "running" && (
-          <Button className="main-button" type="submit">
-            {t("form.run")}
-          </Button>
-        )}
+        {/* It stays while the command runs, so that the keyboard keeps its place. */}
+        <Button className="main-button" type="submit" isPending={run?.kind === "running"}>
+          {t("form.run")}
+        </Button>
       </form>
       <RunView run={run} stop={() => desk.stop(command)} />
       <Ask

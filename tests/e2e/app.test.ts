@@ -58,6 +58,9 @@ describe("the app", () => {
     const press = (name: string | RegExp) => app.page.getByRole("button", { name }).first().click();
     await press("All tools");
     await heading(/all tools/i).waitFor();
+    // Hidden while it is empty, what it says later could go unsaid by a screen reader.
+    const shown = "getComputedStyle(document.querySelector('[role=status]')).display";
+    assert.notEqual(await app.page.evaluate(shown), "none");
     await readable("the list of tools");
     await press(/^audit /);
     await heading(/^audit$/).waitFor();
@@ -73,6 +76,7 @@ describe("the app", () => {
     await readable("the question");
     await press("Run it");
     await app.page.getByText("It finished without an error.").waitFor(LONG);
+    assert.equal(await app.page.evaluate("document.activeElement.textContent"), "Run");
     assert.match(
       await app.page.getByRole("main").innerText(),
       /manuscript-guard stages[\s\S]*submission/,

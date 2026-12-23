@@ -10,13 +10,15 @@ export const PRINTED_KEPT = 200_000;
 
 export type Step = Omit<Extract<JobEvent, { kind: "step" }>, "kind">;
 
-interface Printed {
+interface Kept {
+  /** Where it runs, whatever is filled in since. */
+  folder: string;
   printed: string;
   /** Whether what came first is left out. */
   cut: boolean;
 }
 
-export type Run = Printed &
+export type Run = Kept &
   ({ kind: "running"; step: Step | null; stopping: boolean } | { kind: "ended"; outcome: Outcome });
 
 export interface OnDesk {
@@ -72,7 +74,7 @@ export class Desk {
     const { values, wrong } = filled(command, entries);
     const folder = this.folder.trim();
     if (folder === "" || Object.keys(wrong).length > 0 || this.#jobs.has(command.name)) return;
-    const start = { printed: "", cut: false, step: null, stopping: false };
+    const start = { folder, printed: "", cut: false, step: null, stopping: false };
     this.#put(command, { run: { kind: "running", ...start } });
     const job = this.#engine.run({ command: command.name, values, folder }, (event) =>
       this.#hear(command, event),
@@ -81,7 +83,7 @@ export class Desk {
     void job.ended.then((outcome) => {
       this.#jobs.delete(command.name);
       const { printed = "", cut = false } = this.of(command).run ?? {};
-      this.#put(command, { run: { kind: "ended", outcome, printed, cut } });
+      this.#put(command, { run: { kind: "ended", outcome, folder, printed, cut } });
     });
   }
 

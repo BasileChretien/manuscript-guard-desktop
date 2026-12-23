@@ -18,9 +18,9 @@ const WITH_SERVE = {
 };
 
 /** The app with its engine ready, and what the tests ask of it. */
-async function ready() {
+async function ready(document: unknown = WITH_SERVE) {
   const shell = new StandInShell();
-  shell.document = WITH_SERVE;
+  shell.document = document;
   const session = new Session(shell);
   const choose = {
     file: vi.fn(async (): Promise<string | null> => "C:/papers/論文.docx"),
@@ -193,7 +193,8 @@ test("a run shows what it prints and the step it is at, on this screen and after
   await SCREENS["a run"]?.(app);
   expect(screen.getByText("Reading")).toHaveAttribute("data-from", "engine");
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-  expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
+  await app.press("Run");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   await app.press("Back to all tools");
   await app.press(/^check.*running/i);
   expect(await screen.findByText("Reading")).toBeInTheDocument();
@@ -203,9 +204,33 @@ test("stopped, it says that it is stopping until the engine says that it has end
   const app = await ready();
   await SCREENS["a run"]?.(app);
   await app.press("Stop");
-  expect(screen.getByRole("button", { name: "Stopping" })).toBeDisabled();
+  await app.press("Stopping");
+  expect(app.shell.latest.sent.filter((one) => one.includes("cancelRequest"))).toHaveLength(1);
   await app.says({ id: app.runs()[0]?.id, error: { code: -32800, message: "cancelled" } });
   expect(screen.getByRole("status")).toHaveTextContent("You stopped it");
+});
+
+test("the keyboard keeps its place when a run starts, when it is stopped and when it ends", async () => {
+  const app = await ready();
+  await SCREENS["the question before a run"]?.(app);
+  await app.user.tab();
+  await app.user.keyboard("{Enter}");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Run" })).toHaveFocus());
+  expect(screen.getByRole("status")).toHaveTextContent("Running.");
+  await app.user.tab();
+  await app.user.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: "Stopping" })).toHaveFocus();
+  expect(screen.getByRole("status")).toHaveTextContent("Stopping.");
+  await app.says({ id: app.runs()[0]?.id, error: { code: -32800, message: "cancelled" } });
+  expect(screen.getByRole("region", { name: "How it goes" })).toHaveFocus();
+});
+
+test("a run that ends takes the focus from nothing the person is at", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  await app.user.click(screen.getByLabelText(/^paper/));
+  await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line: [], json: null } });
+  expect(screen.getByLabelText(/^paper/)).toHaveFocus();
 });
 
 const answer = (code: number, data = {}) => ({ error: { code, message: "why: 論文", data } });
@@ -227,7 +252,25 @@ test.each([
 test("once it has run, the same command is shown as it is typed at a terminal", async () => {
   const app = await ready();
   await SCREENS["a run that has ended"]?.(app);
-  expect(screen.getByText('manuscript-guard check -- "my paper.docx"')).toBeInTheDocument();
+  expect(screen.getByText("manuscript-guard check -- 'my paper.docx'")).toBeInTheDocument();
+  // The folder is the one it ran in, whatever is filled in since.
+  await app.user.type(screen.getByLabelText(/^Folder/), "/other");
+  expect(screen.getByText(/^In PowerShell/)).toHaveTextContent(/in this folder: C:\/papers$/);
+});
+
+test("a line that Windows' own PowerShell would change says which one it needs", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  const line = ["check", "--", 'the "final" one.docx'];
+  await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line, json: null } });
+  expect(screen.getByText(/^In PowerShell 7 or later/)).toBeInTheDocument();
+});
+
+test("the menu leads back to the list from a tool", async () => {
+  const app = await ready();
+  await SCREENS["a form"]?.(app);
+  await app.press("All tools");
+  expect(await title("All tools")).toBeInTheDocument();
 });
 
 test("an engine that stops during a run is said, and the form is still filled in after", async () => {
@@ -271,4 +314,101 @@ test("a window for choosing that does not open is said, until one does", async (
   await app.press("Choose a file: paper");
   await waitFor(() => expect(screen.getByLabelText(/^paper/)).toHaveValue("C:/papers/論文.docx"));
   expect(screen.queryByText(/Type or paste the path/)).not.toBeInTheDocument();
+});
+
+test("a path typed as the app advised is no longer said to be wrong", async () => {
+  const app = await ready();
+  await SCREENS["a form"]?.(app);
+  app.choose.file.mockRejectedValueOnce(new Error("no window"));
+  await app.press("Choose a file: paper");
+  await screen.findByText(/Type or paste the path/);
+  await app.user.type(screen.getByLabelText(/^paper/), "p.docx");
+  expect(screen.queryByText(/Type or paste the path/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/^paper/)).toBeValid();
+});
+
+/** A command with the kinds of field `check` does not have. */
+const WIDE = {
+  ...command("wide", "take anything"),
+  arguments: {
+    type: "object" as const,
+    properties: {
+      files: {
+        type: "array" as const,
+        items: { type: "string", "x-kind": "path" },
+        description: "what to read",
+        "x-argv": { position: 0 },
+      },
+      mark: {
+        type: "array" as const,
+        items: { type: "string", "x-kind": "text" },
+        minItems: 2,
+        maxItems: 2,
+        "x-argv": { option: "--mark" },
+      },
+      limit: { type: "integer" as const, default: 10, "x-argv": { option: "--limit" } },
+      flagged: {
+        type: "string" as const,
+        "x-kind": "text",
+        "x-const": "",
+        "x-argv": { option: "--flagged" },
+      },
+      take: {
+        type: "array" as const,
+        items: { type: "string", "x-kind": "text" },
+        "x-argv": { option: "--take" },
+      },
+    },
+    additionalProperties: false,
+    "x-exclusive": [["flagged", "take"]],
+  },
+};
+
+async function wide() {
+  const app = await ready({
+    ...DOCUMENT,
+    commands: [WIDE],
+    features: [{ id: "checks", stage: "check", commands: ["wide"] }],
+  });
+  await app.press(words("menu.tools"));
+  await app.press(/^wide/);
+  return app;
+}
+
+test("lists, numbers and options given bare are filled in, asked about and sent", async () => {
+  const app = await wide();
+  await app.user.type(screen.getByLabelText(/^Folder/), "C:/papers");
+  await app.press("Choose a file: files");
+  await app.press("Choose a folder: files");
+  expect(screen.getByLabelText(/^files/)).toHaveValue("C:/papers/論文.docx\nC:/papers");
+  await app.user.type(screen.getByLabelText(/^--mark/), "smith2020{Enter}raises the risk");
+  await app.user.type(screen.getByLabelText(/^--limit/), "25");
+  await app.user.click(screen.getByLabelText(/^--take/));
+  expect(screen.getByLabelText("Value for --take")).toHaveValue("");
+  await app.press("Run");
+  const question = await screen.findByRole("alertdialog");
+  expect(question).toHaveTextContent(/--take\s*given without a value/);
+  await app.press("Run it");
+  expect(app.runs()[0]?.params.values).toEqual({
+    files: ["C:/papers/論文.docx", "C:/papers"],
+    mark: ["smith2020", "raises the risk"],
+    limit: 25,
+    take: [],
+  });
+});
+
+test("what is wrong with a list, a number or two options together is said beside each", async () => {
+  const app = await wide();
+  await app.user.type(screen.getByLabelText(/^Folder/), "C:/papers");
+  await app.user.type(screen.getByLabelText(/^--mark/), "smith2020");
+  await app.user.type(screen.getByLabelText(/^--limit/), "ten");
+  await app.user.click(screen.getByLabelText(/^--flagged/));
+  await app.user.click(screen.getByLabelText(/^--take/));
+  await app.press("Run");
+  expect(screen.getByRole("alert")).toHaveTextContent("4 fields");
+  expect(screen.getByText("This takes 2 lines, no more and no less.")).toBeInTheDocument();
+  expect(screen.getByText("This takes a whole number.")).toBeInTheDocument();
+  expect(screen.getByText("This cannot be given together with --take.")).toBeInTheDocument();
+  expect(screen.getByText("This cannot be given together with --flagged.")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^--mark/)).toHaveFocus();
 });

@@ -93,7 +93,7 @@ stages are those of the features that name the command, and a command with featu
 as nine have, is listed under both. Each opens a form drawn from its arguments: a switch for a flag,
 a list for a fixed choice, a field for a path with buttons to choose a file, choose a folder or name
 a new file. After a run the screen shows what the command printed, whether it succeeded, and the
-same command as it is typed at a terminal. The line belongs beside the form, before the run, and
+same command as it is typed at a terminal, in PowerShell, with the folder it ran in. The line belongs beside the form, before the run, and
 moves there when the engine can give it without running it (below). A command that needs an answer
 typed at a terminal, as `deposit --publish` does, refuses in a job, and the app shows what it says.
 A command added to the engine is here the day the app pins that engine. Three commands are shown and

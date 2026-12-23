@@ -5,24 +5,42 @@ import { once } from "node:events";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
-import { begin, type Entry, type Field, fieldsOf, filled } from "../../src/commands/form.ts";
+import {
+  begin,
+  canBeBare,
+  type Entry,
+  type Field,
+  fieldsOf,
+  filled,
+} from "../../src/commands/form.ts";
 import { WAITING } from "../../src/commands/stages.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 
-/** Options no form can give without their value: the engine describes the value as text, and says
- * that without it the value is `true`, which it then refuses. */
+/** Options that a terminal takes without their value and the engine does not: it describes the value
+ * as text, and says that without it the value is `true`. The form asks for the value. */
 const REFUSED_BARE = ["checker check"];
 
 const JUDGE = `
-import json, sys
+import contextlib, io, json, sys
 from jsonschema import Draft202012Validator
+from manuscript_guard.cli import build_parser
 from manuscript_guard.serve.arguments import command_line
 sys.stdin.reconfigure(encoding="utf-8")
-print(json.dumps([
-    [error.message for error in Draft202012Validator(one["schema"]).iter_errors(one["values"])]
-    or command_line(one["name"], one["schema"], one["values"])
-    for one in json.load(sys.stdin)
-]))
+parser = build_parser()
+
+def judge(one):
+    errors = Draft202012Validator(one["schema"]).iter_errors(one["values"])
+    if refused := [error.message for error in errors]:
+        return refused
+    line = command_line(one["name"], one["schema"], one["values"])
+    with contextlib.redirect_stderr(io.StringIO()) as said:
+        try:
+            parser.parse_args(line)
+        except SystemExit:
+            return ["refused: " + said.getvalue()]
+    return line
+
+print(json.dumps([judge(one) for one in json.load(sys.stdin)]))
 `;
 
 interface Case {
@@ -55,7 +73,7 @@ async function judged(cases: Case[]): Promise<string[][]> {
 function example({ kind, argument }: Field): Entry {
   if (kind === "switch") return true;
   if (kind === "choice") return argument.enum?.at(-1) ?? "";
-  if (kind === "number") return "3";
+  if (kind === "number" || argument["x-kind"] === "seconds") return "3";
   if (kind === "list") return Array(argument.minItems ?? 2).fill("論文 one");
   if (kind === "optional-text" || kind === "optional-list") return { on: true, text: "論文 one" };
   return "論文 one";
@@ -92,21 +110,30 @@ test("the engine takes each field of each command, alone and with the others", a
   expect(refused).toEqual([]);
 });
 
+test("a line the engine's own parser refuses is no line the engine takes", async () => {
+  const verify = commands.find((one) => one.name === "verify");
+  const values = { timeout: "ten" };
+  const asked = { title: "", name: "verify", schema: verify?.arguments, values };
+  expect((await judged([asked]))[0]?.[0]).toMatch(/refused:.*--timeout/s);
+});
+
 test("the commands that wait for another program are commands of the engine", () => {
   expect(commands.map((one) => one.name)).toEqual(expect.arrayContaining([...WAITING]));
 });
 
 test("an option that can be given without its value is written alone", async () => {
-  const cases = commands.flatMap((command) =>
+  const optional = commands.flatMap((command) =>
     fieldsOf(command)
       .filter((one) => one.kind === "optional-text" || one.kind === "optional-list")
-      .map((one) => ({
-        ...filledIn(command, [one], `${command.name} ${one.name}`, true),
-        written: one.written,
-      })),
+      .map((field) => ({ command, field, title: `${command.name} ${field.name}` })),
   );
-  const lines = await judged(cases);
-  const refused = cases.filter((one, at) => !lines[at]?.includes(one.written));
-  expect(refused.map((one) => one.title)).toEqual(REFUSED_BARE);
-  expect(cases.length).toBeGreaterThan(REFUSED_BARE.length);
+  const needing = optional.filter((one) => !canBeBare(one.field)).map((one) => one.title);
+  expect(needing).toEqual(REFUSED_BARE);
+  const bare = optional.filter((one) => canBeBare(one.field));
+  expect(bare.length).toBeGreaterThan(2);
+  const lines = await judged(
+    bare.map((one) => filledIn(one.command, [one.field], one.title, true)),
+  );
+  const refused = bare.filter((one, at) => !lines[at]?.includes(one.field.written));
+  expect(refused.map((one) => one.title)).toEqual([]);
 });

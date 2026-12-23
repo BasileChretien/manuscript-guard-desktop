@@ -163,8 +163,14 @@ main {
   border-color: var(--teal);
 }
 
-.quiet-button[data-disabled] {
+.quiet-button[data-pending] {
   color: var(--muted);
+  cursor: default;
+}
+
+.main-button[data-pending] {
+  background: var(--teal-soft);
+  color: var(--ink);
   cursor: default;
 }
 
@@ -345,8 +351,13 @@ summary {
   white-space: pre-line;
 }
 
+/* It takes no room while it is empty. Hidden, a screen reader could miss what it says next. */
 .status:empty {
-  display: none;
+  margin: 0;
+}
+
+.run:focus {
+  outline: none;
 }
 
 dt {
