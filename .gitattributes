@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.docx binary
+*.pdf binary
+
+# Windows runs these only with its own line endings
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+package-lock.json linguist-generated
+Cargo.lock linguist-generated
+uv.lock linguist-generated

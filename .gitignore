@@ -1,0 +1,36 @@
+# Dependencies and builds
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+coverage/
+
+# The engine and the programs bundled with it, fetched by script and never committed
+/engine/runtime/
+/engine/cache/
+.venv/
+__pycache__/
+
+# Installers and packages
+*.msi
+*.msix
+*.msixbundle
+/release/
+
+# Keys and secrets never go in this repository
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Machine and editor
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store
