@@ -44,8 +44,8 @@ which installs the pinned engine in `engine/.venv`.
 - The app asks before it installs anything or sends anything off the machine.
 - Inside the app, Claude is used with an API key only, never with a subscription's sign-in.
 - Every string of the interface goes through the translation catalogue. English only for now. What the
-  engine says is shown inside `EngineText`, and what Windows says inside `OutsideText`. The shell
-  sends a code for what went wrong, never a sentence.
+  engine says is shown inside `EngineText`; what Windows says, or a line that is no message, inside
+  `OutsideText`. The shell sends a code for what went wrong, never a sentence.
 - What the content policy refuses fails the window's test. A library's own style is allowed by its
   hash in `tauri.conf.json`, never with `unsafe-inline`.
 - Import React Aria by component (`react-aria-components/Button`), never the whole package.

@@ -187,6 +187,17 @@ fn ended_it_is_no_longer_there_once_the_call_comes_back() {
 }
 
 #[test]
+fn one_that_did_not_end_when_asked_is_gone_too_once_the_call_comes_back() {
+    let held = Held::new("finish");
+    let (engine, _from) = start(&stand_in(&["hold", held.arg()]));
+    while !held.0.exists() {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    engine.finish(Duration::from_millis(100));
+    assert!(!held.runs());
+}
+
+#[test]
 fn a_message_to_an_engine_that_has_ended_is_an_error() {
     let held = Held::new("late");
     let (engine, from) = start(&stand_in(&["crash", held.arg()]));

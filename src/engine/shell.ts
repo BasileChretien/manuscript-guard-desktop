@@ -17,7 +17,7 @@ export type EngineEvent =
   | { kind: "ended"; status: number | null; broken: Fault | null };
 
 export interface Shell {
-  /** Starts the engine, once the one before it has ended with everything it started. */
+  /** Starts the engine, once the one before it has ended. */
   start: (on: (event: EngineEvent) => void) => Promise<void>;
   send: (message: string) => Promise<void>;
   /** Stops the engine, where one runs. */

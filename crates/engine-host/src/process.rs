@@ -189,32 +189,38 @@ impl Engine {
     /// it opened for the person, such as a browser, then stays open. An engine that has not ended
     /// within `grace` is ended with everything it started.
     pub fn finish(self, grace: Duration) {
-        if has_ended(&self.child) {
-            // It ended by itself, so it stopped none of its jobs. They end here, as when it is
-            // dropped.
+        let Self { input, child, job, .. } = self;
+        if has_ended(&child) {
+            // It ended by itself, so it stopped none of its jobs. They end here with `job`, as when
+            // it is dropped.
             return;
         }
-        drop(self.input);
+        drop(input);
         let until = Instant::now() + grace;
         while Instant::now() < until {
-            if has_ended(&self.child) {
+            if has_ended(&child) {
                 // Where the limit cannot be lifted, dropping the job ends what is left: a browser
                 // closed by mistake, and no job left running unseen.
-                let _ = self.job.set_extended_limit_info(&ExtendedLimitInfo::new());
+                let _ = job.set_extended_limit_info(&ExtendedLimitInfo::new());
                 return;
             }
             thread::sleep(PAUSE);
         }
+        end(job, &child);
     }
 
-    /// Ends it at once with everything it started, and comes back once it has ended.
+    /// Ends it at once with everything it started, and comes back once it has ended. Windows ends
+    /// what it started in the same stroke, and may take a moment more over it.
     pub fn end(self) {
-        let Self { child, job, .. } = self;
-        drop(job);
-        let until = Instant::now() + GONE;
-        while !has_ended(&child) && Instant::now() < until {
-            thread::sleep(PAUSE);
-        }
+        end(self.job, &self.child);
+    }
+}
+
+fn end(job: Job, child: &Mutex<Child>) {
+    drop(job);
+    let until = Instant::now() + GONE;
+    while !has_ended(child) && Instant::now() < until {
+        thread::sleep(PAUSE);
     }
 }
 

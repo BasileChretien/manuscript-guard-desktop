@@ -219,6 +219,8 @@ test("an engine that takes long to answer is said to be slow, with its log, and 
   expect(session.state.kind).toBe("starting");
   await vi.advanceTimersByTimeAsync(10_000);
   expect(session.state).toEqual({ kind: "slow", log: ["loading"] });
+  shell.latest.say({ kind: "log", line: "waiting for the disk" });
+  expect(session.state).toEqual({ kind: "slow", log: ["loading", "waiting for the disk"] });
   const { id } = JSON.parse(shell.latest.sent[0] ?? "");
   const text = JSON.stringify({ jsonrpc: "2.0", id, result: DOCUMENT });
   shell.latest.say({ kind: "message", text });

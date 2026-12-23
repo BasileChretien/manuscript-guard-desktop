@@ -1,6 +1,6 @@
 // What went wrong between the app and its engine: a code, for which the catalogue has the words,
 // and what those words quote. The shell's codes are in crates/engine-host/src/fault.rs, and a test
-// there holds the catalogue to them.
+// in src-tauri/src/engine.rs holds the catalogue to them.
 
 import app from "../../locales/en/app.json" with { type: "json" };
 

@@ -79,8 +79,10 @@ export class Session {
       this.#end();
     };
     const on = (event: EngineEvent) => {
-      if (event.kind === "log") log = [...log, event.line].slice(-LOG_KEPT);
-      else if (event.kind === "message") {
+      if (event.kind === "log") {
+        log = [...log, event.line].slice(-LOG_KEPT);
+        if (run === this.#run && this.#state.kind === "slow") this.#become({ kind: "slow", log });
+      } else if (event.kind === "message") {
         if (reader.take(event.text)) return;
         stop("broken", { fault: { code: "not-json", quoted: event.text.slice(0, QUOTED) } });
       } else if (event.broken) stop("broken", { fault: event.broken });

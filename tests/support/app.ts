@@ -85,15 +85,17 @@ export class RunningApp {
   async #ended(): Promise<void> {
     await until("the app has ended", () => this.#process.exitCode ?? this.#process.signalCode);
     await this.#browser.close();
-    // WebView2's processes end a moment after the app, and hold their files until then.
-    await until("WebView2 has ended", () => {
+    // WebView2's processes hold their files for a moment after the app has ended, and after a crash
+    // its crash reporter does for minutes. What cannot be removed by then stays among the
+    // computer's temporary files.
+    for (let left = 20; left > 0; left--) {
       try {
         rmSync(this.#data, { recursive: true, force: true });
-        return true;
+        return;
       } catch {
-        return undefined;
+        await pause(250);
       }
-    });
+    }
   }
 }
 

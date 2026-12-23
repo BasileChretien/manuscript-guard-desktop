@@ -14,9 +14,11 @@ use tauri::{AppHandle, Manager, State};
 const GRACE: Duration = Duration::from_secs(3);
 
 /// How the engine is started, which the tests of the web side read too. `-X utf8`: its log is in
-/// UTF-8 from its first line. `-P`: a file in the folder the app was started from is not taken for
-/// one of the engine's. The variables removed are what another Python on the computer may need, and
-/// would lead this one to the wrong files. The app brings its engine, so no newer one is offered.
+/// UTF-8 from its first line. `-E`: no variable a person has set for Python changes that, and yet
+/// the analyses the engine runs still have it. `-P`: a file in the folder the app was started from
+/// is not taken for one of the engine's. The two variables removed would lead the engine's jobs,
+/// which start without `-E`, to another Python's files. The app brings its engine, so no newer one
+/// is offered.
 const LAUNCH: &str = include_str!("../../engine/launch.json");
 
 /// The engine that runs, where one does.
@@ -29,10 +31,11 @@ impl Running {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The ordinary end of the engine, where one runs.
+    /// The ordinary end of the engine, where one runs. The lock is kept until it has ended, so that
+    /// none starts before.
     pub fn finish(&self) {
-        let engine = self.held().take();
-        if let Some(engine) = engine {
+        let mut held = self.held();
+        if let Some(engine) = held.take() {
             engine.finish(GRACE);
         }
     }
@@ -58,8 +61,8 @@ impl From<Event> for Told {
     }
 }
 
-/// Starts the engine. The one before it is ended first, with everything it started, so that two
-/// never work in the same folder.
+/// Starts the engine. The one before it is ended first, with everything it started: two would not
+/// know of each other's jobs, and could work in the same folder.
 #[tauri::command(async)]
 pub fn engine_start(
     app: AppHandle,
@@ -107,21 +110,27 @@ fn launch(python: PathBuf) -> Result<Launch, Fault> {
     Ok(described.set.iter().fold(launch, |launch, (name, value)| launch.set(name, value)))
 }
 
-/// The Python of the engine the app brings with it.
-#[cfg(not(debug_assertions))]
+/// The engine's Python: the one the app brings with it, or in a build made to work on the app, the
+/// one `npm run engine` installs.
 fn python(app: &AppHandle) -> Result<PathBuf, Fault> {
+    let bundled = bundled(app);
+    #[cfg(debug_assertions)]
+    let bundled = bundled.map(|_| installed_here());
+    bundled
+}
+
+fn bundled(app: &AppHandle) -> Result<PathBuf, Fault> {
     let resources = app.path().resource_dir();
     let resources =
         resources.map_err(|error| Fault::new("not-started", Some(error.to_string())))?;
     Ok(resources.join("engine").join("python").join("python.exe"))
 }
 
-/// In a build made to work on the app, the one `npm run engine` installs.
+/// Not in a release, which would carry the path of the computer it was built on.
 #[cfg(debug_assertions)]
-#[allow(clippy::unnecessary_wraps)]
-fn python(_app: &AppHandle) -> Result<PathBuf, Fault> {
+fn installed_here() -> PathBuf {
     let repository = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/.."));
-    Ok(repository.join("engine").join(".venv").join("Scripts").join("python.exe"))
+    repository.join("engine").join(".venv").join("Scripts").join("python.exe")
 }
 
 #[cfg(test)]
