@@ -27,14 +27,17 @@ h2 {
   font-size: 1.15rem;
 }
 
-pre {
+.box {
   max-height: 20rem;
-  margin: 0;
   padding: 0.75rem 1rem;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
+}
+
+pre {
+  margin: 0;
   font: 0.875rem / 1.5 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -52,10 +55,50 @@ pre {
   margin: 0;
 }
 
+.below {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 main {
-  max-width: 48rem;
+  flex: 1 1 24rem;
+  min-width: 0;
+  max-width: 51rem;
   margin: 0 auto;
   padding: 2rem 1.5rem 3rem;
+}
+
+.menu {
+  display: flex;
+  flex: 0 0 11rem;
+  flex-flow: column;
+  gap: 0.25rem;
+  padding: 2rem 0 0 1rem;
+}
+
+.menu button {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.menu button[data-hovered] {
+  background: var(--card);
+}
+
+.menu button[aria-current="page"] {
+  background: var(--teal-soft);
+  font-weight: 600;
+}
+
+:is(.menu, .tools) button[data-focus-visible] {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
 }
 
 .card {
@@ -96,9 +139,262 @@ main {
   background: var(--teal-strong);
 }
 
-.main-button[data-focus-visible] {
+.box:focus-visible,
+.main-button[data-focus-visible],
+.quiet-button[data-focus-visible],
+.choice[data-focus-visible] {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
+}
+
+.quiet-button,
+.choice {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.quiet-button[data-hovered],
+.choice[data-hovered] {
+  border-color: var(--teal);
+}
+
+.quiet-button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.main-button[aria-disabled="true"] {
+  background: var(--teal-soft);
+  color: var(--ink);
+  cursor: default;
+}
+
+main > .quiet-button {
+  margin-bottom: 1rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.field {
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+}
+
+.field > label,
+.switch {
+  font-weight: 600;
+}
+
+:is(.field > label, .switch, dt) [data-from="engine"],
+.tool-name {
+  font-family: var(--mono);
+}
+
+.field :is(input:not([type="checkbox"]), textarea) {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field :is(input, textarea)[data-focused] {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.field [slot="description"] {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.field[data-invalid] :is(input, textarea, .choice) {
+  border-color: var(--coral);
+}
+
+.field .react-aria-FieldError,
+.wrong {
+  color: var(--coral);
+  font-weight: 600;
+}
+
+.said {
+  display: block;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.switch-track {
+  flex: none;
+  width: 2.4rem;
+  height: 1.4rem;
+  padding: 2px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+}
+
+.switch-track::before {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+}
+
+.switch[data-selected] .switch-track {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+
+.switch[data-selected] .switch-track::before {
+  background: var(--on-teal);
+  transform: translateX(1rem);
+}
+
+.switch[data-focus-visible] .switch-track {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.popover {
+  min-width: var(--trigger-width);
+  max-height: 20rem;
+  padding: 0.35rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.popover [role="option"] {
+  padding: 0.35rem 0.75rem;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.popover [role="option"]:is([data-focused], [data-selected]) {
+  outline: none;
+  background: var(--teal-soft);
+}
+
+.tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tool[data-hovered] {
+  background: var(--teal-soft);
+}
+
+.tool-name {
+  margin-inline-end: 0.5rem;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.chip {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--ink);
+  font: 600 0.8rem / 1.5 var(--sans);
+}
+
+details {
+  margin-bottom: 1rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.description {
+  white-space: pre-line;
+}
+
+/* It takes no room while it is empty. Hidden, a screen reader could miss what it says next. */
+.status:empty {
+  margin: 0;
+}
+
+.run:focus {
+  outline: none;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0 0 0.6rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.veil {
+  display: grid;
+  position: fixed;
+  inset: 0;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgb(15 23 40 / 55%);
+}
+
+.modal {
+  width: min(36rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+}
+
+.modal .card {
+  outline: none;
+}
+
+.modal h2 {
+  margin-top: 0;
+}
+
+.modal .buttons {
+  justify-content: flex-end;
 }
 
 .progress {
@@ -109,11 +405,18 @@ main {
   background: var(--teal-soft);
 }
 
+.run > .progress {
+  margin-top: 1rem;
+}
+
 .progress-fill {
-  width: 35%;
   height: 100%;
   border-radius: inherit;
   background: var(--teal);
+}
+
+.progress:not([aria-valuenow]) .progress-fill {
+  width: 35%;
   animation: to-and-fro 1.6s ease-in-out infinite alternate;
 }
 
@@ -127,7 +430,7 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .progress-fill {
+  .progress:not([aria-valuenow]) .progress-fill {
     width: 100%;
     opacity: 0.5;
     animation: none;

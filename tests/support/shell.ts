@@ -1,13 +1,38 @@
 // A shell of the tests' own, with an engine that answers what the test gives it.
 
+import type { Command } from "../../src/engine/capabilities.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
+
+/** A command that takes a paper, a stage and a flag. */
+export function command(name: string, help: string): Command {
+  return {
+    name,
+    group: "Checking & Audit",
+    daily: true,
+    help,
+    description: `What ${name} does, at length.`,
+    arguments: {
+      type: "object",
+      properties: {
+        paper: { type: "string", "x-kind": "path", "x-argv": { position: 0 } },
+        stage: { type: "string", enum: ["design", "draft"], "x-argv": { option: "--stage" } },
+        json: { type: "boolean", default: false, "x-argv": { option: "--json", sets: true } },
+      },
+      additionalProperties: false,
+      required: ["paper"],
+    },
+    output: { json: true, schemas: [] },
+    features: ["checks"],
+  };
+}
 
 export const DOCUMENT = {
   version: 1,
   engine: "9.9.9",
-  commands: [{ name: "check" }, { name: "audit" }],
+  commands: [command("check", "run every gate"), command("audit", "read a paper")],
   gates: [{ id: "G1" }],
-  features: [{ id: "editor" }],
+  features: [{ id: "checks", stage: "check", commands: ["check", "audit"] }],
+  work_stages: [{ id: "check", title: "Check", says: "Check the paper." }],
   codes: [{ code: "no-review" }],
   code_prefixes: [],
 };

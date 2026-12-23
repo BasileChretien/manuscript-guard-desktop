@@ -10,6 +10,7 @@ use tauri::{Manager, RunEvent};
 
 fn main() -> tauri::Result<()> {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(engine::Running::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,

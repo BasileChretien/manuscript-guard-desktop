@@ -1,7 +1,14 @@
 // The engine as the screens see it: starting, ready, refused or stopped.
 
 import { accept, type Capabilities } from "./capabilities.ts";
-import { connect, type EngineClient } from "./client.ts";
+import {
+  connect,
+  type EngineClient,
+  type Job,
+  type JobEvent,
+  type Outcome,
+  type RunningJob,
+} from "./client.ts";
 import { asFault, type Fault } from "./fault.ts";
 import { type EngineEvent, type Shell, ShellReader, ShellWriter } from "./shell.ts";
 
@@ -101,6 +108,12 @@ export class Session {
       }
       void this.#ask(client, writer, run, stop);
     });
+  };
+
+  /** Runs a command on the engine that is ready. With none, the job is lost before it starts. */
+  readonly run = (job: Job, on: (event: JobEvent) => void): RunningJob => {
+    if (this.#client && this.#state.kind === "ready") return this.#client.run(job, on);
+    return { ended: Promise.resolve<Outcome>({ kind: "lost" }), stop: () => {} };
   };
 
   /** Asks what the engine can do, and takes the answer only if the app knows its number. */

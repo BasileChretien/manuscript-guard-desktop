@@ -4,10 +4,14 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { DOCUMENT, StandInShell } from "../support/shell.ts";
+
+const nothing = async () => null;
+const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
 
 /** Each state the first screen can be in, and a heading to wait for. */
 const STATES = {
@@ -33,7 +37,8 @@ const STATES = {
 async function drawn(name: keyof typeof STATES) {
   const state: { heading: RegExp; shell: Partial<StandInShell>; end?: boolean } = STATES[name];
   const shell = Object.assign(new StandInShell(), state.shell);
-  const view = render(<App session={new Session(shell)} />);
+  const session = new Session(shell);
+  const view = render(<App session={session} desk={new Desk(session)} choose={NO_CHOICE} />);
   await waitFor(() => shell.latest);
   if (state.end) {
     act(() => {
@@ -100,7 +105,12 @@ test("slow to start, it shows the log and starts the engine again when asked", a
     act(() => shell.latest.say({ kind: "log", line: "loading" }));
     await act(() => vi.advanceTimersByTimeAsync(SLOW));
     expect(screen.getByRole("heading", { level: 1, name: /starting/i })).toBeInTheDocument();
-    expect(screen.getByText("loading")).toHaveAttribute("data-from", "engine");
+    const log = screen.getByText("loading");
+    expect(log).toHaveAttribute("data-from", "engine");
+    // It grows, and a screen reader would read all of it again at each line.
+    expect(log.closest("[aria-live]")).toHaveAttribute("aria-live", "off");
+    // It scrolls, which the keyboard can do only where it can go.
+    expect(screen.getByRole("region", { name: /wrote last/i })).toHaveAttribute("tabindex", "0");
     shell.document = DOCUMENT;
     screen.getByRole("button", { name: /start the engine again/i }).click();
     expect(await screen.findByRole("heading", { level: 1, name: /ready/i })).toBeInTheDocument();

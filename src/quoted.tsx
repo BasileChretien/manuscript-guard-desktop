@@ -13,3 +13,8 @@ export function EngineText({ children }: { children: ReactNode }) {
 export function OutsideText({ children }: { children: ReactNode }) {
   return <span data-from="outside">{children}</span>;
 }
+
+/** What is the person's own: a path, a title, what they typed. */
+export function PersonText({ children }: { children: ReactNode }) {
+  return <span data-from="person">{children}</span>;
+}

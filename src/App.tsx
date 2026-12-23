@@ -1,25 +1,75 @@
-import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import map from "../engine/app-map.json" with { type: "json" };
+import { Box } from "./box.tsx";
+import { Card } from "./card.tsx";
+import type { Desk } from "./commands/desk.ts";
+import { Tools } from "./commands/Tools.tsx";
 import { type Capabilities, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
 import { EngineText, OutsideText } from "./quoted.tsx";
+import type { Choose } from "./shell/choose.ts";
 
-export function App({ session }: { session: Session }) {
+type Page = "start" | "tools";
+
+export function App({ session, desk, choose }: { session: Session; desk: Desk; choose: Choose }) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
+  const [page, setPage] = useState<Page>("start");
+  // Counted, since a press on the page the person is at leads back to its beginning.
+  const [visit, setVisit] = useState(0);
+  // Whether the engine was lost since the person came to this page. Ready again, the page comes back
+  // with no press of theirs, and has to say so.
+  const [lost, setLost] = useState(false);
+  const go = (to: Page) => {
+    setLost(false);
+    setPage(to);
+    setVisit(visit + 1);
+  };
   useEffect(() => session.start(), [session]);
+  const ready = state.kind === "ready";
+  if (!ready && page !== "start" && !lost) setLost(true);
   return (
     <>
       <header className="bar">
         <p>{t("name")}</p>
       </header>
-      <main aria-live="polite">
-        <Shown state={state} again={session.start} />
-      </main>
+      <div className="below">
+        {ready && <Menu page={page} go={go} />}
+        {/* The first screen changes by itself. The others change when the person acts, and say aloud
+            only what they mark. */}
+        <main aria-live={ready && page !== "start" ? "off" : "polite"}>
+          {ready && page === "tools" ? (
+            <Tools
+              capabilities={state.capabilities}
+              desk={desk}
+              choose={choose}
+              visit={visit}
+              back={lost}
+            />
+          ) : (
+            <Shown state={state} again={session.start} />
+          )}
+        </main>
+      </div>
     </>
+  );
+}
+
+const PAGES: readonly Page[] = ["start", "tools"];
+
+function Menu({ page, go }: { page: Page; go: (page: Page) => void }) {
+  const { t } = useTranslation();
+  return (
+    <nav className="menu" aria-label={t("menu.title")}>
+      {PAGES.map((one) => (
+        <Button key={one} aria-current={one === page ? "page" : "false"} onPress={() => go(one)}>
+          {t(`menu.${one}`)}
+        </Button>
+      ))}
+    </nav>
   );
 }
 
@@ -36,15 +86,6 @@ function Shown({ state, again }: { state: SessionState; again: () => void }) {
     case "stopped":
       return <Stopped state={state} again={again} />;
   }
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="card">
-      <h1>{title}</h1>
-      {children}
-    </section>
-  );
 }
 
 function Starting() {
@@ -93,9 +134,9 @@ function Log({ log }: { log: readonly string[] }) {
   return (
     <>
       <h2>{t("log")}</h2>
-      <pre>
+      <Box label={t("log")}>
         <EngineText>{log.join("\n")}</EngineText>
-      </pre>
+      </Box>
     </>
   );
 }
@@ -170,9 +211,9 @@ function Because({ reason }: { reason: Reason }) {
     <>
       <p>{t(`stopped.faults.${code}`)}</p>
       {quoted !== null && (
-        <pre>
+        <Box label={t("stopped.reason")}>
           <OutsideText>{quoted}</OutsideText>
-        </pre>
+        </Box>
       )}
     </>
   );
