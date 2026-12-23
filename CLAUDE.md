@@ -12,7 +12,7 @@ None yet. The pull request that adds the scaffold writes them here.
 
 ## Layout
 
-- `docs/`: the design of each release, with the decisions and their dates.
+- `docs/`: the design of each release, with the decisions and their dates. `design-0.1.md` first.
 
 ## Rules
 
