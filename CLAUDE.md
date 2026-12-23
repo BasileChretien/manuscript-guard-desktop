@@ -8,11 +8,30 @@ program, anywhere: assume nothing about their institution, journal, country or h
 
 ## Commands
 
-None yet. The pull request that adds the scaffold writes them here.
+Node 24, uv and Rust (`rust-toolchain.toml` has the version). First: `npm ci`, then `npm run engine`,
+which installs the pinned engine in `engine/.venv`.
+
+|                                                                    |                                                                 |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `npm run app`                                                      | the app, reloaded as you edit it                                |
+| `npm run lint`, `npm run format`                                   | Biome: check, or fix and format                                 |
+| `npm run typecheck`                                                | the types                                                       |
+| `npm run test:unit`                                                | the web side alone (`npm run coverage` holds it to 80 %)        |
+| `npm run test:contract`                                            | the web side against the pinned engine: capabilities and parity |
+| `cargo test --workspace`, `cargo clippy --workspace --all-targets` | the shell; run `npm run build` once before                      |
+| `npm run app:build && npm run test:e2e`                            | the built app, its window and its engine (Windows only)         |
+| `npm run map`                                                      | after a new engine: adds what the map lacks, as `generic`       |
 
 ## Layout
 
 - `docs/`: the design of each release, with the decisions and their dates. `design-0.1.md` first.
+- `engine/`: the engine's pin (`pyproject.toml`, `uv.lock`) and the app's map of it (`app-map.json`).
+- `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
+- `src-tauri/`: the shell. Its two commands are in `src/engine.rs`; `capabilities/` says who may call
+  them.
+- `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
+- `src/`: the screens. `locales/en/app.json`: every string they say.
+- `tests/`: `unit`, `contract` (the pinned engine), `e2e` (the built app), `support`.
 
 ## Rules
 
@@ -23,7 +42,9 @@ None yet. The pull request that adds the scaffold writes them here.
   know, and its `parity` test fails when its map lacks a command, gate, feature or finding code.
 - The app asks before it installs anything or sends anything off the machine.
 - Inside the app, Claude is used with an API key only, never with a subscription's sign-in.
-- Every string of the interface goes through the translation catalogue. English only for now.
+- Every string of the interface goes through the translation catalogue. English only for now. What the
+  engine says is shown inside `EngineText`.
+- Import React Aria by component (`react-aria-components/Button`), never the whole package.
 - The repository is public: no personal path, no real manuscript, no key or certificate. Signing
   keys, store accounts and secrets are the owner's; write the steps, never do them.
 - Tests come first, and each promise has a case that shows it can fail.

@@ -20,6 +20,13 @@ Until the app is ready:
 - [use the engine](https://github.com/BasileChretien/manuscript-guard#readme) from a terminal, from
   VS Code or with an AI agent.
 
+## Working on the app
+
+The app is made with [Tauri](https://tauri.app). It needs Windows, [Node](https://nodejs.org) 24,
+[uv](https://docs.astral.sh/uv/) and [Rust](https://rustup.rs). `npm ci`, then `npm run engine` to
+install the release of manuscript-guard it is made for, then `npm run app`. The other commands are in
+[CLAUDE.md](CLAUDE.md).
+
 ## Licence
 
 [MIT](LICENSE)

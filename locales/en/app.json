@@ -1,0 +1,42 @@
+{
+  "name": "Manuscript Guard",
+  "starting": {
+    "title": "Starting the engine",
+    "says": "This can take half a minute on a busy computer."
+  },
+  "ready": {
+    "title": "The engine is ready",
+    "engine": "manuscript-guard {{engine}}, on this computer",
+    "can": "What it can do",
+    "commands_one": "{{count, number}} command",
+    "commands_other": "{{count, number}} commands",
+    "gates_one": "{{count, number}} gate, a group of checks",
+    "gates_other": "{{count, number}} gates, each a group of checks",
+    "features_one": "{{count, number}} feature",
+    "features_other": "{{count, number}} features",
+    "codes_one": "{{count, number}} kind of finding",
+    "codes_other": "{{count, number}} kinds of finding",
+    "development": "This app is in development. Its screens for papers are not here yet."
+  },
+  "refused": {
+    "title": "This app cannot use the engine it found",
+    "says": "The app was made for manuscript-guard {{made}} and found {{found}}. The engine describes itself in a form this app does not know (number {{version}}; the app knows {{known}}), so nothing it said is shown.",
+    "todo": "Install the app again, or a newer release of it.",
+    "nameless": "an engine that does not say its version",
+    "numberless": "none"
+  },
+  "stopped": {
+    "title_start": "The engine could not start",
+    "title_ended": "The engine has stopped",
+    "says_start": "The app does its work through manuscript-guard, its engine, and Windows did not start it.",
+    "says_ended": "It ended by itself. Your files are as it left them.",
+    "says_broken": "It wrote something the app could not read, so the app ended it. Your files are as it left them.",
+    "says_answer": "It answered in a form the app could not read. Your files are as it left them.",
+    "reason": "What is known",
+    "status": "Its exit status was {{status}}. Whoever helps you can use this number.",
+    "no_status": "Windows gave no exit status.",
+    "part": "The part it could not read is named “{{part}}”.",
+    "log": "What the engine wrote last",
+    "again": "Start the engine again"
+  }
+}

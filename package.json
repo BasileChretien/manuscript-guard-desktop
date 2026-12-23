@@ -1,0 +1,56 @@
+{
+  "name": "manuscript-guard-desktop",
+  "private": true,
+  "version": "0.1.0-alpha.0",
+  "description": "The desktop app of manuscript-guard",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit --project screens",
+    "coverage": "vitest run --project unit --project screens --coverage",
+    "test:contract": "vitest run --project contract",
+    "test:e2e": "node --test tests/e2e/app.test.ts",
+    "engine": "uv sync --locked --project engine",
+    "map": "node scripts/map.ts",
+    "tauri": "tauri",
+    "app": "tauri dev",
+    "app:build": "tauri build --debug --no-bundle"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "i18next": "27.2.16",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.4",
+    "vscode-jsonrpc": "10.0.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@tauri-apps/cli": "2.13.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "axe-core": "4.14.1",
+    "jsdom": "31.3.0",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,134 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem / 1.6 var(--sans);
+}
+
+h1,
+h2 {
+  font-family: var(--serif);
+  line-height: 1.25;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+pre {
+  max-height: 20rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font: 0.875rem / 1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  padding: 0.75rem 1.5rem;
+  background: var(--navy);
+  color: var(--on-navy);
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+
+.bar p {
+  margin: 0;
+}
+
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+.card {
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.card > p {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.note {
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: var(--teal-soft);
+}
+
+.main-button {
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main-button[data-hovered],
+.main-button[data-pressed] {
+  background: var(--teal-strong);
+}
+
+.main-button[data-focus-visible] {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--teal-soft);
+}
+
+.progress-fill {
+  width: 35%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--teal);
+  animation: to-and-fro 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes to-and-fro {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(186%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}

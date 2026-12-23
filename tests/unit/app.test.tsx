@@ -1,0 +1,88 @@
+import "vscode-jsonrpc/node";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, describe, expect, test } from "vitest";
+import { App } from "../../src/App.tsx";
+import { Session } from "../../src/engine/session.ts";
+import { i18n } from "../../src/i18n/index.ts";
+import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
+import { DOCUMENT, StandInShell } from "../support/shell.ts";
+
+/** Each state the first screen can be in, and a heading to wait for. */
+const STATES = {
+  starting: { heading: /starting/i, shell: { document: undefined } },
+  ready: { heading: /ready/i, shell: {} },
+  refused: { heading: /cannot use/i, shell: { document: { ...DOCUMENT, version: 2 } } },
+  "refused, with no name": { heading: /cannot use/i, shell: { document: {} } },
+  "not started": { heading: /could not start/i, shell: { failure: "no python.exe" } },
+  "an answer of another shape": {
+    heading: /stopped/i,
+    shell: { document: { ...DOCUMENT, gates: 5 } },
+  },
+  "ended by itself": { heading: /stopped/i, shell: { document: undefined }, end: true },
+};
+
+async function drawn(name: keyof typeof STATES) {
+  const state: { heading: RegExp; shell: Partial<StandInShell>; end?: boolean } = STATES[name];
+  const shell = Object.assign(new StandInShell(), state.shell);
+  const view = render(<App session={new Session(shell)} />);
+  if (state.end) {
+    shell.latest.say({ kind: "log", line: "ModuleNotFoundError: pygls" });
+    shell.latest.say({ kind: "ended", status: 3, broken: null });
+  }
+  const level = { level: 1 };
+  await screen.findByRole(
+    "heading",
+    i18n.language === "en" ? { ...level, name: state.heading } : level,
+  );
+  return { shell, view };
+}
+
+afterEach(() => i18n.changeLanguage("en"));
+
+describe.each(Object.keys(STATES) as (keyof typeof STATES)[])("%s", (name) => {
+  test("is drawn, and a screen reader can use it", async () => {
+    const { view } = await drawn(name);
+    const { violations } = await axe.run(view.container, {
+      // jsdom draws nothing, so no colour can be measured in it; the app's own test does.
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(violations).toEqual([]);
+  });
+
+  test("says nothing that is not in the catalogue, but what the engine said", async () => {
+    await i18n.changeLanguage(INVENTED);
+    const { view } = await drawn(name);
+    expect(notTranslated(view.container)).toEqual([]);
+  });
+});
+
+test("the test of the catalogue finds a word written in a screen", () => {
+  document.body.innerHTML = `<p>${foreign("Hello")}</p><p data-from="engine">ok</p>
+    <p>Hello</p><button aria-label="Close">${foreign("x")}</button>`;
+  expect(notTranslated(document.body)).toEqual(["Hello", "Close"]);
+  document.body.innerHTML = "";
+});
+
+test("ready, it says which engine runs and what it can do", async () => {
+  await drawn("ready");
+  expect(screen.getByText(/9\.9\.9/)).toBeInTheDocument();
+  expect(screen.getByText(/2 commands/)).toBeInTheDocument();
+});
+
+test("refused, it says both numbers and shows nothing of the document", async () => {
+  await drawn("refused");
+  expect(screen.getByText(/9\.9\.9/)).toBeInTheDocument();
+  expect(screen.queryByText(/commands/)).not.toBeInTheDocument();
+});
+
+test("stopped, it shows the log and starts the engine again when asked", async () => {
+  const { shell } = await drawn("ended by itself");
+  expect(screen.getByText("ModuleNotFoundError: pygls")).toBeInTheDocument();
+  expect(screen.getByText(/exit status was 3/)).toBeInTheDocument();
+  shell.document = DOCUMENT;
+  await userEvent.click(screen.getByRole("button", { name: /start the engine again/i }));
+  expect(await screen.findByRole("heading", { level: 1, name: /ready/i })).toBeInTheDocument();
+  expect(shell.starts).toHaveLength(2);
+});
