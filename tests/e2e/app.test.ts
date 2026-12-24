@@ -191,7 +191,7 @@ describe("the app", () => {
         .click();
       await readable("the field of a key");
       await app.page.getByRole("button", { name: "Cancel" }).click();
-      await app.page.getByRole("button", { name: "All tools" }).click();
+      await app.page.getByRole("button", { name: "Audit a paper" }).click();
     },
   );
 
