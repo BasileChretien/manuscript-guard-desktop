@@ -144,14 +144,22 @@ describe("the libraries inside pandoc", () => {
     expect(() => haskellIn(cutToo)).not.toThrow();
   });
 
-  test("stop the package when more are cut to one name than are listed", () => {
+  test("stop the package when more or fewer are cut to one name than are listed", () => {
     const cut = ["aa", "bb", "cc"].map((build) => `crypton-x509-_-1.9.0-${build}`);
     expect(() => haskellIn(program(cut))).not.toThrow();
     expect(() => haskellIn(program([...cut, "crypton-x509-_-1.9.0-dd"]))).toThrow("crypton-x509-_");
+    expect(() => haskellIn(program(cut.slice(1)))).toThrow("crypton-x509-_");
+    // ansi-terminal has the letters of this cut name and is too short to be cut, as is text's version.
+    const types = ["ansi-terminal_-1.1.3-aa", "ansi-terminal_-1.1.3-bb"];
+    expect(() => haskellIn(program(types.slice(1)))).not.toThrow();
+    expect(() => haskellIn(program(types))).toThrow("ansi-terminal_");
+    expect(() => haskellIn(program(["text-2.1_-aa"]))).toThrow("text-2.1_");
   });
 
   test("stop the package when one that is listed is no longer named", () => {
     expect(() => haskellIn(program([], ["text-2.1.3"]))).toThrow("text 2.1.3");
+    const found = haskellIn(program([], ["ansi-terminal-1.1.3"]));
+    expect(found.map(({ name }) => name)).toContain("ansi-terminal");
   });
 
   test("stop the package when the program names one that is not listed, or none at all", () => {

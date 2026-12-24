@@ -7,11 +7,12 @@ versions where they are known. `npm run package` writes it, and stops when:
 - something listed has no licence, or no text of it;
 - a program, a library or a compiled Python module has no known owner;
 - `pandoc.exe` names a Haskell library that is not listed, or no longer names one that is;
-- Python, pandoc, poppler or a compiled Python package is another build than the one whose inside was
-  looked up.
+- Python, pandoc or poppler is another build, or a compiled Python package another version, than the one
+  whose inside was looked up.
 
-**What it cannot see:** a library built into a program that does not name it. `pandoc.exe` names 202
-Haskell libraries, and a few small ones may leave no name in it.
+**What it cannot see:** a library built into a program that does not name it. `pandoc.exe` names 201
+Haskell libraries, and a few small ones may leave no name in it. One such is listed, `ansi-terminal`:
+`pandoc.json` says why. Nor can it see the end of a version that is cut.
 
 | What                                                                            | Licence                                                    |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -46,4 +47,5 @@ what is inside the new release, each text at its own project, and correct `packa
 - `carried.json`: the libraries inside the programs and the compiled Python packages. `readFor` has what
   they were read for: the SHA-256 of each program's pin, and the version of each package.
 - `pandoc.json`: the Haskell libraries, from their pages on Hackage. `npm run package` names those that are
-  missing and those to take out. A name of more than 14 letters is cut in `pandoc.exe`, and ends with `_`.
+  missing and those to take out. A name of more than 14 letters or a version of more than 8 is cut in
+  `pandoc.exe`, and ends with `_`.

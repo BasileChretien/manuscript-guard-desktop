@@ -137,7 +137,8 @@ export function unowned(files: readonly string[], listed: readonly Listed[]): st
 const HASKELL =
   /\0([a-z][a-z0-9]*(?:-[a-z0-9]*[a-z][a-z0-9]*)*(?:-?_)?)-(\d+(?:\.\d+)+_?)(?:-([a-z0-9-]+))?(?=\0)/gi;
 
-type Library = Carried & { version: string };
+/** `unnamed` says why one is listed that pandoc.exe does not name. */
+type Library = Carried & { version: string; unnamed?: string };
 
 /** The Haskell libraries inside pandoc, each read from Hackage. Throws unless `program`, the bytes of
  * pandoc.exe as Latin-1, names each one that is listed, and no other. */
@@ -157,11 +158,11 @@ export function haskellIn(program: string): Carried[] {
     libraries: listed.filter((one) => isNamed(one, key)),
     needed: key.includes("_-") ? builds.size : 1,
   }));
-  const strange = matches.filter(({ libraries, needed }) => libraries.length < needed);
+  const strange = matches.filter(({ libraries, needed }) => libraries.length !== needed);
   const seen = new Set(matches.flatMap(({ libraries }) => libraries));
-  const gone = listed.filter((one) => !seen.has(one));
+  const gone = listed.filter((one) => !seen.has(one) && !one.unnamed);
   if (strange.length > 0) {
-    throw new Error(`pandoc.json does not list all of ${strange.map(({ key }) => key).join(", ")}`);
+    throw new Error(`pandoc.json does not agree on ${strange.map(({ key }) => key).join(", ")}`);
   }
   if (gone.length > 0) {
     throw new Error(
@@ -174,12 +175,15 @@ export function haskellIn(program: string): Carried[] {
   }));
 }
 
-/** Whether `key`, a name and a version of which either can be cut, is this library's. */
+/** Whether `key` is this library's. Only a name of more than 14 letters or a version of more than 8 is
+ * cut in it. */
 function isNamed({ name, version }: Library, key: string): boolean {
   const [, said = "", at = ""] = /^(.*)-([\d.]+_?)$/.exec(key) ?? [];
-  const is = (part: string, whole: string) =>
-    part.endsWith("_") ? whole.startsWith(part.slice(0, -1)) : part === whole;
-  return is(said, name) && is(at, version);
+  const is = (part: string, whole: string, most: number) =>
+    part.endsWith("_")
+      ? whole.length > most && whole.startsWith(part.slice(0, -1))
+      : part === whole;
+  return is(said, name, 14) && is(at, version, 8);
 }
 
 /** What is read of `cargo metadata`. */
