@@ -6,7 +6,6 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -15,7 +14,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import app from "../package.json" with { type: "json" };
-import { checkWhole } from "./engine-layout.ts";
+import { filesUnder, isWhole } from "./engine-layout.ts";
 import { naming, run } from "./package-check.ts";
 import { filled, newestTool, TESTERS } from "./package-manifest.ts";
 
@@ -32,7 +31,9 @@ const MSIX = join(RELEASE, `ManuscriptGuard-${app.version}-testers-x64.msix`);
 
 // A run that fails leaves no package, not even the one of the run before.
 rmSync(MSIX, { force: true });
-checkWhole(join(ROOT, "engine"));
+if (!isWhole(join(ROOT, "engine"))) {
+  throw new Error(`${RUNTIME} is not the engine that is pinned: run \`npm run engine:bundle\``);
+}
 const makeappx = newestTool(KITS, "makeappx.exe");
 if (!makeappx) throw new Error(`no Windows SDK in ${KITS} has makeappx.exe`);
 
@@ -55,7 +56,7 @@ try {
     [manifest, "AppxManifest.xml"],
     [BUILT, PROGRAM],
     ...LOGOS.map((name): [string, string] => [join(icons, name), join("assets", name)]),
-    ...under(RUNTIME).map((file): [string, string] => [
+    ...filesUnder(RUNTIME).map((file): [string, string] => [
       file,
       join("engine", relative(RUNTIME, file)),
     ]),
@@ -84,12 +85,6 @@ try {
   );
 } finally {
   rmSync(scratch, { recursive: true, force: true });
-}
-
-function under(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((one) => one.isFile())
-    .map((one) => join(one.parentPath, one.name));
 }
 
 function megabytes(bytes: number): string {
