@@ -11,7 +11,10 @@ import { type Browser, chromium, type Page } from "playwright-core";
 
 /** The port already set for the whole machine, as CI does on its runner. */
 const PORT_SET = process.env.WINDOW_PORT;
-const PROGRAM = join(import.meta.dirname, "../../target/debug/manuscript-guard-desktop.exe");
+/** The app to start: the one built to work on it, or the one named, such as an installed package. */
+const PROGRAM =
+  process.env.APP_PROGRAM ??
+  join(import.meta.dirname, "../../target/debug/manuscript-guard-desktop.exe");
 
 interface Process {
   id: number;
