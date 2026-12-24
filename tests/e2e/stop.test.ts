@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, type TestContext, test } from "node:test";
+import { after, afterEach, before, describe, type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { alive, RunningApp, until } from "../support/app.ts";
 
@@ -29,9 +29,10 @@ const SOON = 5_000;
 
 describe("a program of the computer's", () => {
   const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
-  /** What the program writes, a line at a time, and the numbers of the two processes it is. */
-  const lines = join(folder, "lines.txt");
   let app: RunningApp;
+  /** What the program of this run writes, a line at a time, */
+  let lines = "";
+  /** and the two processes it is. */
   let started: number[] = [];
   const press = (name: string | RegExp) => app.page.getByRole("button", { name }).first().click();
 
@@ -40,7 +41,6 @@ describe("a program of the computer's", () => {
     const paper = "schema: manuscript-guard/paper/1\ntitle: An invented paper\nstage: drafting\n";
     writeFileSync(join(folder, "paper.yaml"), paper);
     writeFileSync(join(folder, "manuscript", "main.md"), "# Results\n\nMost improved.\n");
-    writeFileSync(join(folder, "analysis", "01_long.R"), `# ${lines}\n`);
     const result = {
       schema: "manuscript-guard/results/1",
       provenance: { generated_by: "analysis/01_long.R" },
@@ -56,15 +56,19 @@ describe("a program of the computer's", () => {
       .getByRole("textbox", { name: "--rscript" })
       .fill(join(SUPPORT, "rscript", "Rscript.cmd"));
   }, LONG);
-  after(async () => {
+  // One that has not ended writes on, and is none of the next test's.
+  afterEach(() => {
     for (const id of alive(started)) process.kill(id);
+  });
+  after(async () => {
     await app?.crash();
     rmSync(folder, { recursive: true, force: true });
   });
 
   /** Runs the analysis, and comes back once its two programs write. */
   async function runs(t: TestContext): Promise<void> {
-    rmSync(lines, { force: true });
+    lines = join(folder, `${t.name}.txt`);
+    writeFileSync(join(folder, "analysis", "01_long.R"), `# ${lines}\n`);
     await press("Run");
     await press("Run it");
     await until("the program writes", () => existsSync(lines) || null);
@@ -79,9 +83,9 @@ describe("a program of the computer's", () => {
   async function hasEnded(): Promise<void> {
     await pause(SOON);
     const written = statSync(lines).size;
-    assert.deepEqual(alive(started), []);
     await pause(1_000);
-    assert.equal(statSync(lines).size, written);
+    const writes = statSync(lines).size !== written;
+    assert.deepEqual({ alive: alive(started), writes }, { alive: [], writes: false });
   }
 
   test("ends when the person presses Stop", LONG, async (t) => {
