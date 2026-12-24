@@ -2,7 +2,15 @@
 // nothing the app watches is written by that, and what the person runs goes first.
 
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { text } from "node:stream/consumers";
@@ -34,7 +42,9 @@ look(said)
 print(json.dumps({"schema": SCHEMA, "kind": found["kind"], "who": found["who"]}))
 `;
 
-const home = mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-"));
+/** By its whole name, as the engine gives it: that of the computer's temporary folder can be a short
+ * one, such as `RUNNER~1`. */
+const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
 const paper = join(home, "論文 1");
 let engine: PinnedEngine;
 
