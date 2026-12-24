@@ -98,6 +98,11 @@ export class Audit {
     return this.#refused;
   }
 
+  /** Whether the form names a paper. */
+  isNamed(command: Command): boolean {
+    return pathsIn(this.desk.of(command).entries.paper).length > 0;
+  }
+
   /** Puts in the form what was dropped on the window. What it held already goes with this paper, and
    * not with another one. */
   take(command: Command, dropped: { paper: string | null; outputs: readonly string[] }): void {
@@ -107,7 +112,9 @@ export class Audit {
     const isNew = paper !== null && !(named !== undefined && samePath(named, paper));
     const before = isNew && named !== undefined ? [] : pathsIn(entries.against);
     if (isNew) this.desk.fill(command, "paper", [paper]);
-    this.desk.fill(command, "against", outputs.reduce(withPath, before));
+    const itself = paper ?? named;
+    const others = outputs.filter((one) => itself === undefined || !samePath(one, itself));
+    this.desk.fill(command, "against", others.reduce(withPath, before));
   }
 
   /** Audits what was asked for. The form can change while the shell makes the folder, and what the

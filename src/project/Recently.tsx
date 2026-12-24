@@ -2,7 +2,7 @@ import { useId, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { focusTitle } from "../card.tsx";
-import { nameOf } from "../commands/paths.ts";
+import { calledIn } from "../commands/paths.ts";
 import { OutsideText, PersonText } from "../quoted.tsx";
 import type { Recent } from "./recent.ts";
 
@@ -21,7 +21,7 @@ export function Recently({ recent, open }: { recent: Recent; open: (folder: stri
               <li key={folder}>
                 <Button className="recent-open" onPress={() => open(folder)}>
                   <span className="recent-name">
-                    <PersonText>{nameOf(folder)}</PersonText>
+                    <PersonText>{calledIn(folder)}</PersonText>
                   </span>{" "}
                   <PersonText>{folder}</PersonText>
                 </Button>

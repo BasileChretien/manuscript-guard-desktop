@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use engine_host::Fault;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager, State};
 
@@ -25,14 +25,18 @@ impl Settings {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
-struct Kept {
-    /// The folders of the projects opened last, the latest first.
-    #[serde(default)]
-    projects: Vec<String>,
-    /// What a later version of the app keeps, and this one leaves as it is.
-    #[serde(flatten)]
-    others: Map<String, Value>,
+/// The folders of the projects opened last, the latest first, under this name.
+const PROJECTS: &str = "projects";
+
+/// What the file holds. What a later version of the app keeps in it is left as it is.
+#[derive(Default)]
+struct Kept(Map<String, Value>);
+
+impl Kept {
+    fn projects(&self) -> Vec<String> {
+        let kept = self.0.get(PROJECTS).map(Vec::<String>::deserialize);
+        kept.and_then(Result::ok).unwrap_or_default()
+    }
 }
 
 #[tauri::command(async)]
@@ -41,7 +45,7 @@ pub fn projects_recent(
     settings: State<'_, Settings>,
 ) -> Result<Vec<String>, Fault> {
     let _turn = settings.turn();
-    Ok(read(&folder(&app)?).map_err(not_kept)?.projects)
+    Ok(read(&folder(&app)?).map_err(not_kept)?.projects())
 }
 
 #[tauri::command(async)]
@@ -71,7 +75,7 @@ fn not_kept(why: impl ToString) -> Fault {
 /// What is kept. A file that says nothing the app can read is begun anew.
 fn read(folder: &Path) -> Done<Kept> {
     match fs::read(folder.join(FILE)) {
-        Ok(text) => Ok(serde_json::from_slice(&text).unwrap_or_default()),
+        Ok(text) => Ok(Kept(serde_json::from_slice(&text).unwrap_or_default())),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Kept::default()),
         Err(error) => Err(error),
     }
@@ -79,7 +83,8 @@ fn read(folder: &Path) -> Done<Kept> {
 
 /// Writes beside the file and puts that in its place, so that it is whole however the app ends.
 fn keep(folder: &Path, projects: Vec<String>) -> Done<()> {
-    let kept = Kept { projects, ..read(folder)? };
+    let Kept(mut kept) = read(folder)?;
+    kept.insert(PROJECTS.into(), projects.into());
     fs::create_dir_all(folder)?;
     let new = folder.join(FILE).with_extension("new");
     fs::write(&new, serde_json::to_vec_pretty(&kept)?)?;
@@ -120,12 +125,12 @@ mod tests {
     #[test]
     fn what_is_kept_is_there_at_the_next_start_and_is_the_folders_alone() {
         let own = Own::new("kept");
-        assert!(read(&own.0).unwrap().projects.is_empty());
+        assert!(read(&own.0).unwrap().projects().is_empty());
         keep(&own.0, vec!["C:\\papers\\論文".into(), "D:\\two".into()]).unwrap();
-        assert_eq!(read(&own.0).unwrap().projects, ["C:\\papers\\論文", "D:\\two"]);
+        assert_eq!(read(&own.0).unwrap().projects(), ["C:\\papers\\論文", "D:\\two"]);
         assert_eq!(own.written(), json!({ "projects": ["C:\\papers\\論文", "D:\\two"] }));
         keep(&own.0, vec![]).unwrap();
-        assert!(read(&own.0).unwrap().projects.is_empty());
+        assert!(read(&own.0).unwrap().projects().is_empty());
         // Nothing is left beside it.
         assert_eq!(fs::read_dir(&own.0).unwrap().count(), 1);
     }
@@ -140,15 +145,26 @@ mod tests {
     }
 
     #[test]
+    fn a_list_a_later_version_writes_in_another_way_costs_nothing_else() {
+        let own = Own::new("other-list");
+        fs::create_dir_all(&own.0).unwrap();
+        let later = r#"{ "projects": [{ "path": "C:\\one" }], "window": { "wide": 900 } }"#;
+        fs::write(own.0.join(FILE), later).unwrap();
+        assert!(read(&own.0).unwrap().projects().is_empty());
+        keep(&own.0, vec!["C:\\two".into()]).unwrap();
+        assert_eq!(own.written(), json!({ "projects": ["C:\\two"], "window": { "wide": 900 } }));
+    }
+
+    #[test]
     fn a_file_that_cannot_be_understood_is_begun_anew() {
         let own = Own::new("damaged");
         fs::create_dir_all(&own.0).unwrap();
         for damaged in ["", "{ \"projects\": [", "{ \"projects\": 5 }", "[]"] {
             fs::write(own.0.join(FILE), damaged).unwrap();
-            assert!(read(&own.0).unwrap().projects.is_empty(), "{damaged}");
+            assert!(read(&own.0).unwrap().projects().is_empty(), "{damaged}");
         }
         keep(&own.0, vec!["C:\\one".into()]).unwrap();
-        assert_eq!(read(&own.0).unwrap().projects, ["C:\\one"]);
+        assert_eq!(read(&own.0).unwrap().projects(), ["C:\\one"]);
     }
 
     #[test]

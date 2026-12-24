@@ -22,6 +22,8 @@ import { ToDo } from "./ToDo.tsx";
 
 interface Given {
   project: Project;
+  /** Opens a project. */
+  begin: (folder: string) => void;
   recent: Recent;
   capabilities: Capabilities;
   choose: Choose;
@@ -31,9 +33,17 @@ interface Given {
   focused: boolean;
 }
 
-export function ProjectScreen({ project, recent, capabilities, choose, open, focused }: Given) {
+export function ProjectScreen({
+  project,
+  begin,
+  recent,
+  capabilities,
+  choose,
+  open,
+  focused,
+}: Given) {
   const state = useSyncExternalStore(project.subscribe, () => project.state);
-  // The button that opened or left a project goes with its page.
+  // The button that leaves a project goes with its page.
   const [came, setCame] = useState(focused);
   const [last, setLast] = useState("");
   useEffect(() => {
@@ -41,11 +51,7 @@ export function ProjectScreen({ project, recent, capabilities, choose, open, foc
     if (project.state.failed?.outcome.kind === "lost") project.look();
   }, [project]);
   if (state.folder === null) {
-    const start = (folder: string) => {
-      setCame(true);
-      project.open(folder);
-    };
-    return <Opening first={last} recent={recent} choose={choose} open={start} focused={came} />;
+    return <Opening first={last} recent={recent} choose={choose} open={begin} focused={came} />;
   }
   const leave = () => {
     setCame(true);

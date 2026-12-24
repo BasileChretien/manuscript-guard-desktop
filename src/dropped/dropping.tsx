@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Drag, Drops, Thing } from "./landing.ts";
 
@@ -15,7 +15,15 @@ export function useDrops(drops: Drops, take: ((things: readonly Thing[]) => bool
     setUnknown(drag.kind === "dropped" && !takes(drag.things));
   });
   useEffect(() => drops((drag) => hear(drag)), [drops]);
-  return { over: over && take !== null, unknown, goOn: () => setUnknown(false) };
+  const goOn = useCallback(() => setUnknown(false), []);
+  // Said until the person goes on. A click is heard on its way to the button, which lets none go
+  // further. A button that goes with its page gives none, so whoever changes the page says it.
+  useEffect(() => {
+    if (!unknown) return;
+    document.addEventListener("click", goOn, { capture: true });
+    return () => document.removeEventListener("click", goOn, { capture: true });
+  }, [unknown, goOn]);
+  return { over: over && take !== null, unknown, goOn };
 }
 
 /** What can be dropped, said over the window while files are held there. */

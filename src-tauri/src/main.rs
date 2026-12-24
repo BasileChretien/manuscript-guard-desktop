@@ -21,7 +21,7 @@ fn main() -> tauri::Result<()> {
         .manage(audit_files::AuditFiles::default())
         .manage(watch::Watched::default())
         .manage(settings::Settings::default())
-        .manage(dropped::Drops::default())
+        .manage(dropped::Drops::new())
         .on_window_event(dropped::hear)
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,

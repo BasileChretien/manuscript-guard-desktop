@@ -64,10 +64,11 @@ export function App({ session, desk, audit, project, recent, drops, choose }: Gi
   const at = ready && !pages.includes(page) ? "start" : page;
   const openProject = (folder: string) => {
     project.open(folder);
-    if (at !== "project") go("project", { tool: null });
+    go("project", { tool: null });
   };
   const take = (things: readonly Thing[]): boolean => {
-    const where = landing(things, at === "audit");
+    const form = at === "audit" && auditing ? { named: audit.isNamed(auditing) } : null;
+    const where = landing(things, form);
     if (where === null || !pages.includes(where.to)) return false;
     if (where.to === "project") openProject(where.folder);
     else if (auditing) {
@@ -115,7 +116,9 @@ export function App({ session, desk, audit, project, recent, drops, choose }: Gi
           )}
           {ready && at === "project" && (
             <ProjectScreen
+              key={visit}
               project={project}
+              begin={openProject}
               recent={recent}
               capabilities={state.capabilities}
               choose={choose}

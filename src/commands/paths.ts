@@ -35,10 +35,14 @@ export function samePath(one: string, other: string): boolean {
   return plain(one) === plain(other);
 }
 
-/** What a paper is called, without the ending of its file. A dot in the name of a folder begins none. */
-export function nameOf(path: string): string {
+/** What a file or a folder is called. */
+export function calledIn(path: string): string {
   const plain = path.replace(/[\\/]+$/, "");
-  return plain.slice(lastSlash(plain) + 1).replace(/(?<=.)\.(docx|pdf|tex|md)$/i, "");
+  return plain.slice(lastSlash(plain) + 1);
 }
+
+/** What a paper is called, without the ending of its file. A dot in the name of a folder begins none. */
+export const nameOf = (path: string): string =>
+  calledIn(path).replace(/(?<=.)\.(docx|pdf|tex|md)$/i, "");
 
 const lastSlash = (path: string) => Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));

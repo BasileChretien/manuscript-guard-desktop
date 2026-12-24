@@ -55,9 +55,12 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
   const session = new Session(shell);
   const turns = new Turns(session);
   let tell: (drag: Drag) => void = () => {};
+  const disk = { projects: projects as readonly string[] };
   const kept = {
-    read: vi.fn(async () => projects),
-    write: vi.fn(async (_: readonly string[]) => {}),
+    read: async () => [...disk.projects],
+    write: vi.fn(async (now: readonly string[]) => {
+      disk.projects = now;
+    }),
   };
   const nothing = async () => null;
   const view = render(
@@ -174,6 +177,23 @@ test("on the audit's page what is no paper is added to the results, once", async
   expect(outputs()).toHaveValue("");
 });
 
+test("a Markdown file beside a paper is where its numbers come from, and nothing is lost", async () => {
+  const app = await ready();
+  await app.goTo("Audit a paper");
+  await app.drops("C:\\papers\\paper.docx");
+  await app.drops("C:\\papers\\t.csv");
+  await app.drops("C:\\papers\\tables.md");
+  expect(paper()).toHaveValue("C:\\papers\\paper.docx");
+  expect(outputs()).toHaveValue("C:\\papers\\t.csv\nC:\\papers\\tables.md");
+  // The paper itself is never where its own numbers come from.
+  await app.drops("C:\\papers\\one.tex");
+  await app.user.clear(paper());
+  await app.drops("C:\\papers\\one.md");
+  await app.drops("c:\\papers\\one.md");
+  expect(paper()).toHaveValue("C:\\papers\\one.md");
+  expect(outputs()).toHaveValue("");
+});
+
 test("while files are held over the window it says what can be dropped there", async () => {
   const app = await ready();
   await app.drags({ kind: "over" });
@@ -197,6 +217,33 @@ test("what the app can do nothing with is said, until the person goes on", async
   // A folder opens no project here.
   await app.drops("C:\\a.docx", "C:\\b.docx");
   expect(screen.getByRole("alert")).toHaveTextContent(words("drop.audit_nothing"));
+});
+
+test("the title has the focus where a folder is dropped on the page that opens one", async () => {
+  const app = await ready({ projects: ["C:\\papers\\one"] });
+  await app.goTo("Your project");
+  await app.user.click(screen.getByLabelText(new RegExp(`^${words("project.folder")}`)));
+  await app.drops("C:\\papers\\two", "C:\\papers\\three");
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  await app.drops("C:\\papers\\two");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(title()).toHaveTextContent(words("project.title"));
+  expect(title()).toHaveFocus();
+});
+
+test("what could not be told goes once a project is opened from the list", async () => {
+  const app = await ready({ projects: ["C:\\papers\\one"] });
+  await app.goTo("Your project");
+  await app.drops("C:\\papers\\two", "C:\\papers\\three");
+  screen.getByRole("button", { name: /^one/ }).focus();
+  await app.user.keyboard("{Enter}");
+  expect(title()).toHaveTextContent(words("project.title"));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a project is called what its folder is called, whatever it ends with", async () => {
+  await ready({ projects: ["C:\\papers\\trial.tex"] });
+  expect(screen.getByText("trial.tex")).toBeInTheDocument();
 });
 
 test("nothing is taken while the app asks something, nor where the engine lacks the page", async () => {

@@ -19,8 +19,15 @@ test.each([
   ["two folders", [folder("C:\\a"), folder("C:\\b")], null],
   ["a file that is no paper", [file("C:\\t.csv")], null],
   ["nothing with a name", [], null],
+  [
+    "a paper and a Markdown file",
+    [file("C:\\t.md"), PAPER],
+    { to: "audit", paper: PAPER.path, outputs: ["C:\\t.md"] },
+  ],
+  ["a Markdown file", [file("C:\\p.md")], { to: "audit", paper: "C:\\p.md", outputs: [] }],
+  ["two Markdown files", [file("C:\\a.md"), file("C:\\b.md")], null],
 ] as const)("%s, dropped on any page but the audit's", (_, things, where) => {
-  expect(landing([...things], false)).toEqual(where);
+  expect(landing([...things], null)).toEqual(where);
 });
 
 test.each([
@@ -31,5 +38,18 @@ test.each([
   ["two papers", [PAPER, file("C:\\b.pdf")], null],
   ["nothing with a name", [], null],
 ] as const)("%s, dropped on the audit's page", (_, things, where) => {
-  expect(landing([...things], true)).toEqual(where);
+  expect(landing([...things], { named: false })).toEqual(where);
+});
+
+test.each([
+  // The engine reads numbers from one, and the form has its paper.
+  ["a Markdown file", [file("C:\\t.md")], { to: "audit", paper: null, outputs: ["C:\\t.md"] }],
+  [
+    "two of them",
+    [file("C:\\a.md"), file("C:\\b.md")],
+    { to: "audit", paper: null, outputs: ["C:\\a.md", "C:\\b.md"] },
+  ],
+  ["another paper", [PAPER], { to: "audit", paper: PAPER.path, outputs: [] }],
+] as const)("%s, dropped where the form names a paper already", (_, things, where) => {
+  expect(landing([...things], { named: true })).toEqual(where);
 });

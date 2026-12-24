@@ -1,7 +1,8 @@
 //! What the person drags over the window and drops on it. The window is told the paths, and whether
 //! each is a folder: it can look at no file by itself. Nothing dropped is opened or read here.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 
@@ -14,7 +15,7 @@ use tauri::{DragDropEvent, Manager, State, Window, WindowEvent};
 pub enum Drag {
     /// Files are held over the window.
     Over,
-    /// They went elsewhere.
+    /// They are no longer: they went elsewhere, or were dropped.
     Left,
     Dropped {
         things: Vec<Thing>,
@@ -28,12 +29,23 @@ pub struct Thing {
 }
 
 /// Where the window hears of it, once it has asked to.
-#[derive(Default)]
-pub struct Drops(Mutex<Option<Channel<Drag>>>);
+pub struct Drops {
+    told: Mutex<Option<Channel<Drag>>>,
+    /// What was dropped, and whom to tell once it was looked at.
+    looked_at: Sender<(Vec<PathBuf>, Channel<Drag>)>,
+}
 
 impl Drops {
+    pub fn new() -> Self {
+        let looked_at = in_order(Path::is_dir, |window: &Channel<Drag>, drag| {
+            // It fails once the page is gone, and then there is nobody to tell.
+            let _ = window.send(drag);
+        });
+        Self { told: Mutex::default(), looked_at }
+    }
+
     fn told(&self) -> MutexGuard<'_, Option<Channel<Drag>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -45,57 +57,81 @@ pub fn drops_tell(drops: State<'_, Drops>, drags: Channel<Drag>) {
 
 pub fn hear(window: &Window, event: &WindowEvent) {
     let WindowEvent::DragDrop(event) = event else { return };
-    let Some(told) = window.state::<Drops>().told().clone() else { return };
-    let event = event.clone();
-    // Beside the window, which would stand still while a computer elsewhere is asked for a file.
-    thread::spawn(move || {
-        if let Some(drag) = read(&event) {
-            // It fails once the page is gone, and then there is nobody to tell.
-            let _ = told.send(drag);
-        }
-    });
+    let drops = window.state::<Drops>();
+    let Some(told) = drops.told().clone() else { return };
+    // The window is not told of each move.
+    let now = match event {
+        DragDropEvent::Enter { .. } => Drag::Over,
+        DragDropEvent::Leave | DragDropEvent::Drop { .. } => Drag::Left,
+        _ => return,
+    };
+    let _ = told.send(now);
+    if let DragDropEvent::Drop { paths, .. } = event {
+        let _ = drops.looked_at.send((paths.clone(), told));
+    }
 }
 
-/// What the window is told. It is not told of each move, nor of a path that is no text.
-fn read(event: &DragDropEvent) -> Option<Drag> {
-    match event {
-        DragDropEvent::Enter { .. } => Some(Drag::Over),
-        DragDropEvent::Leave => Some(Drag::Left),
-        DragDropEvent::Drop { paths, .. } => {
-            let named = paths.iter().filter(|path| path.to_str().is_some());
-            let things = named.map(|path| Thing { path: path.clone(), folder: path.is_dir() });
-            Some(Drag::Dropped { things: things.collect() })
+/// Looks at what is dropped, and tells of it in the order it was dropped in. A computer elsewhere can
+/// take long to answer for a file, and the window would stand still meanwhile, so it is done beside.
+fn in_order<Whom: Send + 'static>(
+    is_folder: impl Fn(&Path) -> bool + Send + 'static,
+    tell: impl Fn(&Whom, Drag) + Send + 'static,
+) -> Sender<(Vec<PathBuf>, Whom)> {
+    let (looked_at, dropped) = channel::<(Vec<PathBuf>, Whom)>();
+    thread::spawn(move || {
+        for (paths, whom) in dropped {
+            // The window can be told of no path that is no text.
+            let named = paths.into_iter().filter(|path| path.to_str().is_some());
+            let things = named.map(|path| Thing { folder: is_folder(&path), path });
+            tell(&whom, Drag::Dropped { things: things.collect() });
         }
-        _ => None,
-    }
+    });
+    looked_at
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::json;
-    use tauri::PhysicalPosition;
 
     use super::*;
 
+    const LONG: Duration = Duration::from_secs(20);
+
     #[test]
     fn the_window_is_told_what_was_dropped_and_which_of_it_is_a_folder() {
-        let position = PhysicalPosition::new(1.0, 2.0);
         let folder = std::env::temp_dir();
         let file = folder.join("論文.docx");
-        let paths = vec![folder.clone(), file.clone()];
-        let told = |event| serde_json::to_value(read(&event)).unwrap_or_default();
+        let (tell, told) = channel();
+        let looked_at = in_order(Path::is_dir, move |(), drag| tell.send(drag).unwrap_or_default());
+        assert!(looked_at.send((vec![folder.clone(), file.clone()], ())).is_ok());
+        let said = told.recv_timeout(LONG).ok();
         assert_eq!(
-            told(DragDropEvent::Enter { paths: paths.clone(), position }),
-            json!({ "kind": "over" })
-        );
-        assert_eq!(told(DragDropEvent::Over { position }), json!(null));
-        assert_eq!(told(DragDropEvent::Leave), json!({ "kind": "left" }));
-        assert_eq!(
-            told(DragDropEvent::Drop { paths, position }),
+            serde_json::to_value(said).unwrap_or_default(),
             json!({ "kind": "dropped", "things": [
                 { "path": folder, "folder": true },
                 { "path": file, "folder": false },
             ] })
         );
+        for (drag, kind) in [(Drag::Over, "over"), (Drag::Left, "left")] {
+            assert_eq!(serde_json::to_value(drag).unwrap_or_default(), json!({ "kind": kind }));
+        }
+    }
+
+    #[test]
+    fn what_was_dropped_first_is_told_first_however_long_it_takes_to_look_at() {
+        let (tell, told) = channel();
+        let slow = |path: &Path| {
+            if path.starts_with("slow") {
+                thread::sleep(Duration::from_millis(200));
+            }
+            false
+        };
+        let looked_at = in_order(slow, move |name, _| tell.send(*name).unwrap_or_default());
+        for name in ["slow", "fast"] {
+            assert!(looked_at.send((vec![name.into()], name)).is_ok());
+        }
+        assert_eq!([told.recv_timeout(LONG), told.recv_timeout(LONG)], [Ok("slow"), Ok("fast")]);
     }
 }

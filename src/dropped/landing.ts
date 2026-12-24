@@ -20,11 +20,13 @@ export type Landing =
   | { to: "audit"; paper: string | null; outputs: string[] };
 
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
+const MARKDOWN = /\.(md|markdown)$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
-/** `null` where the app cannot tell what is meant. On the page of the audit, what is no paper is
- * where the numbers of one come from. */
-export function landing(things: readonly Thing[], auditing: boolean): Landing | null {
+/** `null` where the app cannot tell what is meant. `form` is that of the audit where its page is
+ * shown, and says whether it names a paper: what is dropped there and is no paper is where the numbers
+ * of one come from. */
+export function landing(things: readonly Thing[], form: { named: boolean } | null): Landing | null {
   const [first] = things;
   if (first === undefined) return null;
   const alone = things.length === 1;
@@ -32,11 +34,13 @@ export function landing(things: readonly Thing[], auditing: boolean): Landing | 
     const folder = folderOf(first.path);
     return folder === null ? null : { to: "project", folder };
   }
-  const isPaper = (one: Thing) => !one.folder && PAPER.test(one.path);
-  const [paper, another] = things.filter(isPaper);
-  const outputs = things.filter((one) => !isPaper(one)).map((one) => one.path);
+  const papers = things.filter((one) => !one.folder && PAPER.test(one.path));
+  const sure = papers.filter((one) => !MARKDOWN.test(one.path));
+  // The engine reads numbers from Markdown as well, so beside a paper that is what it is for.
+  const [paper, another] = sure.length > 0 || form?.named ? sure : papers;
   // Of two, which is the paper and which goes with it is the person's to say.
   if (another) return null;
-  if (paper || auditing) return { to: "audit", paper: paper?.path ?? null, outputs };
-  return alone && first.folder ? { to: "project", folder: first.path } : null;
+  if (!paper && !form) return alone && first.folder ? { to: "project", folder: first.path } : null;
+  const outputs = things.filter((one) => one !== paper).map((one) => one.path);
+  return { to: "audit", paper: paper?.path ?? null, outputs };
 }

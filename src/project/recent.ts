@@ -24,16 +24,13 @@ export class Recent {
   readonly #kept: Kept;
   readonly #told = new Set<() => void>();
   #state: RecentState = { projects: [], fault: null };
-  /** What was changed before the list was read, to be done on what is read; `null` once it is. */
-  #early: Change[] | null = [];
-  /** Whether there is a list on the disk that could not be read, and must not be written over. */
-  #unread = false;
-  /** One write at a time, so that the last list is the one that stays. */
-  #writing: Promise<void> = Promise.resolve();
+  /** What was changed and is not kept yet. */
+  #unkept: readonly Change[] = [];
+  #keeping: Promise<void>;
 
   constructor(kept: Kept) {
     this.#kept = kept;
-    void this.#read();
+    this.#keeping = this.#keep();
   }
 
   get state(): RecentState {
@@ -55,46 +52,40 @@ export class Recent {
     this.#change((projects) => without(projects, folder));
   }
 
-  /** Adds each project that is opened, once the engine has said that it is one. */
+  /** Adds each project that is opened, once the engine has said that it is one, and not again each
+   * time it is looked at: the person may have taken it off. */
   follow(project: Pick<Project, "state" | "subscribe">): () => void {
+    let added: string | null = null;
     const look = () => {
       const { next } = project.state;
-      if (next?.kind === "project" || next?.kind === "unreadable") this.add(next.root);
+      const isOne = next?.kind === "project" || next?.kind === "unreadable";
+      if (isOne && next.root !== added) this.add(next.root);
+      if (isOne || next === null) added = next?.root ?? null;
     };
     look();
     return project.subscribe(look);
   }
 
   #change(change: Change): void {
+    this.#unkept = [...this.#unkept, change];
     this.#become({ projects: change(this.#state.projects) });
-    if (this.#early) this.#early.push(change);
-    else if (!this.#unread) this.#write();
+    // One after the other, so that the last list is the one that stays.
+    this.#keeping = this.#keeping.then(() => this.#keep());
   }
 
-  async #read(): Promise<void> {
+  /** Makes the changes to the list as it is on the disk now, where the app may be running a second
+   * time. A list that cannot be read is not written over. What could not be kept is with the next. */
+  async #keep(): Promise<void> {
     try {
-      const read: readonly string[] = await this.#kept.read();
-      const early = this.#early ?? [];
-      this.#early = null;
-      this.#become({ projects: early.reduce((projects, change) => change(projects), read) });
-      if (early.length > 0) this.#write();
+      const read = await this.#kept.read();
+      const changes = this.#unkept;
+      const projects = changed(read, changes);
+      if (changes.length > 0) await this.#kept.write(projects);
+      this.#unkept = this.#unkept.slice(changes.length);
+      this.#become({ projects: changed(projects, this.#unkept), fault: null });
     } catch (error) {
-      this.#early = null;
-      this.#unread = true;
       this.#become({ fault: saidOf(error) });
     }
-  }
-
-  #write(): void {
-    const { projects } = this.#state;
-    this.#writing = this.#writing.then(async () => {
-      try {
-        await this.#kept.write(projects);
-        this.#become({ fault: null });
-      } catch (error) {
-        this.#become({ fault: saidOf(error) });
-      }
-    });
   }
 
   #become(state: Partial<RecentState>): void {
@@ -102,6 +93,9 @@ export class Recent {
     for (const told of this.#told) told();
   }
 }
+
+const changed = (projects: readonly string[], changes: readonly Change[]) =>
+  changes.reduce((now, change) => change(now), projects);
 
 const without = (projects: readonly string[], folder: string) =>
   projects.filter((one) => !samePath(one, folder));
