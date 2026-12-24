@@ -441,7 +441,7 @@ blockquote {
   margin-bottom: 0.75rem;
 }
 
-.provider h3 {
+:is(.provider, .statement) h3 {
   margin: 0 0 0.35rem;
   font: 600 1.05rem / 1.3 var(--sans);
 }

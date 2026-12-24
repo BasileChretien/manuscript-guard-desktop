@@ -9,21 +9,24 @@ import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
 import { type Capabilities, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
+import type { Panel } from "./panel/panel.ts";
+import { ReviewPanel } from "./panel/ReviewPanel.tsx";
 import { EngineText, OutsideText } from "./quoted.tsx";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
 
-type Page = "start" | "tools" | "settings";
+type Page = "start" | "panel" | "tools" | "settings";
 
 interface Given {
   session: Session;
   desk: Desk;
   choose: Choose;
   providers: Providers;
+  panel: Panel;
 }
 
-export function App({ session, desk, choose, providers }: Given) {
+export function App({ session, desk, choose, providers, panel }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
@@ -58,6 +61,14 @@ export function App({ session, desk, choose, providers }: Given) {
               visit={visit}
               back={lost}
             />
+          ) : ready && page === "panel" ? (
+            <ReviewPanel
+              key={visit}
+              panel={panel}
+              providers={providers}
+              desk={desk}
+              choose={choose}
+            />
           ) : ready && page === "settings" ? (
             <Settings key={visit} providers={providers} />
           ) : (
@@ -69,7 +80,7 @@ export function App({ session, desk, choose, providers }: Given) {
   );
 }
 
-const PAGES: readonly Page[] = ["start", "tools", "settings"];
+const PAGES: readonly Page[] = ["start", "panel", "tools", "settings"];
 
 function Menu({ page, go }: { page: Page; go: (page: Page) => void }) {
   const { t } = useTranslation();

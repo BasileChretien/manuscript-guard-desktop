@@ -8,6 +8,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import { RunView } from "../../src/commands/RunView.tsx";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Panel } from "../../src/panel/panel.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
@@ -25,6 +26,7 @@ async function ready(document: unknown = WITH_SERVE) {
   const shell = new StandInShell();
   shell.document = document;
   const session = new Session(shell);
+  const providers = new Providers(session, new StandInKeys());
   const choose = {
     file: vi.fn(async (): Promise<string | null> => "C:/papers/論文.docx"),
     folder: vi.fn(async (): Promise<string | null> => "C:/papers"),
@@ -34,7 +36,8 @@ async function ready(document: unknown = WITH_SERVE) {
     <App
       session={session}
       desk={new Desk(session)}
-      providers={new Providers(session, new StandInKeys())}
+      providers={providers}
+      panel={new Panel(session, providers)}
       choose={choose}
     />,
   );

@@ -1,0 +1,200 @@
+// What a panel would send, to whom, how much and on what terms, all of it as the engine says it.
+
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { Pairing, Recipient, Sending } from "../engine/sending.ts";
+import { EngineText, PersonText } from "../quoted.tsx";
+import { KeyAt } from "../settings/KeyAt.tsx";
+import type { Providers } from "../settings/providers.ts";
+import { TermsOf, Trains } from "../settings/TermsOf.tsx";
+import type { Panel } from "./panel.ts";
+
+interface Given {
+  sending: Sending;
+  panel: Panel;
+  providers: Providers;
+}
+
+/** The file of a paper's settings. */
+const SETTINGS = "paper.yaml";
+
+/** Bytes as a person counts them, and never as none where there are some. */
+export const kilobytes = (bytes: number) => Math.ceil(bytes / 1000);
+
+export function Statement({ sending, panel, providers }: Given) {
+  const { t } = useTranslation();
+  const { size, reviewers, models } = sending;
+  const each = sending.one_each ? "panel.calls_one_each" : "panel.calls_each";
+  const counts = { round: sending.round, reviewers: reviewers.length, models: models.length };
+  const keyless = panel.keyless(sending);
+  return (
+    <div className="statement">
+      <h2>{t("panel.shown")}</h2>
+      <p>{size.calls === 0 ? t("panel.nothing") : t(each, { count: size.calls, ...counts })}</p>
+      <Stops stops={sending.stops} />
+      {sending.already_filed > 0 && <p>{t("panel.filed", { count: sending.already_filed })}</p>}
+      <Pairings title={t("panel.waiting")} each={sending.waiting} />
+      <Pairings title={t("panel.left_out")} each={sending.left_out} />
+      {size.calls > 0 && (
+        <>
+          <Call sending={sending} />
+          <h2>{t("panel.to")}</h2>
+          {askedOf(sending).map((one) => (
+            <To key={one.provider} to={one} providers={providers} />
+          ))}
+          <Amount sending={sending} />
+          {keyless.length > 0 && (
+            <p className="wrong">
+              {t("panel.keyless")} <EngineText>{keyless.map(whoIs).join(", ")}</EngineText>
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Stops({ stops }: { stops: readonly string[] }) {
+  const { t } = useTranslation();
+  if (stops.length === 0) return null;
+  return (
+    <div role="alert" className="wrong">
+      <p>{t("panel.stops")}</p>
+      <Said each={stops} />
+    </div>
+  );
+}
+
+/** What each call holds, and what none does. */
+function Call({ sending }: { sending: Sending }) {
+  const { t } = useTranslation();
+  const { sends, reviewers, panel, project, as_text } = sending;
+  return (
+    <>
+      <h3>{t("panel.files")}</h3>
+      <ul>
+        {sends.files.map(({ name, note }) => (
+          <li key={name}>
+            <PersonText>{name}</PersonText> {note !== "" && <Aside>{note}</Aside>}
+          </li>
+        ))}
+        <li>
+          <EngineText>{sends.from_paper}</EngineText> <Aside>{SETTINGS}</Aside>
+        </li>
+        <li>
+          <EngineText>{sends.from_panel}</EngineText> <Aside>{panel.path}</Aside>
+        </li>
+      </ul>
+      {sends.bindings_without_value > 0 && (
+        <p className="wrong">{t("panel.unbound", { count: sends.bindings_without_value })}</p>
+      )}
+      {as_text !== null && (
+        <p>
+          {t("panel.as_text")}{" "}
+          <PersonText>{`${project}\\${as_text.replaceAll("/", "\\")}`}</PersonText>
+        </p>
+      )}
+      <h3>{t("panel.not_sent")}</h3>
+      <Said each={sends.not_sent} />
+      <h3>{t("panel.reviewers")}</h3>
+      <ul>
+        {reviewers.map(({ id, role }) => (
+          <li key={id}>
+            <PersonText>{role}</PersonText>
+          </li>
+        ))}
+      </ul>
+      {!panel.exists && (
+        <p>
+          {t("panel.starter")} <PersonText>{panel.path}</PersonText>
+        </p>
+      )}
+    </>
+  );
+}
+
+function Amount({ sending: { size, reply } }: { sending: Sending }) {
+  const { t } = useTranslation();
+  const { calls, bytes, largest_tokens: tokens } = size;
+  return (
+    <>
+      <h2>{t("panel.how_much")}</h2>
+      <p>{t("panel.size", { calls, size: kilobytes(bytes), tokens })}</p>
+      <Said each={reply.said} />
+      <p>{t("panel.price")}</p>
+    </>
+  );
+}
+
+/** Those a yes would send something to. */
+export const askedOf = ({ to }: Sending) => to.filter((one) => one.calls > 0);
+
+export const whoIs = ({ terms, provider }: Recipient) => terms?.who ?? provider;
+
+function To({ to, providers }: { to: Recipient; providers: Providers }) {
+  const { t } = useTranslation();
+  const who = whoIs(to);
+  const id = `to-${to.provider}`;
+  return (
+    <section className="provider" aria-labelledby={id}>
+      <h3 id={id}>
+        <EngineText>{who}</EngineText>
+      </h3>
+      <p>
+        <Trains terms={to.terms} />
+      </p>
+      <p>
+        {t("panel.calls_to", { count: to.calls, size: kilobytes(to.bytes) })}{" "}
+        <EngineText>{to.host}</EngineText> <Aside>{to.where}</Aside>
+      </p>
+      {!to.builtin && (
+        <p className="wrong">
+          {t("panel.added")} <PersonText>{to.base_url}</PersonText>
+        </p>
+      )}
+      {to.key && <KeyAt who={who} named={to.key} address={to.base_url} providers={providers} />}
+      {to.terms && (
+        <details>
+          <summary>{t("terms.title", { who })}</summary>
+          <TermsOf terms={to.terms} />
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Aside({ children }: { children: ReactNode }) {
+  return (
+    <span className="where">
+      <EngineText>{children}</EngineText>
+    </span>
+  );
+}
+
+function Said({ each }: { each: readonly string[] }) {
+  return (
+    <ul>
+      {each.map((one) => (
+        <li key={one}>
+          <EngineText>{one}</EngineText>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Pairings({ title, each }: { title: string; each: readonly Pairing[] }) {
+  if (each.length === 0) return null;
+  return (
+    <>
+      <h3>{title}</h3>
+      <ul>
+        {each.map(({ reviewer, reader }) => (
+          <li key={`${reviewer} ${reader}`}>
+            <PersonText>{`${reviewer}: ${reader}`}</PersonText>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

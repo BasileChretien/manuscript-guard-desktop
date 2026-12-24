@@ -257,6 +257,15 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   pages the engine gives, and no other page of the same sites, since a link that a paper's author
   chose could open OpenRouter's own question whether to make a key. A test holds the list in
   `src-tauri/capabilities/main.json` to them.
+- **A panel sends what the person was shown, on their yes, and once.** The engine makes the requests
+  and sends none (`review --run --dry-run --json`, manuscript-guard #1253). The page shows what each
+  holds, whom it goes to, how much, and what each provider says of a text. For a provider the paper
+  adds, it says who chose the address, before a key can be given. Nothing can be sent while the engine
+  says why not, or while a key is missing. The question says the files, the providers and their terms
+  again, and its first button is Not now. A yes carries the engine's fingerprint of what was shown, so
+  a paper changed since is not sent. What was agreed to is then used up: the next run is shown and
+  asked about anew. A run goes on while the person is on another page. Stopping it calls nothing back,
+  and the page says so.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms

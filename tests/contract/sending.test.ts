@@ -1,0 +1,102 @@
+// What the app takes for granted of a panel: that the engine says what it would send without sending
+// it, and that on a yes it sends that, with the key of that run, and nothing else.
+
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
+import type { Place } from "../../src/engine/client.ts";
+import { type Sending, sendingOf } from "../../src/engine/sending.ts";
+import { Panel } from "../../src/panel/panel.ts";
+import { Providers } from "../../src/settings/providers.ts";
+import { StandInKeys } from "../support/keys.ts";
+import { Lab, VARIABLE } from "../support/lab.ts";
+import { SENDING } from "../support/sending.ts";
+
+const KEY = "invented-key-of-nobody";
+let engine: PinnedEngine;
+let lab: Lab;
+let place: Place;
+
+beforeAll(() => {
+  engine = startPinnedEngine();
+});
+afterAll(() => engine.stop());
+beforeEach(async () => {
+  lab = await Lab.open();
+  place = { variable: VARIABLE, address: lab.address };
+});
+afterEach(() => lab.close());
+
+/** The panel as the page has it. The key is added to a run here, as the shell adds it. */
+function panel() {
+  const keys = new StandInKeys();
+  const run: PinnedEngine["client"]["run"] = (job, on) => {
+    const given = job.keys?.map((one) => ({ ...one, key: KEY }));
+    return engine.client.run({ ...job, ...(given && { keys: given }) }, on);
+  };
+  const providers = new Providers({ run }, keys);
+  return { keys, panel: new Panel({ run }, providers) };
+}
+
+const shown = ({ state: { phase } }: Panel): Sending => {
+  if (phase.kind !== "shown") throw new Error(JSON.stringify(phase));
+  return phase.sending;
+};
+const printed = ({ state: { phase } }: Panel) => (phase.kind === "ended" ? phase.printed : "");
+
+test("the engine says all that the page shows, and sends nothing", async () => {
+  const { panel: one } = panel();
+  await one.look(lab.folder);
+  const sending = shown(one);
+  for (const [part, value] of Object.entries(SENDING)) {
+    expect(sending, part).toHaveProperty(part);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      for (const inner of Object.keys(value)) expect(sending, part).toHaveProperty([part, inner]);
+    }
+  }
+  const [recipient] = sending.to;
+  for (const part of Object.keys(SENDING.to[0] ?? {})) expect(recipient).toHaveProperty(part);
+  expect(recipient).toMatchObject({ builtin: false, base_url: lab.address, terms: null });
+  expect(sending.sends.files[0]).toEqual({ name: "manuscript/main.md", note: expect.any(String) });
+  expect(lab.calls).toEqual([]);
+  // There is no key, so there is nothing to agree to.
+  await one.send();
+  expect(lab.calls).toEqual([]);
+});
+
+test("on a yes the provider has what was shown, with the key, and the round is not sent again", async () => {
+  const { keys, panel: one } = panel();
+  await keys.keep(place, KEY);
+  await one.look(lab.folder);
+  const { size, round } = shown(one);
+  expect(round).toBe(1);
+  await one.send();
+  expect(one.state.phase).toMatchObject({ kind: "ended", outcome: { kind: "done", exit: 0 } });
+  expect(lab.calls).toHaveLength(size.calls);
+  for (const call of lab.calls) {
+    expect(call.key).toBe(`Bearer ${KEY}`);
+    expect(call.asked).toContain("We counted.");
+  }
+  expect(printed(one)).not.toContain(KEY);
+  await one.look(lab.folder);
+  // The round is complete, so what comes next is another.
+  expect(shown(one).round).toBe(2);
+});
+
+test("a paper changed since it was shown is not sent", async () => {
+  const { keys, panel: one } = panel();
+  await keys.keep(place, KEY);
+  await one.look(lab.folder);
+  lab.write("We counted twice.");
+  await one.send();
+  expect(one.state.phase).toMatchObject({ kind: "ended", outcome: { kind: "done", exit: 2 } });
+  expect(printed(one)).toContain("nothing was sent");
+  expect(lab.calls).toEqual([]);
+});
+
+test("a paper that names no model is answered with the engine's reason", async () => {
+  const values = { run: true, dry_run: true, json: true };
+  const folder = import.meta.dirname;
+  const outcome = await engine.client.run({ command: "review", values, folder }, () => {}).ended;
+  expect(outcome).toMatchObject({ kind: "done", exit: 2 });
+  expect(sendingOf(outcome)).toBeNull();
+});
