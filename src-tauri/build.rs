@@ -17,6 +17,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "projects_recent",
         "projects_keep",
         "drops_tell",
+        "document_open",
+        "document_show",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())

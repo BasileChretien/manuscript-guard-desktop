@@ -32,10 +32,12 @@ which installs the pinned engine in `engine/.venv`.
 - `src-tauri/`: the shell. Its commands for the engine are in `src/engine.rs`, those for the
   person's keys in `src/keys.rs`, those for the files of an audit in `src/audit_files.rs`, those
   that watch a project's folder in `src/watch.rs`, those for what the app remembers in
-  `src/settings.rs` and the one for what is dropped on the window in `src/dropped.rs`;
+  `src/settings.rs`, those that open what was built in `src/documents.rs` and the one for what is
+  dropped on the window in `src/dropped.rs`;
   `capabilities/` says who may call them.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/audit/`: "Audit a paper".
+- `src/build/`: "Build the paper", a page of the project that is open.
 - `src/dropped/`: what is dropped on the window, and where it goes.
 - `src/project/`: the project that is open, and those opened before. `turns.ts` lets what the person runs go before what the
   app runs by itself, so every desk is given the turns, never the session.

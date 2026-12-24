@@ -123,6 +123,15 @@ export class Project {
     else this.#again = true;
   }
 
+  /** The paper was built in this folder. That is not watched, and changes what a check says of it. */
+  built(folder: string): void {
+    const root = this.#state.next?.root;
+    if (!root || !samePath(root, folder)) return;
+    this.#changes += 1;
+    this.#become({ old: { next: true, check: true } });
+    this.look();
+  }
+
   async #go(visit: number): Promise<void> {
     do {
       this.#again = false;

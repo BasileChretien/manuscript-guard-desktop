@@ -12,7 +12,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
+import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
 const WITH_SERVE = {
@@ -37,6 +37,7 @@ async function ready(document: unknown = WITH_SERVE) {
       desk={new Desk(session)}
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
+      builds={BUILDS}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={choose}

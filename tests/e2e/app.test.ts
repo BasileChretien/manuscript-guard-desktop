@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
+import { HAS_PANDOC } from "../support/pandoc.ts";
 
 const LONG = { timeout: 120_000 };
 /** For a test that waits for the engine to read a project four times. */
@@ -184,6 +185,9 @@ describe("the app", () => {
       "schema: manuscript-guard/paper/1\ntitle: An invented paper\nstage: drafting\n",
     );
     writeFileSync(manuscript, "# Results\n\nOf 120 patients, 45 improved.\n");
+    // Without a list of references the engine builds nothing, not even a draft.
+    mkdirSync(join(folder, "literature"));
+    writeFileSync(join(folder, "literature", "references.bib"), "");
     await press("Your project");
     await heading(/^Open a project$/).waitFor();
     await readable("the form of a project");
@@ -206,6 +210,41 @@ describe("the app", () => {
     // The app's own check does not start another.
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assert.equal(await still.isVisible(), true);
+
+    await press("Build the paper");
+    await heading(/^Build the paper$/).waitFor();
+    await readable("the page that builds a paper");
+    await press("Build it");
+    // This small project lacks much of what the engine asks of one at its stage.
+    const draft = app.page.getByRole("button", { name: "Build a draft all the same" });
+    await draft.waitFor(LONG);
+    await readable("a paper that was not built");
+    assert.equal(existsSync(join(folder, "build", "manuscript.UNCHECKED.docx")), false);
+    await draft.click();
+    if (process.env.APP_PROGRAM || HAS_PANDOC) {
+      const built = app.page.getByRole("list", { name: "What was built" });
+      await built.waitFor(LONG);
+      await readable("a draft that was built");
+      const word = join(folder, "build", "manuscript.UNCHECKED.docx");
+      assert.equal(readFileSync(word).subarray(0, 2).toString(), "PK");
+      const refused = app.page.getByRole("region", { name: /^Windows could not open it/ });
+      if (process.env.CI) {
+        // This opens a window of the Explorer, so not on the computer of whoever runs the test.
+        await press("Show manuscript.UNCHECKED.docx in its folder");
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        assert.equal(await refused.isVisible(), false);
+      }
+      // Nor is Word opened there: the file is gone, and Windows says so.
+      rmSync(word);
+      await press("Open manuscript.UNCHECKED.docx");
+      await refused.waitFor();
+    } else {
+      await app.page.getByText(/pandoc is not on PATH/).waitFor(LONG);
+      assert.equal(await draft.isVisible(), false);
+    }
+    await press("Back to the project");
+    await still.waitFor(LONG);
+
     await press("Open another project");
     const before = app.page.getByRole("list", { name: "Projects you opened" });
     assert.ok((await before.innerText()).includes(basename(folder)));

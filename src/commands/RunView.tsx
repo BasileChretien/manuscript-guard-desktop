@@ -19,9 +19,9 @@ interface Given {
   capabilities: Capabilities;
   /** Opens another tool. */
   open: (command: Command) => void;
-  /** What a screen of its own adds: what it calls a step, where it has a word for it, and what it
-   * offers once the run has ended. The line for a terminal is for the tools alone. */
-  own?: { step: (step: string) => string | null; after: ReactNode };
+  /** What a screen of its own adds: what it calls a step and how it says that the run ended, where it
+   * has a word for it, and what it offers then. The line for a terminal is for the tools alone. */
+  own?: { step: (step: string) => string | null; ended?: string | null; after: ReactNode };
 }
 
 export function RunView({ command, run, stop, capabilities, open, own }: Given) {
@@ -42,7 +42,8 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
       {run?.kind === "running" && <Progress step={run.step} />}
       <p role="status" className="status">
         {run?.kind === "running" && t(run.stopping ? "run.ending" : "run.running")}
-        {run?.kind === "ended" && <Ended outcome={run.outcome} found={run.report !== null} />}
+        {run?.kind === "ended" &&
+          (own?.ended ?? <Ended outcome={run.outcome} found={run.report !== null} />)}
       </p>
       {run?.kind === "running" && (
         <>

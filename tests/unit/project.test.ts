@@ -338,6 +338,27 @@ test("whoever watches is told of each change", async () => {
   expect(told).toBe(before);
 });
 
+test("what was found before a build is old, and is looked at again", async () => {
+  const one = await looked("a");
+  one.project.built("c:\\papers\\one\\");
+  expect(one.project.state).toMatchObject({ doing: "check", old: { next: true, check: true } });
+  await settled();
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+});
+
+test("a build in another project, or after this one was left, changes nothing", async () => {
+  const one = await looked("a");
+  const { state } = one.project;
+  one.project.built("C:/papers/two");
+  expect(one.project.state).toBe(state);
+  one.project.leave();
+  one.project.built("C:/papers/one");
+  expect(one.project.state.folder).toBeNull();
+  expect(one.project.state.doing).toBeNull();
+});
+
 test("a folder that could not be watched is tried again by itself, and then read again", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {

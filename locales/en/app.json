@@ -210,6 +210,33 @@
     "advised": "Recommended",
     "about": "What it is about"
   },
+  "build": {
+    "title": "Build the paper",
+    "says": "The engine checks the project, and then makes the paper as a Word file, with its numbers, figures and references in place. A paper written in LaTeX becomes a PDF, for which LaTeX has to be installed on this computer.",
+    "replaces": "Each build replaces the documents of the one before, or removes them. If you changed one in Word, or wrote comments in it, first keep a copy in a folder outside the project, or that is lost. Your own files stay as they are.",
+    "live": "Keep the citations linked to Zotero",
+    "live_help": "For a Word file in which Zotero can still change the citations and the reference list. Zotero has to be open on this computer, with Better BibTeX. Turned off, they are plain text, which anyone can read.",
+    "run": "Build it",
+    "back": "Back to the project",
+    "ask": "Build with citations linked to Zotero?",
+    "ask_says": "For this the engine needs a file of Better BibTeX that runs in pandoc, the program that makes the document. The first time in a project it downloads it from GitHub, which sees the address of this computer and nothing of the paper, and makes sure that it is the file it knows. It asks Zotero, on this computer, for the references.",
+    "yes": "Yes, build it",
+    "went": {
+      "built": "The paper is built. Before you send it to anyone, read what the engine printed, below.",
+      "draft": "The draft is built. What the engine printed, below, says whether checks were failing.",
+      "doubtful": "A document is built, and the engine found something wrong with it. Read what it printed, below, before you send it to anyone.",
+      "not": "The paper was not built. What the engine printed, below, says why.",
+      "done": "It finished without an error, and named no document."
+    },
+    "draft": "Build a draft all the same",
+    "draft_help": "Where checks fail, the engine builds nothing. The project’s page lists what they found. The engine can still build a draft for you to read, and puts UNCHECKED in the name of the paper. What goes with it, such as supplementary material, can keep its usual name, and then replaces what the build before made.",
+    "documents": "What was built",
+    "replaced": "The next build replaces what is listed here, or removes it. To keep what you change in one, save it in a folder outside the project.",
+    "unfinished": "The build did not finish. It may have replaced a document of the one before already: build again before you use one.",
+    "open": "Open {{name}}",
+    "show": "Show {{name}} in its folder",
+    "not_opened": "Windows could not open it. This is what it said:"
+  },
   "findings": {
     "title": "What it found",
     "ok": "The engine found nothing that must be fixed now. That does not say that the paper is right.",

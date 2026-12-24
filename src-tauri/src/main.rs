@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audit_files;
+mod documents;
 mod dropped;
 mod engine;
 mod keys;
@@ -37,7 +38,9 @@ fn main() -> tauri::Result<()> {
             watch::project_leave,
             settings::projects_recent,
             settings::projects_keep,
-            dropped::drops_tell
+            dropped::drops_tell,
+            documents::document_open,
+            documents::document_show
         ])
         .build(tauri::generate_context!())?;
     // Beside the window, which does not wait for it.
