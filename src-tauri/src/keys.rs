@@ -139,7 +139,8 @@ impl Keys {
         }
         let keys = message.pointer_mut("/params/keys").and_then(Value::as_array_mut);
         for one in keys.ok_or_else(no_run)? {
-            let place = Place::deserialize(&*one).map_err(|_| no_run())?;
+            let place = Place::deserialize(&*one).ok().filter(|_| one.is_object());
+            let place = place.ok_or_else(no_run)?;
             let key = self.at(&place, |entry| entry.get_password().map(Zeroizing::new))?;
             let key = key.ok_or_else(|| Fault::new("no-key", Some(place.variable)))?;
             one["key"] = Value::String(key.to_string());
@@ -301,6 +302,7 @@ mod tests {
             ("/params/keys/0/address", json!(7)),
             ("/params/keys/0", json!({"variable": VARIABLE, "address": ADDRESS, "key": "a"})),
             ("/params/keys/0", json!(VARIABLE)),
+            ("/params/keys/0", json!([VARIABLE, ADDRESS])),
         ] {
             let mut message = asked(VARIABLE, ADDRESS);
             *message.pointer_mut(at).unwrap() = what;
