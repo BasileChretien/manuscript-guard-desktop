@@ -214,10 +214,9 @@ describe("the app", () => {
     await press("Audit a paper");
   });
 
-  test("a paper that is dropped on the window is put in the form", { // It moves the pointer, so not on a computer somebody works at.
-    ...LONG,
-    skip: !process.env.CI,
-  }, async () => {
+  // It moves the pointer, so not on a computer somebody works at.
+  const unattended = { ...LONG, skip: !process.env.CI };
+  test("a paper that is dropped on the window is put in the form", unattended, async () => {
     const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
     const paper = join(folder, "paper.md");
     writeFileSync(paper, "# Results\n\nOf 120 patients, 45 improved.\n");
