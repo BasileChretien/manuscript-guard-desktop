@@ -1,5 +1,8 @@
 // A shell of the tests' own, with an engine that answers what the test gives it.
 
+import assert from "node:assert/strict";
+import { Builds } from "../../src/build/build.ts";
+import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
@@ -100,3 +103,10 @@ export const WATCHER: Watcher = { watch: async () => {}, leave: async () => {} }
 
 /** No project was opened before, and what is opened now is forgotten. */
 export const KEPT: Kept = { read: async () => [], write: async () => {} };
+
+/** Of a test in which no paper is built. */
+export const BUILDS = new Builds(
+  new Desk({ run: () => assert.fail("no test here builds a paper") }),
+  { open: async () => {}, show: async () => {} },
+  { built: () => {} },
+);

@@ -6,6 +6,8 @@ import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
+import { BuildScreen } from "../build/BuildScreen.tsx";
+import type { Builds } from "../build/build.ts";
 import { Card } from "../card.tsx";
 import { PathInput } from "../commands/FieldInput.tsx";
 import { folderOf, pathFrom } from "../commands/paths.ts";
@@ -26,6 +28,7 @@ interface Given {
   begin: (folder: string) => void;
   recent: Recent;
   capabilities: Capabilities;
+  builds: Builds;
   choose: Choose;
   /** Opens a tool, to work in this folder. */
   open: (command: Command, folder: string) => void;
@@ -38,6 +41,7 @@ export function ProjectScreen({
   begin,
   recent,
   capabilities,
+  builds,
   choose,
   open,
   focused,
@@ -46,6 +50,7 @@ export function ProjectScreen({
   // The button that leaves a project goes with its page.
   const [came, setCame] = useState(focused);
   const [last, setLast] = useState("");
+  const [building, setBuilding] = useState(false);
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -58,10 +63,28 @@ export function ProjectScreen({
     setLast(state.folder ?? "");
     project.leave();
   };
+  const command = capabilities.commands.find((one) => one.name === "build");
+  const root = state.next?.root ?? state.folder;
+  if (building && command) {
+    return (
+      <BuildScreen
+        command={command}
+        capabilities={capabilities}
+        builds={builds}
+        root={root}
+        back={() => {
+          setCame(true);
+          setBuilding(false);
+        }}
+        open={(tool) => open(tool, root)}
+      />
+    );
+  }
   return (
     <Opened
       state={state}
       capabilities={capabilities}
+      build={command ? () => setBuilding(true) : null}
       look={() => project.look()}
       leave={leave}
       open={open}
@@ -124,13 +147,15 @@ function Opening({
 interface OpenedGiven {
   state: ProjectState;
   capabilities: Capabilities;
+  /** Leads to where the paper is built. */
+  build: (() => void) | null;
   look: () => void;
   leave: () => void;
   open: Given["open"];
   focused: boolean;
 }
 
-function Opened({ state, capabilities, look, leave, open, focused }: OpenedGiven) {
+function Opened({ state, capabilities, build, look, leave, open, focused }: OpenedGiven) {
   const { t } = useTranslation();
   const { next, report, before, old, failed } = state;
   const root = next?.root ?? state.folder ?? "";
@@ -143,6 +168,11 @@ function Opened({ state, capabilities, look, leave, open, focused }: OpenedGiven
       </p>
       <Now state={state} />
       <div className="buttons">
+        {whole && build && (
+          <Button className="main-button" onPress={build}>
+            {t("build.title")}
+          </Button>
+        )}
         <Button className="quiet-button" onPress={look} aria-disabled={state.doing !== null}>
           {t("project.look")}
         </Button>

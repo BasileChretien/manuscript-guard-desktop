@@ -1,11 +1,12 @@
 // The shell of the app: its commands for the engine (src-tauri/src/engine.rs), with a channel on which
 // it says what the engine does, for the files of an audit (src-tauri/src/audit_files.rs), for the
 // project's folder, on which it says that something changed (src-tauri/src/watch.rs), for what the app
-// remembers (src-tauri/src/settings.rs), and for what is dropped on the window
-// (src-tauri/src/dropped.rs).
+// remembers (src-tauri/src/settings.rs), for what is dropped on the window (src-tauri/src/dropped.rs),
+// and for the documents a build made (src-tauri/src/documents.rs).
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import type { Documents } from "../build/build.ts";
 import type { Drag, Drops } from "../dropped/landing.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
@@ -34,6 +35,11 @@ export const tauriChoose: Choose = {
 export const tauriAuditFiles: AuditFiles = {
   make: () => invoke("audit_files_new"),
   save: (which, name) => invoke("audit_file_save", { which, name }),
+};
+
+export const tauriDocuments: Documents = {
+  open: (path) => invoke("document_open", { path }),
+  show: (path) => invoke("document_show", { path }),
 };
 
 export const tauriWatcher: Watcher = {

@@ -6,6 +6,7 @@ import map from "../engine/app-map.json" with { type: "json" };
 import { AuditScreen } from "./audit/AuditScreen.tsx";
 import type { Audit } from "./audit/audit.ts";
 import { Box } from "./box.tsx";
+import type { Builds } from "./build/build.ts";
 import { Card } from "./card.tsx";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
@@ -27,12 +28,13 @@ interface Given {
   desk: Desk;
   audit: Audit;
   project: Project;
+  builds: Builds;
   recent: Recent;
   drops: Drops;
   choose: Choose;
 }
 
-export function App({ session, desk, audit, project, recent, drops, choose }: Given) {
+export function App({ session, desk, audit, project, builds, recent, drops, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
@@ -121,6 +123,7 @@ export function App({ session, desk, audit, project, recent, drops, choose }: Gi
               begin={openProject}
               recent={recent}
               capabilities={state.capabilities}
+              builds={builds}
               choose={choose}
               open={(tool, folder) => {
                 desk.setFolder(folder);

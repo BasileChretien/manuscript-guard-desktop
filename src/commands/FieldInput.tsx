@@ -123,7 +123,7 @@ interface Shown {
   wrong: string | null;
 }
 
-function OnOff({
+export function OnOff({
   label,
   help,
   wrong,
