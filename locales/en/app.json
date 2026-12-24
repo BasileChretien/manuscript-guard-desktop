@@ -148,6 +148,18 @@
     "yes": "Run it",
     "no": "Not now"
   },
+  "recent": {
+    "title": "Projects you opened",
+    "forget": "Take off the list",
+    "faults": {
+      "not-kept": "The app could not read or keep the list of the projects you opened. What was said:"
+    }
+  },
+  "drop": {
+    "says": "Drop a paper to audit it, or the folder of a project to open it.",
+    "audit_says": "Drop the paper here, and the files or the folder its numbers come from.",
+    "nothing": "The app cannot tell what to do with that. Drop one paper (a Word, PDF, LaTeX or Markdown file) to audit it, or the folder of one project to open it."
+  },
   "project": {
     "open_title": "Open a project",
     "title": "Your project",
