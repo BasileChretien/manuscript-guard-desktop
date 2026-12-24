@@ -12,6 +12,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "key_forget",
         "audit_files_new",
         "audit_file_save",
+        "project_watch",
+        "project_leave",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())

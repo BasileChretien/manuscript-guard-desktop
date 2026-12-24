@@ -1,0 +1,210 @@
+import { expect, test } from "vitest";
+import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
+import { Project } from "../../src/project/project.ts";
+
+const FRESH = { next: false, check: false };
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+const done = (json: unknown, exit = 0): Outcome => ({ kind: "done", exit, line: [], json });
+const next = (kind = "project", title = "Name the study design") => ({
+  schema: "manuscript-guard/next/2",
+  root: "C:/papers/one",
+  project: { kind, error: null },
+  stage: { current: kind === "project" ? "design" : null, description: null },
+  notes: [],
+  actions: [{ id: "a", title, why: "w", who: "author", findings: [] }],
+});
+const found = (...keys: string[]) => ({
+  ok: keys.length === 0,
+  findings: keys.map((key) => ({ gate: "G1", code: "c", severity: "fail", message: key, key })),
+});
+
+/** A project whose jobs end, and whose files change, as the test makes them. */
+function opened(folder = "C:/papers/one") {
+  const jobs: { job: Job; say: (event: JobEvent) => void; end: (how: Outcome) => void }[] = [];
+  const stopped: string[] = [];
+  const watched: { folder: string; changed: () => void }[] = [];
+  let refuse: unknown = null;
+  let left = 0;
+  const project = new Project(
+    {
+      own: (job, say) => {
+        const { promise, resolve } = Promise.withResolvers<Outcome>();
+        jobs.push({ job, say, end: resolve });
+        return { ended: promise, stop: () => stopped.push(job.command) };
+      },
+    },
+    {
+      watch: async (one, changed) => {
+        if (refuse) throw refuse;
+        watched.push({ folder: one, changed });
+      },
+      leave: async () => {
+        left += 1;
+      },
+    },
+  );
+  const end = async (command: string, how: Outcome) => {
+    const last = jobs.at(-1);
+    expect(last?.job.command).toBe(command);
+    last?.end(how);
+    await settled();
+  };
+  project.open(folder);
+  return {
+    ...{ project, jobs, stopped, watched, end },
+    ran: () => jobs.map((one) => one.job.command),
+    left: () => left,
+    refuse: (why: unknown) => {
+      refuse = why;
+    },
+  };
+}
+
+/** One that has been looked at whole. */
+async function looked(...keys: string[]) {
+  const one = opened();
+  await one.end("next", done(next()));
+  await one.end("check", done(found(...keys), 1));
+  return one;
+}
+
+test("a project that is opened says what to do, and then what is found in it", async () => {
+  const one = opened();
+  expect(one.jobs[0]?.job).toEqual({
+    command: "next",
+    values: { json: true },
+    folder: "C:/papers/one",
+  });
+  expect(one.project.state).toMatchObject({ folder: "C:/papers/one", doing: "next", next: null });
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: "check", next: { kind: "project" } });
+  await one.end("check", done(found("a"), 1));
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH, before: null });
+  expect(one.project.state.report?.findings.map((each) => each.key)).toEqual(["a"]);
+  expect(one.ran()).toEqual(["next", "check"]);
+});
+
+test("the folder that is watched is the project's own, which can be above the one named", async () => {
+  const one = opened("C:/papers/one/manuscript");
+  await one.end("next", done(next()));
+  expect(one.watched.map((each) => each.folder)).toEqual(["C:/papers/one"]);
+});
+
+test("a folder that is no project is not checked, and is looked at again once it changes", async () => {
+  const one = opened();
+  await one.end("next", done(next("none")));
+  expect(one.project.state).toMatchObject({ doing: null, next: { kind: "none" }, report: null });
+  one.watched[0]?.changed();
+  await one.end("next", done(next()));
+  await one.end("check", done(found()));
+  expect(one.ran()).toEqual(["next", "next", "check"]);
+});
+
+test("a change is checked, with what was there marked as from before it until then", async () => {
+  const one = await looked("a", "b");
+  one.watched[0]?.changed();
+  expect(one.project.state).toMatchObject({ old: { next: true, check: true }, doing: "check" });
+  expect(one.project.state.report?.findings).toHaveLength(2);
+  await one.end("check", done(found("b"), 1));
+  expect(one.project.state.report?.findings).toHaveLength(1);
+  expect(one.project.state.before?.findings).toHaveLength(2);
+  // What to do is asked for after what was found, and is the old one until then.
+  expect(one.project.state.old).toEqual({ next: true, check: false });
+  await one.end("next", done(next("project", "Something else")));
+  expect(one.project.state).toMatchObject({ old: FRESH, doing: null });
+  expect(one.project.state.next?.actions[0]?.title).toBe("Something else");
+});
+
+test("a change during a check lets it end, and is checked after it", async () => {
+  const one = await looked();
+  one.watched[0]?.changed();
+  one.watched[0]?.changed();
+  one.watched[0]?.changed();
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.stopped).toEqual([]);
+  // The check began before the last change, and what to do was asked for after it.
+  expect(one.project.state.old).toEqual({ next: false, check: true });
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ old: FRESH, doing: null });
+  expect(one.ran()).toEqual(["next", "check", "check", "next", "check", "next"]);
+});
+
+test("one that gave way to a command of the person's is made again", async () => {
+  const one = opened();
+  await one.end("next", done(next()));
+  await one.end("check", { kind: "stopped" });
+  await one.end("check", done(found("a"), 1));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH, failed: null });
+});
+
+test("a project left, or another opened, hears no more of the first", async () => {
+  const one = opened();
+  one.project.open("C:/papers/two");
+  expect(one.stopped).toEqual(["next"]);
+  one.jobs[0]?.end(done(next("none")));
+  await settled();
+  expect(one.project.state).toMatchObject({ folder: "C:/papers/two", next: null });
+  await one.end("next", done({ ...next(), root: "C:/papers/two" }));
+  one.project.leave();
+  expect(one.project.state).toMatchObject({ folder: null, next: null, report: null, doing: null });
+  expect(one.left()).toBeGreaterThan(0);
+  const before = one.jobs.length;
+  one.watched[0]?.changed();
+  one.jobs.at(-1)?.end(done(found()));
+  await settled();
+  expect(one.jobs.length).toBe(before);
+  expect(one.project.state.report).toBeNull();
+});
+
+test("what cannot be read is said, with what the engine printed, and can be asked for again", async () => {
+  const one = opened();
+  one.jobs[0]?.say({ kind: "output", stream: "stderr", text: "no such folder" });
+  await one.end("next", done(null, 2));
+  expect(one.project.state).toMatchObject({
+    doing: null,
+    failed: { command: "next", printed: "no such folder", outcome: { kind: "done", exit: 2 } },
+  });
+  one.project.look();
+  expect(one.project.state.failed).toBeNull();
+  await one.end("next", done(next()));
+  await one.end("check", { kind: "busy", command: "audit" });
+  expect(one.project.state.failed).toMatchObject({ command: "check", outcome: { kind: "busy" } });
+  expect(one.project.state.doing).toBeNull();
+});
+
+test("a check that fails leaves the next step to be asked for", async () => {
+  const one = await looked("a");
+  one.watched[0]?.changed();
+  await one.end("check", done(null, 2));
+  await one.end("next", done(next("unreadable")));
+  expect(one.project.state).toMatchObject({ next: { kind: "unreadable" }, doing: null });
+});
+
+test("a folder that cannot be watched is checked all the same, and that is said", async () => {
+  const one = opened();
+  one.refuse({ code: "not-watched", quoted: "the network path was not found" });
+  await one.end("next", done(next()));
+  await one.end("check", done(found()));
+  expect(one.project.state).toMatchObject({
+    unwatched: "the network path was not found",
+    old: FRESH,
+    doing: null,
+  });
+});
+
+test("whoever watches is told of each change", async () => {
+  const one = opened();
+  let told = 0;
+  const leave = one.project.subscribe(() => {
+    told += 1;
+  });
+  await one.end("next", done(next()));
+  expect(told).toBeGreaterThan(0);
+  const before = told;
+  leave();
+  await one.end("check", done(found()));
+  expect(told).toBe(before);
+});
