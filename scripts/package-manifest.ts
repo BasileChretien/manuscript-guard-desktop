@@ -24,6 +24,27 @@ export const TESTERS: Identity = {
   publisherTitle: "Manuscript Guard testers",
 };
 
+/** Reads packaging/store.json: the names Partner Center gives, once the app's is reserved. They are
+ * in every package the Store hands out, so they are no secret. */
+export function identityOf(text: string): Identity {
+  const said: Partial<Identity> = JSON.parse(text);
+  const part = (key: keyof Identity): string => {
+    const value = said[key]?.trim();
+    if (!value) throw new Error(`packaging/store.json does not say the ${key}`);
+    return value;
+  };
+  const publisher = part("publisher");
+  if (!publisher.startsWith("CN=") || publisher.includes(UNSIGNED)) {
+    throw new Error(`packaging/store.json: ${publisher} is not the publisher the Store gives`);
+  }
+  return {
+    name: part("name"),
+    publisher,
+    title: part("title"),
+    publisherTitle: part("publisherTitle"),
+  };
+}
+
 /** Where each kind of release starts, among the thousand numbers a version of the app has. */
 const KINDS = { alpha: 0, beta: 300, rc: 600 } as const;
 const RELEASE = 999;

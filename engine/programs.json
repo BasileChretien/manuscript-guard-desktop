@@ -9,12 +9,36 @@
     "version": "3.9.0.2",
     "url": "https://github.com/jgm/pandoc/releases/download/3.9.0.2/pandoc-3.9.0.2-windows-x86_64.zip",
     "sha256": "c97542f2800f446e788d9f74237856d995421ad1bb3cc8324286840c5f272d3a",
-    "folder": "pandoc-3.9.0.2"
+    "folder": "pandoc-3.9.0.2",
+    "source": [
+      {
+        "name": "pandoc-3.9.0.2-source.tar.gz",
+        "url": "https://github.com/jgm/pandoc/archive/refs/tags/3.9.0.2.tar.gz",
+        "sha256": "c300c60ae4d47da6e5d265e93f89b896324cdc84ccbb504b88a9855bacd6b5d7"
+      }
+    ]
   },
   "poppler": {
     "version": "26.09.0",
     "url": "https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip",
     "sha256": "7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0",
-    "folder": "poppler-26.09.0"
+    "folder": "poppler-26.09.0",
+    "source": [
+      {
+        "name": "poppler-26.09.0-source.tar.xz",
+        "url": "https://poppler.freedesktop.org/poppler-26.09.0.tar.xz",
+        "sha256": "8059eadb6805340768f138c465b57f8164c92b4a0773c37ef031ea6c0d987b2e"
+      },
+      {
+        "name": "poppler-26.09.0-patches-and-build.tar.gz",
+        "url": "https://github.com/conda-forge/poppler-feedstock/archive/13d784d77510e73d6066a75a79cd8e6040a6a261.tar.gz",
+        "sha256": "d27f2db249f1f816f6022bb76a1e6fb8f0a1432365e5b262997f8ed9c108a2d4"
+      },
+      {
+        "name": "poppler-data-0.4.12-source.tar.gz",
+        "url": "https://poppler.freedesktop.org/poppler-data-0.4.12.tar.gz",
+        "sha256": "c835b640a40ce357e1b83666aabd95edffa24ddddd49b8daff63adb851cdab74"
+      }
+    ]
   }
 }

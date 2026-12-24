@@ -47,7 +47,9 @@ marks are the option he chose.
    written in LaTeX still needs a LaTeX installation for its PDF, which the app says. Rejected:
    Python and the engine only, with pandoc and poppler offered through winget at first need.
 4. **The app sends home "Nothing at all".** No usage counts, no crash reports, no check for a new
-   version. Rejected: a version check, or usage counts, that a person could turn on.
+   version. Rejected: a version check, or usage counts, that a person could turn on. Windows' own web
+   view, which draws the window, sends Microsoft some diagnostic data that no app can turn off, and by
+   default a report when it crashes ([privacy](privacy.md)).
 5. **The engine's other commands are on an "'All tools' page"**, always in the menu, in the engine's
    own order of the work. Rejected: behind an "Advanced" switch, or left out until each has a
    screen.
@@ -210,7 +212,8 @@ engine that never changes between releases raises no question under it. The inst
 holds the filter and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
 
 **Licences.** pandoc and poppler are under the GPL and run as programs of their own. Each release
-publishes the exact source of both beside the installer, and the app lists every licence it carries.
+publishes the exact source of both, and `licences.txt` in the package has every licence it carries
+([licences](licences.md)). The app is to show that file.
 
 Rejected: a PyInstaller executable. It would hide the engine's Python in a program of its own, and
 `serve` starts each job with that Python.
@@ -271,12 +274,13 @@ ended with the one that had started it:
 library. It is a change to the engine, and no package goes to a tester before the app pins an engine that
 has it.
 
-**The first starts are slow.** On a computer that other work kept fully busy, the engine was ready
-210 seconds after the first start, 152 after the second, then 35 and 33. The same build outside a
-package, started in turn with the last three, took 53, 33 and 30. The first answer opens about 640
-files, and the first reading of a file cost from 70 to 130 milliseconds. With the compiled code of
-all modules in one file the answer took 6 and 7 seconds, for 12 and 12: to be tried when the real
-bundle is laid out.
+**The first starts are slow on a busy computer.** On a computer that other work kept fully busy, the
+engine was ready 210 seconds after the first start, 152 after the second, then 35 and 33. The same
+build outside a package, started in turn with the last three, took 53, 33 and 30. The first answer
+opens about 640 files, and the first reading of a file cost from 70 to 130 milliseconds. With the
+compiled code of all modules in one file the answer took 6 and 7 seconds, for 12 and 12. On GitHub's
+computer, which does nothing else, the engine of a package just installed was ready in 2 seconds. So
+the one file waits until a tester finds the start slow.
 
 **Windows 10** cannot install the testers' package, whose manifest asks for Windows 11, the first to
 take an unsigned one. Whether the Store's package takes Windows 10 is not decided.
