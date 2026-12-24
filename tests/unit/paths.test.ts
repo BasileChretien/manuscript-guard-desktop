@@ -16,6 +16,8 @@ test.each([
   ["D:\\", "D:\\"],
   ["\\\\server\\share\\one\\paper.pdf", "\\\\server\\share\\one"],
   ["\\\\server\\share", "\\\\server\\share"],
+  ["/home/one/paper.docx", "/home/one"],
+  ["/paper.docx", "/"],
 ])("%s is in %s", (path, folder) => expect(folderOf(path)).toBe(folder));
 
 test.each(["paper.docx", "one/paper.docx", "C:paper.docx", "", "\\papers\\one"])(

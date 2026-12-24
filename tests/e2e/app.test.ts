@@ -154,6 +154,7 @@ describe("the app", () => {
     const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
     execFileSync("powershell.exe", [...shell, "-Path", report]);
     await app.page.getByText("It is saved.").waitFor();
+    assert.ok(existsSync(report), "saved, and not where the window for saving was told");
     assert.equal(readFileSync(report).subarray(0, 5).toString(), "%PDF-");
     await readable("an audit that has ended");
     rmSync(folder, { recursive: true, force: true });

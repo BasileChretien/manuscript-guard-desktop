@@ -8,12 +8,14 @@ export function pathFrom(text: string): string {
 }
 
 /** The folder a file or a folder is in, or the path itself where that is a whole drive or share.
- * `null` where the path begins at neither, and so does not say where it is. */
+ * `null` where the path begins at none of these, nor at the `/` of a computer that has no drives, and
+ * so does not say where it is. */
 export function folderOf(path: string): string | null {
-  if (!/^([a-z]:[\\/]|[\\/]{2}[^\\/])/i.test(path)) return null;
+  if (!/^([a-z]:[\\/]|[\\/]{2}[^\\/]|\/)/i.test(path)) return null;
   const plain = path.replace(/[\\/]+$/, "");
-  const folder = plain.slice(0, lastSlash(plain));
+  const folder = plain.slice(0, Math.max(lastSlash(plain), 0));
   if (/^[a-z]:$/i.test(plain) || /^[a-z]:$/i.test(folder)) return `${plain.slice(0, 2)}\\`;
+  if (folder === "") return "/";
   return /^[\\/]{2}[^\\/]*$/.test(folder) ? plain : folder;
 }
 

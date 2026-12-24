@@ -1,4 +1,6 @@
-# Names a file in the window Windows shows the app's person for saving one, and presses Save.
+# Names a file in the window Windows shows the app's person for saving one, and presses Save. The
+# window writes the name the app proposes a moment after it is there, over what was typed before. So
+# this waits for that name, writes its own, and presses Save once it has stayed.
 param([Parameter(Mandatory)][string]$Path)
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +21,8 @@ public static class Windows {
     static extern int GetClassName(IntPtr window, StringBuilder name, int length);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr SendMessage(IntPtr window, uint what, IntPtr wide, string text);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr window, uint what, IntPtr wide, StringBuilder text);
     [DllImport("user32.dll")]
     static extern bool PostMessage(IntPtr window, uint what, IntPtr wide, IntPtr given);
 
@@ -28,9 +32,11 @@ public static class Windows {
         return said.ToString() == name && IsWindowVisible(window);
     }
 
-    /// Whether the window was there, and its name was given.
-    public static bool Save(int[] apps, string path) {
-        IntPtr dialog = IntPtr.Zero, edit = IntPtr.Zero;
+    static IntPtr dialog, edit;
+
+    /// Whether the window is there, with its field for the name.
+    public static bool Find(int[] apps) {
+        dialog = edit = IntPtr.Zero;
         EnumWindows((one, _) => {
             int id;
             GetWindowThreadProcessId(one, out id);
@@ -42,10 +48,21 @@ public static class Windows {
             if (GetDlgCtrlID(one) == 1001 && Is(one, "Edit")) edit = one;
             return true;
         }, IntPtr.Zero);
-        if (edit == IntPtr.Zero) return false;
+        return edit != IntPtr.Zero;
+    }
+
+    public static string Name() {
+        var said = new StringBuilder(1024);
+        SendMessage(edit, 0x000D, (IntPtr)said.Capacity, said); // WM_GETTEXT
+        return said.ToString();
+    }
+
+    public static void SetName(string path) {
         SendMessage(edit, 0x000C, IntPtr.Zero, path); // WM_SETTEXT
+    }
+
+    public static void Save() {
         PostMessage(dialog, 0x0111, (IntPtr)1, IntPtr.Zero); // WM_COMMAND, its Save button
-        return true;
     }
 }
 '@
@@ -53,7 +70,13 @@ public static class Windows {
 $end = (Get-Date).AddSeconds(30)
 while ((Get-Date) -lt $end) {
     $apps = @(Get-Process -Name manuscript-guard-desktop | ForEach-Object Id)
-    if ([Windows]::Save($apps, $Path)) { exit 0 }
-    Start-Sleep -Milliseconds 250
+    if ([Windows]::Find($apps) -and [Windows]::Name()) {
+        if ([Windows]::Name() -eq $Path) {
+            [Windows]::Save()
+            exit 0
+        }
+        [Windows]::SetName($Path)
+    }
+    Start-Sleep -Milliseconds 500
 }
-throw 'no window for saving a file was shown'
+throw 'no window for saving a file took the name'
