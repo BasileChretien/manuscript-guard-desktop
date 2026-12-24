@@ -32,13 +32,16 @@ export default defineConfig({
     ],
     coverage: {
       include: ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
-      // What only the pinned engine or the built app can run, which `contract` and `e2e` do.
+      // What only the pinned engine or the built app can run, which `contract` and `e2e` do, and the
+      // two commands that make the package.
       exclude: [
         "**/*.d.ts",
         "src/main.tsx",
         "src/shell/**",
         "scripts/map.ts",
         "scripts/pinned-engine.ts",
+        "scripts/engine-bundle.ts",
+        "scripts/package.ts",
       ],
       thresholds: { lines: 80, branches: 80 },
     },

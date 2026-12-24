@@ -9,6 +9,7 @@ coverage/
 
 # The engine and the programs bundled with it, fetched by script and never committed
 /engine/runtime/
+/engine/runtime.whole
 /engine/cache/
 .venv/
 __pycache__/
