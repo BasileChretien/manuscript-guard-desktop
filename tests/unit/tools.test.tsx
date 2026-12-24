@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Desk } from "../../src/commands/desk.ts";
+import { RunView } from "../../src/commands/RunView.tsx";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Providers } from "../../src/settings/providers.ts";
@@ -47,6 +48,23 @@ async function ready(document: unknown = WITH_SERVE) {
     });
   return { shell, view, user, press, runs, says, choose };
 }
+
+test("a run the shell did not send says which key it had not", () => {
+  const fault = { code: "no-key", quoted: "MISTRAL_API_KEY" } as const;
+  const run = {
+    kind: "ended",
+    outcome: { kind: "unsent", fault },
+    report: null,
+    before: null,
+    folder: "C:/papers",
+    printed: "",
+    cut: false,
+  } as const;
+  const { container } = render(
+    <RunView command={SERVE} run={run} stop={vi.fn()} capabilities={DOCUMENT} open={vi.fn()} />,
+  );
+  expect(container).toHaveTextContent(/There is no key for this provider.*MISTRAL_API_KEY/);
+});
 
 const isRun = ({ method }: { method?: string }) => method === "run";
 const title = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });

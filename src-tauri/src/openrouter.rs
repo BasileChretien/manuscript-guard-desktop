@@ -354,7 +354,8 @@ mod tests {
         let Fault { code, quoted } = fault.unwrap_err();
         let quoted = quoted.unwrap();
         assert_eq!(code, "unreachable");
-        assert!(quoted.contains("os error") && !quoted.contains("the-code"), "{quoted}");
+        assert!(quoted.contains("os error"), "{quoted}");
+        assert!(!quoted.contains(&closed.to_string()), "{quoted}");
     }
 
     #[test]

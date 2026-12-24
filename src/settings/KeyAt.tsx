@@ -1,6 +1,6 @@
 // The key of one provider: whether Windows has one, and the buttons to add, replace and remove it.
 
-import { type FormEvent, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { FieldError } from "react-aria-components/FieldError";
 import { Input } from "react-aria-components/Input";
@@ -26,27 +26,33 @@ export function KeyAt({ who, named, address, providers }: Given) {
   const { t } = useTranslation();
   const { keys, signingIn } = useSyncExternalStore(providers.subscribe, () => providers.state);
   const place: Place = { variable: named.variable, address };
-  const { held, fault, changing = false } = keys[placed(place)] ?? {};
+  const { held, unsaid, fault, changing = false } = keys[placed(place)] ?? {};
   const [typing, setTyping] = useState(false);
   const [asking, setAsking] = useState(false);
-  // Whether the button the person pressed has gone since, so that the focus goes to the one there is.
-  const [came, setCame] = useState(false);
+  const signs = placed(place) === placed(OPENROUTER);
+  const waits = signs && signingIn;
+  const main = useRef<HTMLButtonElement>(null);
+  const was = useRef({ typing, waits, held });
+  useEffect(() => {
+    // What the person was at has gone, and the focus with it where it was there.
+    const gone = (was.current.typing && !typing) || (was.current.waits && !waits);
+    const removed = was.current.held === true && !held;
+    if ((gone || removed) && document.activeElement === document.body) main.current?.focus();
+    was.current = { typing, waits, held };
+  }, [typing, waits, held]);
   if (typing) {
     const close = () => {
       providers.settle(place);
-      setCame(true);
       setTyping(false);
     };
     return <Typing who={who} place={place} providers={providers} close={close} />;
   }
-  const signs = placed(place) === placed(OPENROUTER);
-  if (signs && signingIn) return <SigningIn stop={providers.stopSignIn} />;
+  if (waits) return <SigningIn stop={providers.stopSignIn} />;
   const type = () => {
     providers.settle(place);
     setTyping(true);
   };
   const signIn = () => {
-    setCame(true);
     const words = { title: t("name"), done: t("signin.done"), refused: t("signin.refused") };
     void providers.signIn(words);
   };
@@ -62,13 +68,12 @@ export function KeyAt({ who, named, address, providers }: Given) {
           </>
         )}
       </p>
+      {unsaid && <Trouble fault={unsaid} />}
       {fault && <Trouble fault={fault} />}
       <div className="buttons">
         <Button
-          // Another button once the key is there or gone, which can take the focus.
-          key={String(held)}
+          ref={main}
           className="quiet-button"
-          autoFocus={came}
           aria-label={t(held ? "keys.replace_for" : "keys.add_for", { who })}
           onPress={type}
         >
@@ -97,7 +102,6 @@ export function KeyAt({ who, named, address, providers }: Given) {
         no={t("keys.leave")}
         answer={(yes) => {
           setAsking(false);
-          setCame(yes);
           if (yes) void providers.forget(place);
         }}
       >

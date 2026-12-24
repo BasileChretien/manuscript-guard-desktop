@@ -247,6 +247,31 @@ test("OpenRouter's sign-in is waited for, can be stopped, and ends with a key", 
   expect(of("Mistral").queryByText("Sign in with OpenRouter")).not.toBeInTheDocument();
 });
 
+test("why a sign-in failed is still there for who comes back to the page", async () => {
+  const { keys, press, lists, of } = await opened();
+  await lists();
+  await press("Sign in with OpenRouter");
+  await press("All tools");
+  await act(async () => keys.signIns[0]?.failed({ code: "no-key-made", quoted: "403" }));
+  await press("Settings");
+  await lists();
+  expect(await of("OpenRouter").findByText("The app has no key.")).toBeInTheDocument();
+  expect(of("OpenRouter").getByRole("alert")).toHaveTextContent("403");
+});
+
+test("a sign-in that ends does not take the person from what they type", async () => {
+  const { keys, user, press, lists } = await opened();
+  await lists();
+  await press("Sign in with OpenRouter");
+  await press("Add a key for Mistral");
+  await user.type(screen.getByLabelText("Your key for Mistral"), "inven");
+  await act(async () => keys.signIns[0]?.made());
+  expect(
+    await screen.findByRole("button", { name: "Replace the key for OpenRouter" }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("Your key for Mistral")).toHaveFocus();
+});
+
 test("Ollama's models are named, with those that run elsewhere, and it can be looked for again", async () => {
   const { keys, press, lists, of } = await opened();
   await lists();

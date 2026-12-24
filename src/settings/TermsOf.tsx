@@ -30,7 +30,7 @@ export function TermsOf({ terms }: { terms: Terms }) {
       <ul>
         {terms.pages.map(({ title, url }) => (
           <li key={url}>
-            {/* The shell opens it in the person's browser, where its host is one the app knows. */}
+            {/* The shell opens it in the person's browser, where it is a page the app knows. */}
             <a href={url} target="_blank" rel="noreferrer">
               <EngineText>{title}</EngineText>
             </a>

@@ -48,7 +48,9 @@ export const OPENROUTER: Place = {
 export interface KeyState {
   /** Unknown until Windows has said it. */
   held?: boolean;
-  /** What went wrong last, until something else is asked. */
+  /** Why Windows did not say it, the last time it was asked. */
+  unsaid?: KeyFault | null;
+  /** What went wrong with the last change or sign-in, until something else is asked. */
   fault?: KeyFault | null;
   changing?: boolean;
 }
@@ -109,15 +111,15 @@ export class Providers extends Store<ProvidersState> {
     await this.lookForKeys(providers.flatMap((one) => placeOf(one) ?? []));
   }
 
-  /** Asks Windows whether there is a key at each place, and forgets what was wrong there before. */
+  /** Asks Windows whether there is a key at each place. */
   async lookForKeys(places: readonly Place[]): Promise<void> {
     try {
       const held = await this.#shell.held(places);
       for (const [at, place] of places.entries()) {
-        this.#put(place, { held: held[at] === true, fault: null });
+        this.#put(place, { held: held[at] === true, unsaid: null });
       }
     } catch (error) {
-      for (const place of places) this.#put(place, { fault: asKeyFault(error) });
+      for (const place of places) this.#put(place, { unsaid: asKeyFault(error) });
     }
   }
 
@@ -159,7 +161,7 @@ export class Providers extends Store<ProvidersState> {
     this.#put(place, { changing: true, fault: null });
     try {
       await change();
-      this.#put(place, { changing: false, held });
+      this.#put(place, { changing: false, held, unsaid: null });
       return true;
     } catch (error) {
       const fault = asKeyFault(error);
