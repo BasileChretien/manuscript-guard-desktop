@@ -19,6 +19,7 @@ export function Settings({ providers }: { providers: Providers }) {
       <h2>{t("providers.title")}</h2>
       <p>{t("providers.says")}</p>
       <p>{t("providers.costs")}</p>
+      <p>{t("providers.stay")}</p>
       <p role="status" className="status">
         {listed.kind === "looking" && t("providers.looking")}
       </p>

@@ -16,7 +16,10 @@ each time, and nothing goes before your yes.
   `MANUSCRIPT_GUARD_CONTACT`): some registries ask for one.
 - **A review by an AI model.** The text the review needs goes to the provider you choose. Each provider
   has terms of its own: read them before you send an unpublished paper. A model that runs on your own
-  computer, with Ollama, sends nothing out.
+  computer, with Ollama, sends nothing out. Ollama also has models that run on its own servers: the app
+  marks them, and your text goes there.
+- **OpenRouter's sign-in.** When you press its button in Settings, OpenRouter's page opens in your
+  browser. If you say yes there, the app asks OpenRouter for a key. Nothing of a paper goes with it.
 - **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,
   reach the service each one names.
 - **Programs you agree to install** are fetched from where the plan you agreed to says.
@@ -47,8 +50,9 @@ reports, such as how many people installed it and how it crashed.
 | The keys you gave for AI providers                           | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed   | where it put it                | it stays                |
 
-To remove a key, open "Credential Manager" in Windows, then "Windows Credentials". Another program that
-runs as you can ask Windows for such a key, as for any other kept there.
+To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
+Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as
+for any other kept there.
 
 ## Questions
 

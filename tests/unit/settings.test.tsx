@@ -227,6 +227,11 @@ test("a key is removed only on a yes", async () => {
   expect(await screen.findByRole("button", { name: "Add a key for Mistral" })).toHaveFocus();
 });
 
+test("that keys stay when the app is removed is said while they can still be removed here", async () => {
+  await opened();
+  expect(screen.getByText(/^If you remove the app, your keys stay in Windows/)).toBeInTheDocument();
+});
+
 test("a change Windows undid is said, and Windows is asked again what it has", async () => {
   const { keys, press, lists, of } = await opened(HELD());
   await lists();
