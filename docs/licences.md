@@ -11,8 +11,9 @@ versions where they are known. `npm run package` writes it, and stops when:
   whose inside was looked up.
 
 **What it cannot see:** a library built into a program that does not name it. `pandoc.exe` names 201
-Haskell libraries, and a few small ones may leave no name in it. One such is listed, `ansi-terminal`:
-`pandoc.json` says why. Nor can it see the end of a version that is cut.
+Haskell libraries, and a few small ones may leave no name in it. One such is listed, `ansi-terminal`: two
+of those named need it, at the version of its twin, `ansi-terminal-types`. Nor can it see the end of a
+name or a version that is cut.
 
 | What                                                                            | Licence                                                    |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |

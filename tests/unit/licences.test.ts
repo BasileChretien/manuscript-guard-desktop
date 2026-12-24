@@ -160,6 +160,9 @@ describe("the libraries inside pandoc", () => {
     expect(() => haskellIn(program([], ["text-2.1.3"]))).toThrow("text 2.1.3");
     const found = haskellIn(program([], ["ansi-terminal-1.1.3"]));
     expect(found.map(({ name }) => name)).toContain("ansi-terminal");
+    // It is let through with its twin alone.
+    const neither = program([], ["ansi-terminal-1.1.3", "ansi-terminal-types-1.1.3"]);
+    expect(() => haskellIn(neither)).toThrow("ansi-terminal 1.1.3, ansi-terminal-types 1.1.3");
   });
 
   test("stop the package when the program names one that is not listed, or none at all", () => {

@@ -137,11 +137,11 @@ export function unowned(files: readonly string[], listed: readonly Listed[]): st
 const HASKELL =
   /\0([a-z][a-z0-9]*(?:-[a-z0-9]*[a-z][a-z0-9]*)*(?:-?_)?)-(\d+(?:\.\d+)+_?)(?:-([a-z0-9-]+))?(?=\0)/gi;
 
-/** `unnamed` says why one is listed that pandoc.exe does not name. */
-type Library = Carried & { version: string; unnamed?: string };
+/** pandoc.exe need not name one that has a `twin`, if it names the twin, at the same version. */
+type Library = Carried & { version: string; twin?: string };
 
 /** The Haskell libraries inside pandoc, each read from Hackage. Throws unless `program`, the bytes of
- * pandoc.exe as Latin-1, names each one that is listed, and no other. */
+ * pandoc.exe as Latin-1, names each one that is listed, or its twin, and no other. */
 export function haskellIn(program: string): Carried[] {
   const listed: Library[] = JSON.parse(readFileSync(join(TEXTS, "pandoc.json"), "utf-8"));
   // Several names can be cut to the same letters: the marks of their builds tell them apart.
@@ -160,9 +160,12 @@ export function haskellIn(program: string): Carried[] {
   }));
   const strange = matches.filter(({ libraries, needed }) => libraries.length !== needed);
   const seen = new Set(matches.flatMap(({ libraries }) => libraries));
-  const gone = listed.filter((one) => !seen.has(one) && !one.unnamed);
+  const gone = listed.filter(({ name, twin, version }) => {
+    return ![...seen].some((one) => [name, twin].includes(one.name) && one.version === version);
+  });
   if (strange.length > 0) {
-    throw new Error(`pandoc.json does not agree on ${strange.map(({ key }) => key).join(", ")}`);
+    const counts = strange.map((one) => `${one.key} (${one.libraries.length} for ${one.needed})`);
+    throw new Error(`pandoc.json lists too few or too many of ${counts.join(", ")}`);
   }
   if (gone.length > 0) {
     throw new Error(
