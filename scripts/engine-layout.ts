@@ -79,7 +79,7 @@ export interface Programs {
 }
 
 export function copyPrograms(from: Programs, engine: string): void {
-  copyNamed(from.pandoc, ["pandoc.exe"], join(engine, "pandoc"));
+  copyNamed(from.pandoc, ["pandoc.exe", "COPYRIGHT.txt"], join(engine, "pandoc"));
   const poppler = join(engine, "poppler");
   copyNamed(join(from.poppler, POPPLER_PROGRAMS), POPPLER_FILES, join(poppler, POPPLER_PROGRAMS));
   const data = join(from.poppler, POPPLER_DATA);

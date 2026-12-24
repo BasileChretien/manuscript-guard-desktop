@@ -29,4 +29,6 @@ install the release of manuscript-guard it is made for, then `npm run app`. The 
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The package also carries the work of others, under [their own licences](docs/licences.md).
+
+See also: [privacy](docs/privacy.md), [who signs the app](docs/code-signing.md).

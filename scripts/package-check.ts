@@ -67,8 +67,8 @@ const LAST = 30;
 /** `makeappx` prints a line for each of the thousands of files. */
 const PRINTED = 64 * 1024 * 1024;
 
-/** Runs a program to its end, in silence unless it fails. */
-export function run(program: string, args: readonly string[], env = process.env): void {
+/** Runs a program to its end, in silence unless it fails, and gives what it printed. */
+export function run(program: string, args: readonly string[], env = process.env): string {
   const { status, error, stdout, stderr } = spawnSync(program, args, {
     encoding: "utf-8",
     maxBuffer: PRINTED,
@@ -79,4 +79,5 @@ export function run(program: string, args: readonly string[], env = process.env)
     const last = `${stdout}${stderr}`.trimEnd().split("\n").slice(-LAST).join("\n");
     throw new Error(`${program} ended with ${status}:\n${last}`);
   }
+  return stdout;
 }

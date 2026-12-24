@@ -1,0 +1,167 @@
+[
+  {
+    "name": "Expat",
+    "licence": "MIT",
+    "source": "https://github.com/libexpat/libexpat",
+    "files": [],
+    "texts": ["expat.txt"]
+  },
+  {
+    "name": "libffi",
+    "licence": "MIT",
+    "source": "https://github.com/libffi/libffi",
+    "files": ["libffi-8.dll"],
+    "texts": ["libffi.txt"]
+  },
+  {
+    "name": "mpdecimal",
+    "licence": "BSD-2-Clause",
+    "source": "https://www.bytereef.org/mpdecimal/",
+    "files": [],
+    "texts": ["mpdecimal.txt"]
+  },
+  {
+    "name": "SQLite",
+    "licence": "public domain",
+    "source": "https://sqlite.org",
+    "files": ["sqlite3.dll"],
+    "texts": ["sqlite.txt"]
+  },
+  {
+    "name": "Tix",
+    "licence": "TCL",
+    "source": "https://tix.sourceforge.net",
+    "files": ["tix84.dll"],
+    "texts": ["tix.txt"]
+  },
+  {
+    "name": "FreeType",
+    "version": "2.14.3",
+    "licence": "FTL",
+    "source": "https://github.com/freetype/freetype",
+    "files": ["freetype.dll"],
+    "texts": ["freetype.txt"]
+  },
+  {
+    "name": "ICU",
+    "version": "78.3",
+    "licence": "Unicode-3.0",
+    "source": "https://github.com/unicode-org/icu",
+    "files": ["icudt78.dll", "icuuc78.dll"],
+    "texts": ["icu.txt"]
+  },
+  {
+    "name": "Lerc",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/Esri/lerc",
+    "files": ["Lerc.dll"],
+    "texts": ["lerc.txt"]
+  },
+  {
+    "name": "libcurl",
+    "version": "8.22.0",
+    "licence": "curl",
+    "source": "https://github.com/curl/curl",
+    "files": ["libcurl.dll"],
+    "texts": ["curl.txt"]
+  },
+  {
+    "name": "libdeflate",
+    "licence": "MIT",
+    "source": "https://github.com/ebiggers/libdeflate",
+    "files": ["deflate.dll"],
+    "texts": ["libdeflate.txt"]
+  },
+  {
+    "name": "libjpeg-turbo",
+    "version": "3.2.0",
+    "licence": "IJG AND BSD-3-Clause AND Zlib",
+    "source": "https://github.com/libjpeg-turbo/libjpeg-turbo",
+    "files": ["jpeg8.dll"],
+    "texts": ["libjpeg-turbo.txt"]
+  },
+  {
+    "name": "liblzma",
+    "licence": "0BSD",
+    "source": "https://github.com/tukaani-project/xz",
+    "files": ["liblzma.dll"],
+    "texts": ["xz.txt"]
+  },
+  {
+    "name": "libpng",
+    "version": "1.6.58",
+    "licence": "libpng-2.0",
+    "source": "https://github.com/pnggroup/libpng",
+    "files": ["libpng16.dll"],
+    "texts": ["libpng.txt"]
+  },
+  {
+    "name": "libpsl",
+    "version": "0.23.1",
+    "licence": "MIT",
+    "source": "https://github.com/rockdaboot/libpsl",
+    "files": ["psl-5.dll"],
+    "texts": ["libpsl.txt"]
+  },
+  {
+    "name": "libssh2",
+    "version": "1.11.1",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/libssh2/libssh2",
+    "files": ["libssh2.dll"],
+    "texts": ["libssh2.txt"]
+  },
+  {
+    "name": "LibTIFF",
+    "version": "4.7.2",
+    "licence": "libtiff",
+    "source": "https://gitlab.com/libtiff/libtiff",
+    "files": ["tiff.dll"],
+    "texts": ["libtiff.txt"]
+  },
+  {
+    "name": "Little CMS",
+    "version": "2.19",
+    "licence": "MIT",
+    "source": "https://github.com/mm2/Little-CMS",
+    "files": ["lcms2.dll"],
+    "texts": ["lcms2.txt"]
+  },
+  {
+    "name": "OpenJPEG",
+    "version": "2.5.4",
+    "licence": "BSD-2-Clause",
+    "source": "https://github.com/uclouvain/openjpeg",
+    "files": ["openjp2.dll"],
+    "texts": ["openjpeg.txt"]
+  },
+  {
+    "name": "OpenSSL",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/openssl/openssl",
+    "files": ["libcrypto-3-x64.dll", "libssl-3-x64.dll"],
+    "texts": ["openssl.txt"]
+  },
+  {
+    "name": "zlib",
+    "licence": "Zlib",
+    "source": "https://github.com/madler/zlib",
+    "files": ["zlib.dll", "zlib1.dll"],
+    "texts": ["zlib.txt"]
+  },
+  {
+    "name": "Zstandard",
+    "version": "1.5.7",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/facebook/zstd",
+    "files": ["zstd.dll"],
+    "texts": ["zstd.txt"]
+  },
+  {
+    "name": "Rust standard library",
+    "licence": "MIT OR Apache-2.0",
+    "source": "https://github.com/rust-lang/rust",
+    "files": [],
+    "texts": ["rust.txt"]
+  }
+]

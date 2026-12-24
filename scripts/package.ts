@@ -1,9 +1,11 @@
 // `npm run package`: builds the app, and makes the MSIX of it and of the engine laid out in
 // engine/runtime. It is not signed: it is for testers, and docs/installer.md says how one installs
-// it.
+// it. With `-- --store` it is the one to send to the Store, under the names in packaging/store.json,
+// and Windows installs it only once the Store has signed it.
 
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -14,9 +16,23 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import app from "../package.json" with { type: "json" };
-import { filesUnder, isWhole } from "./engine-layout.ts";
+import { filesUnder, isWhole, PACKAGES } from "./engine-layout.ts";
+import {
+  type Carried,
+  cratesIn,
+  licencesPage,
+  npmIn,
+  PROGRAMS,
+  programsIn,
+  pythonIn,
+  sourceNotice,
+  unowned,
+  usedBy,
+  withoutManager,
+} from "./licences.ts";
 import { naming, run } from "./package-check.ts";
-import { filled, newestTool, TESTERS } from "./package-manifest.ts";
+import { filled, identityOf, newestTool, TESTERS } from "./package-manifest.ts";
+import { pinsOf } from "./programs.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const PROGRAM = "manuscript-guard-desktop.exe";
@@ -27,15 +43,25 @@ const TAURI = join(ROOT, "node_modules", "@tauri-apps", "cli", "tauri.js");
 const BUILT = join(process.env.CARGO_TARGET_DIR ?? join(ROOT, "target"), "release", PROGRAM);
 const RUNTIME = join(ROOT, "engine", "runtime");
 const RELEASE = join(ROOT, "release");
-const MSIX = join(RELEASE, `ManuscriptGuard-${app.version}-testers-x64.msix`);
+const STORE = join(ROOT, "packaging", "store.json");
+const forStore = process.argv.includes("--store");
+const MSIX = join(
+  RELEASE,
+  `ManuscriptGuard-${app.version}-${forStore ? "store" : "testers"}-x64.msix`,
+);
 
 // A run that fails leaves no package, not even the one of the run before.
 rmSync(MSIX, { force: true });
 if (!isWhole(join(ROOT, "engine"))) {
   throw new Error(`${RUNTIME} is not the engine that is pinned: run \`npm run engine:bundle\``);
 }
+if (forStore && !existsSync(STORE)) {
+  throw new Error(`the Store gives the app its names: docs/store.md says how ${STORE} is made`);
+}
+const identity = forStore ? identityOf(readFileSync(STORE, "utf-8")) : TESTERS;
 const makeappx = newestTool(KITS, "makeappx.exe");
 if (!makeappx) throw new Error(`no Windows SDK in ${KITS} has makeappx.exe`);
+const page = licencesOfAll();
 
 // Rust writes in a program where each of its sources was.
 const cargo = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
@@ -47,13 +73,17 @@ const scratch = mkdtempSync(join(tmpdir(), "mgd-package-"));
 try {
   const manifest = join(scratch, "AppxManifest.xml");
   const template = readFileSync(join(ROOT, "packaging", "AppxManifest.xml"), "utf-8");
-  writeFileSync(manifest, filled(template, TESTERS, app.version));
+  writeFileSync(manifest, filled(template, identity, app.version));
   const icons = join(scratch, "icons");
   const drawing = join(ROOT, "src-tauri", "icons", "icon.svg");
   run(process.execPath, [TAURI, "icon", drawing, "--output", icons]);
 
+  const licences = join(scratch, "licences.txt");
+  writeFileSync(licences, page);
+
   const files: [from: string, to: string][] = [
     [manifest, "AppxManifest.xml"],
+    [licences, "licences.txt"],
     [BUILT, PROGRAM],
     ...LOGOS.map((name): [string, string] => [join(icons, name), join("assets", name)]),
     ...filesUnder(RUNTIME).map((file): [string, string] => [
@@ -85,6 +115,32 @@ try {
   );
 } finally {
   rmSync(scratch, { recursive: true, force: true });
+}
+
+/** The licences of all that is packed. It throws where a library has no known owner. */
+function licencesOfAll(): string {
+  const listed = withoutManager();
+  const strange = unowned(filesUnder(RUNTIME), [...listed, ...PROGRAMS]);
+  if (strange.length > 0) throw new Error(`whose are ${strange.join(", ")}?`);
+
+  const pins = pinsOf(readFileSync(join(ROOT, "engine", "programs.json"), "utf-8"));
+  const target = ["--filter-platform", "x86_64-pc-windows-msvc"];
+  const crates = run("cargo", ["metadata", "--format-version", "1", "--locked", ...target]);
+  const lock = readFileSync(join(ROOT, "package-lock.json"), "utf-8");
+  const app: Carried = {
+    name: "Manuscript Guard",
+    licence: "MIT",
+    texts: [readFileSync(join(ROOT, "LICENSE"), "utf-8")],
+  };
+  const page = licencesPage([
+    app,
+    ...programsIn(RUNTIME, pins),
+    ...listed,
+    ...pythonIn(join(RUNTIME, PACKAGES)),
+    ...cratesIn(JSON.parse(crates)),
+    ...npmIn(usedBy(JSON.parse(lock)).map((folder) => join(ROOT, folder))),
+  ]);
+  return `${sourceNotice(pins)}\n\n\n${page}`;
 }
 
 function megabytes(bytes: number): string {
