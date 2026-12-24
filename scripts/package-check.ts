@@ -8,24 +8,34 @@ import { readFileSync } from "node:fs";
  * as this one does is taken for it: programs hold their texts end to end, so what follows a path in
  * a file does not say where its name ends. */
 export function naming(files: readonly string[], folder: string): string[] {
-  const written = [folder, folder.toLowerCase(), folder.toUpperCase()].flatMap(forms);
+  // Windows makes a capital of one letter at a time, and leaves the German sharp s as it is.
+  const capitals = folder.replace(/./gu, (one) => {
+    const capital = one.toUpperCase();
+    return capital.length > one.length ? one : capital;
+  });
+  const written = [folder, folder.toLowerCase(), capitals].flatMap(forms);
   return files.filter((file) => {
     const bytes = lowered(readFileSync(file));
     return written.some((one) => bytes.includes(one));
   });
 }
 
+/** The character each byte is in Windows' western code page. */
+const WESTERN = new TextDecoder("windows-1252").decode(
+  Uint8Array.from({ length: 256 }, (_, n) => n),
+);
+
 /** The bytes that say `folder` in a program, a text, a JSON file or a web address. */
 function forms(folder: string): Buffer[] {
   const slashes = folder.replaceAll("\\", "/");
   const paths = [folder, folder.replaceAll("\\", "\\\\"), slashes];
   const texts = [...paths, ...paths.map(numbered), encodeURI(slashes)];
-  // Windows' western code page writes one byte for each letter, as latin1 does.
-  const western = /^[\0-\xff]*$/.test(folder) ? paths : [];
+  // A name with a letter that code page does not have is never written in it.
+  const western = [...folder].every((one) => WESTERN.includes(one)) ? paths : [];
   return [
     ...texts.map((one) => Buffer.from(one, "utf-8")),
     ...paths.map((one) => Buffer.from(one, "utf16le")),
-    ...western.map((one) => Buffer.from(one, "latin1")),
+    ...western.map((one) => Buffer.from([...one].map((letter) => WESTERN.indexOf(letter)))),
   ].map(lowered);
 }
 

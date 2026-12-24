@@ -137,11 +137,16 @@ describe("in a folder", () => {
     expect(naming([...files, clean], home)).toEqual(files);
   });
 
-  test("a name Windows' western code page holds is found in it too", () => {
+  test.each([
+    ["Chrétien", "Chr\xe9tien"],
+    ["Lœtitia", "L\x9ctitia"],
+    ["Šimon", "\x8aimon"],
+    ["Loÿs", "LO\x9fS"],
+    ["Weißmüller", "WEI\xdfM\xdcLLER"],
+  ])("%s is found in the bytes of Windows' western code page", (name, bytes) => {
     const file = put("ansi.dll");
-    const home = String.raw`C:\Users\Chrétien`;
-    writeFileSync(file, Buffer.from(home, "latin1"));
-    expect(naming([file], home)).toEqual([file]);
+    writeFileSync(file, Buffer.from(`C:\\Users\\${bytes}`, "latin1"));
+    expect(naming([file], `C:\\Users\\${name}`)).toEqual([file]);
   });
 
   test("an engine is packed only once it is whole, and only while its packages are the pinned", () => {

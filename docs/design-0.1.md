@@ -173,7 +173,8 @@ hand before each release.
 `manuscript-guard[editor]`, and `engine/uv.lock` pins every package with its hash. Dependabot opens
 a pull request when there is a new one, once a week, and the parity test says what it adds.
 
-**pandoc and poppler** are pinned by version and SHA-256 in `engine/programs.json`. pandoc is the
+**pandoc and poppler** are to be pinned by version and SHA-256 in `engine/programs.json`, which is
+still to come: until then they are the ones on the computer the package is made on. pandoc is the
 version the engine's own tests use. Of poppler, only the three programs the engine calls and the
 libraries they load are carried, 57 MB unpacked out of 122, and its language data, 13 MB. Without
 that data `pdftotext` read nothing from a Japanese PDF whose characters are coded in a table the
