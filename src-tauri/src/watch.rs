@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use engine_host::Fault;
 use notify::event::ModifyKind;
@@ -38,7 +38,8 @@ pub enum Said {
     Changing,
     /// Nothing has changed since, for a while.
     Still,
-    /// The folder went, or Windows tells no more of it. It has to be watched anew.
+    /// The folder went, another is in its place, or Windows tells no more of it. It has to be
+    /// watched anew.
     Lost,
 }
 
@@ -149,8 +150,21 @@ fn watch(folder: &Path, how: How, say: impl Fn(Said) + Send + 'static) -> Result
     if told.try_iter().any(|said| said == Said::Lost) {
         return Err(not_watched(folder.display().to_string()));
     }
+    let root = folder.to_path_buf();
+    let first_made = made(&root);
     thread::spawn(move || {
-        while let Ok(first) = told.recv() {
+        loop {
+            let first = match told.recv_timeout(how.still) {
+                Ok(first) => first,
+                Err(RecvTimeoutError::Disconnected) => return,
+                // Windows goes on telling of a folder under the name it has now.
+                Err(RecvTimeoutError::Timeout)
+                    if how.compared.is_none() && made(&root) != first_made =>
+                {
+                    Said::Lost
+                }
+                Err(RecvTimeoutError::Timeout) => continue,
+            };
             say(Said::Changing);
             let mut lost = first == Said::Lost;
             loop {
@@ -160,10 +174,18 @@ fn watch(folder: &Path, how: How, say: impl Fn(Said) + Send + 'static) -> Result
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
-            say(if lost { Said::Lost } else { Said::Still });
+            if lost {
+                return say(Said::Lost);
+            }
+            say(Said::Still);
         }
     });
     Ok(watching)
+}
+
+/// When a folder was made, which tells it from another of the same name.
+fn made(folder: &Path) -> Option<SystemTime> {
+    fs::metadata(folder).and_then(|about| about.created()).ok()
 }
 
 /// Hears what the library says of a folder, and tells what of it counts.
@@ -177,7 +199,8 @@ struct Ear {
 impl Ear {
     fn hear(&mut self, event: notify::Result<Event>) -> Option<Said> {
         match event {
-            Ok(event) if self.went(&event) => Some(Said::Lost),
+            // One on another computer can be away for a while, and is compared again once it is back.
+            Ok(event) if self.how.compared.is_none() && self.went(&event) => Some(Said::Lost),
             Ok(event) => self.matters(&event).then_some(Said::Changing),
             // What cannot be read is said again each time the files are compared, and may have been a
             // change the first time.
@@ -377,6 +400,32 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_another_takes_the_place_of_is_lost() {
+        let project = Project::new("replaced");
+        let told = project.watched(HERE);
+        let old = Project(project.0.with_extension("old"));
+        fs::rename(&project.0, &old.0).unwrap();
+        project.make();
+        assert_eq!([told.next(), told.next()], [Said::Changing, Said::Lost]);
+        // It is told once.
+        assert_eq!(told.told.recv_timeout(LONG), Err(RecvTimeoutError::Disconnected));
+    }
+
+    #[test]
+    fn a_folder_on_another_computer_that_is_away_for_a_while_is_still_watched() {
+        let project = Project::new("away");
+        let told = project.watched(ELSEWHERE);
+        let away = Project(project.0.with_extension("away"));
+        fs::rename(&project.0, &away.0).unwrap();
+        told.once();
+        told.nothing();
+        fs::rename(&away.0, &project.0).unwrap();
+        told.once();
+        project.write("paper.yaml");
+        told.once();
+    }
+
+    #[test]
     fn where_windows_may_not_tell_the_files_are_compared() {
         let project = Project::new("compared");
         let told = project.watched(ELSEWHERE);
@@ -435,6 +484,7 @@ mod tests {
         assert_eq!(elsewhere.hear(no("manuscript")), None);
         assert_eq!(elsewhere.hear(no("analysis")), Some(Said::Changing));
         assert_eq!(elsewhere.hear(no("build")), None);
+        assert_eq!(elsewhere.hear(at(gone, "")), Some(Said::Changing));
         assert_eq!(elsewhere.hear(Err(notify::Error::generic("no"))), Some(Said::Changing));
         let mut top = ear(How { whole: false, ..HERE });
         assert_eq!(top.hear(at(written, "notes.txt")), None);

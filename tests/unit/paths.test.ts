@@ -45,6 +45,8 @@ test.each([
   ["\\\\server\\share", "//Server/share", true],
   ["C:/papers/one", "C:/papers/one/manuscript", false],
   ["/home/one", "/home/One", false],
+  ["/home/One/", "/home/One", true],
+  ["/home/One/", "/home/one/", false],
   ["/", "/", true],
 ])("%s and %s are the same folder: %s", (one, other, same) => {
   expect(samePath(one, other)).toBe(same);

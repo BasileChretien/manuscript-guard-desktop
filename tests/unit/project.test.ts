@@ -21,7 +21,7 @@ const found = (...keys: string[]) => ({
 /** A project whose jobs begin and end, and whose files change, as the test makes them. */
 async function opened(
   folder = "C:/papers/one",
-  { held = false, watching = Promise.resolve() } = {},
+  { held = false, watching = Promise.resolve(), leaving = Promise.resolve() } = {},
 ) {
   const jobs: { job: Job; say: (event: JobEvent) => void; end: (how: Outcome) => void }[] = [];
   const begins: (() => void)[] = [];
@@ -47,6 +47,7 @@ async function opened(
       },
       leave: async () => {
         left += 1;
+        await leaving;
       },
     },
   );
@@ -266,6 +267,16 @@ test("a project left, or another opened, hears no more of the first", async () =
   await settled();
   expect(one.jobs.length).toBe(before);
   expect(one.project.state.report).toBeNull();
+});
+
+test("a project left before the one before it was is never watched", async () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const one = await opened("C:/papers/one", { leaving: promise });
+  one.project.open("C:/papers/two");
+  one.project.leave();
+  resolve();
+  await settled();
+  expect(one.watched.map((each) => each.folder)).toEqual(["C:/papers/one"]);
 });
 
 test("what cannot be read is said, with what the engine printed, and can be asked for again", async () => {

@@ -203,6 +203,7 @@ export class Project {
     const begin = async () => {
       try {
         await this.#leaving;
+        if (!here()) return;
         await this.#watcher.watch(folder, whole, (said) => {
           if (here()) this.#hear(said);
         });
