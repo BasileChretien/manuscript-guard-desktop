@@ -75,6 +75,8 @@ test("what cannot be read is said and never written over, and what cannot be wri
   unread.add("C:\\two");
   await settled();
   expect(unread.state).toEqual({ projects: ["C:\\two"], fault: "access is denied" });
+  unread.add("C:\\three");
+  await settled();
   expect(write).not.toHaveBeenCalled();
 });
 

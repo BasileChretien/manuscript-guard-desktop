@@ -40,12 +40,12 @@ reports, such as how many people installed it and how it crashed.
 
 ## What is kept on your computer
 
-| What                                                         | Where                          | When the app is removed |
-| ------------------------------------------------------------ | ------------------------------ | ----------------------- |
-| Your papers, and the records the checks keep beside them     | the paper's own folder         | they stay               |
-| The app's settings, the engine's cache and its crash reports | the app's private folder       | Windows removes them    |
-| The keys you gave for AI providers                           | the Windows Credential Manager | **they stay**           |
-| What a script of a paper wrote, or a program you installed   | where it put it                | it stays                |
+| What                                                                                                                 | Where                          | When the app is removed |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------- |
+| Your papers, and the records the checks keep beside them                                                             | the paper's own folder         | they stay               |
+| The app's settings, which hold the folders of the last ten projects opened, the engine's cache and its crash reports | the app's private folder       | Windows removes them    |
+| The keys you gave for AI providers                                                                                   | the Windows Credential Manager | **they stay**           |
+| What a script of a paper wrote, or a program you installed                                                           | where it put it                | it stays                |
 
 To remove a key, open "Credential Manager" in Windows, then "Windows Credentials". Another program that
 runs as you can ask Windows for such a key, as for any other kept there.

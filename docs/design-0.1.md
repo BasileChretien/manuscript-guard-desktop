@@ -60,13 +60,23 @@ marks are the option he chose.
 
 A menu on the left holds Start, Audit a paper, the open project, All tools and Settings.
 
-**Start.** Three ways in: audit a paper, open a project, or go on with a recent one. A line at the
-foot says which engine is running.
+**Start.** Three ways in: audit a paper, open a project, or go on with a recent one. The last ten
+projects are listed there and where a project is opened, the latest first, each with its name, its
+folder and a button that takes it off the list. A folder comes on the list once the engine has said
+that it is a project. A line at the foot says which engine is running.
+
+**Dropping.** A file or a folder can be dropped on the window, whatever page it shows. A paper goes in
+the form of an audit, with what is dropped beside it as the analysis outputs, and the person starts
+the audit. A folder, or a `paper.yaml`, is opened as a project. On the page of the audit, a folder or
+a file that is no paper is added to the outputs. Another paper dropped there takes the place of the
+one before, and of its outputs. Where the app cannot tell what is meant, as with two papers, it says
+what it takes and does nothing. While something is held over the window, the window says what can be
+dropped. Nothing is taken while the app is asking something. The shell gives the window the paths and
+which are folders, and opens nothing.
 
 **Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
-path, which has to be whole, since the audit runs in the paper's own folder. (Dropping a file on the
-window comes later, with the recent projects.) These two and the registry lookup come first, in the
-app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
+path, which has to be whole, since the audit runs in the paper's own folder. These two and the
+registry lookup come first, in the app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
 until the person turns it on. The screen says what it sends and where, in the engine's words, and
 asks again before the audit runs. Without it nothing is sent, and nothing is asked. While the audit
 runs the screen names the step the engine says it is at (`read`, `numbers`, `words`, `lookup`,
@@ -335,8 +345,10 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
 
 ## Settings and keys
 
-- **Settings**, such as the recent projects and the window's size, are one JSON file in the app's
-  own data folder. Nothing about a paper is kept there except its folder's path.
+- **Settings**, which are the recent projects for now, are one JSON file in the app's own data
+  folder. Nothing about a paper is kept there except its folder's path. The file is written beside
+  itself and then put in place, so that it is whole however the app ends. One that is damaged is
+  begun anew, and one that cannot be read is left as it is, with what Windows said on the screen.
 - **API keys** go in the Windows Credential Manager, through the keyring project's own two crates
   (`keyring-core` and its Windows store): the `keyring` crate, which joins them, says it is not for an
   app that chooses how a key is kept. Windows would let a key follow the person's profile to other
