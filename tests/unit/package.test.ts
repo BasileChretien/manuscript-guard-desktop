@@ -114,6 +114,13 @@ describe("in a folder", () => {
     expect(naming([...found, clean], home)).toEqual(found);
   });
 
+  test("a compiled module of a Python package may name the folder of who built it, and no other file", () => {
+    const home = String.raw`C:\Users\runneradmin`;
+    const files = ["rpds.pyd", "rpds.dll", "rpds.pyc", "pyd"].map((name) => put(name));
+    for (const file of files) writeFileSync(file, `${home}\\.cargo`);
+    expect(naming(files, home)).toEqual(files.slice(1));
+  });
+
   test.each([
     String.raw`C:\Users\Chrétien`,
     String.raw`C:\Users\Élodie`,
