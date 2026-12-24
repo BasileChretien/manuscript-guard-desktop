@@ -76,11 +76,11 @@ each time, and saving is a copy: nothing is audited or looked up twice.
 
 The shell makes a temporary folder for these two files, one for each audit. It removes the folder
 when the next audit begins and when the app ends. A folder that a crash left is removed when the app
-starts again, and one that another running app uses is not touched. An empty one is left for its first
-minute, since another running app may be making it. To save, the window says which of the two files.
-The shell has Windows ask where, and copies it: the window can propose a name, and never a place. When
-Windows gives no folder, the paper is audited without the files, and the screen says so, with what
-Windows said.
+starts again, and one that another running app uses is not touched. An empty one goes at the first
+audit or start once it is a minute old, since another running app may be making it. To save, the
+window says which of the two files. The shell has Windows ask where, and copies it: the window can
+propose a name, and never a place. When Windows gives no folder, the paper is audited without the
+files, and the screen says so, with what Windows said.
 
 **A project.** It is opened by its folder, or by one inside it. The screen shows what to do now
 (`next --json`): the first thing at length, what comes after it folded, the questions only the

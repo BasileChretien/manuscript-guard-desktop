@@ -448,7 +448,6 @@ mod tests {
         assert_eq!(told.told.recv_timeout(LONG), Err(RecvTimeoutError::Disconnected));
     }
 
-    /// As a copy that keeps the dates is.
     /// A memory stick can give a new folder the number of the one that was there before it.
     #[test]
     fn a_folder_of_the_same_number_made_at_another_moment_is_another_one() {
@@ -462,6 +461,7 @@ mod tests {
         assert_ne!(which(&project.0), first);
     }
 
+    /// As a copy that keeps the dates is.
     #[test]
     fn a_folder_made_at_the_same_moment_is_another_one_all_the_same() {
         let project = Project::new("dated");
