@@ -229,14 +229,20 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   project.
 - **A key is kept for an address**, not for a provider's name alone. Moonshot's two services, inside
   and outside mainland China, share a name for their key and are at two addresses, and a paper that
-  comes from a co-author can name any address for a provider it adds. A key goes only to the address
-  the person gave it for.
-- **A key reaches only the job that needs it.** The engine's `run` takes the keys of one job, and no
-  other job, no analysis and no environment has them (manuscript-guard #1252). The window sends the
-  request with the address in the place of each key, and the shell changes it for the key. This is
-  the one message the shell reads, and it puts a key in no other.
+  comes from a co-author can name any address for a provider it adds. So the engine is given each key
+  with its address, and uses it at that address alone, whatever the paper says by then
+  (manuscript-guard #1252).
+- **A key reaches only the job that needs it.** The engine's `run` takes the keys of one job, and
+  gives them to no other, to no analysis and to no environment. The window sends the request with the
+  variable and address of each, and the shell adds the key. This is the one message the shell reads.
+  It adds a key to no other, nor to a run without `agreed`, the fingerprint of what the person said
+  yes to: the engine sends nothing else. It refuses a request that is not written as JSON-RPC has it,
+  since an engine writes such a one in its log, and the window shows the log.
 - **Another program of the same person can ask Windows for a key**, as for any other in the Credential
-  Manager. The app does not claim to prevent it.
+  Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
+  it: it is given no key, and can ask for one. The app does not claim to prevent it.
+- **The window may use the key commands only with an engine that has all of this.** The app's pinned
+  engine, 0.2.568, takes no keys. The commands are allowed when the pin is raised.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms

@@ -1,7 +1,7 @@
 //! The person's keys for AI providers, in the Windows Credential Manager. The window gives a key
 //! once, as it is typed, and is never given one back. It asks whether there is one, and it sends the
-//! request of a job that needs keys with an address in the place of each, which is changed for the
-//! key here. So a key is in no file, no log and no project, and in the engine only for that job.
+//! request of a job with the variable and the address of each key it needs, to which the key is
+//! added here. The engine uses a key at its address alone, and has it only for that job.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
@@ -36,11 +36,25 @@ static TURN: Mutex<()> = Mutex::new(());
 
 /// Which key: the variable the engine names it by, and the address it is sent to. The variable is
 /// not enough. Moonshot's two services share one and are at two addresses, and a paper can name any
-/// address for a provider it adds, so a key goes only where the person gave it for.
+/// address for a provider it adds, so a key goes only where the person gave it for. As a request
+/// names it, with nothing more: what else it said would reach the engine beside the key.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Place {
     variable: String,
     address: String,
+}
+
+impl Place {
+    /// What Windows lists the key under. Windows takes `/Team` and `/team` for one name, and a server
+    /// may not, so a capital is marked.
+    fn target(&self, name: &str) -> String {
+        let marked = self.address.chars().flat_map(|one| {
+            let marks = one.is_uppercase() || matches!(one, '^' | ' ');
+            marks.then_some('^').into_iter().chain([one])
+        });
+        format!("{name} {} {}", self.variable, marked.collect::<String>())
+    }
 }
 
 /// The keys of one application, under its name.
@@ -62,7 +76,7 @@ impl Keys {
     /// Does `what` with the place of a key, alone.
     fn at<T>(&self, place: &Place, what: impl FnOnce(&Entry) -> Result<T, Error>) -> Kept<T> {
         let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
-        let target = format!("{} {} {}", self.name, place.variable, place.address);
+        let target = place.target(&self.name);
         // `local`: the key stays on this computer. By default it would follow the person's Windows
         // profile to others.
         let how = HashMap::from([("target", target.as_str()), ("persistence", "local")]);
@@ -108,21 +122,27 @@ impl Keys {
         self.change(place, Entry::delete_credential, gone)
     }
 
-    /// `message`, a request to run a job whose `keys` give the address of each, with the keys in
-    /// their place. Where one is not kept nothing is sent, and the window is told which.
+    /// `message`, a request to run a job, with the key added to each place in its `keys`. Where one
+    /// is not kept nothing is sent, and the window is told which.
+    ///
+    /// The run carries `agreed`, for which the engine sends only what the person was shown. And it is
+    /// a request as JSON-RPC has them: an engine writes one that is not in its log, whole, and the
+    /// window is given the log.
     fn put_in(&self, message: &str) -> Result<String, Fault> {
         let no_run = || Fault::new("no-run", None);
         let mut message: Value = serde_json::from_str(message).map_err(|_| no_run())?;
-        if message["method"] != "run" {
+        let named = message["id"].is_u64() || message["id"].is_string();
+        let agreed =
+            message["params"]["values"]["agreed"].as_str().is_some_and(|one| !one.is_empty());
+        if message["jsonrpc"] != "2.0" || message["method"] != "run" || !named || !agreed {
             return Err(no_run());
         }
-        let keys = message.pointer_mut("/params/keys").and_then(Value::as_object_mut);
-        for (variable, value) in keys.ok_or_else(no_run)? {
-            let address = value.as_str().ok_or_else(no_run)?.to_owned();
-            let place = Place { variable: variable.clone(), address };
+        let keys = message.pointer_mut("/params/keys").and_then(Value::as_array_mut);
+        for one in keys.ok_or_else(no_run)? {
+            let place = Place::deserialize(&*one).map_err(|_| no_run())?;
             let key = self.at(&place, |entry| entry.get_password().map(Zeroizing::new))?;
-            let key = key.ok_or_else(|| Fault::new("no-key", Some(variable.clone())))?;
-            *value = Value::String(key.to_string());
+            let key = key.ok_or_else(|| Fault::new("no-key", Some(place.variable)))?;
+            one["key"] = Value::String(key.to_string());
         }
         Ok(message.to_string())
     }
@@ -213,7 +233,7 @@ mod tests {
         }
 
         fn raw(&self) -> Entry {
-            let target = format!("{} {VARIABLE} {ADDRESS}", self.name);
+            let target = place(VARIABLE, ADDRESS).target(&self.name);
             let how = HashMap::from([("target", target.as_str())]);
             Store::new().unwrap().build("", "", Some(&how)).unwrap()
         }
@@ -234,27 +254,31 @@ mod tests {
         }
     }
 
-    fn run(keys: &Value) -> String {
-        json!({"jsonrpc": "2.0", "id": 7, "method": "run",
-               "params": {"command": "review", "values": {"run": true}, "keys": keys}})
-        .to_string()
+    fn asked(variable: &str, address: &str) -> Value {
+        json!({"jsonrpc": "2.0", "id": 7, "method": "run", "params": {
+            "command": "review", "values": {"run": true, "yes": true, "agreed": "a fingerprint"},
+            "keys": [{"variable": variable, "address": address}]}})
     }
 
     #[test]
     fn a_key_is_put_in_a_run_and_only_for_the_address_it_was_given_for() {
         let keys = Own::new();
-        let asked = run(&json!({VARIABLE: ADDRESS}));
-        assert_eq!(keys.put_in(&asked), Err(Fault::new("no-key", Some(VARIABLE.into()))));
+        let mut asked_of = asked(VARIABLE, ADDRESS);
+        let refused = keys.put_in(&asked_of.to_string());
+        assert_eq!(refused, Err(Fault::new("no-key", Some(VARIABLE.into()))));
 
         keys.keep(&place(VARIABLE, ADDRESS), &format!("  {KEY}\r\n")).unwrap();
-        let sent: Value = serde_json::from_str(&keys.put_in(&asked).unwrap()).unwrap();
-        let mut expected: Value = serde_json::from_str(&asked).unwrap();
-        expected["params"]["keys"][VARIABLE] = KEY.into();
-        assert_eq!(sent, expected);
+        let sent: Value =
+            serde_json::from_str(&keys.put_in(&asked_of.to_string()).unwrap()).unwrap();
+        asked_of["params"]["keys"][0]["key"] = KEY.into();
+        assert_eq!(sent, asked_of);
 
-        for (variable, address) in [(VARIABLE, "https://elsewhere.example/v1"), ("OTHER", ADDRESS)]
+        let another_case = ADDRESS.replace("v1", "V1");
+        let elsewhere = "https://elsewhere.example/v1";
+        for (variable, address) in
+            [(VARIABLE, elsewhere), (VARIABLE, &another_case), ("OTHER", ADDRESS)]
         {
-            let refused = keys.put_in(&run(&json!({variable: address})));
+            let refused = keys.put_in(&asked(variable, address).to_string());
             assert_eq!(refused, Err(Fault::new("no-key", Some(variable.into()))));
             assert!(!keys.holds(&place(variable, address)).unwrap());
         }
@@ -264,15 +288,26 @@ mod tests {
     fn a_key_goes_in_no_other_message() {
         let keys = Own::new();
         keys.keep(&place(VARIABLE, ADDRESS), KEY).unwrap();
-        let asked: Value = serde_json::from_str(&run(&json!({VARIABLE: ADDRESS}))).unwrap();
-        let mut another = asked.clone();
-        another["method"] = "capabilities".into();
-        let mut not_an_address = asked.clone();
-        not_an_address["params"]["keys"][VARIABLE] = 7.into();
-        let mut none = asked;
-        none["params"].as_object_mut().unwrap().remove("keys");
-        let messages = [another, not_an_address, none].map(|one| one.to_string());
-        for message in messages.iter().map(String::as_str).chain(["", "[]", "not json"]) {
+        // Another request, two that the engine would write in its log, a run nobody said yes to, and
+        // places that are none or say more.
+        for (at, what) in [
+            ("/method", json!("capabilities")),
+            ("/jsonrpc", json!("1.0")),
+            ("/id", json!([1])),
+            ("/id", Value::Null),
+            ("/params/values/agreed", Value::Null),
+            ("/params/values/agreed", json!("")),
+            ("/params/keys", Value::Null),
+            ("/params/keys/0/address", json!(7)),
+            ("/params/keys/0", json!({"variable": VARIABLE, "address": ADDRESS, "key": "a"})),
+            ("/params/keys/0", json!(VARIABLE)),
+        ] {
+            let mut message = asked(VARIABLE, ADDRESS);
+            *message.pointer_mut(at).unwrap() = what;
+            let refused = keys.put_in(&message.to_string());
+            assert_eq!(refused, Err(Fault::new("no-run", None)), "{message}");
+        }
+        for message in ["", "[]", "7", "not json"] {
             assert_eq!(keys.put_in(message), Err(Fault::new("no-run", None)), "{message}");
         }
     }
@@ -344,7 +379,7 @@ mod tests {
         let keys = Own::new();
         // Half of a character is no text, so it cannot be read as a key.
         keys.raw().set_secret(b"invented-by-another-program").unwrap();
-        let fault = keys.put_in(&run(&json!({VARIABLE: ADDRESS}))).unwrap_err();
+        let fault = keys.put_in(&asked(VARIABLE, ADDRESS).to_string()).unwrap_err();
         assert_eq!(fault.code, "no-store");
         let told = serde_json::to_string(&fault).unwrap();
         assert!(!told.contains("invented") && !told.contains("105, 110"), "{told}");
@@ -359,5 +394,7 @@ mod tests {
         for code in codes.iter().map(|rest| rest.split('"').next().unwrap()) {
             assert!(words["keys"]["faults"][code].is_string(), "{code}");
         }
+        assert_eq!(LONGEST, 1280);
+        assert!(words["keys"]["faults"]["not-a-key"].as_str().unwrap().contains("1,280"));
     }
 }

@@ -1,4 +1,4 @@
-//! The three commands the window has, and which engine they are for.
+//! The window's commands for the engine, and which engine they are for.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

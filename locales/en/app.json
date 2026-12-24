@@ -133,11 +133,11 @@
   },
   "keys": {
     "faults": {
-      "not-a-key": "This is not a key. A key is one run of letters, digits and signs, with no space in it.",
+      "not-a-key": "This is not a key the app can keep. A key is one run of letters, digits and signs, with no space in it, and Windows keeps 1,280 of them at most.",
       "no-key": "There is no key for this provider at this address. Add it in Settings.",
       "no-store": "Windows did not give the app its Credential Manager, where your keys are kept. Windows said:",
       "not-changed": "Windows did not keep the change. Another program may be changing its passwords at the same time. Try again in a moment.",
-      "no-run": "The app asked for a key without a job to use it, so nothing was sent."
+      "no-run": "The app did not say what the key is for in a way it can check, so nothing was sent."
     }
   },
   "again": "Start the engine again",
