@@ -17,7 +17,8 @@ npm run package
    it is refused, and not kept. An engine that is there already, to the byte, is not laid out again,
    unless a pin or a script that lays it out has changed.
 2. It builds the app.
-3. It makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and says its size. It refuses a file
+3. It writes `licences.txt`, of all that is in the package ([licences](licences.md)).
+4. It makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and says its size. It refuses a file
    that names the home folder of whoever makes the package.
 
 The workflow "Package" does the same on GitHub, then installs the package and drives the installed app
@@ -44,4 +45,4 @@ Start menu, as "Manuscript Guard (testers)". It is removed as any other app is, 
 and no administrator is needed for that.
 
 The Store's package is another one: it has the name and the publisher the Store gives, and the Store
-signs it. Neither takes the place of the other on a computer.
+signs it ([the steps](store.md)). Neither takes the place of the other on a computer.

@@ -25,7 +25,8 @@
     "app": "tauri dev",
     "app:build": "tauri build --debug --no-bundle",
     "engine:bundle": "node scripts/engine-bundle.ts",
-    "package": "node scripts/engine-bundle.ts && node scripts/package.ts"
+    "package": "node scripts/engine-bundle.ts && node scripts/package.ts",
+    "sources": "node scripts/sources.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

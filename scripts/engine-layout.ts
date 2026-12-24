@@ -19,7 +19,10 @@ export const LANDMARK = "pyvenv.cfg";
 export const PACKAGES = join("Lib", "site-packages");
 
 /** Of Python: what installs packages or builds programs with it, and what was installed in it. */
-const NOT_TAKEN = ["Scripts", "include", "libs", PACKAGES];
+const NOT_TAKEN = [
+  ...["Scripts", "include", "libs", PACKAGES],
+  ...["ensurepip", "venv"].map((name) => join("Lib", name)),
+];
 
 /** `version` is the one the engine is pinned for, such as "3.13". */
 export function copyPython(from: string, engine: string, version: string): void {
@@ -79,7 +82,7 @@ export interface Programs {
 }
 
 export function copyPrograms(from: Programs, engine: string): void {
-  copyNamed(from.pandoc, ["pandoc.exe"], join(engine, "pandoc"));
+  copyNamed(from.pandoc, ["pandoc.exe", "COPYRIGHT.txt"], join(engine, "pandoc"));
   const poppler = join(engine, "poppler");
   copyNamed(join(from.poppler, POPPLER_PROGRAMS), POPPLER_FILES, join(poppler, POPPLER_PROGRAMS));
   const data = join(from.poppler, POPPLER_DATA);

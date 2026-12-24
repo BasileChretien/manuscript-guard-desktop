@@ -1,0 +1,56 @@
+# Privacy
+
+This is about Manuscript Guard, the app for Windows, version 0.1.
+
+**The app sends its makers nothing.** It counts no use, sends no crash report, does not look for a new
+version, and has no account to sign in to. Your papers stay in their own folders, on your computer.
+
+## What can leave your computer
+
+Some tools ask a service for something, such as whether a reference exists. The app asks you first,
+each time, and nothing goes before your yes.
+
+- **References and searches.** Tools that look works up send the DOI, the other identifier or the words
+  to search for to public registries such as Crossref, PubMed, OpenAlex and DataCite. Your email address
+  goes with a request only if you have set one for this (`lookup.contact` in the paper's `paper.yaml`, or
+  `MANUSCRIPT_GUARD_CONTACT`): some registries ask for one.
+- **A review by an AI model.** The text the review needs goes to the provider you choose. Each provider
+  has terms of its own: read them before you send an unpublished paper. A model that runs on your own
+  computer, with Ollama, sends nothing out.
+- **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,
+  reach the service each one names.
+- **Programs you agree to install** are fetched from where the plan you agreed to says.
+
+A service you reach sees your internet address, as any website does, and has its own privacy policy.
+
+A paper can have scripts of its own, such as its analysis in R or Python. They run as you, and can do
+what any program of yours can. Run those of a paper only if you trust it.
+
+## What Windows itself sends
+
+The app's window is drawn by Microsoft Edge WebView2, a part of Windows. It sends Microsoft some
+diagnostic data about how it runs, which no app can turn off. It can send more where the diagnostic data
+setting of Windows allows it, and a report to Microsoft when it crashes. These are Microsoft's, not the
+app's: [Microsoft's page](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy) says
+what they are, and its [privacy statement](https://aka.ms/privacy) covers them. The app does not use
+SmartScreen in its window.
+
+If you installed the app from the Microsoft Store, Microsoft knows that you did. It gives an app's makers
+reports, such as how many people installed it and how it crashed.
+
+## What is kept on your computer
+
+| What                                                         | Where                          | When the app is removed |
+| ------------------------------------------------------------ | ------------------------------ | ----------------------- |
+| Your papers, and the records the checks keep beside them     | the paper's own folder         | they stay               |
+| The app's settings, the engine's cache and its crash reports | the app's private folder       | Windows removes them    |
+| The keys you gave for AI providers                           | the Windows Credential Manager | **they stay**           |
+| What a script of a paper wrote, or a program you installed   | where it put it                | it stays                |
+
+To remove a key, open "Credential Manager" in Windows, then "Windows Credentials". Another program that
+runs as you can ask Windows for such a key, as for any other kept there.
+
+## Questions
+
+Ask [on GitHub](https://github.com/BasileChretien/manuscript-guard-desktop/issues). What you write there
+is public, so put nothing of an unpublished paper in it.

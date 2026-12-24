@@ -5,14 +5,21 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { basename, join } from "node:path";
 
 const NAMES = ["python", "pandoc", "poppler"] as const;
+/** Those under the GPL: whoever gives them away gives their exact source too. */
+const WITH_SOURCE: readonly string[] = ["pandoc", "poppler"];
 
-export interface Program {
-  version: string;
-  /** Where its own project publishes the archive. */
+export interface Archive {
+  /** The name it is kept under, where its address does not end in a good one. */
+  name?: string;
+  /** Where its own project publishes it. */
   url: string;
   sha256: string;
+}
+export interface Program extends Archive {
+  version: string;
   /** The folder the archive unpacks to. */
   folder: string;
+  source?: (Archive & { name: string })[];
 }
 export type Pins = Record<(typeof NAMES)[number], Program>;
 
@@ -20,22 +27,33 @@ export type Pins = Record<(typeof NAMES)[number], Program>;
 export function pinsOf(text: string): Pins {
   const said: Record<string, Partial<Program> | undefined> = JSON.parse(text);
   for (const name of NAMES) {
-    const { version, url, sha256, folder } = said[name] ?? {};
+    const { version, folder, source = [], ...archive } = said[name] ?? {};
     const held =
       version &&
-      url?.startsWith("https://") &&
-      /^[0-9a-f]{64}$/.test(sha256 ?? "") &&
-      /^[\w.-]*\w$/.test(folder ?? "");
+      isName(folder) &&
+      isPinned(archive) &&
+      source.every((one) => isName(one.name) && isPinned(one)) &&
+      (source.length > 0 || !WITH_SOURCE.includes(name));
     if (!held) throw new Error(`engine/programs.json does not pin ${name} in full`);
   }
   return said as Pins;
 }
 
-/** The program's archive in `cache`, fetched from its own site unless it is there. A file whose
+function isPinned({ url, sha256 }: Partial<Archive>): boolean {
+  return /^https:\/\//.test(url ?? "") && /^[0-9a-f]{64}$/.test(sha256 ?? "");
+}
+
+/** Whether it names a file or a folder where it is put, and nowhere else. */
+function isName(name: string | undefined): boolean {
+  return /^[\w.-]*\w$/.test(name ?? "");
+}
+
+/** The archive in `cache`, fetched from its own site unless it is there. A file whose
  * bytes are not the pinned ones is never given, and never kept. */
-export async function archiveOf(program: Program, cache: string): Promise<string> {
-  const { url, sha256 } = program;
-  const file = join(cache, decodeURIComponent(basename(new URL(url).pathname)));
+export async function archiveOf(archive: Archive, cache: string): Promise<string> {
+  const { url, sha256 } = archive;
+  const name = archive.name ?? decodeURIComponent(basename(new URL(url).pathname));
+  const file = join(cache, name);
   if (existsSync(file) && digest(readFileSync(file)) === sha256) return file;
   rmSync(file, { force: true });
 
