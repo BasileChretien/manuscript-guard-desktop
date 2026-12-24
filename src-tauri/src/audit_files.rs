@@ -2,7 +2,8 @@
 //! comments. The engine writes them as it audits, to a folder made here for that audit alone. The
 //! person saves a copy of one, and Windows asks them where: the window says which file, and never
 //! names a place. The files hold what the paper says, so the folder goes when another audit begins
-//! and when the app ends. One that a crash left goes when the app starts again.
+//! and when the app ends. One that a crash left goes when the app starts again, or the time after
+//! where the crash came before the folder held anything and less than a minute ago.
 
 use std::fs::{self, DirEntry, File, OpenOptions};
 use std::io::{Error, ErrorKind, Result as Done};

@@ -192,12 +192,15 @@ fn watch(folder: &Path, how: How, say: impl Fn(Said) + Send + 'static) -> Result
     Ok(watching)
 }
 
-/// What tells a folder from any other, whatever their names and dates. `None` where there is none.
+/// What tells a folder from another of its name: the number the disk knows it by, and when it was
+/// made, since a memory stick can give a new folder the number of one that went. `None` where there is
+/// none.
 fn which(folder: &Path) -> Option<u64> {
     // It is open for this moment alone: Windows renames no folder while one in it is open.
     let open = same_file::Handle::from_path(folder).ok()?;
+    let made = open.as_file().metadata().ok()?.created().ok();
     let mut hasher = DefaultHasher::new();
-    open.hash(&mut hasher);
+    (&open, made).hash(&mut hasher);
     Some(hasher.finish())
 }
 
@@ -446,6 +449,19 @@ mod tests {
     }
 
     /// As a copy that keeps the dates is.
+    /// A memory stick can give a new folder the number of the one that was there before it.
+    #[test]
+    fn a_folder_of_the_same_number_made_at_another_moment_is_another_one() {
+        let project = Project::new("number");
+        let first = which(&project.0);
+        assert!(first.is_some());
+        assert_eq!(which(&project.0), first);
+        let open = OpenOptions::new().write(true).custom_flags(OF_A_FOLDER).open(&project.0);
+        let earlier = std::time::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+        open.unwrap().set_times(fs::FileTimes::new().set_created(earlier)).unwrap();
+        assert_ne!(which(&project.0), first);
+    }
+
     #[test]
     fn a_folder_made_at_the_same_moment_is_another_one_all_the_same() {
         let project = Project::new("dated");
