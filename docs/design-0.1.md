@@ -209,8 +209,8 @@ opened one connection, to Zotero on the same computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.568 that is 55 commands, 17 gates, 101 features,
-775 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.573 that is 55 commands, 17 gates, 103 features,
+779 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an
@@ -314,10 +314,10 @@ the package. The programs of the computer that they start are not: R and PowerSh
   stays, and so does a key in the Credential Manager: the privacy page has to say so, and Settings
   is where a key is removed.
 
-**What does not work: stopping a program of the computer's.** Windows starts such a program outside
-the package, and in doing so takes it out of the app's job object and of the engine's. So an R
-analysis goes on after Stop, though the app says that it is stopped, and after the app has crashed.
-One left running wrote into the folder that the next trial had just made. Outside a package both end
+**Stopping a program of the computer's.** Windows starts such a program outside the package, and in
+doing so takes it out of the app's job object and of the engine's. So, with the engine 0.2.568, an R
+analysis went on after Stop, though the app said that it was stopped, and after the app had crashed.
+One left running wrote into the folder that the next trial had just made. Outside a package both ended
 it. Two ways to put it right were tried from inside the package, and with each of them the program
 ended with the one that had started it:
 
@@ -329,8 +329,16 @@ ended with the one that had started it:
    would be missing from RStudio, and lost when the app is removed.
 
 **Decided by Basile on 2026-12-24: the first**, for each outside program that runs long. R keeps its usual
-library. It is a change to the engine, and no package goes to a tester before the app pins an engine that
-has it.
+library. The engine has it since 0.2.573, for an analysis, LaTeX and an install.
+
+Tried in the installed package on 2026-12-25, with R 4.6.1 and with LaTeX from MiKTeX and from TinyTeX:
+Stop, and a crash of the app, ended them at once with all they had started. An analysis and a paper left
+to run to their end gave what they give at a terminal. `tests/e2e/stop.test.ts` tries it again on GitHub,
+in the workflow "Package", with a program that takes R's place.
+
+**What Stop still leaves running inside the package** is a program of the computer's that no job object
+holds: one that ends by itself, such as `git`, and one that an analysis written in Python starts, R for
+instance. The second was seen with the app's Python alone, not through `verify`. R's own children are held.
 
 **The first starts are slow on a busy computer.** On a computer that other work kept fully busy, the
 engine was ready 210 seconds after the first start, 152 after the second, then 35 and 33. The same
@@ -396,7 +404,7 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
   it: it is given no key, and can ask for one. The app does not claim to prevent it.
 - **The window may use the key commands only with an engine that has all of this.** The app's pinned
-  engine, 0.2.568, takes no keys. The commands are allowed when the pin is raised.
+  engine, 0.2.573, takes no keys. The commands are allowed when the pin is raised.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
@@ -437,16 +445,14 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-| Needed by | What is missing at 0.2.568                                                                                                                                                                                                          |
+| Needed by | What is missing at 0.2.573                                                                                                                                                                                                          |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
 | All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
-| All tools | The command line for a form's values without running it. `run` gives the line in its answer, once the command has ended.                                                                                                            |
-| All tools | The most a number of seconds may be (`verify --timeout` takes seven days), and what `checker --check` means without its file: the description says `true`, which the engine then refuses.                                           |
+| All tools | The most a number of seconds may be, as a number: the description of `verify --timeout` says seven days in words.                                                                                                                   |
 | Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
 | Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
-| Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
-| Findings  | `audit` and `compare` give 67 codes the capabilities document does not list, six of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                      |
+| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                        |
 | Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
 | Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |
 | Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                          |
