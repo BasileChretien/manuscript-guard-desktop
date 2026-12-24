@@ -23,6 +23,10 @@ export interface Watcher {
  * computer takes longer, and is then read a second time. */
 const SOON = 1000;
 
+/** How long after a folder could not be watched it is tried again, in milliseconds. One on another
+ * computer can be away for a while. */
+export const RETRIED = 15_000;
+
 /** The engine's two commands the app looks at a project with. */
 type Look = "next" | "check";
 
@@ -77,6 +81,8 @@ export class Project {
   /** The folder that is watched, or is about to be. */
   #watching: { folder: string; whole: boolean; begun: Promise<void> } | null = null;
   #leaving: Promise<void> = Promise.resolve();
+  /** Watches again a folder that could not be. */
+  #later: ReturnType<typeof setTimeout> | undefined;
 
   constructor(engine: Pick<Turns, "own">, watcher: Watcher) {
     this.#engine = engine;
@@ -103,6 +109,7 @@ export class Project {
     this.#visit += 1;
     this.#job?.stop();
     this.#watching = null;
+    clearTimeout(this.#later);
     // A folder that could not be left is left when the next one is watched.
     this.#leaving = this.#watcher.leave().catch(() => {});
     this.#become(CLOSED);
@@ -190,7 +197,7 @@ export class Project {
   }
 
   /** Watches the project's own folder, which can be above the one the person named, unless it is
-   * watched already. One that could not be is tried again at the next look. */
+   * watched already. One that could not be is tried again at the next look, or after a while. */
   #watch(): Promise<void> {
     const { next, folder: named } = this.#state;
     const folder = next?.root || (named ?? "");
@@ -198,6 +205,7 @@ export class Project {
     const whole = next?.kind !== "none";
     const now = this.#watching;
     if (now?.whole === whole && samePath(now.folder, folder)) return now.begun;
+    clearTimeout(this.#later);
     const one = { folder, whole, begun: Promise.resolve() };
     const here = () => this.#watching === one;
     const begin = async () => {
@@ -214,6 +222,7 @@ export class Project {
       } catch (error) {
         if (!here()) return;
         this.#watching = null;
+        this.#later = setTimeout(() => void this.#watch(), RETRIED);
         this.#become({ unwatched: saidOf(error) });
       }
     };

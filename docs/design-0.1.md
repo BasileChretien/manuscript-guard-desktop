@@ -103,8 +103,8 @@ not stop it, or it would never end for a person who saves often: another follows
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
 so where that computer is away for a while. Where a folder cannot be watched, the screen says so,
-and it is tried again at the next look. In a folder that is no project, which can be any folder,
-only what is added to it or taken from it makes the app look again.
+and it is tried again every 15 seconds and at the next look. In a folder that is no project, which
+can be any folder, only what is added to it or taken from it makes the app look again.
 
 The engine runs one job at a time in a folder. A command the person starts, on any page, stops the
 app's own run, waits for the engine to say that it has ended, and goes first. The run that was

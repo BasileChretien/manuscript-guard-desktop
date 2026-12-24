@@ -7,11 +7,16 @@ export function pathFrom(text: string): string {
   return /^"[^"]*"$/.test(plain) ? plain.slice(1, -1).trim() : plain;
 }
 
+/** Whether this computer has drives. On one that does, a path that begins with a single `/` is in
+ * whichever drive a program happens to work. */
+const HAS_DRIVES = /windows/i.test(globalThis.navigator?.userAgent ?? "");
+
 /** The folder a file or a folder is in, or the path itself where that is a whole drive or share.
  * `null` where the path begins at none of these, nor at the `/` of a computer that has no drives, and
  * so does not say where it is. */
-export function folderOf(path: string): string | null {
-  if (!/^([a-z]:[\\/]|[\\/]{2}[^\\/]|\/)/i.test(path)) return null;
+export function folderOf(path: string, drives = HAS_DRIVES): string | null {
+  const whole = /^([a-z]:[\\/]|[\\/]{2}[^\\/])/i.test(path) || (!drives && path.startsWith("/"));
+  if (!whole) return null;
   const plain = path.replace(/[\\/]+$/, "");
   const folder = plain.slice(0, Math.max(lastSlash(plain), 0));
   if (/^[a-z]:$/i.test(plain) || /^[a-z]:$/i.test(folder)) return `${plain.slice(0, 2)}\\`;
