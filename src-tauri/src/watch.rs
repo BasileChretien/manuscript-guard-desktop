@@ -3,11 +3,12 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant};
 
 use engine_host::Fault;
 use notify::event::ModifyKind;
@@ -24,9 +25,12 @@ const STILL: Duration = Duration::from_secs(2);
 /// told of a change there only by that computer, and not every one tells.
 const COMPARED: Duration = Duration::from_secs(15);
 
-/// The folders at the top of a project that are not watched: the engine writes in the first at each
-/// check, which would start another, and git in the second.
+/// The folders at the top of a project that are not watched: the paper is built in the first, and git
+/// writes in the second.
 const LEFT_OUT: [&str; 2] = ["build", ".git"];
+/// The folder the engine writes in at each check, which would start another. It is in the one the
+/// paper is built in, which a project can call what it likes.
+const EACH_CHECK: &str = ".cache";
 
 type Watching = Box<dyn Watcher + Send>;
 
@@ -151,23 +155,31 @@ fn watch(folder: &Path, how: How, say: impl Fn(Said) + Send + 'static) -> Result
         return Err(not_watched(folder.display().to_string()));
     }
     let root = folder.to_path_buf();
-    let first_made = made(&root);
+    let first = which(&root);
+    let mut looked = Instant::now();
+    // Whether another folder has its place now. Windows goes on telling of a folder under the name it
+    // has now, so this is looked at again and again, and not at each change of many.
+    let mut replaced = move || {
+        if how.compared.is_some() || looked.elapsed() < how.still {
+            return false;
+        }
+        looked = Instant::now();
+        which(&root) != first
+    };
     thread::spawn(move || {
         loop {
-            let first = match told.recv_timeout(how.still) {
-                Ok(first) => first,
+            let mut lost = match told.recv_timeout(how.still) {
+                Ok(said) => said == Said::Lost,
                 Err(RecvTimeoutError::Disconnected) => return,
-                // Windows goes on telling of a folder under the name it has now.
-                Err(RecvTimeoutError::Timeout)
-                    if how.compared.is_none() && made(&root) != first_made =>
-                {
-                    Said::Lost
-                }
+                Err(RecvTimeoutError::Timeout) if replaced() => true,
                 Err(RecvTimeoutError::Timeout) => continue,
             };
             say(Said::Changing);
-            let mut lost = first == Said::Lost;
             loop {
+                // The one that was here can go on changing without end.
+                if replaced() {
+                    return say(Said::Lost);
+                }
                 match told.recv_timeout(how.still) {
                     Ok(said) => lost |= said == Said::Lost,
                     Err(RecvTimeoutError::Timeout) => break,
@@ -183,9 +195,16 @@ fn watch(folder: &Path, how: How, say: impl Fn(Said) + Send + 'static) -> Result
     Ok(watching)
 }
 
-/// When a folder was made, which tells it from another of the same name.
-fn made(folder: &Path) -> Option<SystemTime> {
-    fs::metadata(folder).and_then(|about| about.created()).ok()
+/// What tells a folder from another of its name: the number the disk knows it by, and when it was
+/// made, since a memory stick can give a new folder the number of one that went. `None` where there is
+/// none.
+fn which(folder: &Path) -> Option<u64> {
+    // It is open for this moment alone: Windows renames no folder while one in it is open.
+    let open = same_file::Handle::from_path(folder).ok()?;
+    let made = open.as_file().metadata().ok()?.created().ok();
+    let mut hasher = DefaultHasher::new();
+    (&open, made).hash(&mut hasher);
+    Some(hasher.finish())
 }
 
 /// Hears what the library says of a folder, and tells what of it counts.
@@ -233,12 +252,14 @@ impl Ear {
 
     fn left_out(&self, paths: &[PathBuf], dated: bool) -> bool {
         paths.iter().all(|path| {
-            let inside = path.strip_prefix(&self.root).ok();
-            let first = inside.and_then(|inside| inside.components().next());
-            let named = first.is_some_and(|first| {
-                LEFT_OUT.iter().any(|name| first.as_os_str().eq_ignore_ascii_case(name))
-            });
-            named || (dated && path.is_dir())
+            let mut names = path.strip_prefix(&self.root).into_iter().flatten();
+            let named = names
+                .clone()
+                .next()
+                .is_some_and(|first| LEFT_OUT.iter().any(|name| first.eq_ignore_ascii_case(name)));
+            named
+                || names.any(|name| name.eq_ignore_ascii_case(EACH_CHECK))
+                || (dated && path.is_dir())
         })
     }
 }
@@ -248,15 +269,18 @@ mod tests {
     // Clippy lets a test stop at once, but not the functions the tests share.
     #![allow(clippy::unwrap_used)]
 
+    use std::fs::OpenOptions;
+    use std::os::windows::fs::{FileTimesExt, OpenOptionsExt};
     use std::process::Command;
     use std::sync::mpsc::Receiver;
-    use std::time::Instant;
 
     use notify::event::{CreateKind, DataChange, Flag, RemoveKind};
     use serde_json::Value;
 
     use super::*;
 
+    /// What Windows wants said to open a folder as a file is opened, `FILE_FLAG_BACKUP_SEMANTICS`.
+    const OF_A_FOLDER: u32 = 0x0200_0000;
     const SHORT: Duration = Duration::from_millis(300);
     /// Long enough for a computer that is busy.
     const LONG: Duration = Duration::from_secs(20);
@@ -379,6 +403,22 @@ mod tests {
         }
     }
 
+    /// A project can call the folder its paper is built in what it likes.
+    #[test]
+    fn what_a_check_writes_is_not_told_whatever_the_folder_is_called() {
+        for how in [HERE, ELSEWHERE] {
+            let project = Project::new("called");
+            fs::create_dir_all(project.0.join("out/.cache")).unwrap();
+            project.write("out/paper.docx");
+            let told = project.watched(how);
+            thread::sleep(Duration::from_millis(1100));
+            project.write("out/.cache/last-check.json");
+            told.nothing();
+            project.write("out/paper.docx");
+            told.once();
+        }
+    }
+
     #[test]
     fn many_changes_at_once_are_told_as_few() {
         let project = Project::new("many");
@@ -427,6 +467,54 @@ mod tests {
         assert_eq!([told.next(), told.next()], [Said::Changing, Said::Lost]);
         // It is told once.
         assert_eq!(told.told.recv_timeout(LONG), Err(RecvTimeoutError::Disconnected));
+    }
+
+    /// A memory stick can give a new folder the number of the one that was there before it.
+    #[test]
+    fn a_folder_of_the_same_number_made_at_another_moment_is_another_one() {
+        let project = Project::new("number");
+        let first = which(&project.0);
+        assert!(first.is_some());
+        assert_eq!(which(&project.0), first);
+        let open = OpenOptions::new().write(true).custom_flags(OF_A_FOLDER).open(&project.0);
+        let earlier = std::time::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+        open.unwrap().set_times(fs::FileTimes::new().set_created(earlier)).unwrap();
+        assert_ne!(which(&project.0), first);
+    }
+
+    /// As a copy that keeps the dates is.
+    #[test]
+    fn a_folder_made_at_the_same_moment_is_another_one_all_the_same() {
+        let project = Project::new("dated");
+        let told = project.watched(HERE);
+        let copy = Project(project.0.with_extension("copy"));
+        copy.make();
+        let made = fs::metadata(&project.0).unwrap().created().unwrap();
+        let dates = fs::FileTimes::new().set_created(made);
+        let folder =
+            OpenOptions::new().write(true).custom_flags(OF_A_FOLDER).open(&copy.0).unwrap();
+        folder.set_times(dates).unwrap();
+        drop(folder);
+        assert_eq!(fs::metadata(&copy.0).unwrap().created().unwrap(), made);
+        let old = Project(project.0.with_extension("old"));
+        renamed(&project.0, &old.0);
+        renamed(&copy.0, &project.0);
+        assert_eq!([told.next(), told.next()], [Said::Changing, Said::Lost]);
+    }
+
+    #[test]
+    fn another_folder_is_noticed_while_the_one_that_was_there_goes_on_changing() {
+        let project = Project::new("busy");
+        let told = project.watched(HERE);
+        let old = Project(project.0.with_extension("old"));
+        renamed(&project.0, &old.0);
+        project.make();
+        let since = Instant::now();
+        while told.told.try_recv() != Ok(Said::Lost) {
+            assert!(since.elapsed() < LONG, "it was not noticed");
+            old.write("analysis/log.txt");
+            thread::sleep(SHORT / 6);
+        }
     }
 
     #[test]
