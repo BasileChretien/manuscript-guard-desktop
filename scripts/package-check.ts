@@ -4,18 +4,29 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 /** Those of `files` that hold `folder`, the home of whoever makes the package, as a path. Compilers
- * write in a program where its sources were, and a package is for anyone. */
+ * write in a program where its sources were, and a package is for anyone. A longer name that begins
+ * as this one does is taken for it: programs hold their texts end to end, so what follows a path in
+ * a file does not say where its name ends. */
 export function naming(files: readonly string[], folder: string): string[] {
-  const written = [
-    folder,
-    folder.replaceAll("\\", "/"),
-    folder.replaceAll("\\", "\\\\"),
-    [...folder].join("\0"),
-  ].map((one) => Buffer.from(one.toLowerCase(), "latin1"));
+  const written = [folder, folder.toLowerCase()].flatMap(forms);
   return files.filter((file) => {
     const bytes = lowered(readFileSync(file));
     return written.some((one) => bytes.includes(one));
   });
+}
+
+/** The bytes that say `folder` in a program, a JSON file or a web address. */
+function forms(folder: string): Buffer[] {
+  const slashes = folder.replaceAll("\\", "/");
+  const escaped = folder.replaceAll("\\", "\\\\");
+  const numbered = escaped.replace(/[^\0-\x7f]/g, (one) => {
+    return `\\u${one.charCodeAt(0).toString(16).padStart(4, "0")}`;
+  });
+  const texts = [folder, slashes, escaped, numbered, encodeURI(slashes)];
+  return [
+    ...texts.map((one) => Buffer.from(one, "utf-8")),
+    ...[folder, slashes].map((one) => Buffer.from(one, "utf16le")),
+  ].map(lowered);
 }
 
 /** The same bytes, with the letters A to Z in lower case: Windows takes a path in either. */

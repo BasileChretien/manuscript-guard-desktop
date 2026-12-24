@@ -10,8 +10,9 @@ It needs what working on the app needs, and `makeappx` from the Windows SDK.
 1. `npm run engine:bundle -- --python <folder> --pandoc <folder> --poppler <folder>` lays out the
    engine in `engine/runtime`. The folders are those the releases of python-build-standalone, pandoc
    and poppler unpack to. The packages come from PyPI, each held to its hash in `engine/uv.lock`.
-2. `npm run tauri build -- --no-bundle` builds the app.
-3. `npm run package` makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and says its size.
+2. `npm run package` builds the app, makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and
+   says its size. It refuses an engine that was not laid out to its end, or whose pins have changed
+   since, and a file that names the home folder of whoever makes the package.
 
 ## Installing the testers' package
 

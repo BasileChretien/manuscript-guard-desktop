@@ -176,7 +176,12 @@ version the engine's own tests use. Of poppler, only the three programs the engi
 libraries they load are carried, 57 MB unpacked out of 122, and its language data, 13 MB. Without
 that data `pdftotext` read nothing from a Japanese PDF whose characters are coded in a table the
 file does not hold; with it, it read the text (tried on 2026-12-24). The shell puts pandoc's folder
-first on the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`.
+first on the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`. The engine
+asks that one first where each word of a PDF is. It reads a PDF's lines with the first `pdftotext`
+on PATH that works, and with the app's where there is none. So on a computer that has another, such
+as MiKTeX's, the lines are read by that one, as at a terminal, and an audit may find something else
+than on a computer that has none. Whether the app's should come first there is the engine's to
+decide.
 
 **Size.** 107 MB to download and 398 MB once installed, as measured on 2026-12-24. pandoc is 231 MB
 of the second, and poppler 70. Python's compiled files, 29 MB, are made when the package is: the
@@ -203,7 +208,8 @@ Rejected: a PyInstaller executable. It would hide the engine's Python in a progr
 Tried on 2026-12-24: the unsigned testers' package of [the package](installer.md), on Windows 11 Pro
 10.0.26300, with WebView2 159, the engine 0.2.568, Python 3.13.5, pandoc 3.9.0.2 and poppler
 26.09.0. A script drove the installed app through its window, on an invented paper in a folder under
-Documents. The same script had first driven the same build outside a package.
+Documents, with only Windows' own folders on PATH. The same script had first driven the same build
+outside a package.
 
 **What works as it does outside.** The window opens, from the Start menu too. The engine starts and
 answers. `verify` runs a Python analysis with the app's Python. `build` makes the Word file with the
@@ -225,12 +231,15 @@ the package. The programs of the computer that they start are not: R and PowerSh
 | the Credential Manager                   | the person's own, seen by other apps | not tried               |
 | the app's installed folder               | refused: it is read-only             | not tried               |
 
-- The private folder is `%LOCALAPPDATA%\Packages\<the package's name>\LocalCache`. Windows removes
-  it with the app. The engine keeps its crash reports under `AppData\Local`, so a report's path as
-  the app says it is not where the Explorer finds the file: the app must open the report itself.
+- The private folder is `%LOCALAPPDATA%\Packages\<the package's name>\LocalCache`. The engine keeps
+  its crash reports under `AppData\Local`, so a report's path as the app says it is not where the
+  Explorer finds the file: the app must open the report itself.
 - R's own library is under `AppData\Local`, and R started from the app writes to the place itself.
-  So an R package installed from the app should be found by RStudio too, and stay when the app is
-  removed. `doctor`'s installs themselves are still to be tried.
+  So an R package installed from the app should be found by RStudio too. `doctor`'s installs
+  themselves are still to be tried.
+- Removing the app asks for no administrator and takes the private folder with it. What R wrote
+  stays, and so does a key in the Credential Manager: the privacy page has to say so, and Settings
+  is where a key is removed.
 
 **What does not work: stopping a program of the computer's.** Windows starts such a program outside
 the package, and in doing so takes it out of the app's job object and of the engine's. So an R
@@ -243,8 +252,8 @@ ended with the one that had started it:
    first instruction, and holds the only handle to it. Nothing else changes for R.
 2. The shell starts the engine with the process attribute that keeps all it starts inside the
    package (`PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_DISABLE_PROCESS_TREE`). It is a smaller change,
-   and what R writes under `AppData` then becomes private too: a package installed from the app would
-   be missing from RStudio, and lost when the app is removed.
+   and what R writes under `AppData` then becomes private too: a package installed from the app
+   would be missing from RStudio, and lost when the app is removed.
 
 The first is proposed. It is a change to the engine, and no package goes to a tester before the app
 pins an engine that has it.
@@ -256,7 +265,10 @@ files, and the first reading of a file cost from 70 to 130 milliseconds. With th
 all modules in one file the answer took 6 and 7 seconds, for 12 and 12: to be tried when the real
 bundle is laid out.
 
-**Not tried yet**: Windows 10, a package signed by the Store, `doctor`'s installs, a folder that
+**Windows 10** cannot install the testers' package, whose manifest asks for Windows 11, the first to
+take an unsigned one. Whether the Store's package takes Windows 10 is not decided.
+
+**Not tried yet**: a package signed by the Store, `doctor`'s installs, a folder that
 OneDrive keeps, the file dialogs, and an update of the app while it runs.
 
 ## The shell

@@ -1,7 +1,8 @@
 // The folder of the engine the app brings: its Python, its packages, and the programs it starts.
 // docs/design-0.1.md, "How the engine is bundled", says why it is laid out so.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 /** Beside Python's folder, it makes a virtual environment of the folder they are in. */
@@ -12,7 +13,10 @@ export const PACKAGES = join("Lib", "site-packages");
 /** Of Python: what installs packages or builds programs with it, and what was installed in it. */
 const NOT_TAKEN = ["Scripts", "include", "libs", PACKAGES];
 
-export function copyPython(from: string, engine: string): void {
+/** `version` is the one the engine is pinned for, such as "3.13". */
+export function copyPython(from: string, engine: string, version: string): void {
+  const library = `python${version.replace(".", "")}.dll`;
+  if (!existsSync(join(from, library))) throw new Error(`${from} is not Python ${version}`);
   cpSync(from, join(engine, "python"), {
     recursive: true,
     filter: (file) => {
@@ -80,4 +84,32 @@ function copyNamed(from: string, names: readonly string[], to: string): void {
   if (absent.length > 0) throw new Error(`${from} has no ${absent.join(", ")}`);
   mkdirSync(to, { recursive: true });
   for (const name of names) cpSync(join(from, name), join(to, name));
+}
+
+/** Beside `runtime`, and in no package: it says that the engine there is whole, and from which
+ * uv.lock. */
+const WHOLE = "runtime.whole";
+
+/** To be called before anything of `runtime` is touched. */
+export function markUnfinished(engine: string): void {
+  rmSync(join(engine, WHOLE), { force: true });
+}
+
+/** To be called once all of `runtime` is there and has been seen to start. */
+export function markWhole(engine: string): void {
+  writeFileSync(join(engine, WHOLE), pinned(engine));
+}
+
+/** Throws where `runtime` was not laid out to its end, or holds another release of the engine than
+ * uv.lock pins now. */
+export function checkWhole(engine: string): void {
+  const mark = join(engine, WHOLE);
+  if (existsSync(mark) && readFileSync(mark, "utf-8") === pinned(engine)) return;
+  throw new Error(`${engine} holds no whole engine of its pins: run \`npm run engine:bundle\``);
+}
+
+function pinned(engine: string): string {
+  return createHash("sha256")
+    .update(readFileSync(join(engine, "uv.lock")))
+    .digest("hex");
 }

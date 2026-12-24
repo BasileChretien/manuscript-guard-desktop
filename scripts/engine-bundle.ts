@@ -2,11 +2,11 @@
 // engine/runtime the engine a release brings, from programs that are on this computer.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { copyPrograms, copyPython, PACKAGES } from "./engine-layout.ts";
+import { copyPrograms, copyPython, markUnfinished, markWhole, PACKAGES } from "./engine-layout.ts";
 
 const ENGINE = join(import.meta.dirname, "../engine");
 const RUNTIME = join(ENGINE, "runtime");
@@ -18,8 +18,13 @@ if (!from || !pandoc || !poppler) {
   throw new Error("name three folders: --python, --pandoc and --poppler");
 }
 
+const project = readFileSync(join(ENGINE, "pyproject.toml"), "utf-8");
+const version = /^requires-python = ">=(\d+\.\d+),/m.exec(project)?.[1];
+if (!version) throw new Error("engine/pyproject.toml does not say which Python it is for");
+
+markUnfinished(ENGINE);
 rmSync(RUNTIME, { recursive: true, force: true });
-copyPython(from, RUNTIME);
+copyPython(from, RUNTIME, version);
 copyPrograms({ pandoc, poppler }, RUNTIME);
 
 const python = join(RUNTIME, "python", "python.exe");
@@ -46,6 +51,7 @@ const compiled = ["--invalidation-mode", "unchecked-hash", "-s", RUNTIME, "-q", 
 run(python, ["-I", "-m", "compileall", ...compiled, join(RUNTIME, "python", "Lib"), packages]);
 
 run(python, ["-E", "-X", "utf8", "-P", "-m", "manuscript_guard", "--version"]);
+markWhole(ENGINE);
 
 function run(program: string, args: readonly string[]): void {
   execFileSync(program, args, { stdio: "inherit" });

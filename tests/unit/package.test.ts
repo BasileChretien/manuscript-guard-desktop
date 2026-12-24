@@ -2,7 +2,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { copyPrograms, copyPython, LANDMARK, POPPLER_FILES } from "../../scripts/engine-layout.ts";
+import {
+  checkWhole,
+  copyPrograms,
+  copyPython,
+  LANDMARK,
+  markWhole,
+  POPPLER_FILES,
+} from "../../scripts/engine-layout.ts";
 import { naming, run } from "../../scripts/package-check.ts";
 import {
   filled,
@@ -106,6 +113,39 @@ describe("in a folder", () => {
     expect(naming([...found, clean], home)).toEqual(found);
   });
 
+  test.each([
+    String.raw`C:\Users\Chrétien`,
+    String.raw`C:\Users\Élodie`,
+    String.raw`C:\Users\山田`,
+  ])("%s is found in each way a program writes such a name", (home) => {
+    const written: [string, Buffer][] = [
+      ["rust.exe", Buffer.from(`\0${home}\\.cargo`, "utf-8")],
+      ["wide.dll", Buffer.from(home, "utf16le")],
+      ["python.json", Buffer.from(ascii(JSON.stringify(home)))],
+      ["address.json", Buffer.from(encodeURI(`file:///${home.replaceAll("\\", "/")}/x`))],
+      ["lower.txt", Buffer.from(home.toLowerCase(), "utf-8")],
+    ];
+    const files = written.map(([name, bytes]) => {
+      const file = put(name);
+      writeFileSync(file, bytes);
+      return file;
+    });
+    const clean = put("clean.txt");
+    writeFileSync(clean, String.raw`C:\Users\Chr C:\Users\Public`);
+    expect(naming([...files, clean], home)).toEqual(files);
+  });
+
+  test("an engine is packed only once it is whole, and only while its packages are the pinned", () => {
+    put("engine", "uv.lock");
+    const engine = join(folder, "engine");
+    put("engine", "runtime", "python", "python.exe");
+    expect(() => checkWhole(engine)).toThrow("engine:bundle");
+    markWhole(engine);
+    expect(() => checkWhole(engine)).not.toThrow();
+    writeFileSync(join(engine, "uv.lock"), "another release of the engine");
+    expect(() => checkWhole(engine)).toThrow("engine:bundle");
+  });
+
   test("a program that fails is said with the end of what it printed, and no more", () => {
     // More than Node keeps of a program's output unless it is told to.
     const lines = `Array.from({ length: 200000 }, (_, n) => "line " + n).join("\\n")`;
@@ -128,18 +168,20 @@ describe("in a folder", () => {
 
   test("Python is laid out as a virtual environment, without what others installed in it", () => {
     put("from", "python.exe");
+    put("from", "python313.dll");
     put("from", "Lib", "os.py");
     put("from", "Lib", "site-packages", "other", "__init__.py");
     put("from", "Lib", "__pycache__", "os.cpython-313.pyc");
     put("from", "Scripts", "pip.exe");
     put("from", "include", "Python.h");
-    copyPython(join(folder, "from"), join(folder, "engine"));
+    copyPython(join(folder, "from"), join(folder, "engine"), "3.13");
     expect(read("engine", "python", "python.exe")).toBe("from/python.exe");
     expect(read("engine", "python", "Lib", "os.py")).toBe("from/Lib/os.py");
     expect(read("engine", LANDMARK)).toBe("include-system-site-packages = false\n");
     for (const left of ["Lib/site-packages", "Lib/__pycache__", "Scripts", "include"]) {
       expect(() => read("engine", "python", left)).toThrow("ENOENT");
     }
+    expect(() => copyPython(join(folder, "from"), join(folder, "other"), "3.14")).toThrow("3.14");
   });
 
   test("of poppler, what its three programs need is taken, and what is not there is said", () => {
@@ -161,3 +203,11 @@ describe("in a folder", () => {
     expect(() => copyPrograms(from, join(folder, "again"))).toThrow("poppler.dll");
   });
 });
+
+/** What Python's `json` writes: each character that is not ASCII by its number. */
+function ascii(text: string): string {
+  return text.replace(
+    /[^\0-\x7f]/g,
+    (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}

@@ -4,7 +4,6 @@
 
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -16,6 +15,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import app from "../package.json" with { type: "json" };
+import { checkWhole } from "./engine-layout.ts";
 import { naming, run } from "./package-check.ts";
 import { filled, newestTool, TESTERS } from "./package-manifest.ts";
 
@@ -27,10 +27,12 @@ const LOGOS = ["StoreLogo.png", "Square44x44Logo.png", "Square150x150Logo.png"];
 const TAURI = join(ROOT, "node_modules", "@tauri-apps", "cli", "tauri.js");
 const BUILT = join(process.env.CARGO_TARGET_DIR ?? join(ROOT, "target"), "release", PROGRAM);
 const RUNTIME = join(ROOT, "engine", "runtime");
+const RELEASE = join(ROOT, "release");
+const MSIX = join(RELEASE, `ManuscriptGuard-${app.version}-testers-x64.msix`);
 
-if (!existsSync(join(RUNTIME, "python", "python.exe"))) {
-  throw new Error(`${RUNTIME} has no engine: run \`npm run engine:bundle\` first`);
-}
+// A run that fails leaves no package, not even the one of the run before.
+rmSync(MSIX, { force: true });
+checkWhole(join(ROOT, "engine"));
 const makeappx = newestTool(KITS, "makeappx.exe");
 if (!makeappx) throw new Error(`no Windows SDK in ${KITS} has makeappx.exe`);
 
@@ -40,8 +42,6 @@ const sources = [`${cargo}=/cargo`, `${ROOT}=/app`].map((one) => `--remap-path-p
 const flags = { CARGO_ENCODED_RUSTFLAGS: sources.join("\x1f") };
 run(process.execPath, [TAURI, "build", "--no-bundle"], { ...process.env, ...flags });
 
-const release = join(ROOT, "release");
-const msix = join(release, `ManuscriptGuard-${app.version}-testers-x64.msix`);
 const scratch = mkdtempSync(join(tmpdir(), "mgd-package-"));
 try {
   const manifest = join(scratch, "AppxManifest.xml");
@@ -69,17 +69,17 @@ try {
   }
   const mapping = join(scratch, "files.txt");
   writeFileSync(mapping, `[Files]\n${files.map(([from, to]) => `"${from}" "${to}"`).join("\n")}\n`);
-  // It is put in place once it is whole, so that a run that fails leaves none.
+  // It is put in place once it is whole.
   const made = join(scratch, "made.msix");
   run(makeappx, ["pack", "/f", mapping, "/p", made]);
-  mkdirSync(release, { recursive: true });
-  copyFileSync(made, msix);
+  mkdirSync(RELEASE, { recursive: true });
+  copyFileSync(made, MSIX);
 
   const unpacked = files.reduce((sum, [from]) => sum + statSync(from).size, 0);
   const longest = Math.max(...files.map(([, to]) => to.length));
-  console.log(msix);
+  console.log(MSIX);
   console.log(
-    `${megabytes(statSync(msix).size)} to download, ${megabytes(unpacked)} installed, ` +
+    `${megabytes(statSync(MSIX).size)} to download, ${megabytes(unpacked)} installed, ` +
       `${files.length} files, the longest name ${longest} characters`,
   );
 } finally {
