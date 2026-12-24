@@ -23,7 +23,9 @@
     "map": "node scripts/map.ts",
     "tauri": "tauri",
     "app": "tauri dev",
-    "app:build": "tauri build --debug --no-bundle"
+    "app:build": "tauri build --debug --no-bundle",
+    "engine:bundle": "node scripts/engine-bundle.ts",
+    "package": "node scripts/package.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
