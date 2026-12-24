@@ -16,10 +16,6 @@ import {
 import { WAITING } from "../../src/commands/stages.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 
-/** Options that a terminal takes without their value and the engine does not: it describes the value
- * as text, and says that without it the value is `true`. The form asks for the value. */
-const REFUSED_BARE = ["checker check"];
-
 const JUDGE = `
 import contextlib, io, json, sys
 from jsonschema import Draft202012Validator
@@ -127,13 +123,13 @@ test("an option that can be given without its value is written alone", async () 
       .filter((one) => one.kind === "optional-text" || one.kind === "optional-list")
       .map((field) => ({ command, field, title: `${command.name} ${field.name}` })),
   );
+  expect(optional.length).toBeGreaterThan(2);
+  // The form asks for the value of an option whose meaning without it the engine would refuse.
   const needing = optional.filter((one) => !canBeBare(one.field)).map((one) => one.title);
-  expect(needing).toEqual(REFUSED_BARE);
-  const bare = optional.filter((one) => canBeBare(one.field));
-  expect(bare.length).toBeGreaterThan(2);
+  expect(needing).toEqual([]);
   const lines = await judged(
-    bare.map((one) => filledIn(one.command, [one.field], one.title, true)),
+    optional.map((one) => filledIn(one.command, [one.field], one.title, true)),
   );
-  const refused = bare.filter((one, at) => !lines[at]?.includes(one.field.written));
+  const refused = optional.filter((one, at) => !lines[at]?.includes(one.field.written));
   expect(refused.map((one) => one.title)).toEqual([]);
 });
