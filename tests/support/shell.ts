@@ -2,6 +2,7 @@
 
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
+import type { Watcher } from "../../src/project/project.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 
 /** A command that takes a paper, a stage and a flag. */
@@ -92,3 +93,6 @@ export const FILES: AuditFiles = {
   make: async () => ({ report: "C:/temp/audit.pdf", commented: "C:/temp/audit.docx" }),
   save: async () => false,
 };
+
+/** A folder in which nothing changes. */
+export const WATCHER: Watcher = { watch: async () => {}, leave: async () => {} };

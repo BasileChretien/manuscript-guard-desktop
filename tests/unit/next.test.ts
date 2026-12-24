@@ -9,6 +9,7 @@ const ACTION = {
   skill: "project-setup",
   who: "author",
   command: null,
+  argv: null,
   findings: [{ code: "c", path: "authors.yaml", line: 3, message: "Who are the authors?" }],
   choice: null,
   asked: [{ id: "a", question: "Who are the authors?", why: "The title page.", answered_in: "x" }],
@@ -27,7 +28,10 @@ const NEXT = {
   project: { kind: "project", format: "markdown", error: null },
   stage: { current: "design", next: "analysis", declared: "design", description: "the plan" },
   notes: ["a note"],
-  actions: [ACTION, { ...ACTION, id: "advance", choice: CHOICE, asked: undefined }],
+  actions: [
+    ACTION,
+    { ...ACTION, id: "advance", choice: CHOICE, asked: undefined, argv: ["stages", "."] },
+  ],
 };
 
 test("the stage, what to do and what is asked are read", () => {
@@ -46,11 +50,12 @@ test("the stage, what to do and what is asked are read", () => {
     who: "author",
     skill: "project-setup",
     command: null,
+    tool: null,
     places: [{ message: "Who are the authors?", path: "authors.yaml", line: 3 }],
     choice: null,
     asked: [{ question: "Who are the authors?", why: "The title page.", where: "x" }],
   });
-  expect(next?.actions[1]?.asked).toEqual([]);
+  expect(next?.actions[1]).toMatchObject({ asked: [], tool: "stages" });
   expect(next?.actions[1]?.choice).toEqual({
     question: "Move on to analysis?",
     options: [

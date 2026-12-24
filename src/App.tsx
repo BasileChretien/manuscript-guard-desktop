@@ -11,19 +11,22 @@ import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
+import { ProjectScreen } from "./project/ProjectScreen.tsx";
+import type { Project } from "./project/project.ts";
 import { EngineText, OutsideText } from "./quoted.tsx";
 import type { Choose } from "./shell/choose.ts";
 
-type Page = "start" | "audit" | "tools";
+type Page = "start" | "project" | "audit" | "tools";
 
 interface Given {
   session: Session;
   desk: Desk;
   audit: Audit;
+  project: Project;
   choose: Choose;
 }
 
-export function App({ session, desk, audit, choose }: Given) {
+export function App({ session, desk, audit, project, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
@@ -47,15 +50,17 @@ export function App({ session, desk, audit, choose }: Given) {
     setFrom(null);
   }
   const commands = ready ? state.capabilities.commands : [];
+  const has = (name: string) => commands.some((one) => one.name === name);
   const auditing = commands.find((one) => one.name === "audit");
-  const at = page === "audit" && ready && !auditing ? "start" : page;
+  const pages = PAGES.filter((one) => WITH[one].every(has));
+  const at = ready && !pages.includes(page) ? "start" : page;
   return (
     <>
       <header className="bar">
         <p>{t("name")}</p>
       </header>
       <div className="below">
-        {ready && <Menu pages={auditing ? PAGES : WITHOUT_AUDIT} page={at} go={go} />}
+        {ready && <Menu pages={pages} page={at} go={go} />}
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && at !== "start" ? "off" : "polite"}>
@@ -79,11 +84,24 @@ export function App({ session, desk, audit, choose }: Given) {
               focused={lost || from !== null}
             />
           )}
+          {ready && at === "project" && (
+            <ProjectScreen
+              project={project}
+              capabilities={state.capabilities}
+              choose={choose}
+              open={(tool, folder) => {
+                desk.setFolder(folder);
+                go("tools", { tool });
+              }}
+              focused={lost || from !== null}
+            />
+          )}
           {!(ready && at !== "start") && (
             <Shown
               state={state}
               again={session.start}
-              audit={auditing ? () => go("audit", { tool: null }) : null}
+              ways={pages.filter(isWay)}
+              go={(to) => go(to, { tool: null })}
             />
           )}
         </main>
@@ -92,8 +110,18 @@ export function App({ session, desk, audit, choose }: Given) {
   );
 }
 
-const PAGES: readonly Page[] = ["start", "audit", "tools"];
-const WITHOUT_AUDIT = PAGES.filter((one) => one !== "audit");
+const PAGES: readonly Page[] = ["start", "project", "audit", "tools"];
+/** The engine's commands each page is made of. */
+const WITH: Record<Page, readonly string[]> = {
+  start: [],
+  project: ["check", "next"],
+  audit: ["audit"],
+  tools: [],
+};
+/** The pages a person can begin with. */
+type Way = "project" | "audit";
+const isWay = (page: Page): page is Way => page === "project" || page === "audit";
+const WAYS = { project: "project.open_title", audit: "audit.title" } as const;
 
 function Menu({
   pages,
@@ -119,20 +147,18 @@ function Menu({
 function Shown({
   state,
   again,
-  audit,
+  ...begin
 }: {
   state: SessionState;
   again: () => void;
-  /** Goes to the audit of a paper, where the engine has one. */
-  audit: (() => void) | null;
-}) {
+} & Begin) {
   switch (state.kind) {
     case "starting":
       return <Starting />;
     case "slow":
       return <Slow log={state.log} again={again} />;
     case "ready":
-      return <Ready capabilities={state.capabilities} audit={audit} />;
+      return <Ready capabilities={state.capabilities} {...begin} />;
     case "refused":
       return <Refused engine={state.engine} version={state.version} />;
     case "stopped":
@@ -193,23 +219,25 @@ function Log({ log }: { log: readonly string[] }) {
   );
 }
 
-function Ready({
-  capabilities,
-  audit,
-}: {
-  capabilities: Capabilities;
-  audit: (() => void) | null;
-}) {
+interface Begin {
+  /** What a person can begin with. */
+  ways: readonly Way[];
+  go: (to: Way) => void;
+}
+
+function Ready({ capabilities, ways, go }: { capabilities: Capabilities } & Begin) {
   const { t } = useTranslation();
   const { engine, commands, gates, features, codes } = capabilities;
   return (
     <Card title={t("ready.title")}>
       <p>{t("ready.engine", { engine })}</p>
-      {audit && (
-        <Button className="main-button" onPress={audit}>
-          {t("audit.title")}
-        </Button>
-      )}
+      <div className="buttons">
+        {ways.map((one) => (
+          <Button key={one} className="main-button" onPress={() => go(one)}>
+            {t(WAYS[one])}
+          </Button>
+        ))}
+      </div>
       <h2>{t("ready.can")}</h2>
       <ul>
         <li>{t("ready.commands", { count: commands.length })}</li>

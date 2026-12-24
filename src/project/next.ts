@@ -19,6 +19,8 @@ export interface Action {
   skill: string | null;
   /** What to type at a terminal, where a command does it. */
   command: string | null;
+  /** The engine's command that is, which the app has as a tool. */
+  tool: string | null;
   /** What it is about, the first of them where there are many. */
   places: { message: string; path: string | null; line: number | null }[];
   choice: {
@@ -73,7 +75,8 @@ function readAction(one: unknown): Action | null {
   if (id === null || title === null || why === null || !who || !places || !asked) return null;
   if (one.choice && !choice) return null;
   const [skill, command] = [text(one.skill), text(one.command)];
-  return { id, title, why, who, skill, command, places, choice, asked };
+  const tool = Array.isArray(one.argv) ? text(one.argv[0]) : null;
+  return { id, title, why, who, skill, command, tool, places, choice, asked };
 }
 
 function readPlace(one: unknown): Action["places"][number] | null {

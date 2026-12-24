@@ -8,18 +8,29 @@ import { Audit } from "./audit/audit.ts";
 import { Desk } from "./commands/desk.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
-import { tauriAuditFiles, tauriChoose, tauriShell } from "./shell/tauri.ts";
+import { Project } from "./project/project.ts";
+import { Turns } from "./project/turns.ts";
+import { tauriAuditFiles, tauriChoose, tauriShell, tauriWatcher } from "./shell/tauri.ts";
 
 document.documentElement.lang = i18n.language;
 document.title = i18n.t("name");
 
 const session = new Session(tauriShell);
+// What the person runs goes before what the app runs by itself.
+const turns = new Turns(session);
 // The audit has a desk of its own: what is filled in there is not what a tool is given.
-const audit = new Audit(new Desk(session), tauriAuditFiles);
+const audit = new Audit(new Desk(turns), tauriAuditFiles);
+const project = new Project(turns, tauriWatcher);
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
   <StrictMode>
-    <App session={session} desk={new Desk(session)} audit={audit} choose={tauriChoose} />
+    <App
+      session={session}
+      desk={new Desk(turns)}
+      audit={audit}
+      project={project}
+      choose={tauriChoose}
+    />
   </StrictMode>,
 );

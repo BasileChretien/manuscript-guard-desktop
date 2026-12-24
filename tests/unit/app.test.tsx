@@ -8,8 +8,10 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Project } from "../../src/project/project.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
-import { DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
+import { DOCUMENT, FILES, StandInShell, WATCHER } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -44,6 +46,7 @@ async function drawn(name: keyof typeof STATES) {
       session={session}
       desk={new Desk(session)}
       audit={new Audit(new Desk(session), FILES)}
+      project={new Project(new Turns(session), WATCHER)}
       choose={NO_CHOICE}
     />,
   );

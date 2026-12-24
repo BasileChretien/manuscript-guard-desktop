@@ -38,9 +38,11 @@ interface Given {
   tool: string;
   /** Opens the tool that answers a finding. */
   open: (command: Command) => void;
+  /** Said where they are from before a change. */
+  old?: ReactNode;
 }
 
-export function Findings({ report, before, folder, capabilities, tool, open }: Given) {
+export function Findings({ report, before, folder, capabilities, tool, open, old }: Given) {
   const { t } = useTranslation();
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [gate, setGate] = useState<string | null>(null);
@@ -51,6 +53,7 @@ export function Findings({ report, before, folder, capabilities, tool, open }: G
   return (
     <>
       <h2>{t("findings.title")}</h2>
+      {old}
       <p>{t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
       {uncompared && <p>{t("findings.uncompared")}</p>}
       {stage !== null && (
