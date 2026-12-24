@@ -244,8 +244,15 @@ describe("the app", () => {
   const unattended = { ...LONG, skip: !process.env.CI };
   test("a paper that is dropped on the window is put in the form", unattended, async () => {
     const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
-    const paper = join(folder, "paper.md");
-    writeFileSync(paper, "# Results\n\nOf 120 patients, 45 improved.\n");
+    // It is named and not opened. A Markdown file would be taken for results beside a paper.
+    const paper = join(folder, "dropped.docx");
+    writeFileSync(paper, "");
+    // The audit before left its own paper in the form, and its results.
+    const field = app.page.getByLabel(/^The paper/);
+    const results = app.page.getByLabel(/^The results of the analysis/);
+    await press("Audit a paper");
+    await field.fill(join(folder, "before.docx"));
+    await results.fill(join(folder, "before.csv"));
     const script = join(import.meta.dirname, "../support/drag.ps1");
     const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
     const dragged = promisify(execFile)("powershell.exe", [...shell, "-Path", paper], {
@@ -254,12 +261,11 @@ describe("the app", () => {
     await app.page.getByText(/^Drop the paper here/).waitFor({ timeout: 60_000 });
     await readable("a file held over the window");
     const { stdout } = await dragged;
-    const field = app.page.getByLabel(/^The paper/);
-    const filled = await until("the paper is in the form", async () => {
-      const value = await field.inputValue();
-      return value === "" ? undefined : value;
-    });
-    assert.ok(filled.endsWith(join(basename(folder), "paper.md")), `${filled}, ${stdout}`);
+    const named = join(basename(folder), "dropped.docx");
+    await until(`${named} is in the form, and the drag ended with ${stdout.trim()}`, async () =>
+      (await field.inputValue()).endsWith(named) ? true : undefined,
+    );
+    assert.equal(await results.inputValue(), "");
     assert.equal(await app.page.getByText(/^Drop the paper here/).count(), 0);
     await field.fill("");
     rmSync(folder, { recursive: true, force: true });
