@@ -9,9 +9,10 @@ import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Project, type Said } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
+import { command, DOCUMENT, FILES, KEPT, StandInShell } from "../support/shell.ts";
 
 const ROOT = "C:/papers/論文";
 /** The same as Windows shows it. */
@@ -94,6 +95,8 @@ async function ready(document: unknown = CAPABLE) {
       desk={desk}
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, watcher)}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
       choose={choose}
     />,
   );

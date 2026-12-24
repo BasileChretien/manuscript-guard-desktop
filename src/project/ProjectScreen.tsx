@@ -16,10 +16,13 @@ import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import type { Next } from "./next.ts";
 import type { Project, ProjectState } from "./project.ts";
+import { Recently } from "./Recently.tsx";
+import type { Recent } from "./recent.ts";
 import { ToDo } from "./ToDo.tsx";
 
 interface Given {
   project: Project;
+  recent: Recent;
   capabilities: Capabilities;
   choose: Choose;
   /** Opens a tool, to work in this folder. */
@@ -28,7 +31,7 @@ interface Given {
   focused: boolean;
 }
 
-export function ProjectScreen({ project, capabilities, choose, open, focused }: Given) {
+export function ProjectScreen({ project, recent, capabilities, choose, open, focused }: Given) {
   const state = useSyncExternalStore(project.subscribe, () => project.state);
   // The button that opened or left a project goes with its page.
   const [came, setCame] = useState(focused);
@@ -42,7 +45,7 @@ export function ProjectScreen({ project, capabilities, choose, open, focused }: 
       setCame(true);
       project.open(folder);
     };
-    return <Opening first={last} choose={choose} open={start} focused={came} />;
+    return <Opening first={last} recent={recent} choose={choose} open={start} focused={came} />;
   }
   const leave = () => {
     setCame(true);
@@ -63,12 +66,14 @@ export function ProjectScreen({ project, capabilities, choose, open, focused }: 
 
 function Opening({
   first,
+  recent,
   choose,
   open,
   focused,
 }: {
   /** The folder that is proposed. */
   first: string;
+  recent: Recent;
   choose: Choose;
   open: (folder: string) => void;
   focused: boolean;
@@ -105,6 +110,7 @@ function Opening({
           {t("project.open")}
         </Button>
       </form>
+      <Recently recent={recent} open={open} />
     </Card>
   );
 }

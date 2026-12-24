@@ -151,6 +151,7 @@
   "recent": {
     "title": "Projects you opened",
     "forget": "Take off the list",
+    "forget_one": "Take off the list: {{folder}}",
     "faults": {
       "not-kept": "The app could not read or keep the list of the projects you opened. What was said:"
     }
