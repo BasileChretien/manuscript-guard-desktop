@@ -29,7 +29,7 @@ export function KeyAt({ who, named, address, providers }: Given) {
   const { held, fault, changing = false } = keys[placed(place)] ?? {};
   const [typing, setTyping] = useState(false);
   const [asking, setAsking] = useState(false);
-  // Whether the person was at the field or at a question, so that the focus goes back to a button.
+  // Whether the button the person pressed has gone since, so that the focus goes to the one there is.
   const [came, setCame] = useState(false);
   if (typing) {
     const close = () => {
@@ -46,6 +46,7 @@ export function KeyAt({ who, named, address, providers }: Given) {
     setTyping(true);
   };
   const signIn = () => {
+    setCame(true);
     const words = { title: t("name"), done: t("signin.done"), refused: t("signin.refused") };
     void providers.signIn(words);
   };
@@ -64,6 +65,8 @@ export function KeyAt({ who, named, address, providers }: Given) {
       {fault && <Trouble fault={fault} />}
       <div className="buttons">
         <Button
+          // Another button once the key is there or gone, which can take the focus.
+          key={String(held)}
           className="quiet-button"
           autoFocus={came}
           aria-label={t(held ? "keys.replace_for" : "keys.add_for", { who })}
@@ -94,6 +97,7 @@ export function KeyAt({ who, named, address, providers }: Given) {
         no={t("keys.leave")}
         answer={(yes) => {
           setAsking(false);
+          setCame(yes);
           if (yes) void providers.forget(place);
         }}
       >
@@ -135,13 +139,17 @@ function Typing({ who, place, providers, close }: TypingGiven) {
         <Text slot="description">
           {t("keys.goes_to")} <EngineText>{place.address}</EngineText>
         </Text>
-        <FieldError>{fault && <Words fault={fault} />}</FieldError>
+        <FieldError>{fault && <FaultWords fault={fault} />}</FieldError>
       </TextField>
       <div className="buttons">
         <Button className="main-button" type="submit" aria-disabled={changing}>
           {t("keys.keep")}
         </Button>
-        <Button className="quiet-button" onPress={close}>
+        <Button
+          className="quiet-button"
+          aria-disabled={changing}
+          onPress={() => !changing && close()}
+        >
           {t("keys.cancel")}
         </Button>
       </div>
@@ -165,12 +173,13 @@ function SigningIn({ stop }: { stop: () => void }) {
 export function Trouble({ fault }: { fault: KeyFault }) {
   return (
     <p role="alert" className="wrong">
-      <Words fault={fault} />
+      <FaultWords fault={fault} />
     </p>
   );
 }
 
-function Words({ fault: { code, quoted } }: { fault: KeyFault }) {
+/** What went wrong with a key, and what was said of it outside the app. */
+export function FaultWords({ fault: { code, quoted } }: { fault: KeyFault }) {
   const { t } = useTranslation();
   return (
     <>

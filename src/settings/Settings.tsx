@@ -7,7 +7,7 @@ import { Card } from "../card.tsx";
 import { type Provider, placed, placeOf } from "../engine/providers.ts";
 import { EngineText } from "../quoted.tsx";
 import { KeyAt, Trouble } from "./KeyAt.tsx";
-import type { Found, Ollama, Providers } from "./providers.ts";
+import type { Found, OllamaModel, Providers } from "./providers.ts";
 import { TermsOf, Trains } from "./TermsOf.tsx";
 
 export function Settings({ providers }: { providers: Providers }) {
@@ -88,7 +88,7 @@ function OnThisComputer({ providers }: { providers: Providers }) {
     <>
       <p role="status">{t(saysOf(ollama), { version: versionOf(ollama) })}</p>
       {ollama.kind === "failed" && <Trouble fault={ollama.fault} />}
-      {ollama.kind === "found" && ollama.ollama && <Models models={ollama.ollama.models} />}
+      {ollama.kind === "found" && ollama.ollama?.models && <Models models={ollama.ollama.models} />}
       <div className="buttons">
         <Button className="quiet-button" onPress={() => void providers.lookForOllama()}>
           {t("ollama.again")}
@@ -103,10 +103,11 @@ const versionOf = (found: Found) => (found.kind === "found" ? found.ollama?.vers
 function saysOf(found: Found) {
   if (found.kind !== "found") return found.kind === "looking" ? "ollama.looking" : "ollama.unknown";
   if (!found.ollama) return "ollama.none";
+  if (!found.ollama.models) return "ollama.unlisted";
   return found.ollama.models.length === 0 ? "ollama.empty" : "ollama.found";
 }
 
-function Models({ models }: { models: Ollama["models"] }) {
+function Models({ models }: { models: OllamaModel[] }) {
   const { t } = useTranslation();
   return (
     <ul>

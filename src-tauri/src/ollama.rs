@@ -11,11 +11,14 @@ use serde::{Deserialize, Serialize};
 /// Where Ollama listens, and where the engine asks it.
 const ADDRESS: &str = "http://localhost:11434";
 const PATIENCE: Duration = Duration::from_secs(5);
+/// The most of an answer that is read. Any program can stand where Ollama does.
+const MOST: usize = 1024 * 1024;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Found {
     version: String,
-    models: Vec<Model>,
+    /// None where it did not say.
+    models: Option<Vec<Model>>,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -48,12 +51,20 @@ async fn find(address: &str) -> Result<Option<Found>, reqwest::Error> {
         return Ok(None);
     };
     let models = asked::<Models>(&client, &format!("{address}/api/tags")).await;
-    Ok(Some(Found { version, models: models.map(|found| found.models).unwrap_or_default() }))
+    Ok(Some(Found { version, models: models.map(|found| found.models) }))
 }
 
 /// What is at `url`, or none where nothing answers, or another program does.
 async fn asked<T: DeserializeOwned>(client: &reqwest::Client, url: &str) -> Option<T> {
-    client.get(url).send().await.ok()?.error_for_status().ok()?.json().await.ok()
+    let mut answer = client.get(url).send().await.ok()?.error_for_status().ok()?;
+    let mut read = Vec::new();
+    while let Some(more) = answer.chunk().await.ok()? {
+        read.extend_from_slice(&more);
+        if read.len() > MOST {
+            return None;
+        }
+    }
+    serde_json::from_slice(&read).ok()
 }
 
 #[cfg(test)]
@@ -68,7 +79,7 @@ mod tests {
     use super::*;
 
     /// A program on this computer that answers each path as `says` does.
-    fn stand_in(says: fn(&str) -> (&'static str, &'static str)) -> String {
+    fn stand_in(says: impl Fn(&str) -> (&'static str, &'static str) + Send + 'static) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         thread::spawn(move || {
@@ -81,7 +92,8 @@ mod tests {
                 let length = body.len();
                 write!(stream, "HTTP/1.1 {status}\r\nContent-Length: {length}\r\n")
                     .and_then(|()| write!(stream, "Connection: close\r\n\r\n{body}"))
-                    .unwrap();
+                    // The app can have heard enough.
+                    .ok();
             }
         });
         address
@@ -106,11 +118,9 @@ mod tests {
             Model { name: "a:8b".into(), elsewhere: None },
             Model { name: "b:cloud".into(), elsewhere: Some("https://ollama.com".into()) },
         ];
-        let expected = Found { version: "0.40.1".into(), models };
-        assert_eq!(
-            serde_json::to_string(&expected.models[1]).unwrap(),
-            r#"{"name":"b:cloud","elsewhere":"https://ollama.com"}"#
-        );
+        let expected = Found { version: "0.40.1".into(), models: Some(models) };
+        let told = serde_json::to_string(&expected).unwrap();
+        assert!(told.contains(r#"{"name":"b:cloud","elsewhere":"https://ollama.com"}"#), "{told}");
         assert_eq!(found(&address), Some(expected));
     }
 
@@ -126,11 +136,18 @@ mod tests {
     }
 
     #[test]
-    fn an_ollama_that_will_not_list_its_models_is_found_with_none() {
+    fn an_ollama_that_will_not_list_its_models_is_not_said_to_have_none() {
         let address = stand_in(|path| match path {
             "/api/version" => ("200 OK", r#"{"version": "0.1.0"}"#),
             _ => ("404 Not Found", ""),
         });
-        assert_eq!(found(&address), Some(Found { version: "0.1.0".into(), models: vec![] }));
+        assert_eq!(found(&address), Some(Found { version: "0.1.0".into(), models: None }));
+    }
+
+    #[test]
+    fn an_answer_without_end_is_not_read_to_its_end() {
+        let long = format!("{}{}", " ".repeat(MOST), r#"{"version": "1"}"#);
+        let long: &'static str = Box::leak(long.into_boxed_str());
+        assert_eq!(found(&stand_in(move |_| ("200 OK", long))), None);
     }
 }

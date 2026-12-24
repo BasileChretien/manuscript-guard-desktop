@@ -26,7 +26,7 @@ export function TermsOf({ terms }: { terms: Terms }) {
             ),
         )}
       </dl>
-      <p>{t("terms.read", { date: new Date(terms.read) })}</p>
+      {terms.pages.length > 0 && <p>{t("terms.read", { date: new Date(terms.read) })}</p>}
       <ul>
         {terms.pages.map(({ title, url }) => (
           <li key={url}>

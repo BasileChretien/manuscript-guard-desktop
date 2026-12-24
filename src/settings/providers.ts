@@ -9,13 +9,16 @@ import { Store } from "./store.ts";
 
 export type KeyFault = Fault<KeyFaultCode>;
 
+export interface OllamaModel {
+  name: string;
+  /** Where Ollama sends what it is asked, for a model that does not run on this computer. */
+  elsewhere: string | null;
+}
+
 export interface Ollama {
   version: string;
-  models: {
-    name: string;
-    /** Where Ollama sends what it is asked, for a model that does not run on this computer. */
-    elsewhere: string | null;
-  }[];
+  /** Null where it did not say. */
+  models: OllamaModel[] | null;
 }
 
 /** What the page says on which OpenRouter's sign-in leaves the person's browser. */
@@ -71,8 +74,10 @@ export interface ProvidersState {
 export class Providers extends Store<ProvidersState> {
   readonly #engine: Pick<EngineClient, "run">;
   readonly #shell: KeyShell;
-  /** The look that is under way. */
-  #looking: Promise<void> | undefined;
+  /** The list that is asked for, where one is: the engine runs one job at a time. */
+  #listing: Promise<void> | undefined;
+  /** How many times Ollama was looked for: an earlier look can end after a later one. */
+  #looks = 0;
 
   constructor(engine: Pick<EngineClient, "run">, shell: KeyShell) {
     super({
@@ -87,11 +92,11 @@ export class Providers extends Store<ProvidersState> {
 
   /** Asks the engine for its providers, Windows for their keys and this computer for Ollama. What is
    * known already is shown until then. */
-  readonly look = (): Promise<void> => {
-    this.#looking ??= Promise.all([this.#list(), this.lookForOllama()]).then(() => {
-      this.#looking = undefined;
+  readonly look = async (): Promise<void> => {
+    this.#listing ??= this.#list().finally(() => {
+      this.#listing = undefined;
     });
-    return this.#looking;
+    await Promise.all([this.#listing, this.lookForOllama()]);
   };
 
   async #list(): Promise<void> {
@@ -104,11 +109,13 @@ export class Providers extends Store<ProvidersState> {
     await this.lookForKeys(providers.flatMap((one) => placeOf(one) ?? []));
   }
 
-  /** Asks Windows whether there is a key at each place. */
+  /** Asks Windows whether there is a key at each place, and forgets what was wrong there before. */
   async lookForKeys(places: readonly Place[]): Promise<void> {
     try {
       const held = await this.#shell.held(places);
-      for (const [at, place] of places.entries()) this.#put(place, { held: held[at] === true });
+      for (const [at, place] of places.entries()) {
+        this.#put(place, { held: held[at] === true, fault: null });
+      }
     } catch (error) {
       for (const place of places) this.#put(place, { fault: asKeyFault(error) });
     }
@@ -116,11 +123,13 @@ export class Providers extends Store<ProvidersState> {
 
   readonly lookForOllama = async (): Promise<void> => {
     if (this.state.ollama.kind === "failed") this.become({ ollama: { kind: "looking" } });
-    try {
-      this.become({ ollama: { kind: "found", ollama: await this.#shell.ollama() } });
-    } catch (error) {
-      this.become({ ollama: { kind: "failed", fault: asKeyFault(error) } });
-    }
+    this.#looks += 1;
+    const look = this.#looks;
+    const ollama = await this.#shell.ollama().then(
+      (found): Found => ({ kind: "found", ollama: found }),
+      (error): Found => ({ kind: "failed", fault: asKeyFault(error) }),
+    );
+    if (look === this.#looks) this.become({ ollama });
   };
 
   /** What is known of the key at a place. */
@@ -154,9 +163,9 @@ export class Providers extends Store<ProvidersState> {
       return true;
     } catch (error) {
       const fault = asKeyFault(error);
+      if (fault.code === "not-changed") await this.lookForKeys([place]);
       // The person stopped it, and knows.
       this.#put(place, { changing: false, fault: fault.code === "stopped" ? null : fault });
-      if (fault.code === "not-changed") await this.lookForKeys([place]);
       return false;
     }
   }

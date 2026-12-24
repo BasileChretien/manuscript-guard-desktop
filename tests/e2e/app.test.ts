@@ -151,12 +151,14 @@ describe("the app", () => {
       );
       assert.match(String(answer), /not allowed/, command);
     }
-    // A page of another host than the providers' own.
-    const other = await app.page.evaluate(
-      `window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url: "https://example.org/" })
-          .then(() => "done", String)`,
-    );
-    assert.match(String(other), /not allowed/i);
+    // A page of another site, and one of a provider's that asks the person for a key.
+    for (const url of ["https://example.org/", "https://openrouter.ai/auth?callback_url=x"]) {
+      const other = await app.page.evaluate(
+        `window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url: "${url}" })
+            .then(() => "done", String)`,
+      );
+      assert.match(String(other), /not allowed/i, url);
+    }
   });
 
   test("an engine that dies is said, and one press starts another", LONG, async () => {

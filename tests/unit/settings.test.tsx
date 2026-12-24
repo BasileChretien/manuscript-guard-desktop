@@ -150,6 +150,8 @@ test("each service the engine knows is there once, with what it says it does", a
   const link = mistral.getByRole("link", { name: "Terms of Mistral", hidden: true });
   expect(link).toHaveAttribute("href", "https://mistral.example.org/terms");
   expect(link).toHaveAttribute("target", "_blank");
+  // One that has no pages is not said to be read there.
+  expect(of("Ollama").getAllByText(/^From its own pages/)).toHaveLength(1);
   // Whom Ollama passes a request on to has terms of its own.
   expect(of("Ollama").getByText("what Elsewhere says of training")).toBeInTheDocument();
 });
@@ -213,6 +215,7 @@ test("a key is removed only on a yes", async () => {
   await press("Remove the key");
   await waitFor(() => expect(of("Mistral").getByText("The app has no key.")).toBeInTheDocument());
   expect([...keys.kept.keys()]).toEqual([OPENROUTER]);
+  expect(await screen.findByRole("button", { name: "Add a key for Mistral" })).toHaveFocus();
 });
 
 test("a change Windows undid is said, and Windows is asked again what it has", async () => {
@@ -234,6 +237,7 @@ test("OpenRouter's sign-in is waited for, can be stopped, and ends with a key", 
   await press("Stop waiting");
   expect(await of("OpenRouter").findByText("The app has no key.")).toBeInTheDocument();
   expect(of("OpenRouter").queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add a key for OpenRouter" })).toHaveFocus();
   await press("Sign in with OpenRouter");
   await act(async () => keys.signIns[1]?.failed({ code: "no-key-made", quoted: "403" }));
   expect(of("OpenRouter").getByRole("alert")).toHaveTextContent(/made no key.*403/);
@@ -258,6 +262,59 @@ test("Ollama's models are named, with those that run elsewhere, and it can be lo
   keys.found = { version: "0.40.1", models: [] };
   await press("Look again");
   expect(await of("Ollama").findByText(/It has no model yet/)).toBeInTheDocument();
+  keys.found = { version: "0.40.1", models: null };
+  await press("Look again");
+  expect(await of("Ollama").findByText(/did not say which models it has/)).toBeInTheDocument();
+});
+
+test("a look for Ollama that ends late does not undo what a newer one found", async () => {
+  const { keys, press, lists, of } = await opened();
+  await lists();
+  const slow = Promise.withResolvers<void>();
+  keys.holds.ollama = slow.promise;
+  await press("Look again");
+  delete keys.holds.ollama;
+  keys.found = FOUND;
+  await press("Look again");
+  expect(await of("Ollama").findByText(/^Ollama 0\.40\.1 is running/)).toBeInTheDocument();
+  await act(async () => slow.resolve());
+  expect(of("Ollama").getByText(/^Ollama 0\.40\.1 is running/)).toBeInTheDocument();
+});
+
+test("the engine is asked again at once, however long the look for Ollama takes", async () => {
+  const keys = new StandInKeys();
+  keys.holds.ollama = new Promise(() => {});
+  const { answers, press, lists } = await opened(keys);
+  await answers({ error: { code: -32602, message: "json: unknown argument" } });
+  await press("Ask again");
+  await lists();
+  expect(screen.getByRole("region", { name: "Mistral" })).toBeInTheDocument();
+});
+
+test("what was wrong is no longer said once Windows has answered", async () => {
+  const { keys, press, lists, of } = await opened(HELD());
+  keys.failures.held = { code: "no-store", quoted: "Access is denied." };
+  await lists();
+  expect(of("Mistral").getByRole("alert")).toHaveTextContent("Access is denied.");
+  delete keys.failures.held;
+  await press("Settings");
+  await lists();
+  expect(await of("Mistral").findByText("Windows keeps your key.")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a key that Windows is being given can no longer be cancelled", async () => {
+  const { keys, user, press, lists } = await opened();
+  await lists();
+  const slow = Promise.withResolvers<void>();
+  keys.holds.keep = slow.promise;
+  await press("Add a key for Mistral");
+  await user.type(screen.getByLabelText("Your key for Mistral"), KEY);
+  await press("Keep this key");
+  await press("Cancel");
+  expect(screen.getByLabelText("Your key for Mistral")).toHaveValue(KEY);
+  await act(async () => slow.resolve());
+  expect(await screen.findByRole("button", { name: "Replace the key for Mistral" })).toHaveFocus();
 });
 
 test("a key the engine has already is said to be the one it uses", async () => {

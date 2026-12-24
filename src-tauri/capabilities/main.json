@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; and to open in the person's browser a page in which a provider says what it does with what it is sent.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; and to open in the person's browser one of the pages in which a provider says what it does with what it is sent.",
   "windows": ["main"],
   "permissions": [
     "allow-engine-start",
@@ -20,43 +20,91 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://aistudio.google.com/*"
+          "url": "https://aistudio.google.com/docs/terms"
         },
         {
-          "url": "https://cdn.deepseek.com/*"
+          "url": "https://aistudio.google.com/docs/usage-policies"
         },
         {
-          "url": "https://developers.openai.com/*"
+          "url": "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html"
         },
         {
-          "url": "https://docs.ollama.com/*"
+          "url": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html"
         },
         {
-          "url": "https://help.mistral.ai/*"
+          "url": "https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html"
         },
         {
-          "url": "https://legal.mistral.ai/*"
+          "url": "https://developers.openai.com/api/docs/guides/your-data"
         },
         {
-          "url": "https://ollama.com/*"
+          "url": "https://docs.ollama.com/cloud"
         },
         {
-          "url": "https://openai.com/*"
+          "url": "https://docs.ollama.com/cloud/faq"
         },
         {
-          "url": "https://openrouter.ai/*"
+          "url": "https://help.mistral.ai/en/articles/347612-can-i-activate-zero-data-retention-zdr"
         },
         {
-          "url": "https://platform.kimi.ai/*"
+          "url": "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models"
         },
         {
-          "url": "https://platform.kimi.com/*"
+          "url": "https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data"
         },
         {
-          "url": "https://privacy.claude.com/*"
+          "url": "https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training"
         },
         {
-          "url": "https://www.anthropic.com/*"
+          "url": "https://legal.mistral.ai/terms/commercial-terms-of-service"
+        },
+        {
+          "url": "https://legal.mistral.ai/terms/data-processing-addendum"
+        },
+        {
+          "url": "https://ollama.com/privacy"
+        },
+        {
+          "url": "https://openai.com/policies/services-agreement/"
+        },
+        {
+          "url": "https://openrouter.ai/docs/guides/features/zdr"
+        },
+        {
+          "url": "https://openrouter.ai/docs/guides/privacy/data-collection"
+        },
+        {
+          "url": "https://openrouter.ai/docs/guides/routing/provider-selection"
+        },
+        {
+          "url": "https://openrouter.ai/privacy"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/agreement/modeluse"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/agreement/userprivacy"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/guide/zero-data-retention.md"
+        },
+        {
+          "url": "https://platform.kimi.com/docs/agreement/modeluse"
+        },
+        {
+          "url": "https://platform.kimi.com/docs/agreement/userprivacy"
+        },
+        {
+          "url": "https://privacy.claude.com/en/articles/15425996-data-retention-practices-for-mythos-class-models"
+        },
+        {
+          "url": "https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"
+        },
+        {
+          "url": "https://privacy.claude.com/en/articles/8956058-i-have-a-zero-retention-agreement-with-anthropic-what-products-does-it-apply-to"
+        },
+        {
+          "url": "https://www.anthropic.com/legal/commercial-terms"
         }
       ]
     }

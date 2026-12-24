@@ -392,7 +392,7 @@ mod tests {
         let words: Value = serde_json::from_str(include_str!("../../locales/en/app.json")).unwrap();
         for (file, faults) in [
             (include_str!("keys.rs"), 5),
-            (include_str!("openrouter.rs"), 8),
+            (include_str!("openrouter.rs"), 7),
             (include_str!("ollama.rs"), 1),
         ] {
             let source = file.split("mod tests").next().unwrap();

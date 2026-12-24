@@ -53,11 +53,12 @@ test("Ollama is looked for where the engine asks it", () => {
   expect(shell("ollama.rs")).toContain(`const ADDRESS: &str = "${base_url?.replace("/v1", "")}";`);
 });
 
-test("the window may open the pages the engine gives, on no other host", () => {
+test("the window may open the pages the engine gives, and no other", () => {
   const opener = window.permissions.find((one) => typeof one === "object");
-  const pages = terms().flatMap((said) => said.pages.map(({ url }) => new URL(url)));
-  const hosts = new Set(pages.map(({ protocol, host }) => `${protocol}//${host}/*`));
-  expect(opener?.allow.map(({ url }) => url)).toEqual([...hosts].sort());
+  const pages = terms().flatMap((said) => said.pages.map(({ url }) => url));
+  expect(opener?.allow.map(({ url }) => url)).toEqual([...new Set(pages)].sort());
+  // Tauri reads each as a pattern, in which these would let in another page.
+  for (const page of pages) expect(page).not.toMatch(/[*?[\]]/);
 });
 
 test("the engine takes a job's keys, and only for a run that sends", async () => {

@@ -3,6 +3,7 @@
 //! the browser brings a code back to a port of this computer, and a secret that never left the app
 //! is needed to change that code for the key. The window is told only that it is done.
 
+use std::error::Error;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -18,7 +19,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 use zeroize::Zeroizing;
 
 use crate::keys::{Keys, Place};
@@ -97,52 +98,48 @@ async fn sign_in(
     let url = Url::parse_with_params(&format!("{site}/auth"), &asked);
     open(url.map_err(|why| no_page(why.to_string()))?.as_str()).map_err(no_page)?;
     let came = timeout(limit, came_back(&listener, &state, page)).await;
-    let code = came.map_err(|_| Fault::new("late", None))??;
+    let code = came.map_err(|_| Fault::new("late", None))?;
     exchange(site, &code, &verifier).await
 }
 
 /// Waits for the browser to bring the code. Each connection is read on its own: a browser opens
 /// some it never uses, and any program of this computer can open one, which ends nothing.
-async fn came_back(
-    listener: &TcpListener,
-    state: &str,
-    page: &Page,
-) -> Result<Zeroizing<String>, Fault> {
+async fn came_back(listener: &TcpListener, state: &str, page: &Page) -> Zeroizing<String> {
     let mut open = JoinSet::new();
     loop {
         tokio::select! {
-            Ok((stream, _)) = listener.accept() => {
-                let (state, page) = (state.to_owned(), page.clone());
-                open.spawn(async move {
-                    timeout(PATIENCE, answer(stream, &state, &page)).await.ok().flatten()
-                });
-            }
-            Some(Ok(Some(came))) = open.join_next() => {
-                return came.ok_or_else(|| Fault::new("refused", None));
+            // What comes is looked at in the branch: one that does not match is not asked again
+            // until the other branch has had something.
+            accepted = listener.accept() => match accepted {
+                Ok((stream, _)) => {
+                    let (state, page) = (state.to_owned(), page.clone());
+                    open.spawn(async move {
+                        timeout(PATIENCE, answer(stream, &state, &page)).await.ok().flatten()
+                    });
+                }
+                Err(_) => sleep(Duration::from_millis(50)).await,
+            },
+            Some(ended) = open.join_next() => {
+                if let Ok(Some(code)) = ended {
+                    return code;
+                }
             }
         }
     }
 }
 
-/// Reads what a connection asks, and answers it with a page. `Some` once it is the browser coming
-/// back: with the code, or with none where the person refused.
-async fn answer(
-    mut stream: TcpStream,
-    state: &str,
-    page: &Page,
-) -> Option<Option<Zeroizing<String>>> {
+/// Reads what a connection asks, and answers it with a page. It gives the code, where it is the
+/// browser that brings it.
+async fn answer(mut stream: TcpStream, state: &str, page: &Page) -> Option<Zeroizing<String>> {
     let mut head = Zeroizing::new(Vec::new());
     while !head.windows(4).any(|four| four == b"\r\n\r\n") {
         if head.len() > HEAD || stream.read_buf(&mut *head).await.ok()? == 0 {
             return None;
         }
     }
-    let came = brought(&head, state);
-    let (status, text) = match &came {
-        Some(Some(_)) => ("200 OK", &page.done),
-        Some(None) => ("200 OK", &page.refused),
-        None => ("404 Not Found", &page.refused),
-    };
+    let code = brought(&head, state);
+    let (status, text) =
+        if code.is_some() { ("200 OK", &page.done) } else { ("404 Not Found", &page.refused) };
     let body = format!(
         "<!doctype html><meta charset=\"utf-8\"><title>{0}</title><h1>{0}</h1><p>{1}</p>",
         escaped(&page.title),
@@ -157,12 +154,12 @@ async fn answer(
     // Where the browser is gone, the code has come all the same.
     let _ = stream.write_all(answer.as_bytes()).await;
     let _ = stream.shutdown().await;
-    came
+    code
 }
 
-/// What a request brought: `Some(None)` where OpenRouter sent the browser back without a code, and
-/// `None` where it is another request, or has not the state this sign-in was begun with.
-fn brought(head: &[u8], state: &str) -> Option<Option<Zeroizing<String>>> {
+/// The code a request brought, with the state this sign-in was begun with. OpenRouter gives none back
+/// where the person refused, so that a refusal is a request like any other: it ends nothing.
+fn brought(head: &[u8], state: &str) -> Option<Zeroizing<String>> {
     let line = std::str::from_utf8(head).ok()?.lines().next()?;
     let target = line.strip_prefix("GET ")?.split(' ').next()?;
     let url = Url::parse("http://localhost").ok()?.join(target).ok()?;
@@ -170,17 +167,17 @@ fn brought(head: &[u8], state: &str) -> Option<Option<Zeroizing<String>>> {
         return None;
     }
     let of = |name| url.query_pairs().find(|(key, _)| key == name).map(|(_, value)| value);
-    match of("code") {
-        Some(code) if of("state").as_deref() == Some(state) => {
-            Some(Some(Zeroizing::new(code.into_owned())))
-        }
-        Some(_) => None,
-        None => Some(None),
-    }
+    let code = of("code").filter(|_| of("state").as_deref() == Some(state))?;
+    Some(Zeroizing::new(code.into_owned()))
 }
 
 fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// The first cause of what went wrong. What stands above it can name the address that was asked.
+fn cause(why: &dyn Error) -> String {
+    why.source().map_or_else(|| why.to_string(), cause)
 }
 
 async fn exchange(site: &str, code: &str, verifier: &str) -> Result<Zeroizing<String>, Fault> {
@@ -188,8 +185,7 @@ async fn exchange(site: &str, code: &str, verifier: &str) -> Result<Zeroizing<St
     struct Made {
         key: String,
     }
-    let unreachable =
-        |why: reqwest::Error| Fault::new("unreachable", Some(why.without_url().to_string()));
+    let unreachable = |why: reqwest::Error| Fault::new("unreachable", Some(cause(&why)));
     // A redirect would carry the code and the secret to an address nobody agreed to.
     let client = reqwest::Client::builder().redirect(Policy::none()).timeout(PATIENCE).build();
     let asked = serde_json::json!({
@@ -315,15 +311,50 @@ mod tests {
         assert!(verifier.len() >= 43 && !url.values().any(|value| value.contains(verifier)));
     }
 
+    /// OpenRouter gives no `state` back with a refusal, and any page and any program can ask the same.
     #[test]
-    fn a_refusal_and_a_page_left_open_are_said_as_they_are() {
-        let nobody = "http://127.0.0.1:9";
-        let refused = signed_in(nobody, PATIENCE, |port, _| {
-            assert!(get(port, "/callback?error=access_denied").contains("Refused"));
+    fn what_has_not_the_state_ends_nothing_and_a_refusal_is_told_in_the_browser() {
+        let (site, _asked) = stand_in("200 OK", json!({"key": KEY}).to_string());
+        let key = signed_in(&site, PATIENCE, |port, url| {
+            for refusal in ["/callback", "/callback?error=access_denied"] {
+                assert!(get(port, refusal).contains("Refused"), "{refusal}");
+            }
+            get(port, &format!("/callback?code=c&state={}", url["state"]));
         });
-        assert_eq!(refused.unwrap_err(), Fault::new("refused", None));
-        let late = signed_in(nobody, Duration::from_millis(200), |_, _| {});
+        assert_eq!(*key.unwrap(), KEY);
+    }
+
+    #[test]
+    fn a_page_left_open_is_said_to_be_late() {
+        let late = signed_in("http://127.0.0.1:9", Duration::from_millis(200), |_, _| {});
         assert_eq!(late.unwrap_err(), Fault::new("late", None));
+    }
+
+    #[test]
+    fn a_connection_that_ends_unused_does_not_keep_the_code_from_the_app() {
+        let (site, _asked) = stand_in("200 OK", json!({"key": KEY}).to_string());
+        let key = signed_in(&site, Duration::from_secs(3), |port, url| {
+            let connect = || Plain::connect(("127.0.0.1", port)).unwrap();
+            let (unused, mut used) = (connect(), connect());
+            thread::sleep(Duration::from_millis(200));
+            drop(unused);
+            thread::sleep(Duration::from_millis(200));
+            write!(used, "GET /callback?code=c&state={} HTTP/1.1\r\n\r\n", url["state"]).unwrap();
+            assert!(used.read_to_string(&mut String::new()).is_ok());
+        });
+        assert_eq!(*key.unwrap(), KEY);
+    }
+
+    #[test]
+    fn why_openrouter_could_not_be_reached_is_said_and_its_address_is_not() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let fault = signed_in(&format!("http://{closed}"), PATIENCE, |port, url| {
+            get(port, &format!("/callback?code=the-code&state={}", url["state"]));
+        });
+        let Fault { code, quoted } = fault.unwrap_err();
+        let quoted = quoted.unwrap();
+        assert_eq!(code, "unreachable");
+        assert!(quoted.contains("os error") && !quoted.contains("the-code"), "{quoted}");
     }
 
     #[test]

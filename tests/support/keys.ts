@@ -9,22 +9,24 @@ export class StandInKeys implements KeyShell {
   /** What each call answers with an error, where it does. */
   readonly failures: Partial<Record<keyof KeyShell, unknown>> = {};
   found: Ollama | null = null;
+  /** What a call waits for before it answers, where a test holds it. */
+  readonly holds: Partial<Record<keyof KeyShell, Promise<unknown>>> = {};
   /** The sign-ins asked for, each to be ended by the test. */
   readonly signIns: { page: LastPage; made: () => void; failed: (why: unknown) => void }[] = [];
   readonly asked: string[] = [];
 
   async keep(place: Place, key: string): Promise<void> {
-    this.#ask("keep");
+    await this.#ask("keep");
     this.kept.set(placed(place), key);
   }
 
   async held(places: readonly Place[]): Promise<boolean[]> {
-    this.#ask("held");
+    await this.#ask("held");
     return places.map((one) => this.kept.has(placed(one)));
   }
 
   async forget(place: Place): Promise<void> {
-    this.#ask("forget");
+    await this.#ask("forget");
     this.kept.delete(placed(place));
   }
 
@@ -39,12 +41,14 @@ export class StandInKeys implements KeyShell {
   }
 
   async ollama(): Promise<Ollama | null> {
-    this.#ask("ollama");
-    return this.found;
+    const { found } = this;
+    await this.#ask("ollama");
+    return found;
   }
 
-  #ask(what: keyof KeyShell): void {
+  async #ask(what: keyof KeyShell): Promise<void> {
     this.asked.push(what);
+    await this.holds[what];
     if (this.failures[what] !== undefined) throw this.failures[what];
   }
 }
@@ -98,7 +102,10 @@ export const PROVIDERS = {
       terms("OpenRouter", "depends"),
     ),
     {
-      ...provider("ollama", "", "http://localhost:11434/v1", terms("Ollama", "no")),
+      ...provider("ollama", "", "http://localhost:11434/v1", {
+        ...terms("Ollama", "no"),
+        pages: [],
+      }),
       key: null,
       terms_passed_on: terms("Elsewhere", "no"),
     },
