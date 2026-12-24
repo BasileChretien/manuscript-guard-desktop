@@ -38,7 +38,7 @@ test("the stage, what to do and what is asked are read", () => {
   const next = readNext(NEXT);
   expect(next).toMatchObject({
     kind: "project",
-    root: "C:/papers/one",
+    root: "C:\\papers\\one",
     error: null,
     stage: { name: "design", says: "the plan" },
     notes: ["a note"],

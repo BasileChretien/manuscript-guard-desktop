@@ -162,7 +162,7 @@
       "next": "Working out what to do now."
     },
     "still": "This is how the project is now. The app looks again when a file in it changes.",
-    "old": "This is from before the last change. The app is looking again.",
+    "old": "This is from before the last change.",
     "faults": {
       "not-watched": "The app cannot tell when a file in this folder changes, so press “Check again” after a change. What was said:"
     },

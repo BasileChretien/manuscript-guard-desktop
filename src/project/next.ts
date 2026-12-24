@@ -1,5 +1,7 @@
 // What to do now, as the engine's `next --json` says it.
 
+import { shown } from "../commands/paths.ts";
+
 const SCHEMA = "manuscript-guard/next/2";
 
 /** What the folder is. Only a project can be checked. */
@@ -57,7 +59,7 @@ export function readNext(json: unknown): Next | null {
   const name = text(stage.current);
   return {
     kind,
-    root,
+    root: shown(root),
     error: text(project.error),
     stage: name === null ? null : { name, says: text(stage.description) },
     notes,

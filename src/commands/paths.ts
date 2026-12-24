@@ -19,6 +19,10 @@ export function folderOf(path: string): string | null {
   return /^[\\/]{2}[^\\/]*$/.test(folder) ? plain : folder;
 }
 
+/** A path as Windows shows it. The engine gives some with `/`. */
+export const shown = (path: string): string =>
+  /^([a-z]:|\/\/)/i.test(path) ? path.replaceAll("/", "\\") : path;
+
 /** What a paper is called, without the ending of its file. A dot in the name of a folder begins none. */
 export function nameOf(path: string): string {
   const plain = path.replace(/[\\/]+$/, "");

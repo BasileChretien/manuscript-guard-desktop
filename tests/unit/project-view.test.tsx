@@ -14,6 +14,8 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
 
 const ROOT = "C:/papers/論文";
+/** The same as Windows shows it. */
+const SHOWN = "C:\\papers\\論文";
 const CAPABLE = {
   ...DOCUMENT,
   commands: [...DOCUMENT.commands, command("next", "say what to do now")],
@@ -129,7 +131,7 @@ test("a project is opened from its folder, and says what to do and what was foun
   const app = await opened("no review is recorded");
   expect(app.runs()[0].params).toMatchObject({ folder: `${ROOT}/manuscript` });
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-  expect(screen.getByText(ROOT)).toHaveAttribute("data-from", "person");
+  expect(screen.getByText(SHOWN)).toHaveAttribute("data-from", "person");
   expect(screen.getByText(/^The stage the paper is at:/)).toHaveTextContent(/design/);
   expect(screen.getByText("a round is open")).toHaveAttribute("data-from", "engine");
   const now = screen.getByRole("region", { name: "What to do now" });
@@ -228,7 +230,7 @@ test("a tool opened from the project works in its folder, and goes before the ap
   const app = await opened();
   await app.user.click(screen.getByText("1 more after it"));
   await app.press("Open the tool check");
-  expect(screen.getByLabelText(/^Folder to work in/)).toHaveValue(ROOT);
+  expect(screen.getByLabelText(/^Folder to work in/)).toHaveValue(SHOWN);
   await app.user.type(screen.getByLabelText(/^paper/), "p.docx");
   await app.changes();
   const own = app.runs().at(-1);

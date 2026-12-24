@@ -87,7 +87,7 @@ test("a project that is opened says what to do, and then what is found in it", a
 test("the folder that is watched is the project's own, which can be above the one named", async () => {
   const one = opened("C:/papers/one/manuscript");
   await one.end("next", done(next()));
-  expect(one.watched.map((each) => each.folder)).toEqual(["C:/papers/one"]);
+  expect(one.watched.map((each) => each.folder)).toEqual(["C:\\papers\\one"]);
 });
 
 test("a folder that is no project is not checked, and is looked at again once it changes", async () => {

@@ -188,6 +188,10 @@ main > .quiet-button {
   gap: 0.5rem;
 }
 
+.card > .buttons {
+  margin-bottom: 1rem;
+}
+
 h1:focus {
   outline: none;
 }
