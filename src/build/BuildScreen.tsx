@@ -19,6 +19,7 @@ import {
   canBeDraft,
   type Documents,
   isLive,
+  isUnfinished,
   type Wanted,
   wentHow,
 } from "./build.ts";
@@ -132,11 +133,9 @@ function After({ run, documents, draft }: { run: Run; documents: Documents; draf
       </>
     );
   }
+  if (isUnfinished(run)) return <p>{t("build.unfinished")}</p>;
   const built = builtIn(run);
-  if (built.length === 0) return null;
-  // The engine looks at a document once it has written it, and may say that it is not to be sent.
-  if (wentHow(run) === null) return <p>{t("build.unfinished")}</p>;
-  return <Built paths={built} documents={documents} />;
+  return built.length > 0 && <Built paths={built} documents={documents} />;
 }
 
 function Built({ paths, documents }: { paths: readonly string[]; documents: Documents }) {

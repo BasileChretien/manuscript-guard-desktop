@@ -98,7 +98,7 @@ test.each([
   expect(jobs.map((one) => one.asked)).toEqual([{ command: "build", values, folder: ROOT }]);
 });
 
-test("the project is told of what was built in it, and of nothing where nothing was", async () => {
+test("the project is told of what was built in it, and of nothing where nothing can have been", async () => {
   const { builds, jobs, project } = building();
   const first = builds.start(BUILD, ROOT, { live: false, unchecked: false });
   jobs[0]?.on({ kind: "output", stream: "stdout", text: "2 failing; not building.\n" });
@@ -110,4 +110,9 @@ test("the project is told of what was built in it, and of nothing where nothing 
   jobs[1]?.end({ kind: "done", exit: 0, line: [], json: null });
   await second;
   expect(project.built).toHaveBeenCalledExactlyOnceWith(ROOT);
+  // One that is stopped may have written a document it had not named yet.
+  const third = builds.start(BUILD, ROOT, { live: false, unchecked: false });
+  jobs[2]?.end({ kind: "stopped" });
+  await third;
+  expect(project.built).toHaveBeenCalledTimes(2);
 });

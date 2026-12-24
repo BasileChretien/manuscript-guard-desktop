@@ -147,8 +147,9 @@ it before it offers to open it. What a build that was stopped had written is not
 
 A build replaces the documents of the one before, also one that was changed in Word since, and the
 engine says nothing of it. The page says so before a build and beside what was built, until the
-engine can say which document was changed. After a build the app looks at the project again, since
-what a check says of the document has changed.
+engine can say which document was changed. It sends the person to a folder outside the project for a
+copy, since a check warns of a document in the build folder that no build made. After a build the
+app looks at the project again, since what a check says of the document has changed.
 
 **Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it

@@ -42,6 +42,10 @@ export function wentHow(run: Run): Went | null {
   return KNOWN.unchecked in run.more ? "draft" : "built";
 }
 
+/** Whether a build ended before its end. It writes a document some time before it names it. */
+export const isUnfinished = (run: Run): boolean =>
+  run.kind === "ended" && ["stopped", "lost", "refused"].includes(run.outcome.kind);
+
 /** What the engine prints where it built nothing because checks fail. It ends as it does then for
  * other faults too, such as one in a paper's LaTeX, which stop a draft as well. */
 const REFUSED = /^\d+ failing; not building\. Use --skip-checks/m;
@@ -71,6 +75,6 @@ export class Builds {
     };
     await this.desk.run(command, { folder, values: {}, more });
     const { run } = this.desk.of(command);
-    if (run?.kind === "ended" && builtIn(run).length > 0) this.#project.built(folder);
+    if (run && (isUnfinished(run) || builtIn(run).length > 0)) this.#project.built(folder);
   }
 }

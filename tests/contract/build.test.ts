@@ -3,6 +3,7 @@
 
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -78,8 +79,11 @@ test("a paper is built, is refused once a check fails, and is then built as a dr
 
   // A number that is bound to nothing, at a stage that is held to its numbers.
   const paper = join(root, "paper.yaml");
-  writeFileSync(paper, readFileSync(paper, "utf8").replace(/^stage: design$/m, "stage: drafting"));
-  appendFileSync(join(root, "manuscript", "main.md"), "\n\nOf 120 patients, 45 improved.\n");
+  const early = readFileSync(paper, "utf8");
+  writeFileSync(paper, early.replace(/^stage: design$/m, "stage: drafting"));
+  const main = join(root, "manuscript", "main.md");
+  const checked = readFileSync(main);
+  appendFileSync(main, "\n\nOf 120 patients, 45 improved.\n");
   const refused = await built();
   expect(wentHow(refused.run)).toBe("not");
   expect(canBeDraft(refused.run)).toBe(true);
@@ -95,4 +99,10 @@ test("a paper is built, is refused once a check fails, and is then built as a dr
     join(root, "out (2)", "supplementary.docx"),
   ]);
   expect(builtIn(draft.run).every(isWord)).toBe(true);
+
+  // Once the checks pass again, at the stage before, the draft is removed, not replaced, as the page says.
+  writeFileSync(main, checked);
+  writeFileSync(paper, early);
+  expect(wentHow((await built()).run)).toBe("built");
+  expect(existsSync(builtIn(draft.run)[0] ?? root)).toBe(false);
 }, 180_000);

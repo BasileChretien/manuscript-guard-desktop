@@ -197,25 +197,31 @@ test("a draft is built as the paper that was refused, though the page was left m
   expect(app.runs().at(-1)?.params.values).toEqual({ skip_checks: true });
 });
 
-test("what a build that did not finish wrote is not offered", async () => {
+test.each([
+  ["with a document it named", built(WORD)],
+  // It writes one before it names it.
+  ["with none named yet", "a warning of its own\n"],
+])("what a build that did not finish wrote is not offered, %s", async (_, printed) => {
   const app = await building();
   await app.press("Build it");
-  await app.prints(built(WORD));
+  await app.prints(printed);
   await app.press("Stop");
   await app.fails(-32800, "stopped");
   expect(await screen.findByText(/^You stopped it/)).toBeInTheDocument();
-  expect(screen.getByText(/^It had written a document by then/)).toBeInTheDocument();
+  expect(screen.getByText(/^The build did not finish/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Open manuscript.docx" })).toBeNull();
-  // It may have replaced what a check was about.
-  await app.ends("check", FOUND);
 });
 
 test("the page says what a build replaces, before it is made and after", async () => {
   const app = await building();
-  expect(screen.getByText(/^Each build replaces the documents of the one before/)).toBeVisible();
+  expect(
+    screen.getByText(/^Each build replaces the documents of the one before, or removes them/),
+  ).toBeVisible();
   await app.press("Build it");
   await app.ends("build", null, 0, built(WORD));
-  expect(screen.getByText(/^The next build replaces what is listed here/)).toBeVisible();
+  expect(
+    screen.getByText(/^The next build replaces what is listed here, or removes it/),
+  ).toBeVisible();
 });
 
 test("a document that cannot be opened is said, with what Windows said", async () => {
