@@ -60,7 +60,7 @@
   },
   "audit": {
     "title": "Audit a paper",
-    "says": "For a paper written with anything. The engine checks its numbers, its references and its wording, and changes nothing in it.",
+    "says": "For any paper, however it was written. The engine checks its numbers, its references and its wording, and changes nothing in it.",
     "paper": "The paper",
     "paper_help": "A Word, PDF, LaTeX or Markdown file, or a folder. In a folder, PDF files are passed over: name each by itself. One on each line, the paper first and what goes with it after.",
     "against": "The results of the analysis",
@@ -181,7 +181,7 @@
     "skill_author": "Findings of this kind are for a person to settle. The skill that says how:",
     "tool": "Open the tool {{command}}",
     "gone_one": "{{count, number}} thing the run before found is gone, or its sentence has changed",
-    "gone_other": "{{count, number}} things the run before found are gone, or their sentence has changed",
+    "gone_other": "{{count, number}} things the run before found are gone, or their sentences have changed",
     "statements": "What the engine says of its checks",
     "about_checked": "What was checked, and what was not",
     "about_match": "What it is worth that a number is in the outputs",

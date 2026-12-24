@@ -28,9 +28,11 @@ which installs the pinned engine in `engine/.venv`.
 - `engine/`: the engine's pin (`pyproject.toml`, `uv.lock`), how it is started (`launch.json`, read by
   the shell and the tests) and the app's map of it (`app-map.json`).
 - `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
-- `src-tauri/`: the shell. Its commands for the engine are in `src/engine.rs` and those for the
-  person's keys in `src/keys.rs`; `capabilities/` says who may call them.
+- `src-tauri/`: the shell. Its commands for the engine are in `src/engine.rs`, those for the
+  person's keys in `src/keys.rs` and those for the files of an audit in `src/audit_files.rs`;
+  `capabilities/` says who may call them.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
+- `src/audit/`: "Audit a paper".
 - `src/commands/`: All tools, and the screen of any command: its form, the question before it runs and
   its run. The form is drawn from the engine's description. The only commands named there are the
   three that wait for another program (`WAITING`).

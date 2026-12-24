@@ -56,18 +56,27 @@ marks are the option he chose.
 
 ## The screens
 
-A menu on the left holds Start, the open project, All tools and Settings.
+A menu on the left holds Start, Audit a paper, the open project, All tools and Settings.
 
 **Start.** Three ways in: audit a paper, open a project, or go on with a recent one. A line at the
 foot says which engine is running.
 
-**Audit a paper.** Drop or choose a paper, and the analysis outputs if there are any. The options
-come from the engine's description of `audit`, the common ones first. The registry lookup is off
-until the person turns it on, and the screen says what it sends and where. While the audit runs the
-screen shows the steps the engine says (`read`, `numbers`, `words`, `lookup`, `report`) and a button
-that stops it. Then the findings, with buttons to save the PDF report and the commented copy of a
-Word file. The engine writes both during the audit, so the app asks for them each time, in a
-temporary folder, and saving is a copy: nothing is audited or looked up twice.
+**Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
+path, which has to be whole, since the audit runs in the paper's own folder. (Dropping a file on the
+window comes later, with the project's folder.) These two and the registry lookup come first, in the
+app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
+until the person turns it on. The screen says what it sends and where, in the engine's words, and
+asks again before the audit runs. Without it nothing is sent, and nothing is asked. While the audit
+runs the screen names the step the engine says it is at (`read`, `numbers`, `words`, `lookup`,
+`report`), with a button that stops it. Then the findings, with buttons to save the PDF report and
+the commented copy of a Word file. The engine writes both during the audit, so the app asks for them
+each time, and saving is a copy: nothing is audited or looked up twice.
+
+The shell makes a temporary folder for these two files, one for each audit. It removes the folder
+when the next audit begins and when the app ends. A folder that a crash left is removed at the next
+audit, and one that another running app uses is not touched. To save, the window says which of the
+two files. The shell has Windows ask where, and copies it: the window never names a place. When
+Windows gives no folder, the paper is audited without the files, and the screen says so.
 
 **A project.** The stage the paper is at, the next step (`next --json`), the findings of the last
 check, and a button that builds the paper. It builds with `--offline`, the citations as plain text.
@@ -292,6 +301,7 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 | All tools | The command line for a form's values without running it. `run` gives the line in its answer, once the command has ended.                                                                                                            |
 | All tools | The most a number of seconds may be (`verify --timeout` takes seven days), and what `checker --check` means without its file: the description says `true`, which the engine then refuses.                                           |
 | Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
+| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
 | Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
 | Findings  | `audit` and `compare` give 67 codes the capabilities document does not list, six of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                      |
 | Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
