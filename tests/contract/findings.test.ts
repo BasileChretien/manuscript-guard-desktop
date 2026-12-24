@@ -40,7 +40,8 @@ const READ = {
     .concat(["question", "mark", "forms", "entries"])
     .concat(["line", "page", "printed_line", "heading", "paragraph"]),
 };
-/** What it leaves out, and why. All of it is still in what was printed, below the findings. */
+/** What it leaves out, and why. It is still in what was printed, below the findings, of which the
+ * app keeps the last 200,000 characters. */
 const LEFT_OUT: { report: Record<string, string>; finding: Record<string, string> } = {
   report: {
     abstract_compared: "where it was not, a finding says so",

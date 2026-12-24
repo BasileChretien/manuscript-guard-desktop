@@ -3,6 +3,7 @@
 
 import type { Argument, Command } from "../engine/capabilities.ts";
 import { wholeNumber } from "./digits.ts";
+import { pathFrom } from "./paths.ts";
 
 export type FieldKind =
   | "switch"
@@ -31,6 +32,8 @@ export type Entries = Readonly<Record<string, Entry>>;
 /** Why the engine would refuse what a field holds. */
 export type Wrong =
   | { kind: "missing" }
+  /** A path that does not say where it is. */
+  | { kind: "not-whole" }
   | { kind: "not-a-number" }
   | { kind: "not-seconds" }
   | { kind: "count"; least: number; most: number | null }
@@ -115,12 +118,15 @@ export function filled(command: Command, entries: Entries): Filled {
 }
 
 function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
+  const isPath = [argument["x-kind"], argument.items?.["x-kind"]].includes("path");
+  const plain = isPath ? pathFrom : (text: string) => text.trim();
+  const lines = (all: readonly string[]) => all.map(plain).filter((one) => one !== "");
   if (kind === "switch") {
     const how = argument["x-argv"];
     return entry === true && "sets" in how ? how.sets : undefined;
   }
   if (typeof entry === "string") {
-    const text = entry.trim();
+    const text = plain(entry);
     if (text === "") return undefined;
     if (kind === "number") return wholeNumber(text) ?? text;
     return argument["x-kind"] === "seconds" ? String(wholeNumber(text) ?? text) : text;
@@ -128,15 +134,11 @@ function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
   if (typeof entry === "object" && "on" in entry) {
     if (!entry.on) return undefined;
     if (kind === "optional-list") return lines(entry.text.split("\n"));
-    return entry.text.trim() === "" ? argument["x-const"] : entry.text.trim();
+    return plain(entry.text) || argument["x-const"];
   }
   if (typeof entry === "boolean") return undefined;
   const given = lines(entry);
   return given.length > 0 ? given : undefined;
-}
-
-function lines(all: readonly string[]): string[] {
-  return all.map((one) => one.trim()).filter((one) => one !== "");
 }
 
 function refused(field: Field, value: unknown): Wrong | undefined {

@@ -23,12 +23,15 @@ interface Given {
   fill: (entry: Entry) => void;
   choose: Choose;
   wrong: Wrong | null;
+  /** What a screen of its own calls the field and says of it, in place of the engine's words. */
+  own?: { name: string; help: ReactNode; choices?: Choices };
 }
 
-export function FieldInput({ field, entry, fill, choose, wrong }: Given) {
+export function FieldInput({ field, entry, fill, choose, wrong, own }: Given) {
   const { t } = useTranslation();
-  const label = <Name field={field} />;
-  const help = <Help field={field} />;
+  const label = <Name field={field} own={own?.name ?? null} />;
+  const help = own ? own.help : <Help field={field} />;
+  const paths = { name: own?.name ?? field.written, choices: own?.choices ?? EVERY, choose };
   const why = useWhy(wrong);
   if (field.kind === "switch") {
     return <OnOff label={label} help={help} on={entry === true} turn={fill} wrong={why} />;
@@ -58,19 +61,19 @@ export function FieldInput({ field, entry, fill, choose, wrong }: Given) {
     const change = (text: string) => fill(text.split("\n"));
     const lines = { label, help, value: entry.join("\n"), change, long: true, wrong: why };
     if (field.argument.items?.["x-kind"] !== "path") return <TextInput {...lines} />;
-    return <PathInput {...lines} name={field.written} choices={EVERY} choose={choose} />;
+    return <PathInput {...lines} {...paths} />;
   }
   const one = { label, help, value: String(entry), change: fill, wrong: why };
   if (field.kind === "choice") return <Choice {...one} field={field} />;
   if (field.kind !== "path") return <TextInput {...one} />;
-  return <PathInput {...one} name={field.written} choices={EVERY} choose={choose} />;
+  return <PathInput {...one} {...paths} />;
 }
 
-function Name({ field }: { field: Field }) {
+function Name({ field, own }: { field: Field; own: string | null }) {
   const { t } = useTranslation();
   return (
     <>
-      <EngineText>{field.written}</EngineText>
+      {own ?? <EngineText>{field.written}</EngineText>}
       {field.required && (
         <>
           {" "}
@@ -160,7 +163,7 @@ function TextInput({ label, help, wrong, value, change, long = false, children }
 
 type TypedMore = Typed & { children?: ReactNode };
 
-type Choices = readonly (keyof Choose)[];
+export type Choices = readonly (keyof Choose)[];
 /** The engine does not say yet whether a path is read, written or a folder, so each is offered. */
 const EVERY: Choices = ["file", "folder", "newFile"];
 

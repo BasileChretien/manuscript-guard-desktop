@@ -21,7 +21,8 @@ i18n.addResourceBundle(INVENTED, "app", inventedFrom(catalogue));
 
 const SPOKEN = ["aria-label", "aria-description", "aria-valuetext", "title", "alt", "placeholder"];
 
-/** The words of `root` that are neither from the catalogue nor marked as the engine's. */
+/** The words of `root` that are neither from the catalogue nor marked as the engine's, nor typed by
+ * the person in a field. */
 export function notTranslated(root: Element): string[] {
   const found: string[] = [];
   const look = (text: string | null) => {
@@ -30,7 +31,7 @@ export function notTranslated(root: Element): string[] {
   };
   for (const element of [root, ...root.querySelectorAll("*")]) {
     // The second is a list React Aria keeps for the browser, which nobody sees or hears.
-    if (element.closest("[data-from], [aria-hidden=true] select")) continue;
+    if (element.closest("[data-from], textarea, [aria-hidden=true] select")) continue;
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) look(node.textContent);
     }

@@ -4,11 +4,12 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
-import { DOCUMENT, StandInShell } from "../support/shell.ts";
+import { DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -38,7 +39,14 @@ async function drawn(name: keyof typeof STATES) {
   const state: { heading: RegExp; shell: Partial<StandInShell>; end?: boolean } = STATES[name];
   const shell = Object.assign(new StandInShell(), state.shell);
   const session = new Session(shell);
-  const view = render(<App session={session} desk={new Desk(session)} choose={NO_CHOICE} />);
+  const view = render(
+    <App
+      session={session}
+      desk={new Desk(session)}
+      audit={new Audit(new Desk(session), FILES)}
+      choose={NO_CHOICE}
+    />,
+  );
   await waitFor(() => shell.latest);
   if (state.end) {
     act(() => {

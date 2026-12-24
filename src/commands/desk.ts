@@ -5,6 +5,7 @@ import type { Command } from "../engine/capabilities.ts";
 import type { EngineClient, JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import { type Report, readReport } from "../findings/findings.ts";
 import { begin, type Entries, type Entry, filled } from "./form.ts";
+import { pathFrom } from "./paths.ts";
 
 /** How much of what a job printed is kept, in characters. */
 export const PRINTED_KEPT = 200_000;
@@ -19,10 +20,15 @@ export type Step = Omit<Extract<JobEvent, { kind: "step" }>, "kind">;
 interface Kept {
   /** Where it runs, whatever is filled in since. */
   folder: string;
+  /** What the screen asked for beside what the person filled in. */
+  more: Readonly<Record<string, unknown>>;
   printed: string;
   /** Whether what came first is left out. */
   cut: boolean;
 }
+
+/** What a screen of its own has run. */
+export type Asked = Pick<Kept, "folder" | "more"> & { values: Readonly<Record<string, unknown>> };
 
 export type Run = Kept &
   (
@@ -89,27 +95,34 @@ export class Desk {
     this.#put(command, { entries: { ...entries, [field]: entry } });
   }
 
-  /** Runs a command as its form is filled in, where the engine would take it. */
-  run(command: Command): void {
-    const { entries } = this.of(command);
-    const { values, wrong } = filled(command, entries);
-    const folder = this.folder.trim();
-    if (folder === "" || Object.keys(wrong).length > 0 || this.#jobs.has(command.name)) return;
-    const start = { folder, printed: "", cut: false, step: null, stopping: false };
+  /** Runs a command as its form is filled in, where the engine would take it. A screen of its own
+   * says what it runs, which the form may no longer hold, and can ask for more than the person did. */
+  run(command: Command, asked?: Asked): void {
+    const form = filled(command, this.of(command).entries);
+    const sound = asked !== undefined || Object.keys(form.wrong).length === 0;
+    const { folder, values, more } = asked ?? {
+      folder: pathFrom(this.folder),
+      values: form.values,
+      more: {},
+    };
+    if (folder === "" || !sound || this.#jobs.has(command.name)) return;
+    const start = { folder, more, printed: "", cut: false, step: null, stopping: false };
     this.#put(command, { run: { kind: "running", ...start } });
-    const job = this.#engine.run({ command: command.name, values, folder }, (event) =>
-      this.#hear(command, event),
+    const job = this.#engine.run(
+      { command: command.name, values: { ...values, ...more }, folder },
+      (event) => this.#hear(command, event),
     );
     this.#jobs.set(command.name, job);
-    const asked = JSON.stringify([command.name, folder, values]);
+    const same = JSON.stringify([command.name, folder, values]);
     void job.ended.then((outcome) => {
       this.#jobs.delete(command.name);
       const report = outcome.kind === "done" ? readReport(outcome.json) : null;
-      const before = (report && this.#reports.get(asked)) ?? null;
-      if (report) this.#reports.set(asked, report);
+      const before = (report && this.#reports.get(same)) ?? null;
+      if (report) this.#reports.set(same, report);
       const { run } = this.of(command);
       const { printed = "", cut = false } = run ? this.#withGathered(command.name, run) : {};
-      this.#put(command, { run: { kind: "ended", outcome, report, before, folder, printed, cut } });
+      const kept = { folder, more, printed, cut };
+      this.#put(command, { run: { kind: "ended", outcome, report, before, ...kept } });
     });
   }
 

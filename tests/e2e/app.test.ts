@@ -1,8 +1,17 @@
 // The app as a person starts it: its window, its shell and the pinned engine together.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import axe from "axe-core";
@@ -109,6 +118,55 @@ describe("the app", () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  /** The folders that audits have among the computer's temporary files. */
+  const auditFolders = () =>
+    readdirSync(tmpdir()).filter((one) => one.startsWith("manuscript-guard-audit-"));
+  /** That of the audit below. */
+  let kept: string | undefined;
+
+  test("a paper is audited from its own screen, and its report is saved", LONG, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    writeFileSync(join(folder, "paper.md"), "# Results\n\nOf 120 patients, 45 improved.\n");
+    writeFileSync(join(folder, "results.csv"), "group,n,improved\nall,120,46\n");
+    await press("Audit a paper");
+    await heading(/^Audit a paper$/).waitFor();
+    await readable("the form of an audit");
+    // As Windows copies a path.
+    await app.page.getByLabel(/^The paper/).fill(`"${join(folder, "paper.md")}"`);
+    await app.page.getByLabel(/^The results of the analysis/).fill(join(folder, "results.csv"));
+    await app.page.getByText("Look the references up on the internet", { exact: true }).click();
+    await press("Audit the paper");
+    await app.page.getByRole("alertdialog").waitFor();
+    await readable("the question before a lookup");
+    await press("Not now");
+    await app.page.getByText("Look the references up on the internet", { exact: true }).click();
+    const before = auditFolders();
+    await press("Audit the paper");
+    const found = app.page.getByRole("list", { name: "What it found" });
+    await found.waitFor(LONG);
+    assert.match(await found.innerText(), /45 is in no output given/);
+    kept = auditFolders().find((one) => !before.includes(one));
+    assert.notEqual(kept, undefined);
+
+    await press("Save the report as a PDF");
+    const report = join(folder, "報告.pdf");
+    const script = join(import.meta.dirname, "../support/save-as.ps1");
+    const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    const proposed = execFileSync("powershell.exe", [...shell, "-Path", report], {
+      encoding: "utf8",
+    });
+    await app.page.getByText("It is saved.").waitFor();
+    const documents = join(homedir(), "Documents");
+    const there = existsSync(documents) ? readdirSync(documents) : [];
+    assert.ok(
+      existsSync(report),
+      `Saved, and not as ${report}. The window proposed ${proposed.trim()}. In Documents: ${there.filter((one) => one.endsWith(".pdf") && one.includes("audit"))}`,
+    );
+    assert.equal(readFileSync(report).subarray(0, 5).toString(), "%PDF-");
+    await readable("an audit that has ended");
+    rmSync(folder, { recursive: true, force: true });
+  });
+
   test(
     "the window can ask the shell for nothing but its engine and the name of a file",
     LONG,
@@ -132,7 +190,7 @@ describe("the app", () => {
     await heading(/stopped/i).waitFor(LONG);
     await app.page.getByRole("button", { name: /start the engine again/i }).click();
     // The person comes back to the page they were on.
-    await heading(/all tools/i).waitFor(LONG);
+    await heading(/^Audit a paper$/).waitFor(LONG);
   });
 
   test("no screen broke a rule of the window, and one that does is noticed", LONG, async () => {
@@ -143,20 +201,31 @@ describe("the app", () => {
     await until("the refusal is said", () => faults.find((one) => /style-src/.test(one)));
   });
 
-  test("closed, it leaves no engine behind", LONG, async () => {
+  test("closed, it leaves no engine and no file of an audit behind", LONG, async () => {
     const engine = app.engine();
     assert.notEqual(engine.length, 0);
     await app.close();
     assert.deepEqual(alive(engine), []);
+    // Nor the files of an audit, which say what is in the paper.
+    assert.equal(existsSync(join(tmpdir(), kept ?? "")), false);
   });
 });
 
-test("an app that crashes leaves no engine behind", LONG, async () => {
-  const app = await RunningApp.start();
-  const engine = await until("the engine runs", () => {
-    const running = app.engine();
-    return running.length > 0 ? running : undefined;
-  });
-  await app.crash();
-  await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
-});
+test(
+  "an app that crashes leaves no engine behind, and the next one removes its files",
+  LONG,
+  async () => {
+    // What an app that crashed after an audit leaves. No process has the number 0 but Windows' own.
+    const left = join(tmpdir(), "manuscript-guard-audit-0-0");
+    mkdirSync(left, { recursive: true });
+    for (const name of ["in-use", "audit.docx"]) writeFileSync(join(left, name), "a paper");
+    const app = await RunningApp.start();
+    await until("what a crash left is gone", () => (existsSync(left) ? undefined : true));
+    const engine = await until("the engine runs", () => {
+      const running = app.engine();
+      return running.length > 0 ? running : undefined;
+    });
+    await app.crash();
+    await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
+  },
+);

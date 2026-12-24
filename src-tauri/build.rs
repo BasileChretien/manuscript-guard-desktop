@@ -10,6 +10,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "key_keep",
         "keys_held",
         "key_forget",
+        "audit_files_new",
+        "audit_file_save",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())
