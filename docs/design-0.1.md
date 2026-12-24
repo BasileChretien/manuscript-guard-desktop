@@ -97,7 +97,8 @@ so that a person who works in another editor, or an agent that does, sees what t
 files go on changing, as while an analysis writes its log, it waits, and a button checks at once. It
 leaves out `build`, `.git` and each folder named `.cache`: a check writes in the one that is where
 the paper is built, and a project can call that place something other than `build`. A test holds the
-pinned engine to writing nowhere else. A check takes about 25 seconds on the engine's own small
+pinned engine to writing nowhere else. The first check in such a project makes that folder, which is
+heard as a change, so one more follows it. A check takes about 25 seconds on the engine's own small
 example, and `next`, which reads every gate again, about as long. So the last findings and the last
 next step stay on the screen, each marked as from before the change until the new one comes. A
 change during a check does not stop it, or it would never end for a person who saves often: another

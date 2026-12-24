@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { text } from "node:stream/consumers";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
 import type { Outcome } from "../../src/engine/client.ts";
 import { KINDS, WHO } from "../../src/project/next.ts";
@@ -51,6 +51,9 @@ const paper = join(home, "論文 1");
 let engine: PinnedEngine;
 
 beforeAll(async () => {
+  // Where a runner of CI says that it is one, the engine keeps nothing between two checks, and would
+  // write nothing in any case.
+  vi.stubEnv("CI", undefined);
   engine = startPinnedEngine();
   mkdirSync(paper);
   const { ended } = engine.client.run(
@@ -58,7 +61,8 @@ beforeAll(async () => {
     () => {},
   );
   expect(await ended).toMatchObject({ kind: "done", exit: 0 });
-  // The app leaves out a folder named `build`, and has to hear of nothing in one of another name.
+  // The app leaves out all of a folder named `build`. In one of another name it hears of what a check
+  // writes, unless that is in `.cache`.
   appendFileSync(join(paper, "paper.yaml"), "\npaths:\n  build: out\n");
 });
 afterAll(async () => {
