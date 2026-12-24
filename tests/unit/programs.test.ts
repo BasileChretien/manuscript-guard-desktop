@@ -45,6 +45,11 @@ describe("a program the app brings", () => {
     expect(asked).toBe(1);
   });
 
+  test("is kept under the name its pin gives, where it gives one", async () => {
+    const file = await archiveOf({ ...program(), name: "a-source.zip" }, cache);
+    expect(file).toBe(join(cache, "a-source.zip"));
+  });
+
   test("is refused with one byte changed, and not kept", async () => {
     served = CHANGED;
     await expect(archiveOf(program(), cache)).rejects.toThrow("SHA-256");
@@ -80,6 +85,13 @@ describe("the pins", () => {
     ["an address that is not https", { url: "http://example.org/a.zip" }],
     ["no folder", { folder: undefined }],
     ["a folder outside the archive", { folder: "../a" }],
+    ["no source", { source: undefined }],
+    ["an empty list of sources", { source: [] }],
+    ["a source with no hash", { source: [{ name: "a.zip", url: "https://example.org/a.zip" }] }],
+    [
+      "a source named outside its folder",
+      { source: [{ name: "../a", url: "https://a.b", sha256 }] },
+    ],
   ])("with %s are refused", (_, wrong) => {
     const pins = JSON.parse(text);
     pins.pandoc = { ...pins.pandoc, ...wrong };

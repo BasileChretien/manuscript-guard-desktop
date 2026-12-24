@@ -14,6 +14,7 @@ import {
 import { naming, run } from "../../scripts/package-check.ts";
 import {
   filled,
+  identityOf,
   newestTool,
   packageVersion,
   TESTERS,
@@ -65,6 +66,24 @@ describe("the manifest", () => {
     expect(manifest).toContain(UNSIGNED);
     expect(manifest).toContain('Version="1.1.0.0"');
     expect(manifest).not.toMatch(/\{[A-Z_]+\}/);
+  });
+
+  test("the Store's names are taken as Partner Center gives them", () => {
+    const given = {
+      name: "12345Someone.ManuscriptGuard",
+      publisher: "CN=0A1B2C3D-0000-1111-2222-333344445555",
+      title: "Manuscript Guard",
+      publisherTitle: "Someone",
+    };
+    expect(identityOf(JSON.stringify(given))).toEqual(given);
+    for (const key of Object.keys(given)) {
+      expect(() => identityOf(JSON.stringify({ ...given, [key]: " " })), key).toThrow(key);
+      expect(() => identityOf(JSON.stringify({ ...given, [key]: undefined })), key).toThrow(key);
+    }
+  });
+
+  test("the testers' publisher is refused as the Store's", () => {
+    expect(() => identityOf(JSON.stringify(TESTERS))).toThrow("publisher");
   });
 
   test("a word it does not know is refused", () => {
@@ -208,7 +227,7 @@ describe("in a folder", () => {
     const script = `process.stdout.write(${lines}, () => process.exit(3))`;
     const said = () => run(process.execPath, ["-e", script]);
     expect(said).toThrow(/ended with 3:\n(line \d+\n){29}line 199999$/);
-    expect(() => run(process.execPath, ["-e", "0"])).not.toThrow();
+    expect(run(process.execPath, ["-e", "process.stdout.write('all of it')"])).toBe("all of it");
     expect(() => run(join(folder, "absent.exe"), [])).toThrow("absent.exe");
   });
 
@@ -229,13 +248,16 @@ describe("in a folder", () => {
     put("from", "Lib", "site-packages", "other", "__init__.py");
     put("from", "Lib", "__pycache__", "os.cpython-313.pyc");
     put("from", "Scripts", "pip.exe");
+    put("from", "Lib", "ensurepip", "_bundled", "pip.whl");
+    put("from", "Lib", "venv", "scripts", "nt", "venvlauncher.exe");
     put("from", "include", "Python.h");
     copyPython(join(folder, "from"), join(folder, "engine"), "3.13");
     expect(read("engine", "python", "python.exe")).toBe("from/python.exe");
     expect(read("engine", "python", "Lib", "os.py")).toBe("from/Lib/os.py");
     expect(read("engine", LANDMARK)).toBe("include-system-site-packages = false\n");
-    for (const left of ["Lib/site-packages", "Lib/__pycache__", "Scripts", "include"]) {
-      expect(() => read("engine", "python", left)).toThrow("ENOENT");
+    const left = ["Lib/site-packages", "Lib/__pycache__", "Lib/ensurepip", "Lib/venv"];
+    for (const name of [...left, "Scripts", "include"]) {
+      expect(() => read("engine", "python", name)).toThrow("ENOENT");
     }
     expect(() => copyPython(join(folder, "from"), join(folder, "other"), "3.14")).toThrow("3.14");
   });
@@ -246,10 +268,12 @@ describe("in a folder", () => {
     put("poppler", ...programs, "pdftocairo.exe");
     const data = put("poppler", "share", "poppler", "cMap", "Adobe-Japan1", "H");
     put("pandoc", "pandoc.exe");
+    put("pandoc", "COPYRIGHT.txt");
     const from = { pandoc: join(folder, "pandoc"), poppler: join(folder, "poppler") };
     const taken = (...path: string[]) => read("engine", "poppler", ...path);
     copyPrograms(from, join(folder, "engine"));
     expect(read("engine", "pandoc", "pandoc.exe")).toBe("pandoc/pandoc.exe");
+    expect(read("engine", "pandoc", "COPYRIGHT.txt")).toBe("pandoc/COPYRIGHT.txt");
     expect(taken(...programs, "pdftotext.exe")).toBe("poppler/Library/bin/pdftotext.exe");
     expect(taken("share", "poppler", "cMap", "Adobe-Japan1", "H")).toContain("Adobe-Japan1");
     expect(() => taken(...programs, "pdftocairo.exe")).toThrow("ENOENT");
