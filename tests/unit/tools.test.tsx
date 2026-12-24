@@ -45,6 +45,23 @@ const words = (key: string, given = {}) => i18n.t(key as "name", given);
 
 type Ready = Awaited<ReturnType<typeof ready>>;
 
+const FOUND = {
+  ok: false,
+  findings: [
+    {
+      gate: "G10",
+      code: "no-review",
+      severity: "fail",
+      message: "nobody has read it",
+      path: "C:/papers/paper.md",
+      line: 5,
+      context: "Of 120 participants",
+      hint: "ask a reader",
+      key: "a",
+    },
+  ],
+};
+
 /** Each screen of this part, reached as a person reaches it. */
 const SCREENS: Record<string, (app: Ready) => Promise<void>> = {
   "the list of tools": async ({ press }) => press(words("menu.tools")),
@@ -83,6 +100,10 @@ const SCREENS: Record<string, (app: Ready) => Promise<void>> = {
     await SCREENS["a run"]?.(app);
     const line = ["check", "--", "my paper.docx"];
     await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line, json: null } });
+  },
+  "a run that has found something": async (app) => {
+    await SCREENS["a run"]?.(app);
+    await app.says({ id: app.runs()[0]?.id, result: { exit: 1, line: ["check"], json: FOUND } });
   },
 };
 
@@ -276,6 +297,32 @@ test("a line that Windows' own PowerShell would change says which one it needs",
   const line = ["check", "--", 'the "final" one.docx'];
   await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line, json: null } });
   expect(screen.getByText(/^In PowerShell 7\.3 or later/)).toBeInTheDocument();
+});
+
+test("what a run found is shown as findings, and the tool that answers one opens from it", async () => {
+  const route = { skill: "review-panel", command: ["audit"], who: "agent" };
+  const app = await ready({ ...WITH_SERVE, codes: [{ code: "no-review", route }] });
+  await SCREENS["a run that has found something"]?.(app);
+  expect(screen.getByRole("list", { name: "What it found" })).toHaveTextContent(
+    "nobody has read it",
+  );
+  // The engine ends a check that found something with 1. That is no fault of the run.
+  expect(screen.getByText("It has finished. What it found is below.")).toHaveAttribute(
+    "role",
+    "status",
+  );
+  // What it printed is the same again for a program: it is there, and folded.
+  expect(screen.getByText("What it printed").closest("details")).not.toHaveAttribute("open");
+  await app.press("Open the tool audit");
+  expect(await title("audit")).toHaveFocus();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a run that could not finish says so, also where it gives findings", async () => {
+  const app = await ready();
+  await SCREENS["a run"]?.(app);
+  await app.says({ id: app.runs()[0]?.id, result: { exit: 2, line: ["check"], json: FOUND } });
+  expect(screen.getByText(/exit status 2/)).toBeInTheDocument();
 });
 
 test("the menu leads back to the list from a tool", async () => {

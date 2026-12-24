@@ -1,4 +1,4 @@
-//! The three commands the window has, and which engine they are for.
+//! The window's commands for the engine, and which engine they are for.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -31,6 +31,13 @@ impl Running {
     fn held(&self) -> MutexGuard<'_, Option<Engine>> {
         // The lock guards a handle, which is whole even where a thread that held it panicked.
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn send(&self, message: String) -> Result<(), Fault> {
+        match self.held().as_ref() {
+            Some(engine) => engine.send(message).map_err(|error| Fault::from(&error)),
+            None => Err(Fault::new("gone", None)),
+        }
     }
 
     /// The ordinary end of the engine, where one runs. The lock is kept until it has ended, so that
@@ -85,10 +92,7 @@ pub fn engine_start(
 
 #[tauri::command(async)]
 pub fn engine_send(running: State<'_, Running>, message: String) -> Result<(), Fault> {
-    match running.held().as_ref() {
-        Some(engine) => engine.send(message).map_err(|error| Fault::from(&error)),
-        None => Err(Fault::new("gone", None)),
-    }
+    running.send(message)
 }
 
 /// Stops an engine the window has no more use for.

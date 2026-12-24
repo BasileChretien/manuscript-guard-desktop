@@ -28,12 +28,19 @@ export function Tools({ capabilities, desk, choose, visit, back }: Given) {
   const [open, setOpen] = useState<{ command: Command; visit: number } | null>(null);
   const [came, setCame] = useState(back);
   const [looked, setLooked] = useState("");
+  const openTool = (command: Command) => {
+    setCame(false);
+    setOpen({ command, visit });
+  };
   if (open?.visit === visit) {
     const close = () => {
       setCame(true);
       setOpen(null);
     };
-    return <CommandScreen command={open.command} desk={desk} choose={choose} back={close} />;
+    const { command } = open;
+    const given = { command, capabilities, desk, choose, back: close };
+    // Another tool is another screen, also where one opens from the other.
+    return <CommandScreen key={command.name} {...given} open={openTool} />;
   }
   return (
     <List
@@ -41,10 +48,7 @@ export function Tools({ capabilities, desk, choose, visit, back }: Given) {
       desk={desk}
       looked={looked}
       look={setLooked}
-      open={(command) => {
-        setCame(false);
-        setOpen({ command, visit });
-      }}
+      open={openTool}
       focused={came}
     />
   );
