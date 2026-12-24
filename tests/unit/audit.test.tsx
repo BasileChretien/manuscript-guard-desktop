@@ -10,9 +10,10 @@ import type { Command } from "../../src/engine/capabilities.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { command, DOCUMENT, FILES, StandInShell, WATCHER } from "../support/shell.ts";
+import { command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const LOOKS_UP = "ask Crossref about each DOI of the reference list";
 const paths = { type: "array", items: { type: "string", "x-kind": "path" } } as const;
@@ -75,6 +76,8 @@ async function ready(document: unknown = WITH_AUDIT) {
       desk={new Desk(session)}
       audit={audit}
       project={new Project(new Turns(session), WATCHER)}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
       choose={choose}
     />,
   );

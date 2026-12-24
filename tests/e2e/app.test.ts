@@ -1,7 +1,7 @@
 // The app as a person starts it: its window, its shell and the pinned engine together.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -12,8 +12,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { promisify } from "node:util";
 import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
@@ -21,6 +22,11 @@ import { alive, RunningApp, until } from "../support/app.ts";
 const LONG = { timeout: 120_000 };
 /** For a test that waits for the engine to read a project four times. */
 const LONGER = { timeout: 300_000 };
+
+/** What the app remembers goes here, and not among what the app of whoever runs the tests does. */
+const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
+process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
+after(() => rmSync(settings, { recursive: true, force: true }));
 
 describe("the app", () => {
   let app: RunningApp;
@@ -201,8 +207,42 @@ describe("the app", () => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assert.equal(await still.isVisible(), true);
     await press("Open another project");
+    const before = app.page.getByRole("list", { name: "Projects you opened" });
+    assert.ok((await before.innerText()).includes(basename(folder)));
+    await readable("the projects opened before");
     rmSync(folder, { recursive: true, force: true });
     await press("Audit a paper");
+  });
+
+  // It moves the pointer, so not on a computer somebody works at.
+  const unattended = { ...LONG, skip: !process.env.CI };
+  test("a paper that is dropped on the window is put in the form", unattended, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    // It is named and not opened. A Markdown file would be taken for results beside a paper.
+    const paper = join(folder, "dropped.docx");
+    writeFileSync(paper, "");
+    // The audit before left its own paper in the form, and its results.
+    const field = app.page.getByLabel(/^The paper/);
+    const results = app.page.getByLabel(/^The results of the analysis/);
+    await press("Audit a paper");
+    await field.fill(join(folder, "before.docx"));
+    await results.fill(join(folder, "before.csv"));
+    const script = join(import.meta.dirname, "../support/drag.ps1");
+    const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    const dragged = promisify(execFile)("powershell.exe", [...shell, "-Path", paper], {
+      timeout: 60_000,
+    });
+    await app.page.getByText(/^Drop the paper here/).waitFor({ timeout: 60_000 });
+    await readable("a file held over the window");
+    const { stdout } = await dragged;
+    const named = join(basename(folder), "dropped.docx");
+    await until(`${named} is in the form, and the drag ended with ${stdout.trim()}`, async () =>
+      (await field.inputValue()).endsWith(named) ? true : undefined,
+    );
+    assert.equal(await results.inputValue(), "");
+    assert.equal(await app.page.getByText(/^Drop the paper here/).count(), 0);
+    await field.fill("");
+    rmSync(folder, { recursive: true, force: true });
   });
 
   test(
@@ -250,7 +290,7 @@ describe("the app", () => {
 });
 
 test(
-  "an app that crashes leaves no engine behind, and the next one removes its files",
+  "an app that crashes leaves no engine behind, and the next one removes its files and knows the projects",
   LONG,
   async () => {
     // What an app that crashed after an audit leaves. No process has the number 0 but Windows' own.
@@ -263,6 +303,9 @@ test(
       const running = app.engine();
       return running.length > 0 ? running : undefined;
     });
+    const projects = app.page.getByRole("list", { name: "Projects you opened" });
+    await projects.waitFor(LONG);
+    assert.match(await projects.innerText(), /manuscript-guard-desktop-論文-/);
     await app.crash();
     await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
   },

@@ -47,6 +47,9 @@ reports, such as how many people installed it and how it crashed.
 | The keys you gave for AI providers                           | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed   | where it put it                | it stays                |
 
+The app's settings hold the folders of the last ten projects you opened, and nothing else about them. You
+can take each off the list in the app.
+
 To remove a key, open "Credential Manager" in Windows, then "Windows Credentials". Another program that
 runs as you can ask Windows for such a key, as for any other kept there.
 

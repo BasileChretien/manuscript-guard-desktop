@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
@@ -9,10 +9,14 @@ import { Box } from "./box.tsx";
 import { Card } from "./card.tsx";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
+import { DropHere, useDrops } from "./dropped/dropping.tsx";
+import { type Drops, landing, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
 import { ProjectScreen } from "./project/ProjectScreen.tsx";
 import type { Project } from "./project/project.ts";
+import { Recently } from "./project/Recently.tsx";
+import type { Recent } from "./project/recent.ts";
 import { EngineText, OutsideText } from "./quoted.tsx";
 import type { Choose } from "./shell/choose.ts";
 
@@ -23,10 +27,12 @@ interface Given {
   desk: Desk;
   audit: Audit;
   project: Project;
+  recent: Recent;
+  drops: Drops;
   choose: Choose;
 }
 
-export function App({ session, desk, audit, project, choose }: Given) {
+export function App({ session, desk, audit, project, recent, drops, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
@@ -38,12 +44,14 @@ export function App({ session, desk, audit, project, choose }: Given) {
   // with no press of theirs, and has to say so.
   const [lost, setLost] = useState(false);
   const go = (to: Page, by: typeof from = null) => {
+    goOn();
     setLost(false);
     setFrom(by);
     setPage(to);
     setVisit(visit + 1);
   };
   useEffect(() => session.start(), [session]);
+  useEffect(() => recent.follow(project), [recent, project]);
   const ready = state.kind === "ready";
   if (!ready && page !== "start" && !lost) {
     setLost(true);
@@ -54,6 +62,22 @@ export function App({ session, desk, audit, project, choose }: Given) {
   const auditing = commands.find((one) => one.name === "audit");
   const pages = PAGES.filter((one) => WITH[one].every(has));
   const at = ready && !pages.includes(page) ? "start" : page;
+  const openProject = (folder: string) => {
+    project.open(folder);
+    go("project", { tool: null });
+  };
+  const take = (things: readonly Thing[]): boolean => {
+    const form = at === "audit" && auditing ? { named: audit.isNamed(auditing) } : null;
+    const where = landing(things, form);
+    if (where === null || !pages.includes(where.to)) return false;
+    if (where.to === "project") openProject(where.folder);
+    else if (auditing) {
+      audit.take(auditing, where);
+      if (at !== "audit") go("audit", { tool: null });
+    }
+    return true;
+  };
+  const { over, unknown, goOn } = useDrops(drops, ready ? take : null);
   return (
     <>
       <header className="bar">
@@ -64,6 +88,12 @@ export function App({ session, desk, audit, project, choose }: Given) {
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && at !== "start" ? "off" : "polite"}>
+          {over && <DropHere auditing={at === "audit"} />}
+          {ready && unknown && (
+            <p role="alert" className="note unknown">
+              {t(at === "audit" ? "drop.audit_nothing" : "drop.nothing")}
+            </p>
+          )}
           {ready && at === "tools" && (
             <Tools
               capabilities={state.capabilities}
@@ -86,7 +116,10 @@ export function App({ session, desk, audit, project, choose }: Given) {
           )}
           {ready && at === "project" && (
             <ProjectScreen
+              key={visit}
               project={project}
+              begin={openProject}
+              recent={recent}
               capabilities={state.capabilities}
               choose={choose}
               open={(tool, folder) => {
@@ -102,6 +135,7 @@ export function App({ session, desk, audit, project, choose }: Given) {
               again={session.start}
               ways={pages.filter(isWay)}
               go={(to) => go(to, { tool: null })}
+              recent={pages.includes("project") && <Recently recent={recent} open={openProject} />}
             />
           )}
         </main>
@@ -223,9 +257,11 @@ interface Begin {
   /** What a person can begin with. */
   ways: readonly Way[];
   go: (to: Way) => void;
+  /** The projects opened last. */
+  recent: ReactNode;
 }
 
-function Ready({ capabilities, ways, go }: { capabilities: Capabilities } & Begin) {
+function Ready({ capabilities, ways, go, recent }: { capabilities: Capabilities } & Begin) {
   const { t } = useTranslation();
   const { engine, commands, gates, features, codes } = capabilities;
   return (
@@ -238,6 +274,7 @@ function Ready({ capabilities, ways, go }: { capabilities: Capabilities } & Begi
           </Button>
         ))}
       </div>
+      {recent}
       <h2>{t("ready.can")}</h2>
       <ul>
         <li>{t("ready.commands", { count: commands.length })}</li>
