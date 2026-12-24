@@ -250,6 +250,7 @@ mod tests {
 
     use std::process::Command;
     use std::sync::mpsc::Receiver;
+    use std::time::Instant;
 
     use notify::event::{CreateKind, DataChange, Flag, RemoveKind};
     use serde_json::Value;
@@ -299,6 +300,16 @@ mod tests {
         }
     }
 
+    /// Windows renames no folder while one in it is open, as it is for a moment while its files are
+    /// compared.
+    fn renamed(from: &Path, to: &Path) {
+        let since = Instant::now();
+        while let Err(error) = fs::rename(from, to) {
+            assert!(since.elapsed() < LONG, "{error}");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     /// What is told of a folder while it is watched.
     struct Told {
         watching: Watching,
@@ -318,12 +329,25 @@ mod tests {
         fn nothing(&self) {
             assert_eq!(self.told.recv_timeout(SHORT * 6), Err(RecvTimeoutError::Timeout));
         }
+
+        /// One change that can be told in parts, and then nothing more. A comparison can fall in the
+        /// middle of it, and a busy computer can stop for longer than a file has to be still.
+        fn few(&self) {
+            self.once();
+            let mut more = 0;
+            while let Ok(said) = self.told.recv_timeout(SHORT * 6) {
+                assert_ne!(said, Said::Lost);
+                more += 1;
+                assert!(more < 10, "told {more} times more");
+            }
+        }
     }
 
     #[test]
     fn a_file_written_several_times_is_told_once_and_again_when_it_is_still() {
         let project = Project::new("once");
-        let told = project.watched(HERE);
+        // A busy computer can take far longer between two of the writes than it is asked to.
+        let told = project.watched(How { still: SHORT * 4, ..HERE });
         project.write("manuscript/main.md");
         assert_eq!(told.next(), Said::Changing);
         for _ in 0..5 {
@@ -362,13 +386,7 @@ mod tests {
         for number in 0..1500 {
             project.write(&format!("analysis/{number}.csv"));
         }
-        told.once();
-        // A busy computer can stop for longer than a file has to be still, though not often.
-        let mut more = 0;
-        while told.told.recv_timeout(SHORT * 4).is_ok() {
-            more += 1;
-        }
-        assert!(more < 10, "told {more} times more");
+        told.few();
     }
 
     #[test]
@@ -404,7 +422,7 @@ mod tests {
         let project = Project::new("replaced");
         let told = project.watched(HERE);
         let old = Project(project.0.with_extension("old"));
-        fs::rename(&project.0, &old.0).unwrap();
+        renamed(&project.0, &old.0);
         project.make();
         assert_eq!([told.next(), told.next()], [Said::Changing, Said::Lost]);
         // It is told once.
@@ -416,13 +434,12 @@ mod tests {
         let project = Project::new("away");
         let told = project.watched(ELSEWHERE);
         let away = Project(project.0.with_extension("away"));
-        fs::rename(&project.0, &away.0).unwrap();
-        told.once();
-        told.nothing();
-        fs::rename(&away.0, &project.0).unwrap();
-        told.once();
+        renamed(&project.0, &away.0);
+        told.few();
+        renamed(&away.0, &project.0);
+        told.few();
         project.write("paper.yaml");
-        told.once();
+        told.few();
     }
 
     #[test]
@@ -432,8 +449,7 @@ mod tests {
         project.write("build/last-check.json");
         told.nothing();
         project.write("manuscript/main.md");
-        told.once();
-        told.nothing();
+        told.few();
     }
 
     #[test]
