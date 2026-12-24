@@ -14,14 +14,16 @@ npm run package
 1. It lays out the engine in `engine/runtime` (`npm run engine:bundle` does this alone). Python, pandoc
    and poppler are fetched from their own projects' releases, as `engine/programs.json` pins them, and
    the packages from PyPI, as `engine/uv.lock` does. Each is held to its SHA-256: with one byte changed
-   it is refused, and not kept. An engine that is there already, to the byte, is not laid out again.
+   it is refused, and not kept. An engine that is there already, to the byte, is not laid out again,
+   unless a pin or a script that lays it out has changed.
 2. It builds the app.
 3. It makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and says its size. It refuses a file
    that names the home folder of whoever makes the package.
 
-The workflow "Package" does the same for a pull request that touches what the package is made of, then
-installs it, and drives the installed app through its window. It keeps the package for 14 days, as
-`testers-package`, at the foot of the run's page on GitHub.
+The workflow "Package" does the same on GitHub, then installs the package and drives the installed app
+through its window. It runs for a pull request that changes how the package is made, and for `main`
+after every change but one to the pages alone. It does not offer the package for download: that waits
+until the source of pandoc and poppler is published beside it, and until Stop ends R inside the package.
 
 **A new release of Python, pandoc or poppler** is pinned by hand: its version, its address, the folder
 its archive unpacks to, and the SHA-256 that its release page gives. No robot proposes it. For poppler,

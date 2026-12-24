@@ -57,6 +57,7 @@ describe("a program the app brings", () => {
     served = CHANGED;
     writeFileSync(join(cache, "a+b.zip"), CHANGED);
     await expect(archiveOf(program(), cache)).rejects.toThrow("SHA-256");
+    expect(readdirSync(cache)).toEqual([]);
   });
 
   test("that its site does not have is said", async () => {

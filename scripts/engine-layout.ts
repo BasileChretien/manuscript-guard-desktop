@@ -94,10 +94,12 @@ function copyNamed(from: string, names: readonly string[], to: string): void {
   for (const name of names) cpSync(join(from, name), join(to, name));
 }
 
-/** Beside `runtime`, and in no package: the digest of all that is in it, and of its pins. */
+/** Beside `runtime`, and in no package: the digest of all that is in it, and of what decides it. */
 const WHOLE = "runtime.whole";
-/** What says which releases are in `runtime`. */
-const PINS = ["uv.lock", "programs.json"];
+/** What says which releases are in `runtime`, */
+const PINS = ["pyproject.toml", "uv.lock", "programs.json"];
+/** and what says which of their files are, and how they are put there. */
+const LAID_OUT_BY = ["engine-bundle.ts", "engine-layout.ts"];
 
 /** To be called before anything of `runtime` is touched. */
 export function markUnfinished(engine: string): void {
@@ -105,19 +107,23 @@ export function markUnfinished(engine: string): void {
 }
 
 /** To be called once all of `runtime` is there and has been seen to start. */
-export function markWhole(engine: string): void {
-  writeFileSync(join(engine, WHOLE), state(engine));
+export function markWhole(engine: string, scripts = import.meta.dirname): void {
+  writeFileSync(join(engine, WHOLE), state(engine, scripts));
 }
 
-/** Whether `runtime` is as it was when it was marked, to the byte, and its pins are too. */
-export function isWhole(engine: string): boolean {
+/** Whether `runtime` is as it was when it was marked, to the byte, and so is what decides it. */
+export function isWhole(engine: string, scripts = import.meta.dirname): boolean {
   const mark = join(engine, WHOLE);
   if (!existsSync(mark) || !existsSync(join(engine, "runtime"))) return false;
-  return readFileSync(mark, "utf-8") === state(engine);
+  return readFileSync(mark, "utf-8") === state(engine, scripts);
 }
 
-function state(engine: string): string {
-  const files = [...PINS.map((pin) => join(engine, pin)), ...filesUnder(join(engine, "runtime"))];
+function state(engine: string, scripts: string): string {
+  const files = [
+    ...PINS.map((name) => join(engine, name)),
+    ...LAID_OUT_BY.map((name) => join(scripts, name)),
+    ...filesUnder(join(engine, "runtime")),
+  ];
   const lines = files.map((file) => `${relative(engine, file)} ${digest(readFileSync(file))}`);
   return digest(Buffer.from(lines.sort().join("\n")));
 }

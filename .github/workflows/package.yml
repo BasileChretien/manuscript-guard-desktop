@@ -1,10 +1,12 @@
-# Makes the testers' package, installs it as a tester does, and drives the installed app.
+# Makes the testers' package, installs it as a tester does, and drives the installed app. It keeps the
+# package nowhere: whoever could fetch it from here would get pandoc and poppler without their source.
 name: Package
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: &what_it_is_made_of
+    # What decides how the package is made. The screens are not in the list: main tries them.
+    paths:
       - .github/workflows/package.yml
       - crates/**
       - engine/**
@@ -13,12 +15,17 @@ on:
       - src-tauri/**
       - tests/e2e/**
       - tests/support/**
+      - .node-version
       - Cargo.lock
+      - Cargo.toml
       - package-lock.json
+      - package.json
       - rust-toolchain.toml
   push:
     branches: [main]
-    paths: *what_it_is_made_of
+    paths-ignore:
+      - docs/**
+      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -69,9 +76,3 @@ jobs:
       - run: npm run test:e2e
         env:
           WINDOW_PORT: 9222
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: testers-package
-          path: release/*.msix
-          if-no-files-found: error
-          retention-days: 14

@@ -1,7 +1,7 @@
 // The programs the app brings with its engine, as engine/programs.json pins them.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 const NAMES = ["python", "pandoc", "poppler"] as const;
@@ -37,6 +37,7 @@ export async function archiveOf(program: Program, cache: string): Promise<string
   const { url, sha256 } = program;
   const file = join(cache, decodeURIComponent(basename(new URL(url).pathname)));
   if (existsSync(file) && digest(readFileSync(file)) === sha256) return file;
+  rmSync(file, { force: true });
 
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
