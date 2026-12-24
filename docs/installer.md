@@ -7,13 +7,25 @@ why is in [the design](design-0.1.md), under "How the engine is bundled" and "In
 
 It needs what working on the app needs, and `makeappx` from the Windows SDK.
 
-1. `npm run engine:bundle -- --python <folder> --pandoc <folder> --poppler <folder>` lays out the
-   engine in `engine/runtime`. The folders are those the releases of python-build-standalone, pandoc
-   and poppler unpack to. The packages come from PyPI, each held to its hash in `engine/uv.lock`.
-2. `npm run package` builds the app, makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and
-   says its size. It refuses an engine that was not laid out to its end, or not from the present
-   `engine/uv.lock`, and a file that names the home folder of whoever makes the package. Python,
-   pandoc and poppler are not yet held to a pinned version.
+```powershell
+npm run package
+```
+
+1. It lays out the engine in `engine/runtime` (`npm run engine:bundle` does this alone). Python, pandoc
+   and poppler are fetched from their own projects' releases, as `engine/programs.json` pins them, and
+   the packages from PyPI, as `engine/uv.lock` does. Each is held to its SHA-256: with one byte changed
+   it is refused, and not kept. An engine that is there already, to the byte, is not laid out again.
+2. It builds the app.
+3. It makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and says its size. It refuses a file
+   that names the home folder of whoever makes the package.
+
+The workflow "Package" does the same for a pull request that touches what the package is made of, then
+installs it, and drives the installed app through its window. It keeps the package for 14 days, as
+`testers-package`, at the foot of the run's page on GitHub.
+
+**A new release of Python, pandoc or poppler** is pinned by hand: its version, its address, the folder
+its archive unpacks to, and the SHA-256 that its release page gives. No robot proposes it. For poppler,
+`scripts/engine-layout.ts` also lists the libraries its programs load.
 
 ## Installing the testers' package
 
