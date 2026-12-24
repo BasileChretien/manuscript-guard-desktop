@@ -199,7 +199,7 @@ Rejected: a PyInstaller executable. It would hide the engine's Python in a progr
 
 The shell is Rust, and thin. It starts the engine, passes messages between it and the window, opens
 the file dialogs, keeps the keys and watches the project folder. It knows nothing of what a message
-means beyond its frame.
+means beyond its frame, but for the one it puts a job's keys in ([below](#settings-and-keys)).
 
 - **Messages.** The shell reads and writes the `Content-Length` frames. In the window,
   vscode-jsonrpc (MIT) speaks JSON-RPC over them. The tests give the same client a real engine's
@@ -221,13 +221,63 @@ means beyond its frame.
 
 - **Settings**, such as the recent projects and the window's size, are one JSON file in the app's
   own data folder. Nothing about a paper is kept there except its folder's path.
-- **API keys** go in the Windows Credential Manager, through the `keyring` crate. Once typed, a key
-  is never given back to the window: Settings shows that there is one, and offers to replace or
-  remove it. A key is in no file, log or project.
-- **A key reaches only the job that needs it.** The engine reads keys from its environment, and a
-  job has the environment of `serve`, so a key given to `serve` would also reach an analysis script
-  that `verify` runs. See the next section.
+- **API keys** go in the Windows Credential Manager, through the keyring project's own two crates
+  (`keyring-core` and its Windows store): the `keyring` crate, which joins them, says it is not for an
+  app that chooses how a key is kept. Windows would let a key follow the person's profile to other
+  computers, and the app keeps it on this one. Once typed, a key is never given back to the window:
+  Settings shows that there is one, and offers to replace or remove it. A key is in no file, log or
+  project.
+- **A key is kept for an address**, not for a provider's name alone. Moonshot's two services, inside
+  and outside mainland China, share a name for their key and are at two addresses, and a paper that
+  comes from a co-author can name any address for a provider it adds. So the engine is given each key
+  with its address, and uses it at that address alone, whatever the paper says by then
+  (manuscript-guard #1252).
+- **A key reaches only the job that needs it.** The engine's `run` takes the keys of one job, and
+  gives them to no other, to no analysis and to no environment. The window sends the request with the
+  variable and address of each, and the shell adds the key. This is the one message the shell reads.
+  It adds a key to no other, nor to a run without `agreed`, the fingerprint of what the person said
+  yes to: the engine sends nothing else. It refuses a request that is not written as JSON-RPC has it,
+  since an engine writes such a one in its log, and the window shows the log.
+- **Another program of the same person can ask Windows for a key**, as for any other in the Credential
+  Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
+  it: it is given no key, and can ask for one. The app does not claim to prevent it.
+- **The window may use the key commands only with an engine that has all of this.** The app's pinned
+  engine, 0.2.568, takes no keys. The commands are allowed when the pin is raised.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
+
+## The providers' terms
+
+What each provider's own pages said on 2026-12-24, for an account with a key and no agreement of its
+own. The engine records this with each page's address (`review --providers --json`,
+manuscript-guard's `docs/review-panel.md`), and the question before a panel shows it from there, with
+the day. So this table is for whoever works on the app, and is not shown to anyone. The terms are read
+again, in the engine, before each release.
+
+| Provider                        | Trains on what it is sent                                                                                       | Keeps it                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| OpenAI                          | No, unless the person opts in                                                                                   | Up to 30 days                                                             |
+| Anthropic                       | No, unless the person opts in                                                                                   | Up to 30 days; what it flags, up to 2 years                               |
+| Gemini                          | Yes on a project with no billing account, where people may read it too; no with billing                         | 55 days                                                                   |
+| Mistral                         | It may on the free plan, until the person opts out; its pages do not say what holds by default on pay-as-you-go | As long as the agreement runs, and 30 days more                           |
+| DeepSeek                        | Yes; no way to refuse is said to cover the API                                                                  | As long as it says it needs, in mainland China                            |
+| Moonshot outside mainland China | Yes, unless arranged otherwise with it                                                                          | As long as it says it needs                                               |
+| Moonshot in mainland China      | Yes; no way to refuse was found                                                                                 | As long as the service needs it, in mainland China                        |
+| OpenRouter                      | Not itself; some of the providers it passes requests to do                                                      | Not by default; the provider it passes a request to follows its own terms |
+| Ollama's cloud models           | No                                                                                                              | Not beyond the request, it says                                           |
+| Ollama on this computer         | No                                                                                                              | Nothing leaves the computer                                               |
+
+- **Claude takes an API key only.** Anthropic does not permit an app made by somebody else to offer
+  its subscription's sign-in
+  ([its page](https://code.claude.com/docs/en/legal-and-compliance)).
+- **No page speaks of an app that uses a person's own key on their own computer.** OpenAI, Mistral and
+  Moonshot forbid passing a key to a third party, and DeepSeek asks that none be put in code a user
+  can read. The app fits both: whoever makes it never receives a key, and the window cannot read one.
+- **Not settled: Gemini in the European Economic Area, Switzerland and the UK.** Its terms let an
+  "API client" offered to users there use the paid service only, and do not say whether an app where
+  each person brings a key is one. The question already says what a key with no billing account means.
+- **Where a provider trains on what it is sent**, or may, the question says so before the yes, in the
+  same place for every provider. The app does not refuse the provider: the choice is the person's,
+  and their data custodian's where the paper names one.
 
 ## What 0.1 needs from the engine
 

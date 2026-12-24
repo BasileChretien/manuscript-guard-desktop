@@ -1,5 +1,5 @@
 // What the window asks of the shell, which starts the engine and passes its messages on. The shell
-// reads no message; it says when one comes, when the engine logs a line, and when it ends.
+// reads none of these; it says when one comes, when the engine logs a line, and when it ends.
 
 import {
   AbstractMessageReader,
