@@ -67,6 +67,7 @@ describe("a program of the computer's", () => {
 
   /** Runs the analysis, and comes back once its two programs write. */
   async function runs(t: TestContext): Promise<void> {
+    started = [];
     lines = join(folder, `${t.name}.txt`);
     writeFileSync(join(folder, "analysis", "01_long.R"), `# ${lines}\n`);
     await press("Run");
@@ -85,7 +86,10 @@ describe("a program of the computer's", () => {
     const written = statSync(lines).size;
     await pause(1_000);
     const writes = statSync(lines).size !== written;
-    assert.deepEqual({ alive: alive(started), writes }, { alive: [], writes: false });
+    // Looked at too late, a program that nothing ended is gone as well.
+    const byItself = readFileSync(lines, "utf-8").includes("by itself");
+    const none = { alive: [], writes: false, byItself: false };
+    assert.deepEqual({ alive: alive(started), writes, byItself }, none);
   }
 
   test("ends when the person presses Stop", LONG, async (t) => {

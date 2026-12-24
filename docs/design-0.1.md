@@ -370,9 +370,10 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   not know that they hold the folder.
 - **Ending.** The shell closes the engine's input, which `serve` takes as `shutdown` and `exit`
   together: it stops its jobs and ends. The engine also runs in a Windows job object, so if the app
-  crashes, the engine and its jobs end with it. In the Store's package this does not yet hold for a
-  program of the computer's, such as R: see "Inside the package". On an ordinary close the job
-  object lets go first, so a browser the engine opened for the person stays open.
+  crashes, the engine and its jobs end with it. In the Store's package this holds for an analysis,
+  LaTeX and an install, and not for every program of the computer's: see "Inside the package". On an
+  ordinary close the job object lets go first, so a browser the engine opened for the person stays
+  open.
 - **What the window may do.** Tauri refuses what its capabilities file does not name. The window
   gets the engine's messages, the file dialogs, opening a file or link the person clicked, and the
   settings. It has no shell command and no network: its content policy allows its own files only.
@@ -449,7 +450,7 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
 | All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
-| All tools | The most a number of seconds may be, as a number: the description of `verify --timeout` says seven days in words.                                                                                                                   |
+| All tools | The most a number of seconds may be, as a value of its own: `verify --timeout` gives it in its description's text.                                                                                                                  |
 | Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
 | Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
 | Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                        |
