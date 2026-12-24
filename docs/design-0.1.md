@@ -183,32 +183,31 @@ hand before each release.
 `manuscript-guard[editor]`, and `engine/uv.lock` pins every package with its hash. Dependabot opens
 a pull request when there is a new one, once a week, and the parity test says what it adds.
 
-**pandoc and poppler** are to be pinned by version and SHA-256 in `engine/programs.json`, which is
-still to come: until then they are the ones on the computer the package is made on. pandoc is the
-version the engine's own tests use. Of poppler, only the three programs the engine calls and the
-libraries they load are carried, 57 MB unpacked out of 122, and its language data, 13 MB. Without
-that data `pdftotext` read nothing from a Japanese PDF whose characters are coded in a table the
-file does not hold; with it, it read the text (tried on 2026-12-24). The shell puts pandoc's folder
-first on the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`. The engine
-asks that one first where each word of a PDF is. It reads a PDF's lines with the first `pdftotext`
-on PATH that works, and with the app's where there is none. So on a computer that has another, such
-as MiKTeX's, the lines are read by that one, as at a terminal, and an audit may find something else
-than on a computer that has none. Whether the app's should come first there is the engine's to
-decide.
+**Python, pandoc and poppler** are pinned by version and SHA-256 in `engine/programs.json`. pandoc
+is the version the engine's own tests use. Of poppler, only the three programs the engine calls and
+the libraries they load are carried, 57 MB unpacked out of 122, and its language data, 13 MB.
+Without that data `pdftotext` read nothing from a Japanese PDF whose characters are coded in a table
+the file does not hold; with it, it read the text (tried on 2026-12-24). The shell puts pandoc's
+folder first on the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`. The
+engine asks that one first where each word of a PDF is. It reads a PDF's lines with the first
+`pdftotext` on PATH that works, and with the app's where there is none. So on a computer that has
+another, such as MiKTeX's, the lines are read by that one, as at a terminal, and an audit may find
+something else than on a computer that has none. Whether the app's should come first there is the
+engine's to decide.
 
-**Size.** 107 MB to download and 398 MB once installed, as measured on 2026-12-24. pandoc is 231 MB
+**Size.** 108 MB to download and 402 MB once installed, as measured on 2026-12-24. pandoc is 231 MB
 of the second, and poppler 70. Python's compiled files, 29 MB, are made when the package is: the
 installed folder is read-only, so Python could not keep them, and would compile every module again
 at each start.
 
 **The app fetches no program after the install but those the person agrees to**: what `doctor`
 installs, and the pandoc filter of a build with live citations, which the engine holds to a recorded
-hash. `npm run engine` prepares the folder at build time and checks every file's hash. The engine
-never updates itself inside the app: a new engine is a new release of the app. The Store's policy
-10.2.2 (version 7.20, read on 2026-12-23) forbids a product to change what it is described to do, or
-to add what breaks a policy, "through any form of dynamic inclusion of code"; an engine that never
-changes between releases raises no question under it. The installer's pull request holds the filter
-and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
+hash. `npm run engine:bundle` prepares the folder at build time and checks the hash of all it
+fetches. The engine never updates itself inside the app: a new engine is a new release of the app.
+The Store's policy 10.2.2 (version 7.20, read on 2026-12-23) forbids a product to change what it is
+described to do, or to add what breaks a policy, "through any form of dynamic inclusion of code"; an
+engine that never changes between releases raises no question under it. The installer's pull request
+holds the filter and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
 
 **Licences.** pandoc and poppler are under the GPL and run as programs of their own. Each release
 publishes the exact source of both beside the installer, and the app lists every licence it carries.

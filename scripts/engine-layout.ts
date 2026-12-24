@@ -1,9 +1,17 @@
 // The folder of the engine the app brings: its Python, its packages, and the programs it starts.
 // docs/design-0.1.md, "How the engine is bundled", says why it is laid out so.
 
-import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative, sep } from "node:path";
+import { digest } from "./programs.ts";
 
 /** Beside Python's folder, it makes a virtual environment of the folder they are in. */
 export const LANDMARK = "pyvenv.cfg";
@@ -86,9 +94,12 @@ function copyNamed(from: string, names: readonly string[], to: string): void {
   for (const name of names) cpSync(join(from, name), join(to, name));
 }
 
-/** Beside `runtime`, and in no package: it says that the engine there is whole, and from which
- * uv.lock. */
+/** Beside `runtime`, and in no package: the digest of all that is in it, and of what decides it. */
 const WHOLE = "runtime.whole";
+/** What says which releases are in `runtime`, */
+const PINS = ["pyproject.toml", "uv.lock", "programs.json"];
+/** and what says which of their files are, and how they are put there. */
+const LAID_OUT_BY = ["engine-bundle.ts", "engine-layout.ts"];
 
 /** To be called before anything of `runtime` is touched. */
 export function markUnfinished(engine: string): void {
@@ -96,21 +107,29 @@ export function markUnfinished(engine: string): void {
 }
 
 /** To be called once all of `runtime` is there and has been seen to start. */
-export function markWhole(engine: string): void {
-  writeFileSync(join(engine, WHOLE), pinned(engine));
+export function markWhole(engine: string, scripts = import.meta.dirname): void {
+  writeFileSync(join(engine, WHOLE), state(engine, scripts));
 }
 
-/** Throws where `runtime` was not laid out to its end, or holds another release of the engine than
- * uv.lock pins now. */
-export function checkWhole(engine: string): void {
+/** Whether `runtime` is as it was when it was marked, to the byte, and so is what decides it. */
+export function isWhole(engine: string, scripts = import.meta.dirname): boolean {
   const mark = join(engine, WHOLE);
-  const there = existsSync(mark) && existsSync(join(engine, "runtime", "python", "python.exe"));
-  if (there && readFileSync(mark, "utf-8") === pinned(engine)) return;
-  throw new Error(`${engine} holds no whole engine of its pins: run \`npm run engine:bundle\``);
+  if (!existsSync(mark) || !existsSync(join(engine, "runtime"))) return false;
+  return readFileSync(mark, "utf-8") === state(engine, scripts);
 }
 
-function pinned(engine: string): string {
-  return createHash("sha256")
-    .update(readFileSync(join(engine, "uv.lock")))
-    .digest("hex");
+function state(engine: string, scripts: string): string {
+  const files = [
+    ...PINS.map((name) => join(engine, name)),
+    ...LAID_OUT_BY.map((name) => join(scripts, name)),
+    ...filesUnder(join(engine, "runtime")),
+  ];
+  const lines = files.map((file) => `${relative(engine, file)} ${digest(readFileSync(file))}`);
+  return digest(Buffer.from(lines.sort().join("\n")));
+}
+
+export function filesUnder(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((one) => one.isFile())
+    .map((one) => join(one.parentPath, one.name));
 }

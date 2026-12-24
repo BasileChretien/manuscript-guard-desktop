@@ -1,12 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
-  checkWhole,
   copyPrograms,
   copyPython,
+  isWhole,
   LANDMARK,
+  markUnfinished,
   markWhole,
   POPPLER_FILES,
 } from "../../scripts/engine-layout.ts";
@@ -113,6 +114,13 @@ describe("in a folder", () => {
     expect(naming([...found, clean], home)).toEqual(found);
   });
 
+  test("a compiled module of a Python package may name the folder of who built it, and no other file", () => {
+    const home = String.raw`C:\Users\runneradmin`;
+    const files = ["rpds.pyd", "rpds.dll", "rpds.pyc", "pyd"].map((name) => put(name));
+    for (const file of files) writeFileSync(file, `${home}\\.cargo`);
+    expect(naming(files, home)).toEqual(files.slice(1));
+  });
+
   test.each([
     String.raw`C:\Users\Chrétien`,
     String.raw`C:\Users\Élodie`,
@@ -149,18 +157,46 @@ describe("in a folder", () => {
     expect(naming([file], `C:\\Users\\${name}`)).toEqual([file]);
   });
 
-  test("an engine is packed only once it is whole, and only while its packages are the pinned", () => {
-    put("engine", "uv.lock");
+  test("an engine is packed only as it was laid out, and from the present pins", () => {
     const engine = join(folder, "engine");
+    const scripts = join(folder, "scripts");
+    const [lock, programs, project] = ["uv.lock", "programs.json", "pyproject.toml"].map((name) =>
+      put("engine", name),
+    );
+    const [layout, bundle] = ["engine-layout.ts", "engine-bundle.ts"].map((name) =>
+      put("scripts", name),
+    );
+    const python = put("engine", "runtime", "python", "python.exe");
+    const pandoc = put("engine", "runtime", "pandoc", "pandoc.exe");
+    expect(isWhole(engine, scripts)).toBe(false);
+
+    const changes: [string, () => void][] = [
+      ["a changed byte", () => writeFileSync(pandoc, "runtime/pandoc/Pandoc.exe")],
+      ["a lost file", () => rmSync(pandoc)],
+      ["a file more", () => put("engine", "runtime", "Lib", "other.py")],
+      ["another name", () => renameSync(python, join(python, "..", "other.exe"))],
+      ["another engine", () => writeFileSync(lock ?? "", "another")],
+      ["another program", () => writeFileSync(programs ?? "", "another")],
+      ["another Python asked for", () => writeFileSync(project ?? "", "another")],
+      ["another list of files to carry", () => writeFileSync(layout ?? "", "another")],
+      ["another way to install", () => writeFileSync(bundle ?? "", "another")],
+      ["no engine at all", () => rmSync(join(engine, "runtime"), { recursive: true })],
+    ];
+    for (const [what, change] of changes) {
+      markWhole(engine, scripts);
+      expect(isWhole(engine, scripts), what).toBe(true);
+      change();
+      expect(isWhole(engine, scripts), what).toBe(false);
+    }
+  });
+
+  test("an engine whose laying out is begun again is not whole", () => {
+    const engine = join(folder, "engine");
+    for (const pin of ["uv.lock", "programs.json", "pyproject.toml"]) put("engine", pin);
     put("engine", "runtime", "python", "python.exe");
-    expect(() => checkWhole(engine)).toThrow("engine:bundle");
     markWhole(engine);
-    expect(() => checkWhole(engine)).not.toThrow();
-    writeFileSync(join(engine, "uv.lock"), "another release of the engine");
-    expect(() => checkWhole(engine)).toThrow("engine:bundle");
-    markWhole(engine);
-    rmSync(join(engine, "runtime", "python"), { recursive: true });
-    expect(() => checkWhole(engine)).toThrow("engine:bundle");
+    markUnfinished(engine);
+    expect(isWhole(engine)).toBe(false);
   });
 
   test("a program that fails is said with the end of what it printed, and no more", () => {

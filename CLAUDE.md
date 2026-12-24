@@ -21,6 +21,7 @@ which installs the pinned engine in `engine/.venv`.
 | `cargo test --workspace`, `cargo clippy --workspace --all-targets` | the shell; run `npm run build` once before                      |
 | `npm run app:build && npm run test:e2e`                            | the built app, its window and its engine (Windows only)         |
 | `npm run map`                                                      | after a new engine: adds what the map lacks, as `generic`       |
+| `npm run package`                                                  | the testers' MSIX, from pinned downloads (`docs/installer.md`)  |
 
 ## Layout
 
