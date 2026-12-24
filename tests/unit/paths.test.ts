@@ -16,13 +16,18 @@ test.each([
   ["D:\\", "D:\\"],
   ["\\\\server\\share\\one\\paper.pdf", "\\\\server\\share\\one"],
   ["\\\\server\\share", "\\\\server\\share"],
+])("%s is in %s", (path, folder) => expect(folderOf(path, true)).toBe(folder));
+
+test.each([
   ["/home/one/paper.docx", "/home/one"],
   ["/paper.docx", "/"],
-])("%s is in %s", (path, folder) => expect(folderOf(path)).toBe(folder));
+])("%s is in %s, where there are no drives", (path, folder) =>
+  expect(folderOf(path, false)).toBe(folder),
+);
 
-test.each(["paper.docx", "one/paper.docx", "C:paper.docx", "", "\\papers\\one"])(
+test.each(["paper.docx", "one/paper.docx", "C:paper.docx", "", "\\papers\\one", "/papers/one"])(
   "%j does not say where it is",
-  (path) => expect(folderOf(path)).toBeNull(),
+  (path) => expect(folderOf(path, true)).toBeNull(),
 );
 
 test("a paper is called what its file is called without its ending", () => {

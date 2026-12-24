@@ -380,7 +380,9 @@ test("audited again, it asks before a lookup that was turned on since, and keeps
   await waitFor(() => expect(runs()).toHaveLength(2));
   expect(runs()[1].params.values).toMatchObject({ lookup: true });
   expect(runs()[1].params.values).not.toHaveProperty("pdf");
-  expect(screen.getByRole("button", { name: "Audit the paper" })).toHaveFocus();
+  // The question gives it back at the next frame after it has closed.
+  const button = screen.getByRole("button", { name: "Audit the paper" });
+  await waitFor(() => expect(button).toHaveFocus());
 });
 
 test("an audit the engine refused is not said to be lost to a file", async () => {

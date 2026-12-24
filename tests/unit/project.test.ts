@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
-import { Project, type Said } from "../../src/project/project.ts";
+import { Project, RETRIED, type Said } from "../../src/project/project.ts";
 
 const FRESH = { next: false, check: false };
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -357,4 +357,54 @@ test("a build in another project, or after this one was left, changes nothing", 
   one.project.built("C:/papers/one");
   expect(one.project.state.folder).toBeNull();
   expect(one.project.state.doing).toBeNull();
+});
+
+test("a folder that could not be watched is tried again by itself, and then read again", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const passed = (time: number) => vi.advanceTimersByTimeAsync(time);
+    const opening = opened();
+    await passed(0);
+    const one = await opening;
+    // The share goes while the engine reads, and what it reads there is no project.
+    one.refuse({ code: "not-watched", quoted: "the network path was not found" });
+    one.jobs.at(-1)?.end(done(next("none")));
+    await passed(0);
+    expect(one.project.state.unwatched).toBe("the network path was not found");
+    const before = one.jobs.length;
+    await passed(RETRIED);
+    expect(one.project.state.unwatched).toBe("the network path was not found");
+    expect(one.jobs).toHaveLength(before);
+    one.refuse(null);
+    await passed(RETRIED);
+    expect(one.project.state.unwatched).toBeNull();
+    // What the folder holds now is read.
+    expect(one.jobs.length).toBe(before + 1);
+    // It is watched, and not tried again.
+    const watched = one.watched.length;
+    await passed(RETRIED * 3);
+    expect(one.watched).toHaveLength(watched);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a project that was left is not tried again", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const opening = opened();
+    await vi.advanceTimersByTimeAsync(0);
+    const one = await opening;
+    one.refuse("away");
+    one.jobs.at(-1)?.end(done(next("none")));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(one.project.state.unwatched).toBe("away");
+    one.project.leave();
+    one.refuse(null);
+    const watched = one.watched.length;
+    await vi.advanceTimersByTimeAsync(RETRIED * 2);
+    expect(one.watched).toHaveLength(watched);
+  } finally {
+    vi.useRealTimers();
+  }
 });
