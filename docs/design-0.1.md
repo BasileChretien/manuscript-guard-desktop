@@ -370,10 +370,10 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   not know that they hold the folder.
 - **Ending.** The shell closes the engine's input, which `serve` takes as `shutdown` and `exit`
   together: it stops its jobs and ends. The engine also runs in a Windows job object, so if the app
-  crashes, the engine and its jobs end with it. In the Store's package this holds for an analysis,
-  LaTeX and an install, and not for every program of the computer's: see "Inside the package". On an
-  ordinary close the job object lets go first, so a browser the engine opened for the person stays
-  open.
+  crashes, the engine and its jobs end with it. In the Store's package this holds for an analysis
+  itself, LaTeX and an install, and not for every program of the computer's: see "Inside the package".
+  On an ordinary close the job object lets go first, so a browser the engine opened for the person
+  stays open.
 - **What the window may do.** Tauri refuses what its capabilities file does not name. The window
   gets the engine's messages, the file dialogs, opening a file or link the person clicked, and the
   settings. It has no shell command and no network: its content policy allows its own files only.
