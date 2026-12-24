@@ -11,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import axe from "axe-core";
@@ -152,9 +152,16 @@ describe("the app", () => {
     const report = join(folder, "報告.pdf");
     const script = join(import.meta.dirname, "../support/save-as.ps1");
     const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
-    execFileSync("powershell.exe", [...shell, "-Path", report]);
+    const proposed = execFileSync("powershell.exe", [...shell, "-Path", report], {
+      encoding: "utf8",
+    });
     await app.page.getByText("It is saved.").waitFor();
-    assert.ok(existsSync(report), "saved, and not where the window for saving was told");
+    const documents = join(homedir(), "Documents");
+    const there = existsSync(documents) ? readdirSync(documents) : [];
+    assert.ok(
+      existsSync(report),
+      `Saved, and not as ${report}. The window proposed ${proposed.trim()}. In Documents: ${there.filter((one) => one.endsWith(".pdf") && one.includes("audit"))}`,
+    );
     assert.equal(readFileSync(report).subarray(0, 5).toString(), "%PDF-");
     await readable("an audit that has ended");
     rmSync(folder, { recursive: true, force: true });
