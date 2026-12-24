@@ -44,7 +44,7 @@ export function Findings({ report, before, folder, capabilities, tool, open }: G
   const { t } = useTranslation();
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [gate, setGate] = useState<string | null>(null);
-  const { findings, uncompared, statements } = report;
+  const { findings, stage, counts, uncompared, statements } = report;
   const change = before && compared(before.findings, findings);
   const named = (id: string) => <GateName id={id} capabilities={capabilities} />;
   const shown = filtered(findings, { severity, gate });
@@ -53,6 +53,11 @@ export function Findings({ report, before, folder, capabilities, tool, open }: G
       <h2>{t("findings.title")}</h2>
       <p>{t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
       {uncompared && <p>{t("findings.uncompared")}</p>}
+      {stage !== null && (
+        <p>
+          {t("findings.stage")} <EngineText>{stage}</EngineText>
+        </p>
+      )}
       {findings.length > 0 && (
         <div className="filters">
           <Grave findings={findings} chosen={severity} choose={setSeverity} />
@@ -87,6 +92,19 @@ export function Findings({ report, before, folder, capabilities, tool, open }: G
         <details>
           <summary>{t("findings.gone", { count: change.gone.length })}</summary>
           <Parts parts={change.gone} folder={folder} fresh={NONE} />
+        </details>
+      )}
+      {counts.length > 0 && (
+        <details>
+          <summary>{t("findings.counted")}</summary>
+          <ul>
+            {counts.map(([name, count]) => (
+              <li key={name}>
+                <EngineText>{name.replaceAll("_", " ")}</EngineText>
+                {t("findings.count", { count })}
+              </li>
+            ))}
+          </ul>
         </details>
       )}
       {statements.length > 0 && <h2>{t("findings.statements")}</h2>}
@@ -309,7 +327,8 @@ function Parts({
   );
 }
 
-/** What answers a finding, where the engine says it: a tool, which opens, and a skill, by its name. */
+/** What answers findings of this code, where the engine says it: a tool, which opens, and a skill,
+ * by its name. */
 function Answer({
   code,
   capabilities,

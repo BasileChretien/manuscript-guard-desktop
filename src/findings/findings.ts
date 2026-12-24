@@ -60,6 +60,10 @@ export interface Report {
    * thing to go by: `mustFix`. */
   ok: boolean;
   findings: Finding[];
+  /** The stage of the paper a check was made for: what is not due yet at that stage is not to fix. */
+  stage: string | null;
+  /** How many of each thing was read, compared or set aside, under the engine's names. */
+  counts: [name: string, count: number][];
   /** Whether the engine says that it compared no number with the analysis. */
   uncompared: boolean;
   statements: Statement[];
@@ -71,8 +75,16 @@ export function readReport(json: unknown): Report | null {
   if (!isObject(json) || typeof json.ok !== "boolean" || !Array.isArray(json.findings)) return null;
   const findings = json.findings.map(readFinding);
   const statements = readStatements(json);
-  if (!statements || !findings.every((one) => one !== null)) return null;
-  return { ok: json.ok, findings, uncompared: json.compared === false, statements };
+  const counts = readCounts(json.counts);
+  if (!statements || !counts || !findings.every((one) => one !== null)) return null;
+  const { ok, stage, compared } = json;
+  return { ok, findings, stage: text(stage), counts, uncompared: compared === false, statements };
+}
+
+function readCounts(counts: unknown = {}): Report["counts"] | null {
+  if (!isObject(counts)) return null;
+  const read = Object.entries(counts);
+  return read.every((one): one is [string, number] => isNumber(one[1])) ? read : null;
 }
 
 /** `check` says what was checked in lines, and `audit` says what each kind of match is worth. */
@@ -175,18 +187,21 @@ export function compared(before: readonly Finding[], now: readonly Finding[]): C
   };
 }
 
-/** Those of `these` that `those` do not match, one for one: two can share a key. */
+/** Those of `these` that `those` do not match, one for one. Two papers can give one key, so each is
+ * matched in its own file first, and what is left in any: a paper can be given another name. */
 function beyond<One extends Part>(these: readonly One[], those: readonly One[]): One[] {
-  const left = new Map<string, number>();
-  for (const { key } of those) {
-    if (key !== null) left.set(alike(key), (left.get(alike(key)) ?? 0) + 1);
-  }
-  return these.filter(({ key }) => {
-    if (key === null) return false;
-    const count = left.get(alike(key)) ?? 0;
-    left.set(alike(key), count - 1);
-    return count <= 0;
-  });
+  const here = (one: Part) => one.key && `${alike(one.key)} ${one.path}`;
+  const anywhere = (one: Part) => one.key && alike(one.key);
+  return unmatched(unmatched(these, those, here), unmatched(those, these, here), anywhere);
+}
+
+function unmatched<One extends Part>(
+  these: readonly One[],
+  those: readonly Part[],
+  by: (one: Part) => string | null,
+): One[] {
+  const left = Map.groupBy(those, by);
+  return these.filter((one) => by(one) !== null && left.get(by(one))?.pop() === undefined);
 }
 
 /** The key without the number the engine gives to two alike in one sentence, `45#2`, and to neither

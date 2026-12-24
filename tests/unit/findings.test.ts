@@ -32,6 +32,8 @@ test("a report is read with what every command gives, and what only some give", 
       { ...AT, section: null, question: false, mark: null, parts: [] },
       { ...AT, key: "b", section: "Numbers", question: true, mark: null, parts: [] },
     ],
+    stage: null,
+    counts: [],
     uncompared: false,
     statements: [],
   });
@@ -64,6 +66,18 @@ test("where it stands is a line, a page and its line, or a paragraph of a sectio
   const paragraph = { heading: "Methods", paragraph: 3 };
   expect(place({ line: 40, ...paragraph })).toEqual({ kind: "paragraph", ...paragraph });
   expect(place({ line: null })).toBeNull();
+});
+
+test("the stage a paper was checked for and how much was read are kept", () => {
+  const counts = { numbers: 412, not_compared: 3 };
+  expect(readReport({ ok: true, findings: [], stage: "drafting", counts })).toMatchObject({
+    stage: "drafting",
+    counts: [
+      ["numbers", 412],
+      ["not_compared", 3],
+    ],
+  });
+  expect(readReport({ ok: true, findings: [], counts: { numbers: "many" } })).toBeNull();
 });
 
 test("a comparison's mark is kept", () => {
@@ -165,6 +179,23 @@ test("two alike in one sentence are numbered, and the one left when one is put r
   const once = [some("G3|unbound|45|161a")];
   expect(compared(twice, once)).toEqual({ fresh: new Set(), gone: [twice[1]] });
   expect(compared(once, twice)).toEqual({ fresh: new Set([twice[1]]), gone: [] });
+});
+
+test("of two papers that share a key, the one put right is gone, and never the other", () => {
+  const at = (path: string) => ({ ...some("RCT"), path });
+  const [a, b] = [at("a.md"), at("b.md")];
+  const forms = (path: string, part: Finding) => some("forms", { path, parts: [part] });
+  const both = [forms("a.md", a), forms("b.md", b)];
+  const left = [forms("b.md", b)];
+  // By its places, and by the finding they are of.
+  expect(compared([some("x", { parts: [a, b] })], [some("x", { parts: [b] })]).gone).toEqual([a]);
+  expect(compared([some("x", { parts: [b] })], [some("x", { parts: [a, b] })]).fresh).toEqual(
+    new Set([a]),
+  );
+  expect(compared(both, left)).toEqual({ fresh: new Set(), gone: [both[0]] });
+  expect(compared(left, both)).toEqual({ fresh: new Set([both[0]]), gone: [] });
+  // A paper that was given another name holds what it held.
+  expect(compared([a], [at("a-2.md")])).toEqual({ fresh: new Set(), gone: [] });
 });
 
 test("the places of a finding are new and gone by themselves, where they have a key", () => {

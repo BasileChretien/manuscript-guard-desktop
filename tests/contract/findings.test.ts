@@ -33,28 +33,35 @@ Of 120 participants, 45 improved [1,2], by RCT.
 
 /** What the reader reads, by where it stands. */
 const READ = {
-  report: [...Object.keys(ABOUT), "ok", "findings", "compared", "assurance", "package_said"],
+  report: [...Object.keys(ABOUT), "ok", "findings", "compared", "assurance", "package_said"]
+    // What `check` was made for, and how much each command read.
+    .concat(["stage", "counts"]),
   finding: ["gate", "code", "severity", "message", "path", "context", "hint", "key", "section"]
     .concat(["question", "mark", "forms", "entries"])
     .concat(["line", "page", "printed_line", "heading", "paragraph"]),
 };
-/** What it leaves out, and why the person loses nothing by it. */
-const LEFT_OUT = {
-  counts: "how many of each, which the findings show",
-  abstract_compared: "where it was not, a finding says so",
-  stage: "the person chose it",
-  old: "the person chose it",
-  new: "the person chose it",
-  letter: "the person chose it",
-  comments: "the person chose it",
-  counted: "what `--strict` goes by",
-  said: "the parts of the message, for whoever translates it",
-  key_from: "how the key was made",
-  col: "the line is enough to find it",
-  form: "the message says it",
-  entry: "the message says it",
-  passed_over: "short forms that ask nothing of the author",
-  passed_over_by: "short forms that ask nothing of the author",
+/** What it leaves out, and why. All of it is still in what was printed, below the findings. */
+const LEFT_OUT: { report: Record<string, string>; finding: Record<string, string> } = {
+  report: {
+    abstract_compared: "where it was not, a finding says so",
+    old: "the person gave it",
+    new: "the person gave it",
+    letter: "the person gave it",
+    comments: "the person gave it",
+    editor: "how `--editor` counts its parts, which the view does not show",
+  },
+  finding: {
+    counted: "what `--strict` goes by",
+    said: "the parts of the message, for whoever translates it",
+    key_from: "how the key was made",
+    col: "the line is enough to find it",
+    form: "the message says it",
+    entry: "the message says it",
+    passed_over: "short forms that ask nothing of the author",
+    passed_over_by: "short forms that ask nothing of the author",
+    part: "how `--editor` sorts the findings, which the view does not do",
+    kind: "how `--editor` sorts the findings, which the view does not do",
+  },
 };
 
 let engine: PinnedEngine;
@@ -76,11 +83,10 @@ afterAll(async () => {
 function unknown(json: unknown): string[] {
   const report = json as { findings: Record<string, unknown>[] };
   const places = report.findings.flatMap((one) => [one.forms ?? [], one.entries ?? []].flat());
-  const left = Object.keys(LEFT_OUT);
-  const names = (all: object[], read: string[]) =>
-    all.flatMap(Object.keys).filter((one) => !read.includes(one) && !left.includes(one));
+  const names = (all: object[], of: keyof typeof READ) =>
+    all.flatMap(Object.keys).filter((one) => !READ[of].includes(one) && !(one in LEFT_OUT[of]));
   const found = [...report.findings, ...(places as object[])];
-  return [...new Set([...names([report], READ.report), ...names(found, READ.finding)])];
+  return [...new Set([...names([report], "report"), ...names(found, "finding")])];
 }
 
 /** What Python prints, as JSON, with the engine's packages at hand. */
@@ -113,6 +119,10 @@ test("an audit's findings are read, with the verdict its exit status does not gi
     place: { line: 5 },
     path: "paper.md",
   });
+}, 60_000);
+
+test("an audit made for an editor is read as well", async () => {
+  await report("audit", { paper: ["paper.md"], editor: true, json: true });
 }, 60_000);
 
 test("a finding on several places keeps each of them", async () => {
@@ -155,9 +165,10 @@ test("a thing the engine would say of a finding and the view would not is notice
   const json = {
     ok: true,
     grade: 1,
-    findings: [{ gate: "G3", doubt: "some", forms: [{ of: 1 }] }],
+    // The stage is known of a report, and not of a finding.
+    findings: [{ gate: "G3", doubt: "some", stage: "drafting", forms: [{ of: 1 }] }],
   };
-  expect(unknown(json)).toEqual(["grade", "doubt", "of"]);
+  expect(unknown(json)).toEqual(["grade", "doubt", "stage", "of"]);
 });
 
 test("a comparison's findings are read, and which of them the new version brought", async () => {
@@ -172,5 +183,6 @@ test("a check's findings are read", async () => {
     () => undefined,
   );
   expect(await ended).toMatchObject({ kind: "done", exit: 0 });
-  await report("check", { json: true }, join(folder, "project"));
+  const { read } = await report("check", { json: true }, join(folder, "project"));
+  expect(read?.stage).toEqual(expect.any(String));
 }, 90_000);

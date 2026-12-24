@@ -283,6 +283,7 @@ h1:focus {
 
 .popover {
   min-width: var(--trigger-width);
+  max-width: 40rem;
   max-height: 20rem;
   padding: 0.35rem;
   overflow: auto;

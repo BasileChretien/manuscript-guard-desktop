@@ -72,11 +72,14 @@ export interface Route {
   who?: string;
 }
 
-/** What answers a finding of this code, where the engine says it. */
+/** What answers findings of this code, where the engine says it: by the whole code, or else by the
+ * longest beginning it has. */
 export function routeOf(code: string, { codes, code_prefixes }: Capabilities): Route | null {
   const said =
     codes.find((one) => one.code === code) ??
-    code_prefixes.find((one) => code.startsWith(one.prefix));
+    code_prefixes
+      .filter((one) => code.startsWith(one.prefix))
+      .toSorted((one, other) => other.prefix.length - one.prefix.length)[0];
   return said?.route ?? null;
 }
 

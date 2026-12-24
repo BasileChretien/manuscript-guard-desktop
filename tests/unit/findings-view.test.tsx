@@ -166,9 +166,24 @@ test("a code the engine knows by its first words has the tool they lead to", () 
   expect(answer("design-asks-nothing")).not.toMatch(/review-panel|Open the tool/);
 });
 
+test("it says for which stage a paper was checked, and how much was read", async () => {
+  const json = { ok: true, findings: [], stage: "drafting", counts: { numbers: 41200 } };
+  const { user } = shown(readReport(json) ?? undefined);
+  expect(screen.getByText("drafting")).toHaveAttribute("data-from", "engine");
+  await user.click(screen.getByText("What was counted"));
+  expect(screen.getByText("numbers").closest("li")).toHaveTextContent("numbers: 41,200");
+});
+
+test("what the engine always says of a package is not headed as what it found there", () => {
+  const says = "Every file is the one the package's own manifest lists.";
+  const read = readReport({ ok: false, findings: [RAW], package_said: says });
+  shown(read ?? undefined);
+  expect(screen.getByRole("region", { name: /^What it is worth that/ })).toHaveTextContent(says);
+});
+
 test("what only a person may settle is not said to be for an AI agent", () => {
   shown(report({ ...RAW, code: "unsigned" }));
-  expect(items()[0]).toHaveTextContent("Only a person can settle it");
+  expect(items()[0]).toHaveTextContent("for a person to settle");
   expect(items()[0]).not.toHaveTextContent("AI agent");
 });
 
@@ -205,7 +220,7 @@ test("after another run it says what is new and what is gone", () => {
   shown(report(RAW, WARNED), report(RAW, ABBREVIATION));
   expect(items()[0]).not.toHaveTextContent("New");
   expect(items()[1]).toHaveTextContent("New since the last run");
-  const gone = screen.getByText("1 finding of the run before is gone").closest("details");
+  const gone = screen.getByText("1 thing the run before found is gone").closest("details");
   expect(gone).toHaveTextContent(ABBREVIATION.message);
 });
 
