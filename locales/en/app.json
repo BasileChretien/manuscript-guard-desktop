@@ -229,7 +229,7 @@
     "shown": "What would be sent",
     "unshown": "The engine did not say what it would send, so nothing can be sent yet.",
     "unshown_why": "This is what it wrote:",
-    "nothing": "There is nothing to send. This round needs no other reading from these models.",
+    "nothing": "There is nothing to send: every reading this run would ask for is there already.",
     "calls_each_one": "Round {{round, number}}: {{count, number}} call. Reviewers: {{reviewers, number}}. Models: {{models, number}}.",
     "calls_each_other": "Round {{round, number}}: {{count, number}} calls. Reviewers: {{reviewers, number}}. Models: {{models, number}}.",
     "calls_one_each_one": "Round {{round, number}}: {{count, number}} call, with one model at most for each reviewer. Reviewers: {{reviewers, number}}. Models: {{models, number}}.",

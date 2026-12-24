@@ -290,6 +290,9 @@ test("what a model on this computer costs is not said to be charged", async () =
   expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
   await shows({ to: [{ ...ollama, goes: "this-machine" }] });
   expect(screen.queryByText(/charges your own account/)).not.toBeInTheDocument();
+  // One the paper adds here can pass a text on to a service that is paid.
+  await shows({ to: [{ ...lab, goes: "this-machine" }] });
+  expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
 });
 
 test("a round in which each reviewer has one model is not said to ask for people's readings", async () => {
@@ -323,6 +326,17 @@ test("where only a person has still to read, that is said, with whom the round w
   expect(screen.getByText("adversarial: A colleague")).toBeInTheDocument();
   expect(screen.queryByText("manuscript/main.md")).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Mistral" })).not.toBeInTheDocument();
+});
+
+test("a run that has nothing to ask does not say that the round needs nothing", async () => {
+  // Each reviewer has one model here, and another that the panel names has not read.
+  const { shows } = await opened();
+  const waiting = [{ reviewer: "statistics", reader: "mistral/large" }];
+  await shows({ ...NOTHING, one_each: true, waiting }, 1);
+  expect(screen.getByText(/^There is nothing to send/)).toHaveTextContent(
+    "There is nothing to send: every reading this run would ask for is there already.",
+  );
+  expect(screen.getByText("statistics: mistral/large")).toBeInTheDocument();
 });
 
 test("another choice or another paper takes away what was shown", async () => {
