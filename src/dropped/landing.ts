@@ -20,7 +20,8 @@ export type Landing =
   | { to: "audit"; paper: string | null; outputs: string[] };
 
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
-const MARKDOWN = /\.(md|markdown)$/i;
+/** What the engine reads both as a paper and as the output of an analysis. */
+const EITHER = /\.md$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
 /** `null` where the app cannot tell what is meant. `form` is that of the audit where its page is
@@ -35,7 +36,7 @@ export function landing(things: readonly Thing[], form: { named: boolean } | nul
     return folder === null ? null : { to: "project", folder };
   }
   const papers = things.filter((one) => !one.folder && PAPER.test(one.path));
-  const sure = papers.filter((one) => !MARKDOWN.test(one.path));
+  const sure = papers.filter((one) => !EITHER.test(one.path));
   // The engine reads numbers from Markdown as well, so beside a paper that is what it is for.
   const [paper, another] = sure.length > 0 || form?.named ? sure : papers;
   // Of two, which is the paper and which goes with it is the person's to say.

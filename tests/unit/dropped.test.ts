@@ -50,6 +50,12 @@ test.each([
     { to: "audit", paper: null, outputs: ["C:\\a.md", "C:\\b.md"] },
   ],
   ["another paper", [PAPER], { to: "audit", paper: PAPER.path, outputs: [] }],
+  // The engine reads a paper of this name, and no numbers.
+  [
+    "another paper in Markdown",
+    [file("C:\\p.markdown")],
+    { to: "audit", paper: "C:\\p.markdown", outputs: [] },
+  ],
 ] as const)("%s, dropped where the form names a paper already", (_, things, where) => {
   expect(landing([...things], { named: true })).toEqual(where);
 });

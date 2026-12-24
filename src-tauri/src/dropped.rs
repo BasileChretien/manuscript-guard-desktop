@@ -73,6 +73,7 @@ pub fn hear(window: &Window, event: &WindowEvent) {
 
 /// Looks at what is dropped, and tells of it in the order it was dropped in. A computer elsewhere can
 /// take long to answer for a file, and the window would stand still meanwhile, so it is done beside.
+/// What is dropped after it waits: told first, it would be written over by what was dropped before it.
 fn in_order<Whom: Send + 'static>(
     is_folder: impl Fn(&Path) -> bool + Send + 'static,
     tell: impl Fn(&Whom, Drag) + Send + 'static,

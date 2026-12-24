@@ -63,17 +63,18 @@ A menu on the left holds Start, Audit a paper, the open project, All tools and S
 **Start.** Three ways in: audit a paper, open a project, or go on with a recent one. The last ten
 projects are listed there and where a project is opened, the latest first, each with its name, its
 folder and a button that takes it off the list. A folder comes on the list once the engine has said
-that it is a project, and one that is taken off stays off until it is opened again. A line at the foot says which engine is running.
+that it is a project, and one that is taken off stays off until it is opened again. A line at the
+foot says which engine is running.
 
 **Dropping.** A file or a folder can be dropped on the window, whatever page it shows. A paper goes in
 the form of an audit, with what is dropped beside it as the analysis outputs, and the person starts
 the audit. A folder, or a `paper.yaml`, is opened as a project. On the page of the audit, a folder or
 a file that is no paper is added to the outputs, and so is a Markdown file where a paper is named
 already or dropped with it, since the engine reads numbers from one. Another paper dropped there takes
-the place of the one before, and of its outputs. Where the app cannot tell what is meant, as with two papers, it says
-what it takes and does nothing. While something is held over the window, the window says what can be
-dropped. Nothing is taken while the app is asking something. The shell gives the window the paths and
-which are folders, and opens nothing.
+the place of the one before, and of its outputs. Where the app cannot tell what is meant, as with two
+papers, it says what it takes and does nothing. While something is held over the window, the window
+says what can be dropped. Nothing is taken while the app is asking something. The shell gives the
+window the paths and which are folders, and opens nothing.
 
 **Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
 path, which has to be whole, since the audit runs in the paper's own folder. These two and the

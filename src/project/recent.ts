@@ -43,9 +43,11 @@ export class Recent {
   };
 
   add(folder: string): void {
-    const [first] = this.#state.projects;
-    if (first !== undefined && samePath(first, folder)) return;
-    this.#change((projects) => [folder, ...without(projects, folder)].slice(0, MOST));
+    this.#change((projects) => {
+      const [first] = projects;
+      if (first !== undefined && samePath(first, folder)) return projects;
+      return [folder, ...without(projects, folder)].slice(0, MOST);
+    });
   }
 
   forget(folder: string): void {
@@ -80,7 +82,7 @@ export class Recent {
       const read = await this.#kept.read();
       const changes = this.#unkept;
       const projects = changed(read, changes);
-      if (changes.length > 0) await this.#kept.write(projects);
+      if (projects !== read) await this.#kept.write(projects);
       this.#unkept = this.#unkept.slice(changes.length);
       this.#become({ projects: changed(projects, this.#unkept), fault: null });
     } catch (error) {

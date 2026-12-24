@@ -185,13 +185,26 @@ test("a Markdown file beside a paper is where its numbers come from, and nothing
   await app.drops("C:\\papers\\tables.md");
   expect(paper()).toHaveValue("C:\\papers\\paper.docx");
   expect(outputs()).toHaveValue("C:\\papers\\t.csv\nC:\\papers\\tables.md");
-  // The paper itself is never where its own numbers come from.
-  await app.drops("C:\\papers\\one.tex");
+});
+
+test("a paper is never where its own numbers come from", async () => {
+  const app = await ready();
+  await app.goTo("Audit a paper");
+  await app.drops("C:\\papers\\paper.docx");
+  await app.drops("C:\\papers\\one.md", "C:\\papers\\t.csv");
+  expect(outputs()).toHaveValue("C:\\papers\\one.md\nC:\\papers\\t.csv");
+  // It was meant as the paper.
   await app.user.clear(paper());
   await app.drops("C:\\papers\\one.md");
-  await app.drops("c:\\papers\\one.md");
   expect(paper()).toHaveValue("C:\\papers\\one.md");
-  expect(outputs()).toHaveValue("");
+  expect(outputs()).toHaveValue("C:\\papers\\t.csv");
+  await app.drops("c:\\papers\\ONE.md");
+  expect(outputs()).toHaveValue("C:\\papers\\t.csv");
+  // Nor is what goes with it.
+  await app.user.type(paper(), "{Enter}C:\\papers\\supplement.md");
+  await app.drops("C:\\papers\\supplement.md");
+  expect(paper()).toHaveValue("C:\\papers\\one.md\nC:\\papers\\supplement.md");
+  expect(outputs()).toHaveValue("C:\\papers\\t.csv");
 });
 
 test("while files are held over the window it says what can be dropped there", async () => {

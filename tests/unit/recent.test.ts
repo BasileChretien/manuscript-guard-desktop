@@ -92,7 +92,7 @@ test("what cannot be written is said, is in the list all the same, and is writte
   expect(disk.kept.projects).toEqual(recent.state.projects);
 });
 
-test("the app started twice keeps what is opened in either", async () => {
+test("the app started twice keeps what was opened in the other", async () => {
   const disk = file();
   const [one, other] = [new Recent(disk), new Recent(disk)];
   await settled();
@@ -102,6 +102,11 @@ test("the app started twice keeps what is opened in either", async () => {
   await settled();
   expect(disk.kept.projects).toEqual(["C:\\two", "C:\\one"]);
   expect(other.state.projects).toEqual(["C:\\two", "C:\\one"]);
+  // The first still shows its own first, and the disk does not have it there.
+  expect(one.state.projects).toEqual(["C:\\one"]);
+  one.add("C:\\one");
+  await settled();
+  expect(disk.kept.projects).toEqual(["C:\\one", "C:\\two"]);
 });
 
 test("changes made at once are all kept, in their order", async () => {
