@@ -1,13 +1,23 @@
 # Licences
 
 The app is under the [MIT licence](../LICENSE), and so is its engine. The package also carries the work
-of others. `licences.txt`, in the package, names each one with its version and its licence, and has the
-text of every licence. `npm run package` writes it, and stops when something it packs has no licence
-text, or when it finds a program or a library whose owner it does not know.
+of others. `licences.txt`, in the package, lists them with their licences and the texts, and with their
+versions where they are known. `npm run package` writes it, and stops when:
+
+- something listed has no licence, or no text of it;
+- a program, a library or a compiled Python module has no known owner;
+- `pandoc.exe` names a Haskell library that is not listed;
+- Python, pandoc, poppler or a compiled Python package is another release than the one whose inside was
+  looked up.
+
+**What it cannot see:** a library built into a program that does not name it. `pandoc.exe` names 202
+Haskell libraries, and a few small ones may leave no name in it.
 
 | What                                                                            | Licence                                                    |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| pandoc, and poppler's `pdftotext`, `pdfinfo` and `pdftoppm`                     | GPL, version 2 or later                                    |
+| pandoc                                                                          | GPL, version 2 or later                                    |
+| the Haskell libraries inside pandoc                                             | each one's own; two are under the GPL, version 2 or later  |
+| poppler's `pdftotext`, `pdfinfo` and `pdftoppm`                                 | GPL, version 2 or 3                                        |
 | poppler's language data                                                         | Adobe's terms, and the GPL, version 2 or 3                 |
 | Python and the libraries inside it                                              | the Python licence, and each library's own                 |
 | Microsoft's runtime library for C and C++                                       | Microsoft's terms for what may be passed on with a program |
@@ -21,14 +31,18 @@ Whoever gives away a program under the GPL has to give its exact source too. For
 `npm run sources` gathers it in `release/source`, from the addresses and SHA-256 in
 `engine/programs.json`, and all of it is published with the release:
 
-- pandoc: its source at the version carried.
+- pandoc: its own source at the version carried. The source of each Haskell library inside it is on
+  [Hackage](https://hackage.haskell.org), at the address `licences.txt` gives with its exact version.
+  Version 3 of the GPL allows a source that others keep, as long as it stays there.
 - poppler: its source, the four patches and the build recipe that conda-forge made it with, and the source
   of its language data. The programs come from
   [poppler-windows](https://github.com/oschwartz10612/poppler-windows), which repacks conda-forge's build.
 
-pandoc's own release does not list the versions of the Haskell libraries inside `pandoc.exe`. Their source
-is on [Hackage](https://hackage.haskell.org), within the bounds that pandoc's source gives.
-
 **When a pin changes**, its sources change with it in `engine/programs.json`. For poppler, look up which
-build of conda-forge the new release repacks, and pin that build's source and recipe. The texts in
-`packaging/licences` are read again from each library's own project.
+build of conda-forge the new release repacks, and pin that build's source and recipe. Then look up again
+what is inside the new release, each text at its own project, and correct `packaging/licences`:
+
+- `carried.json`: the libraries inside the programs and the compiled Python packages, and in `readFor` the
+  releases they were read for.
+- `pandoc.json`: the Haskell libraries, from their pages on Hackage. `npm run package` names those that are
+  missing. A name of 14 letters or more is cut in `pandoc.exe` and ends with `_`.

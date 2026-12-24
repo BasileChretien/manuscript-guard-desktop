@@ -15,8 +15,8 @@ each time, and nothing goes before your yes.
   goes with a request only if you have set one for this (`lookup.contact` in the paper's `paper.yaml`, or
   `MANUSCRIPT_GUARD_CONTACT`): some registries ask for one.
 - **A review by an AI model.** The text the review needs goes to the provider you choose. Each provider
-  has terms of its own, which the question tells you. A model that runs on your own computer, with
-  Ollama, sends nothing out.
+  has terms of its own: read them before you send an unpublished paper. A model that runs on your own
+  computer, with Ollama, sends nothing out.
 - **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,
   reach the service each one names.
 - **Programs you agree to install** are fetched from where the plan you agreed to says.
@@ -47,9 +47,8 @@ reports, such as how many people installed it and how it crashed.
 | The keys you gave for AI providers                           | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed   | where it put it                | it stays                |
 
-To remove a key, do it in the app before you remove the app, or in Windows: open "Credential Manager",
-then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as for any
-other kept there.
+To remove a key, open "Credential Manager" in Windows, then "Windows Credentials". Another program that
+runs as you can ask Windows for such a key, as for any other kept there.
 
 ## Questions
 

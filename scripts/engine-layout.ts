@@ -19,7 +19,10 @@ export const LANDMARK = "pyvenv.cfg";
 export const PACKAGES = join("Lib", "site-packages");
 
 /** Of Python: what installs packages or builds programs with it, and what was installed in it. */
-const NOT_TAKEN = ["Scripts", "include", "libs", PACKAGES];
+const NOT_TAKEN = [
+  ...["Scripts", "include", "libs", PACKAGES],
+  ...["ensurepip", "venv"].map((name) => join("Lib", name)),
+];
 
 /** `version` is the one the engine is pinned for, such as "3.13". */
 export function copyPython(from: string, engine: string, version: string): void {

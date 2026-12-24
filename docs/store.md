@@ -71,9 +71,18 @@ In the app's page, start a submission. Its parts, in order:
 | Store listings           | A description, and at least one screenshot, better four: PNG, 1366 × 768 or larger, 50 MB at most       |
 | Submission options       | Why the app has the restricted capability `runFullTrust`: the text below                                |
 
-**The audience.** A private audience is a list of personal Microsoft accounts, and nobody else sees the
-app. It can be opened to everyone later. **An app that has been public can never be made private again**, so
-start private.
+**The audience.** A private audience is a list of people, and nobody else sees the app. It can be opened to
+everyone later. **An app that has been public can never be made private again**, so start private, and make
+the list before the submission:
+
+1. In Partner Center, open **Engage**, then **Customer groups**, and choose **Create new group**.
+2. Name it, keep **Known user group**, and type the testers' email addresses. Each has to be the address of
+   a personal Microsoft account: one from work or a university does not do.
+3. In the submission, under **Audience**, choose **Private audience** and that group. The page then shows the
+   link to send to the testers, who open it signed in with that account.
+
+People can be added to the group later, without a new submission. If the group cannot be chosen, leave the
+submission as it is and ask: do not go on with **Public audience**.
 
 **The text for `runFullTrust`:**
 
@@ -91,6 +100,9 @@ start private.
   the person, who agrees to the plan before anything is installed. The app does its own work without them.
 
 ## 6. Submit
+
+Before you submit, open **Pricing and availability** once more, and read that the audience is **Private
+audience** with your group. After the app has been public, this cannot be undone.
 
 Choose **Submit for certification**. It takes up to three business days, and explaining `runFullTrust` can
 make it longer. The app is usually in the Store within 15 minutes of passing. If it fails, the report says

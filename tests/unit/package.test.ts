@@ -245,13 +245,16 @@ describe("in a folder", () => {
     put("from", "Lib", "site-packages", "other", "__init__.py");
     put("from", "Lib", "__pycache__", "os.cpython-313.pyc");
     put("from", "Scripts", "pip.exe");
+    put("from", "Lib", "ensurepip", "_bundled", "pip.whl");
+    put("from", "Lib", "venv", "scripts", "nt", "venvlauncher.exe");
     put("from", "include", "Python.h");
     copyPython(join(folder, "from"), join(folder, "engine"), "3.13");
     expect(read("engine", "python", "python.exe")).toBe("from/python.exe");
     expect(read("engine", "python", "Lib", "os.py")).toBe("from/Lib/os.py");
     expect(read("engine", LANDMARK)).toBe("include-system-site-packages = false\n");
-    for (const left of ["Lib/site-packages", "Lib/__pycache__", "Scripts", "include"]) {
-      expect(() => read("engine", "python", left)).toThrow("ENOENT");
+    const left = ["Lib/site-packages", "Lib/__pycache__", "Lib/ensurepip", "Lib/venv"];
+    for (const name of [...left, "Scripts", "include"]) {
+      expect(() => read("engine", "python", name)).toThrow("ENOENT");
     }
     expect(() => copyPython(join(folder, "from"), join(folder, "other"), "3.14")).toThrow("3.14");
   });

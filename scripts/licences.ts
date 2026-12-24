@@ -1,7 +1,8 @@
 // The licences of all the package carries: licences.txt, which `npm run package` puts in it.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { filesUnder } from "./engine-layout.ts";
 import type { Pins } from "./programs.ts";
 
 /** The texts that what is carried does not bring itself, each read from its own project. */
@@ -19,8 +20,14 @@ export interface Listed extends Carried {
   files: string[];
 }
 
-/** Python, pandoc and poppler. Their texts are where each one's project puts them in `runtime`. */
-export const PROGRAMS: (Listed & { pin: keyof Pins })[] = [
+interface Program extends Listed {
+  pin: keyof Pins;
+  /** The names of more texts, in `TEXTS`. */
+  kept?: string[];
+}
+
+/** What the pins bring. Its texts are where each one's project puts them in `runtime`. */
+export const PROGRAMS: Program[] = [
   {
     pin: "python",
     name: "Python",
@@ -29,7 +36,7 @@ export const PROGRAMS: (Listed & { pin: keyof Pins })[] = [
     // Microsoft's runtime library is beside poppler too, under the terms Python's text gives.
     files: [
       ...["python.exe", "pythonw.exe", "python3.dll", "python313.dll", "tcl86t.dll", "tk86t.dll"],
-      ...["tcldde14.dll", "tclreg13.dll", "venvlauncher.exe", "venvwlauncher.exe"],
+      ...["tcldde14.dll", "tclreg13.dll"],
       ...["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"],
     ],
     texts: ["python/LICENSE.txt"],
@@ -41,45 +48,111 @@ export const PROGRAMS: (Listed & { pin: keyof Pins })[] = [
     source: "https://github.com/jgm/pandoc",
     files: ["pandoc.exe"],
     texts: ["pandoc/COPYRIGHT.txt", "poppler/share/poppler/COPYING.gpl2"],
+    // The version that lets the source of its libraries be where others keep it.
+    kept: ["gpl-3.txt"],
   },
   {
     pin: "poppler",
     name: "poppler",
-    licence: "GPL-2.0-or-later",
+    // It is made from Xpdf, which its author puts under these two versions and no later one.
+    licence: "GPL-2.0-only OR GPL-3.0-only",
     source: "https://poppler.freedesktop.org",
     files: ["pdftotext.exe", "pdfinfo.exe", "pdftoppm.exe", "poppler.dll"],
+    texts: ["poppler/share/poppler/COPYING.gpl2"],
+    kept: ["gpl-3.txt"],
+  },
+  {
+    pin: "poppler",
+    name: "poppler-data",
+    version: "0.4.12",
+    licence: "Adobe's terms for the cMap files, GPL-2.0-only OR GPL-3.0-only for the others",
+    source: "https://poppler.freedesktop.org",
+    files: [],
     texts: ["COPYING", "COPYING.adobe", "COPYING.gpl2"].map(
       (name) => `poppler/share/poppler/${name}`,
     ),
+    kept: ["gpl-3.txt"],
   },
 ];
 
 export function programsIn(runtime: string, pins: Pins): Carried[] {
-  return PROGRAMS.map(({ pin, name, licence, source, texts }) => ({
+  return PROGRAMS.map(({ pin, name, version, licence, source, texts, kept = [] }) => ({
     name,
-    version: pins[pin].version,
+    version: version ?? pins[pin].version,
     licence,
     source,
-    texts: texts.map((text) => readFileSync(join(runtime, text), "utf-8")),
+    texts: [...texts.map((text) => join(runtime, text)), ...kept.map((text) => join(TEXTS, text))]
+      // Each has to be there.
+      .map((text) => readFileSync(text, "utf-8")),
   }));
 }
 
-/** The libraries inside Python and beside poppler, and Rust's own: no package manager lists them. */
+/** `carried.json`: what no package manager lists, and the releases it was found in. */
+interface Found {
+  readFor: Record<string, string>;
+  listed: Listed[];
+}
+
+function found(): Found {
+  return JSON.parse(readFileSync(join(TEXTS, "carried.json"), "utf-8"));
+}
+
+/** The libraries inside the programs and inside the compiled Python packages, and Rust's own. */
 export function withoutManager(): Listed[] {
-  const listed: Listed[] = JSON.parse(readFileSync(join(TEXTS, "carried.json"), "utf-8"));
-  return listed.map((one) => ({
+  return found().listed.map((one) => ({
     ...one,
     texts: one.texts.map((text) => readFileSync(join(TEXTS, text), "utf-8")),
   }));
 }
 
-/** Those of `files` that are programs or libraries of Windows, and that nothing listed brings. */
+/** The releases `withoutManager` was read for, and that `carried` has not: what is inside another
+ * release has to be looked up again. */
+export function stale(carried: readonly Pick<Carried, "name" | "version">[]): string[] {
+  const has = new Set(carried.map((one) => title(one).toLowerCase()));
+  return Object.entries(found().readFor)
+    .map(([name, version]) => `${name} ${version}`)
+    .filter((release) => !has.has(release.toLowerCase()));
+}
+
+/** Those of `files`, named from the engine's folder, that hold compiled code nothing listed brings.
+ * Python's own modules are its own: `withoutManager` has the libraries inside them. */
 export function unowned(files: readonly string[], listed: readonly Listed[]): string[] {
   const owned = new Set(listed.flatMap((one) => one.files.map((file) => file.toLowerCase())));
   return files.filter((file) => {
     const name = file.replace(/^.*[\\/]/, "").toLowerCase();
-    return /\.(dll|exe)$/.test(name) && !owned.has(name);
+    const compiled = /\.(dll|exe)$/.test(name) || /^(?!python[\\/]).*\.pyd$/i.test(file);
+    return compiled && !owned.has(name);
   });
+}
+
+/** A Haskell library as a program names it: between two zeros, and with the end of a long name or
+ * version cut and marked `_`. What follows the version is a mark of the build. */
+const HASKELL =
+  /\0([a-z][a-z0-9]*(?:-[a-z0-9]*[a-z][a-z0-9]*)*(?:-?_)?)-(\d+(?:\.\d+)+_?)(?:-[a-z0-9-]+)?(?=\0)/gi;
+
+/** The Haskell libraries inside pandoc, each read from Hackage. Throws when `program`, the bytes of
+ * pandoc.exe as Latin-1, names one that is not listed. */
+export function haskellIn(program: string): Carried[] {
+  const listed: (Carried & { version: string })[] = JSON.parse(
+    readFileSync(join(TEXTS, "pandoc.json"), "utf-8"),
+  );
+  const is = (said: string, whole: string) =>
+    said.endsWith("_") ? whole.startsWith(said.slice(0, -1)) : said === whole;
+  const named = [...program.matchAll(HASKELL)]
+    .map(([, name = "", version = ""]) => ({ name, version }))
+    .filter(({ name }) => !/^pandoc(-cli|-server|-lua-engine)?$/.test(name));
+  if (named.length === 0) throw new Error("pandoc.exe names no library: is it read rightly?");
+  const strange = named.filter(
+    (one) => !listed.some((lib) => is(one.name, lib.name) && is(one.version, lib.version)),
+  );
+  if (strange.length > 0) {
+    const names = strange.map(({ name, version }) => `${name}-${version}`);
+    throw new Error(`pandoc.json does not list ${names.join(", ")}`);
+  }
+  return listed.map((lib) => ({
+    ...lib,
+    source: `https://hackage.haskell.org/package/${lib.name}-${lib.version}`,
+  }));
 }
 
 /** What is read of `cargo metadata`. */
@@ -150,32 +223,36 @@ export function pythonIn(folder: string): Carried[] {
   return records.map((record) => {
     const [head = ""] = readFileSync(join(folder, record, "METADATA"), "utf-8").split(/\r?\n\r?\n/);
     const said = (field: string) => new RegExp(`^${field}: (.*)$`, "m").exec(head)?.[1]?.trim();
-    const name = said("Name") ?? record;
+    const own =
+      said("License-Expression") ?? said("License") ?? said("Classifier: License :: .*:") ?? "";
+    // Each line is a file, its hash and its size.
+    const recorded = readFileSync(join(folder, record, "RECORD"), "utf-8").split(/\r?\n/);
+    const texts = recorded.map((line) => line.replace(/,[^,]*,[^,]*$/, "")).filter(isLicence);
+    const more = texts.some((file) => !file.startsWith(record));
     return {
-      name,
+      name: said("Name") ?? record,
       version: said("Version"),
-      licence:
-        said("License-Expression") ?? said("License") ?? said("Classifier: License :: .*:") ?? "",
-      texts: textsOf(name, join(folder, record)),
+      licence: own && more ? `${own}, and those of what it carries` : own,
+      texts: texts.map((file) => readFileSync(join(folder, file), "utf-8")),
     };
   });
 }
 
-/** The licences a package brings in its folder, or else the one kept for it in `TEXTS`. */
+/** The licences a package brings anywhere in its folder, or else the one kept for it in `TEXTS`. */
 function textsOf(name: string, folder: string): string[] {
-  const brought = readdirSync(folder)
-    // An .spdx file names a licence, and does not give its text.
-    .filter((file) => /^(un)?licen[cs]|^copying|^copyright|^notice/i.test(file))
-    .filter((file) => !file.endsWith(".spdx"))
-    .flatMap((file) => textsAt(join(folder, file)));
-  if (brought.length > 0) return brought;
+  const brought = filesUnder(folder).filter((file) => isLicence(relative(folder, file)));
   const kept = `${name.replace("@", "").replace("/", "-")}.txt`;
-  return readdirSync(TEXTS).includes(kept) ? textsAt(join(TEXTS, kept)) : [];
+  const texts =
+    brought.length === 0 && readdirSync(TEXTS).includes(kept) ? [join(TEXTS, kept)] : brought;
+  return texts.toSorted().map((file) => readFileSync(file, "utf-8"));
 }
 
-function textsAt(place: string): string[] {
-  if (!statSync(place).isDirectory()) return [readFileSync(place, "utf-8")];
-  return readdirSync(place).flatMap((name) => textsAt(join(place, name)));
+/** Whether a package's file is the text of a licence, by its name or its folder's. Code is not, nor
+ * is an .spdx file, which only names one; nor is what another package brought. */
+function isLicence(file: string): boolean {
+  const text = !/\.(spdx|json|toml|ya?ml|xml|pyc?|pyi|rs|c|h|[cm]?[jt]sx?|map)$/i.test(file);
+  const named = /(^|[^a-z])((un)?licen[cs]es?|copying|copyright|notices?)([^a-z]|$)/i.test(file);
+  return text && named && !/(^|[\\/])node_modules[\\/]/.test(file);
 }
 
 const RELEASES = "https://github.com/BasileChretien/manuscript-guard-desktop/releases";
@@ -194,6 +271,9 @@ export function sourceNotice({ pandoc, poppler }: Pins): string {
     "in these files, each first published at the address below it:",
     "",
     ...lines,
+    "",
+    "pandoc is made of Haskell libraries, which are in the list below. The exact source of each is on",
+    "Hackage, at the address below its name.",
   ].join("\n");
 }
 
@@ -224,7 +304,7 @@ export function licencesPage(carried: readonly Carried[]): string {
   return `${[list.join("\n"), ...texts].join("\n\n\n")}\n`;
 }
 
-function title({ name, version }: Carried): string {
+function title({ name, version }: Pick<Carried, "name" | "version">): string {
   return version ? `${name} ${version}` : name;
 }
 

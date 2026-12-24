@@ -20,12 +20,14 @@ import { filesUnder, isWhole, PACKAGES } from "./engine-layout.ts";
 import {
   type Carried,
   cratesIn,
+  haskellIn,
   licencesPage,
   npmIn,
   PROGRAMS,
   programsIn,
   pythonIn,
   sourceNotice,
+  stale,
   unowned,
   usedBy,
   withoutManager,
@@ -120,7 +122,8 @@ try {
 /** The licences of all that is packed. It throws where a library has no known owner. */
 function licencesOfAll(): string {
   const listed = withoutManager();
-  const strange = unowned(filesUnder(RUNTIME), [...listed, ...PROGRAMS]);
+  const files = filesUnder(RUNTIME).map((file) => relative(RUNTIME, file));
+  const strange = unowned(files, [...listed, ...PROGRAMS]);
   if (strange.length > 0) throw new Error(`whose are ${strange.join(", ")}?`);
 
   const pins = pinsOf(readFileSync(join(ROOT, "engine", "programs.json"), "utf-8"));
@@ -132,11 +135,16 @@ function licencesOfAll(): string {
     licence: "MIT",
     texts: [readFileSync(join(ROOT, "LICENSE"), "utf-8")],
   };
+  const releases = [...programsIn(RUNTIME, pins), ...pythonIn(join(RUNTIME, PACKAGES))];
+  const old = stale(releases);
+  if (old.length > 0) {
+    throw new Error(`carried.json lists what is inside ${old.join(", ")}, and another is carried`);
+  }
   const page = licencesPage([
     app,
-    ...programsIn(RUNTIME, pins),
+    ...releases,
     ...listed,
-    ...pythonIn(join(RUNTIME, PACKAGES)),
+    ...haskellIn(readFileSync(join(RUNTIME, "pandoc", "pandoc.exe"), "latin1")),
     ...cratesIn(JSON.parse(crates)),
     ...npmIn(usedBy(JSON.parse(lock)).map((folder) => join(ROOT, folder))),
   ]);
