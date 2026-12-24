@@ -7,7 +7,9 @@ import { App } from "../../src/App.tsx";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
+import { StandInKeys } from "../support/keys.ts";
 import { DOCUMENT, StandInShell } from "../support/shell.ts";
 
 const nothing = async () => null;
@@ -38,7 +40,14 @@ async function drawn(name: keyof typeof STATES) {
   const state: { heading: RegExp; shell: Partial<StandInShell>; end?: boolean } = STATES[name];
   const shell = Object.assign(new StandInShell(), state.shell);
   const session = new Session(shell);
-  const view = render(<App session={session} desk={new Desk(session)} choose={NO_CHOICE} />);
+  const view = render(
+    <App
+      session={session}
+      desk={new Desk(session)}
+      providers={new Providers(session, new StandInKeys())}
+      choose={NO_CHOICE}
+    />,
+  );
   await waitFor(() => shell.latest);
   if (state.end) {
     act(() => {

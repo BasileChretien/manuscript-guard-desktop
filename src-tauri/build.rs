@@ -10,6 +10,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         "key_keep",
         "keys_held",
         "key_forget",
+        "ollama_find",
+        "openrouter_sign_in",
+        "openrouter_stop",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())

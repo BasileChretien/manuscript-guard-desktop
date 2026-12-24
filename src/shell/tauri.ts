@@ -1,9 +1,10 @@
-// The shell of the app: three commands of its own (src-tauri/src/engine.rs), and a channel on which it
-// says what the engine does.
+// The shell of the app: its own commands (src-tauri/src), and a channel on which it says what the
+// engine does.
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
+import type { KeyShell } from "../settings/providers.ts";
 import type { Choose } from "./choose.ts";
 
 export const tauriShell: Shell = {
@@ -13,7 +14,17 @@ export const tauriShell: Shell = {
     return invoke("engine_start", { events });
   },
   send: (message) => invoke("engine_send", { message }),
+  sendWithKeys: (message) => invoke("engine_run_with_keys", { message }),
   stop: () => invoke("engine_stop"),
+};
+
+export const tauriKeys: KeyShell = {
+  keep: (place, key) => invoke("key_keep", { place, key }),
+  held: (places) => invoke("keys_held", { places }),
+  forget: (place) => invoke("key_forget", { place }),
+  signIn: (page) => invoke("openrouter_sign_in", { page }),
+  stopSignIn: () => invoke("openrouter_stop"),
+  ollama: () => invoke("ollama_find"),
 };
 
 /** Windows' own windows for naming a file. Windows asks for the name alone: nothing is read or

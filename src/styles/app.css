@@ -96,6 +96,10 @@ main {
   font-weight: 600;
 }
 
+a {
+  color: var(--teal);
+}
+
 :is(.menu, .tools) button[data-focus-visible] {
   outline: 3px solid var(--teal);
   outline-offset: 1px;
@@ -418,12 +422,42 @@ blockquote {
   margin: 0.6rem 0 0.6rem 1rem;
 }
 
+.chip:is([data-trains="yes"], [data-trains="depends"], [data-trains="unknown"]) {
+  outline: 1px solid var(--coral);
+}
+
+.provider {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.provider p {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.provider > :is(.buttons, form) {
+  margin-bottom: 0.75rem;
+}
+
+.provider h3 {
+  margin: 0 0 0.35rem;
+  font: 600 1.05rem / 1.3 var(--sans);
+}
+
 details {
   margin-bottom: 1rem;
 }
 
 summary {
   cursor: pointer;
+}
+
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
 }
 
 .description {

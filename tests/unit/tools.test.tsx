@@ -7,7 +7,9 @@ import { App } from "../../src/App.tsx";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { StandInKeys } from "../support/keys.ts";
 import { command, DOCUMENT, StandInShell } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
@@ -27,7 +29,14 @@ async function ready(document: unknown = WITH_SERVE) {
     folder: vi.fn(async (): Promise<string | null> => "C:/papers"),
     newFile: vi.fn(async (): Promise<string | null> => "C:/papers/report.pdf"),
   };
-  const view = render(<App session={session} desk={new Desk(session)} choose={choose} />);
+  const view = render(
+    <App
+      session={session}
+      desk={new Desk(session)}
+      providers={new Providers(session, new StandInKeys())}
+      choose={choose}
+    />,
+  );
   const user = userEvent.setup();
   const press = async (name: string | RegExp) =>
     user.click(await screen.findByRole("button", { name }));

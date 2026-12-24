@@ -62,6 +62,16 @@ export class StandInShell implements Shell {
     return this.failure === undefined ? Promise.resolve() : Promise.reject(this.failure);
   }
 
+  /** What it was sent for the keys to be added to. */
+  readonly keyed: string[] = [];
+  /** Why a run that needs a key cannot be sent, where it cannot. */
+  keyless: unknown;
+
+  sendWithKeys(message: string): Promise<void> {
+    this.keyed.push(message);
+    return this.keyless === undefined ? this.send(message) : Promise.reject(this.keyless);
+  }
+
   send(message: string): Promise<void> {
     const engine = this.latest;
     engine.sent.push(message);

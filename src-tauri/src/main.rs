@@ -6,14 +6,18 @@
 
 mod engine;
 mod keys;
+mod ollama;
+mod openrouter;
 
 use tauri::{Manager, RunEvent};
 
 fn main() -> tauri::Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(engine::Running::default())
         .manage(keys::Keys::default())
+        .manage(openrouter::Waiting::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,
             engine::engine_send,
@@ -21,7 +25,10 @@ fn main() -> tauri::Result<()> {
             keys::engine_run_with_keys,
             keys::key_keep,
             keys::keys_held,
-            keys::key_forget
+            keys::key_forget,
+            ollama::ollama_find,
+            openrouter::openrouter_sign_in,
+            openrouter::openrouter_stop
         ])
         .build(tauri::generate_context!())?;
     app.run(|app, event| {

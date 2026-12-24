@@ -1,13 +1,64 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, and to have Windows ask for the name of a file or a folder.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; and to open in the person's browser a page in which a provider says what it does with what it is sent.",
   "windows": ["main"],
   "permissions": [
     "allow-engine-start",
     "allow-engine-send",
     "allow-engine-stop",
+    "allow-engine-run-with-keys",
+    "allow-key-keep",
+    "allow-keys-held",
+    "allow-key-forget",
+    "allow-openrouter-sign-in",
+    "allow-openrouter-stop",
+    "allow-ollama-find",
     "dialog:allow-open",
-    "dialog:allow-save"
+    "dialog:allow-save",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://aistudio.google.com/*"
+        },
+        {
+          "url": "https://cdn.deepseek.com/*"
+        },
+        {
+          "url": "https://developers.openai.com/*"
+        },
+        {
+          "url": "https://docs.ollama.com/*"
+        },
+        {
+          "url": "https://help.mistral.ai/*"
+        },
+        {
+          "url": "https://legal.mistral.ai/*"
+        },
+        {
+          "url": "https://ollama.com/*"
+        },
+        {
+          "url": "https://openai.com/*"
+        },
+        {
+          "url": "https://openrouter.ai/*"
+        },
+        {
+          "url": "https://platform.kimi.ai/*"
+        },
+        {
+          "url": "https://platform.kimi.com/*"
+        },
+        {
+          "url": "https://privacy.claude.com/*"
+        },
+        {
+          "url": "https://www.anthropic.com/*"
+        }
+      ]
+    }
   ]
 }

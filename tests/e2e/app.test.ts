@@ -110,22 +110,54 @@ describe("the app", () => {
   });
 
   test(
-    "the window can ask the shell for nothing but its engine and the name of a file",
+    "Settings has the providers the engine knows, and what each says of a text",
     LONG,
     async () => {
-      for (const command of [
-        "plugin:window|close",
-        "plugin:app|version",
-        "plugin:event|emit",
-        "plugin:dialog|message",
-      ]) {
-        const answer = await app.page.evaluate(
-          `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}).then(() => "done", String)`,
-        );
-        assert.match(String(answer), /not allowed/, command);
-      }
+      await app.page.getByRole("button", { name: "Settings" }).click();
+      const mistral = app.page.getByRole("region", { name: "Mistral" });
+      await mistral.waitFor(LONG);
+      // Whether this computer has a key for it, or Ollama, is the computer's own affair.
+      await mistral
+        .getByRole("button", { name: /a key|the key/i })
+        .first()
+        .waitFor();
+      await app.page
+        .getByText(/^Ollama .*this computer/)
+        .first()
+        .waitFor(LONG);
+      await mistral.getByText("What Mistral says it does with your text").click();
+      await readable("Settings");
+      await mistral
+        .getByRole("button", { name: /a key|replace the key/i })
+        .first()
+        .click();
+      await readable("the field of a key");
+      await app.page.getByRole("button", { name: "Cancel" }).click();
+      await app.page.getByRole("button", { name: "All tools" }).click();
     },
   );
+
+  test("the window can ask the shell for nothing but what the app does", LONG, async () => {
+    for (const command of [
+      "plugin:window|close",
+      "plugin:app|version",
+      "plugin:event|emit",
+      "plugin:dialog|message",
+      "plugin:opener|open_path",
+      "plugin:opener|reveal_item_in_dir",
+    ]) {
+      const answer = await app.page.evaluate(
+        `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}).then(() => "done", String)`,
+      );
+      assert.match(String(answer), /not allowed/, command);
+    }
+    // A page of another host than the providers' own.
+    const other = await app.page.evaluate(
+      `window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url: "https://example.org/" })
+          .then(() => "done", String)`,
+    );
+    assert.match(String(other), /not allowed/i);
+  });
 
   test("an engine that dies is said, and one press starts another", LONG, async () => {
     for (const id of app.engine()) process.kill(id);

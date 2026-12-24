@@ -3,7 +3,8 @@
   "menu": {
     "title": "Menu",
     "start": "Start",
-    "tools": "All tools"
+    "tools": "All tools",
+    "settings": "Settings"
   },
   "starting": {
     "title": "Starting the engine",
@@ -175,13 +176,75 @@
     "printed": "What it printed",
     "cut": "It printed more than the app keeps. This is the last part."
   },
+  "providers": {
+    "title": "AI providers",
+    "says": "A review panel has your paper read by AI models of the providers you choose. Add a key for those you want to use. Nothing of your paper is sent from this page, and before a panel runs the app shows you what it would send and asks.",
+    "costs": "A key is tied to your own account with the provider, and what a panel reads is charged there. The app charges nothing.",
+    "looking": "Asking the engine which providers it knows.",
+    "failed": "The engine did not say which providers it knows.",
+    "again": "Ask again"
+  },
+  "terms": {
+    "title": "What {{who}} says it does with your text",
+    "trains": {
+      "yes": "Says it trains its models on your text",
+      "no": "Says it does not train on your text",
+      "depends": "May train on your text",
+      "unknown": "The app does not know its terms"
+    },
+    "trained": "Does it train its models on it?",
+    "kept": "How long does it keep it?",
+    "nothing_kept": "Can it keep nothing?",
+    "mind": "Before you use it",
+    "read": "From its own pages, read on {{date, datetime(dateStyle: long; timeZone: UTC)}}, for an account with no agreement of its own. They can have changed since:"
+  },
+  "signin": {
+    "start": "Sign in with OpenRouter",
+    "waiting": "OpenRouter’s page is open in your browser. Say yes there, and it makes a key for this app.",
+    "stop": "Stop waiting",
+    "done": "It is done. You can close this page and go back to the app.",
+    "refused": "The app was given no key. You can close this page."
+  },
+  "ollama": {
+    "looking": "Looking for Ollama on this computer.",
+    "found": "Ollama {{version}} is running on this computer, with these models:",
+    "empty": "Ollama {{version}} is running on this computer. It has no model yet.",
+    "none": "Ollama is not running on this computer. It is a free program that runs AI models here, so that your text stays on this computer. If you have it, start it.",
+    "unknown": "The app does not know whether Ollama is on this computer.",
+    "elsewhere": "runs on Ollama’s servers",
+    "again": "Look again"
+  },
   "keys": {
+    "held": "Windows keeps your key.",
+    "none": "The app has no key.",
+    "environment": "The engine finds one in this computer’s own settings, and uses it:",
+    "add": "Add a key",
+    "add_for": "Add a key for {{who}}",
+    "replace": "Replace the key",
+    "replace_for": "Replace the key for {{who}}",
+    "remove": "Remove the key",
+    "remove_for": "Remove the key for {{who}}",
+    "remove_ask": "Remove your key for {{who}}?",
+    "remove_says": "The app cannot show it to you again. The provider still has it in your account, where you can delete it.",
+    "leave": "Leave it",
+    "for": "Your key for {{who}}",
+    "goes_to": "You make one in your account there. Windows keeps it on this computer, and the app sends it to this address only:",
+    "keep": "Keep this key",
+    "cancel": "Cancel",
     "faults": {
       "not-a-key": "This is not a key the app can keep. A key is one run of letters, digits and signs, with no space in it, and Windows keeps 1,280 of them at most.",
       "no-key": "There is no key for this provider at this address. Add it in Settings.",
       "no-store": "Windows did not give the app its Credential Manager, where your keys are kept. Windows said:",
       "not-changed": "Windows did not keep the change. Another program may be changing its passwords at the same time. Try again in a moment.",
-      "no-run": "The app did not say what the key is for in a way it can check, so nothing was sent."
+      "no-run": "The app did not say what the key is for in a way it can check, so nothing was sent.",
+      "stopped": "The sign-in was stopped.",
+      "no-page": "The app could not open OpenRouter’s page in your browser. This is what it was told:",
+      "refused": "OpenRouter sent you back without a key. If you did not mean to refuse, sign in again.",
+      "late": "The sign-in was open for ten minutes, and OpenRouter’s page no longer counts. Start it again.",
+      "unreachable": "OpenRouter could not be reached, so there is no key. Windows said:",
+      "no-key-made": "OpenRouter made no key for the app. It answered with this number:",
+      "no-look": "The app could not look for Ollama. It was told:",
+      "unknown": "The app has no words for what went wrong. This is what it was told:"
     }
   },
   "again": "Start the engine again",

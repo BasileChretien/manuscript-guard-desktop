@@ -112,6 +112,8 @@ function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) {
           {t("run.refused")} <EngineText>{outcome.said}</EngineText>
         </>
       );
+    case "unsent":
+      return t(`keys.faults.${outcome.fault.code}`);
     default:
       return t(`run.${outcome.kind}`);
   }

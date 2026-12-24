@@ -7,7 +7,8 @@ import { App } from "./App.tsx";
 import { Desk } from "./commands/desk.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
-import { tauriChoose, tauriShell } from "./shell/tauri.ts";
+import { Providers } from "./settings/providers.ts";
+import { tauriChoose, tauriKeys, tauriShell } from "./shell/tauri.ts";
 
 document.documentElement.lang = i18n.language;
 document.title = i18n.t("name");
@@ -17,6 +18,11 @@ const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
   <StrictMode>
-    <App session={session} desk={new Desk(session)} choose={tauriChoose} />
+    <App
+      session={session}
+      desk={new Desk(session)}
+      choose={tauriChoose}
+      providers={new Providers(session, tauriKeys)}
+    />
   </StrictMode>,
 );

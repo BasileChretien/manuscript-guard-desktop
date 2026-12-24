@@ -243,8 +243,13 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
 - **Another program of the same person can ask Windows for a key**, as for any other in the Credential
   Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
   it: it is given no key, and can ask for one. The app does not claim to prevent it.
-- **The window may use the key commands only with an engine that has all of this.** The app's pinned
-  engine, 0.2.568, takes no keys. The commands are allowed when the pin is raised.
+- **OpenRouter's sign-in** opens its page in the person's browser. The shell listens on a port of this
+  computer for the browser to come back, changes the code it brings for a key (OAuth with PKCE, as
+  OpenRouter's guide has it) and puts the key in Windows. The window is told that it is done.
+- **Ollama** is asked at its own address on this computer, `localhost:11434`, for its version and its
+  models. A model it passes on to its servers is marked, since a text would leave the computer.
+- **The window opens a page** only where a provider says what it does with what it is sent, on the
+  hosts the engine gives. A test holds the list in `src-tauri/capabilities/main.json` to them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
