@@ -223,7 +223,7 @@ describe("the app", () => {
       assert.deepEqual([...keys], ["Bearer invented-key-of-nobody"]);
       assert.doesNotMatch(await app.page.content(), /invented-key/);
       await readable("a panel that has read");
-      await press("All tools");
+      await press("Audit a paper");
     } finally {
       // The key is of this test alone, and does not stay in Windows.
       execFileSync("cmdkey.exe", [`/delete:${listed}`]);
