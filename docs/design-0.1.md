@@ -66,15 +66,15 @@ folder and a button that takes it off the list. A folder comes on the list once 
 that it is a project, and one that is taken off stays off until it is opened again. A line at the
 foot says which engine is running.
 
-**Dropping.** A file or a folder can be dropped on the window, whatever page it shows. A paper goes in
-the form of an audit, with what is dropped beside it as the analysis outputs, and the person starts
-the audit. A folder, or a `paper.yaml`, is opened as a project. On the page of the audit, a folder or
-a file that is no paper is added to the outputs, and so is a Markdown file where a paper is named
-already or dropped with it, since the engine reads numbers from one. Another paper dropped there takes
-the place of the one before, and of its outputs. Where the app cannot tell what is meant, as with two
-papers, it says what it takes and does nothing. While something is held over the window, the window
-says what can be dropped. Nothing is taken while the app is asking something. The shell gives the
-window the paths and which are folders, and opens nothing.
+**Dropping.** A file or a folder can be dropped on the window, whatever page it shows. A paper goes
+in the form of an audit, with what is dropped beside it as the analysis outputs, and the person
+starts the audit. A folder, or a `paper.yaml`, is opened as a project. On the page of the audit, a
+folder or a file that is no paper is added to the outputs, and so is an `.md` file where a paper is
+named already or dropped with it, since the engine reads numbers from one. Another paper dropped
+there takes the place of the one before, and of its outputs. Where the app cannot tell what is
+meant, as with two papers, it says what it takes and does nothing. While something is held over the
+window, the window says what can be dropped. Nothing is taken while the app is asking something. The
+shell gives the window the paths and which are folders, and opens nothing.
 
 **Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
 path, which has to be whole, since the audit runs in the paper's own folder. These two and the
@@ -129,19 +129,26 @@ command that ran while the app did nothing makes it look again only by the files
 
 **Building the paper.** A button on the project's screen leads to a page of its own. The engine runs
 its checks first and builds nothing where one fails: the page then says so, with what the engine
-printed, and a second button builds a draft all the same (`--skip-checks`), which the engine names
-UNCHECKED. The build is made with `--offline`, the citations as plain text. Live Zotero citations
-are a choice beside it, and are asked about each time: for them the engine downloads Better BibTeX's
-pandoc filter from GitHub, once a project, and pandoc runs it.
+printed, and a second button builds a draft all the same (`--skip-checks`), in all else as the build
+that was refused was made. The engine puts UNCHECKED in the name of the paper then, and not in that
+of a Word file of supplementary material, which the page says. The build is made with `--offline`,
+the citations as plain text. Live Zotero citations are a choice beside it, and are asked about each
+time: for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and
+pandoc runs it.
 
 The page lists each Word file and PDF that was built, with a button that opens it in the program
 Windows opens such a file with, and one that shows it in its folder. The engine says which files
 these are in the lines it prints and nowhere else, so the app reads them there, and a test holds the
 pinned engine to the form of these lines. Once the engine has a `--json` for `build`, the app reads
-that. Where the engine built a document and ended with an error, as for one that names an author in
-a journal whose review is blind, the page says that something is wrong with it before it offers to
-open it. After a build the app looks at the project again, since what a check says of the document
-has changed.
+that. The page never says by itself that a document was checked or can be sent: it sends the person
+to the engine's own words. Where the engine built a document and ended with an error, as for one
+that names an author in a journal whose review is blind, the page says that something is wrong with
+it before it offers to open it. What a build that was stopped had written is not offered.
+
+A build replaces the documents of the one before, also one that was changed in Word since, and the
+engine says nothing of it. The page says so before a build and beside what was built, until the
+engine can say which document was changed. After a build the app looks at the project again, since
+what a check says of the document has changed.
 
 **Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it

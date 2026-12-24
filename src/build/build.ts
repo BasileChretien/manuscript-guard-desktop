@@ -42,14 +42,16 @@ export function wentHow(run: Run): Went | null {
   return KNOWN.unchecked in run.more ? "draft" : "built";
 }
 
-/** Whether checks that fail may be why nothing was built: the engine ends with 1 where it refuses, and
- * with 2 where it could not build. */
+/** What the engine prints where it built nothing because checks fail. It ends as it does then for
+ * other faults too, such as one in a paper's LaTeX, which stop a draft as well. */
+const REFUSED = /^\d+ failing; not building\. Use --skip-checks/m;
+
+/** Whether a draft can be built of what was not. */
 export const canBeDraft = (run: Run): boolean =>
-  wentHow(run) === "not" &&
-  run.kind === "ended" &&
-  run.outcome.kind === "done" &&
-  run.outcome.exit === 1 &&
-  !(KNOWN.unchecked in run.more);
+  wentHow(run) === "not" && !(KNOWN.unchecked in run.more) && REFUSED.test(run.printed);
+
+/** Whether a run was asked for citations that stay linked to Zotero. */
+export const isLive = ({ more }: Run): boolean => !(KNOWN.offline in more);
 
 export class Builds {
   readonly desk: Desk;

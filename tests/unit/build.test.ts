@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { Builds, builtIn, wentHow } from "../../src/build/build.ts";
+import { Builds, builtIn, canBeDraft, wentHow } from "../../src/build/build.ts";
 import { Desk, type Run } from "../../src/commands/desk.ts";
 import type { JobEvent, Outcome } from "../../src/engine/client.ts";
 import { command } from "../support/shell.ts";
@@ -47,6 +47,19 @@ test.each([
   ["done", "", 0, {}],
 ] as const)("a build that went so is said to be %s", (how, printed, exit, more) => {
   expect(wentHow(ended(printed, exit, more))).toBe(how);
+});
+
+test.each([
+  [true, "a finding\n\n4 failing; not building. Use --skip-checks to override.\r\n", 1, {}],
+  // A draft that was asked for is refused for something else.
+  [false, "4 failing; not building. Use --skip-checks to override.\n", 1, { skip_checks: true }],
+  // These end with 1 as well, and a draft would end the same way.
+  [false, "manuscript-guard: the PDF is not built: ! Undefined control sequence.\n", 1, {}],
+  [false, "manuscript-guard: pandoc read the text otherwise than the checks\n", 1, {}],
+  [false, "manuscript-guard: it is probably open in Word\n", 2, {}],
+  [false, `built ${WORD} (offline)\n`, 1, {}],
+] as const)("whether a draft can be built after that is %s: %s", (can, printed, exit, more) => {
+  expect(canBeDraft(ended(printed, exit, more))).toBe(can);
 });
 
 test.each<Outcome>([{ kind: "stopped" }, { kind: "lost" }, { kind: "busy", command: "check" }])(

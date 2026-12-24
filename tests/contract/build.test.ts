@@ -3,6 +3,7 @@
 
 import {
   appendFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -69,6 +70,12 @@ test("a paper is built, is refused once a check fails, and is then built as a dr
   expect(wentHow(first.run)).toBe("built");
   expect(first.project.built).toHaveBeenCalledExactlyOnceWith(root);
 
+  // What was changed in a document since is lost, and nothing is said of it: the page says so.
+  const [word = ""] = builtIn(first.run);
+  writeFileSync(word, "changed in Word");
+  expect(wentHow((await built()).run)).toBe("built");
+  expect(isWord(word)).toBe(true);
+
   // A number that is bound to nothing, at a stage that is held to its numbers.
   const paper = join(root, "paper.yaml");
   writeFileSync(paper, readFileSync(paper, "utf8").replace(/^stage: design$/m, "stage: drafting"));
@@ -78,8 +85,14 @@ test("a paper is built, is refused once a check fails, and is then built as a dr
   expect(canBeDraft(refused.run)).toBe(true);
   expect(refused.project.built).not.toHaveBeenCalled();
 
+  // Supplementary material keeps its name in a draft, as the page says.
+  mkdirSync(join(root, "manuscript", "supplementary"));
+  writeFileSync(join(root, "manuscript", "supplementary", "s1.md"), "# More\n\nMore of it.\n");
   const draft = await built({ unchecked: true });
   expect(wentHow(draft.run)).toBe("draft");
-  expect(builtIn(draft.run)).toEqual([join(root, "out (2)", "manuscript.UNCHECKED.docx")]);
+  expect(builtIn(draft.run)).toEqual([
+    join(root, "out (2)", "manuscript.UNCHECKED.docx"),
+    join(root, "out (2)", "supplementary.docx"),
+  ]);
   expect(builtIn(draft.run).every(isWord)).toBe(true);
 }, 180_000);

@@ -34,6 +34,7 @@ const next = (root = ROOT) => ({
   notes: [],
   actions: [],
 });
+const REFUSED = "\n1 failing; not building. Use --skip-checks to override.\n";
 const FOUND = { ok: true, stage: "design", findings: [] };
 
 /** The app at the page that builds the paper of a project that was opened. */
@@ -68,20 +69,21 @@ async function ready(document: unknown = CAPABLE) {
     act(async () => {
       shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
     });
+  const last = () => (runs().at(-1) as { id: number }).id;
+  const prints = (text: string) =>
+    says({ method: "job/output", params: { id: last(), stream: "stdout", text } });
   const ends = async (name: string, json: unknown, exit = 0, printed = "") => {
     await waitFor(() => expect(runs().at(-1)?.params.command).toBe(name));
-    const { id } = runs().at(-1) as { id: number };
-    if (printed !== "") {
-      await says({ method: "job/output", params: { id, stream: "stdout", text: printed } });
-    }
-    await says({ id, result: { exit, line: [name], json } });
+    if (printed !== "") await prints(printed);
+    await says({ id: last(), result: { exit, line: [name], json } });
   };
+  const fails = (code: number, message: string) => says({ id: last(), error: { code, message } });
   await press("Open a project");
   await user.type(screen.getByLabelText(/^The project’s folder/), ROOT);
   await press("Open the project");
   await ends("next", next());
   await ends("check", FOUND);
-  return { view, user, press, runs, says, ends, documents, project, shell };
+  return { view, user, press, runs, prints, ends, fails, documents };
 }
 
 /** The same, with the page that builds open. */
@@ -106,7 +108,8 @@ test("a paper is built with its citations as plain text, and what was built can 
     ...{ command: "build", folder: ROOT, values: { offline: true } },
   });
   await app.ends("build", null, 0, built(WORD));
-  expect(screen.getByText("The paper is built.")).toBeInTheDocument();
+  // Whether it can be sent is the engine's to say, and not the page's.
+  expect(screen.getByText(/^The paper is built\. Before you send it/)).toBeInTheDocument();
   await app.press("Open manuscript.docx");
   expect(app.documents.open).toHaveBeenCalledExactlyOnceWith(WORD);
   await app.press("Show manuscript.docx in its folder");
@@ -122,7 +125,7 @@ test("a paper is built with its citations as plain text, and what was built can 
 test("a paper whose checks fail is not built, and a draft of it can be", async () => {
   const app = await building();
   await app.press("Build it");
-  await app.ends("build", null, 1, "a number is bound to nothing\n1 failing; not building.\n");
+  await app.ends("build", null, 1, `a number is bound to nothing\n${REFUSED}`);
   expect(screen.getByText(/^The paper was not built/)).toBeInTheDocument();
   expect(screen.getByText(/a number is bound to nothing/)).toHaveAttribute("data-from", "engine");
   await app.press("Build a draft all the same");
@@ -169,11 +172,50 @@ test("live citations are built once the person has said yes, and the draft keeps
   await waitFor(() => expect(app.runs()).toHaveLength(before + 1));
   expect(app.runs().at(-1)?.params).toMatchObject({ command: "build", values: {} });
   expect(app.runs().at(-1)?.params.values).not.toHaveProperty("offline");
-  await app.ends("build", null, 1, "1 failing; not building.\n");
+  await app.ends("build", null, 1, REFUSED);
   await app.press("Build a draft all the same");
   await app.press("Yes, build it");
   await waitFor(() => expect(app.runs()).toHaveLength(before + 2));
   expect(app.runs().at(-1)?.params.values).toEqual({ skip_checks: true });
+});
+
+test("a draft is built as the paper that was refused, though the page was left meanwhile", async () => {
+  const app = await building();
+  await app.user.click(
+    screen.getByRole("switch", { name: /^Keep the citations linked to Zotero/ }),
+  );
+  await app.press("Build it");
+  await app.press("Yes, build it");
+  await app.ends("build", null, 1, REFUSED);
+  // The checks are read on the project's page.
+  await app.press("Back to the project");
+  await app.press("Build the paper");
+  const before = app.runs().length;
+  await app.press("Build a draft all the same");
+  await app.press("Yes, build it");
+  await waitFor(() => expect(app.runs()).toHaveLength(before + 1));
+  expect(app.runs().at(-1)?.params.values).toEqual({ skip_checks: true });
+});
+
+test("what a build that did not finish wrote is not offered", async () => {
+  const app = await building();
+  await app.press("Build it");
+  await app.prints(built(WORD));
+  await app.press("Stop");
+  await app.fails(-32800, "stopped");
+  expect(await screen.findByText(/^You stopped it/)).toBeInTheDocument();
+  expect(screen.getByText(/^It had written a document by then/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open manuscript.docx" })).toBeNull();
+  // It may have replaced what a check was about.
+  await app.ends("check", FOUND);
+});
+
+test("the page says what a build replaces, before it is made and after", async () => {
+  const app = await building();
+  expect(screen.getByText(/^Each build replaces the documents of the one before/)).toBeVisible();
+  await app.press("Build it");
+  await app.ends("build", null, 0, built(WORD));
+  expect(screen.getByText(/^The next build replaces what is listed here/)).toBeVisible();
 });
 
 test("a document that cannot be opened is said, with what Windows said", async () => {
@@ -200,11 +242,14 @@ test("the page left and come back to shows the same build, and another project s
   await app.user.clear(field);
   await app.user.type(field, "C:\\papers\\two");
   await app.press("Open the project");
+  // Until the engine is free the other project is not read, and there is nothing of it to build.
+  expect(heading()).toHaveTextContent("Your project");
+  expect(screen.queryByRole("button", { name: "Build the paper" })).toBeNull();
   await app.ends("build", null, 0, built(WORD));
   await app.ends("next", next("C:\\papers\\two"));
   await app.ends("check", FOUND);
   await app.press("Build the paper");
-  expect(screen.queryByText("The paper is built.")).toBeNull();
+  expect(screen.queryByText(/^The paper is built/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Open manuscript.docx" })).toBeNull();
 });
 
