@@ -88,21 +88,23 @@ is at, and the findings of the last check. A folder that is no project, that is 
 cannot be read is said to be, with the engine's reason, and is not checked. The project stays open
 while the person is on another page, and a tool opened from it works in its folder.
 
-The app watches the project's own folder. The one the person named is watched before the engine first
-reads it. Where the project turns out to be above that one, or a large folder takes more than a second
-to watch, what was read before is read again. When something in the folder changes, the screen says so. Once all has stayed still for two seconds, the app runs `check` again,
-then `next`, so that a person who works in another editor, or an agent that does, sees what the
-change did. Where files go on changing, as while an analysis writes its log, it waits, and a button
-checks at once. It leaves out `build`, where each check writes, and `.git`. A test holds the pinned
-engine to writing nowhere else. A check takes about 25 seconds on the engine's own small example, and
-`next`, which reads every gate again, about as long. So the last findings and the last next step stay
-on the screen, each marked as from before the change until the new one comes. A change during a check
-does not stop it, or it would never end for a person who saves often: another follows it.
+The app watches the project's own folder. The one the person named is watched before the engine
+first reads it. Where the project turns out to be above that one, or a large folder takes more than
+a second to watch, what was read before is read again. When something in the folder changes, the
+screen says so. Once all has stayed still for two seconds, the app runs `check` again, then `next`,
+so that a person who works in another editor, or an agent that does, sees what the change did. Where
+files go on changing, as while an analysis writes its log, it waits, and a button checks at once. It
+leaves out `build`, where each check writes, and `.git`. A test holds the pinned engine to writing
+nowhere else. A check takes about 25 seconds on the engine's own small example, and `next`, which
+reads every gate again, about as long. So the last findings and the last next step stay on the
+screen, each marked as from before the change until the new one comes. A change during a check does
+not stop it, or it would never end for a person who saves often: another follows it.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
-tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing so
-where that computer is away for a while. Where a folder cannot be watched, the screen says so, and it is tried again at the next look. In a folder that is no
-project, which can be any folder, only what is added to it or taken from it makes the app look again.
+tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
+so where that computer is away for a while. Where a folder cannot be watched, the screen says so,
+and it is tried again at the next look. In a folder that is no project, which can be any folder,
+only what is added to it or taken from it makes the app look again.
 
 The engine runs one job at a time in a folder. A command the person starts, on any page, stops the
 app's own run, waits for the engine to say that it has ended, and goes first. The run that was
