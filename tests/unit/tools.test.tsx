@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { RunView } from "../../src/commands/RunView.tsx";
 import { Session } from "../../src/engine/session.ts";
@@ -12,7 +13,7 @@ import { Panel } from "../../src/panel/panel.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { command, DOCUMENT, StandInShell } from "../support/shell.ts";
+import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
 const WITH_SERVE = {
@@ -36,6 +37,7 @@ async function ready(document: unknown = WITH_SERVE) {
     <App
       session={session}
       desk={new Desk(session)}
+      audit={new Audit(new Desk(session), FILES)}
       providers={providers}
       panel={new Panel(session, providers)}
       choose={choose}
@@ -60,6 +62,7 @@ test("a run the shell did not send says which key it had not", () => {
     report: null,
     before: null,
     folder: "C:/papers",
+    more: {},
     printed: "",
     cut: false,
   } as const;

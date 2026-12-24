@@ -11,6 +11,7 @@ import { Ask } from "./Ask.tsx";
 import type { Desk } from "./desk.ts";
 import { FieldInput, PathInput } from "./FieldInput.tsx";
 import { fieldsOf, filled } from "./form.ts";
+import { pathFrom } from "./paths.ts";
 import { RunView } from "./RunView.tsx";
 import { waitsForAnother } from "./stages.ts";
 
@@ -59,7 +60,7 @@ function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">
   const [asking, setAsking] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const { values, wrong } = filled(command, entries);
-  const homeless = folder.trim() === "";
+  const homeless = pathFrom(folder) === "";
   const count = Object.keys(wrong).length + (homeless ? 1 : 0);
   useEffect(() => {
     if (tries === 0) return;
@@ -117,7 +118,7 @@ function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">
       />
       <Ask
         command={command}
-        folder={folder}
+        folder={pathFrom(folder)}
         values={values}
         open={asking}
         answer={(yes) => {

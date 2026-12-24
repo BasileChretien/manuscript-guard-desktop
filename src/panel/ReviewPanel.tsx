@@ -155,7 +155,7 @@ function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; provider
       {phase.kind === "sending" && (
         <>
           <Progress step={phase.step} />
-          {phase.step && <At step={phase.step} />}
+          {phase.step && <At step={phase.step} word={null} />}
           <Button className="quiet-button" onPress={panel.stop} aria-disabled={phase.stopping}>
             {t(phase.stopping ? "run.stopping" : "run.stop")}
           </Button>

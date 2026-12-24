@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Recipient, Sending } from "../../src/engine/sending.ts";
 import { Session } from "../../src/engine/session.ts";
@@ -13,7 +14,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { SENDING } from "../support/sending.ts";
-import { StandInShell } from "../support/shell.ts";
+import { FILES, StandInShell } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -35,7 +36,14 @@ async function opened(keys = withKeys(MISTRAL, LAB)) {
   const panel = new Panel(session, providers);
   const desk = new Desk(session);
   render(
-    <App session={session} desk={desk} choose={NO_CHOICE} providers={providers} panel={panel} />,
+    <App
+      session={session}
+      desk={desk}
+      audit={new Audit(new Desk(session), FILES)}
+      choose={NO_CHOICE}
+      providers={providers}
+      panel={panel}
+    />,
   );
   const user = userEvent.setup();
   const press = async (name: string | RegExp) =>

@@ -1,0 +1,328 @@
+//! The files that go with an audit: its report as a PDF, and the paper with its findings as Word
+//! comments. The engine writes them as it audits, to a folder made here for that audit alone. The
+//! person saves a copy of one, and Windows asks them where: the window says which file, and never
+//! names a place. The files hold what the paper says, so the folder goes when another audit begins
+//! and when the app ends. One that a crash left goes when the app starts again.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{Error, ErrorKind, Result as Done};
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use engine_host::Fault;
+use serde::{Deserialize, Serialize};
+use tauri::{State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+/// How the name of each folder begins.
+const NAME: &str = "manuscript-guard-audit-";
+/// A file that the app keeps open in its folder, for itself alone. Windows closes it when the app
+/// ends, however it ends, so a folder is nobody's when its file can be opened. One without it is
+/// being made.
+const HELD: &str = "in-use";
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Which {
+    Report,
+    Commented,
+}
+
+impl Which {
+    fn ending(self) -> &'static str {
+        match self {
+            Self::Report => "pdf",
+            Self::Commented => "docx",
+        }
+    }
+
+    fn within(self, folder: &Path) -> PathBuf {
+        folder.join("audit").with_extension(self.ending())
+    }
+}
+
+/// Where the engine is to write each. Neither is there yet: it writes over nothing.
+#[derive(Debug, Serialize)]
+pub struct Places {
+    report: PathBuf,
+    commented: PathBuf,
+}
+
+struct Folder {
+    path: PathBuf,
+    held: Option<File>,
+}
+
+impl Folder {
+    fn new(among: &Path) -> Done<Self> {
+        let mut number = 0_u32;
+        let path = loop {
+            let path = among.join(format!("{NAME}{}-{number}", std::process::id()));
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
+                Err(error) => return Err(error),
+            }
+        };
+        let mut folder = Self { path, held: None };
+        folder.held = Some(alone(&folder.path.join(HELD), true)?);
+        Ok(folder)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        self.held = None;
+        // What cannot be removed now is nobody's from here on, and goes at a later audit or start.
+        let _ = clear(&self.path);
+    }
+}
+
+/// Removes a folder, and last the file that says whose it is: while another program has one of the
+/// others open, the folder stays, and can be removed later.
+fn clear(folder: &Path) -> Done<()> {
+    for one in fs::read_dir(folder)? {
+        let one = one?;
+        if one.file_name() != HELD {
+            fs::remove_file(one.path())?;
+        }
+    }
+    fs::remove_dir_all(folder)
+}
+
+/// Opens a file that no other program can open meanwhile.
+fn alone(file: &Path, new: bool) -> Done<File> {
+    OpenOptions::new().write(true).create_new(new).share_mode(0).open(file)
+}
+
+/// Removes the folders that apps which have ended left among the computer's temporary files.
+pub fn tidy() {
+    sweep(&std::env::temp_dir());
+}
+
+fn sweep(among: &Path) {
+    let Ok(all) = fs::read_dir(among) else { return };
+    for one in all.flatten() {
+        let ours = one.file_name().to_string_lossy().starts_with(NAME);
+        if ours && alone(&one.path().join(HELD), false).is_ok() {
+            let _ = clear(&one.path());
+        }
+    }
+}
+
+/// The folder of the last audit.
+#[derive(Default)]
+pub struct AuditFiles(Mutex<Option<Folder>>);
+
+impl AuditFiles {
+    fn folder(&self) -> MutexGuard<'_, Option<Folder>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn make(&self, among: &Path) -> Done<Places> {
+        let mut last = self.folder();
+        *last = None;
+        sweep(among);
+        let folder = last.insert(Folder::new(among)?);
+        Ok(Places {
+            report: Which::Report.within(&folder.path),
+            commented: Which::Commented.within(&folder.path),
+        })
+    }
+
+    fn copy(&self, which: Which, to: &Path) -> Done<()> {
+        let last = self.folder();
+        let folder = last.as_ref().ok_or_else(|| Error::from(ErrorKind::NotFound))?;
+        fs::copy(which.within(&folder.path), to).map(|_| ())
+    }
+
+    /// Removes the folder, when the app ends.
+    pub fn finish(&self) {
+        *self.folder() = None;
+    }
+}
+
+/// The name of a file, with its ending, and nothing of a place.
+fn proposed(name: &str, ending: &str) -> String {
+    let name = name.rsplit(['\\', '/', ':']).next().unwrap_or_default();
+    format!("{name}.{ending}")
+}
+
+/// Makes a folder for the next audit, and says where in it the engine is to write each file.
+#[tauri::command(async)]
+pub fn audit_files_new(files: State<'_, AuditFiles>) -> Result<Places, Fault> {
+    files
+        .make(&std::env::temp_dir())
+        .map_err(|error| Fault::new("no-folder", Some(error.to_string())))
+}
+
+/// Has Windows ask where a copy of one goes, under the name proposed, and gives whether the person
+/// chose a place.
+#[tauri::command(async)]
+pub fn audit_file_save(
+    window: WebviewWindow,
+    files: State<'_, AuditFiles>,
+    which: Which,
+    name: String,
+) -> Result<bool, Fault> {
+    let ending = which.ending();
+    let asked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(proposed(&name, ending))
+        .add_filter(ending, &[ending])
+        .blocking_save_file();
+    let Some(place) = asked else { return Ok(false) };
+    let not_saved = |why: String| Fault::new("not-saved", Some(why));
+    let to = place.into_path().map_err(|error| not_saved(error.to_string()))?;
+    files.copy(which, &to).map_err(|error| not_saved(error.to_string()))?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    // Clippy lets a test stop at once, but not the functions the tests share.
+    #![allow(clippy::unwrap_used)]
+
+    use serde_json::Value;
+
+    use super::*;
+
+    /// A folder of one test's own, in place of the computer's temporary one.
+    struct Among(PathBuf);
+
+    impl Among {
+        fn new(test: &str) -> Self {
+            let name = format!("manuscript-guard-test-{}-{test}", std::process::id());
+            let path = std::env::temp_dir().join(name);
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn holds(&self) -> usize {
+            fs::read_dir(&self.0).unwrap().count()
+        }
+    }
+
+    impl Drop for Among {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn an_audit_has_a_folder_of_its_own_where_neither_file_is_yet() {
+        let among = Among::new("own");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0).unwrap();
+        for place in [&places.report, &places.commented] {
+            assert!(place.parent().unwrap().is_dir());
+            assert!(!place.exists());
+        }
+        assert_eq!(places.report.extension().unwrap(), "pdf");
+        assert_eq!(places.commented.extension().unwrap(), "docx");
+    }
+
+    #[test]
+    fn a_copy_is_saved_over_what_the_person_named_and_the_file_stays() {
+        let among = Among::new("copy");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0).unwrap();
+        fs::write(&places.report, "what was found").unwrap();
+        let to = among.0.join("論文 - audit.pdf");
+        fs::write(&to, "an older one, which is longer").unwrap();
+        files.copy(Which::Report, &to).unwrap();
+        assert_eq!(fs::read_to_string(&to).unwrap(), "what was found");
+        assert!(places.report.exists());
+    }
+
+    #[test]
+    fn a_file_that_was_not_written_is_not_said_to_be_saved() {
+        let among = Among::new("unwritten");
+        let to = among.0.join("copy.docx");
+        let files = AuditFiles::default();
+        assert!(files.copy(Which::Commented, &to).is_err());
+        files.make(&among.0).unwrap();
+        assert!(files.copy(Which::Commented, &to).is_err());
+        assert!(!to.exists());
+    }
+
+    #[test]
+    fn what_an_audit_wrote_goes_at_the_next_one_and_when_the_app_ends() {
+        let among = Among::new("goes");
+        let files = AuditFiles::default();
+        let first = files.make(&among.0).unwrap();
+        fs::write(&first.report, "the first").unwrap();
+        let second = files.make(&among.0).unwrap();
+        fs::write(&second.report, "the second").unwrap();
+        assert_eq!(among.holds(), 1);
+        assert_eq!(fs::read_to_string(&second.report).unwrap(), "the second");
+        files.finish();
+        assert_eq!(among.holds(), 0);
+    }
+
+    #[test]
+    fn what_a_crash_left_goes_and_what_another_app_uses_stays() {
+        let among = Among::new("crash");
+        let crashed = among.0.join(format!("{NAME}0-0"));
+        fs::create_dir(&crashed).unwrap();
+        fs::write(crashed.join(HELD), "").unwrap();
+        fs::write(crashed.join("audit.docx"), "a paper").unwrap();
+        let not_ours = among.0.join("a-folder-of-another-program");
+        fs::create_dir(&not_ours).unwrap();
+        fs::write(not_ours.join(HELD), "").unwrap();
+        let other = AuditFiles::default();
+        let theirs = other.make(&among.0).unwrap();
+        assert!(!crashed.exists());
+        fs::write(&theirs.report, "in use").unwrap();
+        AuditFiles::default().make(&among.0).unwrap();
+        assert_eq!(fs::read_to_string(&theirs.report).unwrap(), "in use");
+        assert!(not_ours.exists());
+    }
+
+    #[test]
+    fn a_file_another_program_has_open_goes_at_a_later_audit() {
+        let among = Among::new("open");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0).unwrap();
+        // Named to come after the file that says whose the folder is.
+        let last = places.report.with_file_name("zzz.docx");
+        let open = alone(&last, true).unwrap();
+        files.finish();
+        assert!(last.exists());
+        drop(open);
+        files.make(&among.0).unwrap();
+        assert!(!last.exists());
+        assert_eq!(among.holds(), 1);
+    }
+
+    #[test]
+    fn a_folder_another_app_is_making_stays() {
+        let among = Among::new("making");
+        let making = among.0.join(format!("{NAME}0-0"));
+        fs::create_dir(&making).unwrap();
+        sweep(&among.0);
+        assert!(making.exists());
+    }
+
+    #[test]
+    fn the_name_proposed_is_a_name_and_never_a_place() {
+        assert_eq!(proposed("論文 v1.2 - audit", "pdf"), "論文 v1.2 - audit.pdf");
+        for place in ["C:\\papers\\one", "../one", "C:one", "\\\\server\\share\\one", "one"] {
+            assert_eq!(proposed(place, "docx"), "one.docx");
+        }
+    }
+
+    #[test]
+    fn each_code_has_its_words() {
+        let words: Value = serde_json::from_str(include_str!("../../locales/en/app.json")).unwrap();
+        let source = include_str!("audit_files.rs").split("mod tests").next().unwrap();
+        let codes: Vec<_> = source.split("Fault::new(\"").skip(1).collect();
+        assert_eq!(codes.len(), 2);
+        for code in codes.iter().map(|rest| rest.split('"').next().unwrap()) {
+            assert!(words["audit"]["faults"][code].is_string(), "{code}");
+        }
+    }
+}

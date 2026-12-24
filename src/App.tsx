@@ -3,11 +3,13 @@ import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import map from "../engine/app-map.json" with { type: "json" };
+import { AuditScreen } from "./audit/AuditScreen.tsx";
+import type { Audit } from "./audit/audit.ts";
 import { Box } from "./box.tsx";
 import { Card } from "./card.tsx";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
-import { type Capabilities, KNOWN_VERSION } from "./engine/capabilities.ts";
+import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
 import type { Panel } from "./panel/panel.ts";
 import { ReviewPanel } from "./panel/ReviewPanel.tsx";
@@ -16,52 +18,74 @@ import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
 
-type Page = "start" | "panel" | "tools" | "settings";
+type Page = "start" | "audit" | "panel" | "tools" | "settings";
 
 interface Given {
   session: Session;
   desk: Desk;
+  audit: Audit;
   choose: Choose;
   providers: Providers;
   panel: Panel;
 }
 
-export function App({ session, desk, choose, providers, panel }: Given) {
+export function App({ session, desk, audit, choose, providers, panel }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
   // Counted, since a press on the page the person is at leads back to its beginning.
   const [visit, setVisit] = useState(0);
+  // What a button on another screen opened. That button is gone, so the focus goes to the title.
+  const [from, setFrom] = useState<{ tool: Command | null } | null>(null);
   // Whether the engine was lost since the person came to this page. Ready again, the page comes back
   // with no press of theirs, and has to say so.
   const [lost, setLost] = useState(false);
-  const go = (to: Page) => {
+  const go = (to: Page, by: typeof from = null) => {
     setLost(false);
+    setFrom(by);
     setPage(to);
     setVisit(visit + 1);
   };
   useEffect(() => session.start(), [session]);
   const ready = state.kind === "ready";
-  if (!ready && page !== "start" && !lost) setLost(true);
+  if (!ready && page !== "start" && !lost) {
+    setLost(true);
+    setFrom(null);
+  }
+  const commands = ready ? state.capabilities.commands : [];
+  const auditing = commands.find((one) => one.name === "audit");
+  const at = page === "audit" && ready && !auditing ? "start" : page;
   return (
     <>
       <header className="bar">
         <p>{t("name")}</p>
       </header>
       <div className="below">
-        {ready && <Menu page={page} go={go} />}
+        {ready && <Menu pages={auditing ? PAGES : WITHOUT_AUDIT} page={at} go={go} />}
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
-        <main aria-live={ready && page !== "start" ? "off" : "polite"}>
-          {ready && page === "tools" ? (
+        <main aria-live={ready && at !== "start" ? "off" : "polite"}>
+          {ready && at === "tools" && (
             <Tools
               capabilities={state.capabilities}
               desk={desk}
               choose={choose}
               visit={visit}
               back={lost}
+              first={from?.tool ?? null}
             />
-          ) : ready && page === "panel" ? (
+          )}
+          {ready && at === "audit" && auditing && (
+            <AuditScreen
+              command={auditing}
+              capabilities={state.capabilities}
+              audit={audit}
+              choose={choose}
+              open={(tool) => go("tools", { tool })}
+              focused={lost || from !== null}
+            />
+          )}
+          {ready && at === "panel" && (
             <ReviewPanel
               key={visit}
               panel={panel}
@@ -69,10 +93,14 @@ export function App({ session, desk, choose, providers, panel }: Given) {
               desk={desk}
               choose={choose}
             />
-          ) : ready && page === "settings" ? (
-            <Settings key={visit} providers={providers} />
-          ) : (
-            <Shown state={state} again={session.start} />
+          )}
+          {ready && at === "settings" && <Settings key={visit} providers={providers} />}
+          {!(ready && at !== "start") && (
+            <Shown
+              state={state}
+              again={session.start}
+              audit={auditing ? () => go("audit", { tool: null }) : null}
+            />
           )}
         </main>
       </div>
@@ -80,13 +108,22 @@ export function App({ session, desk, choose, providers, panel }: Given) {
   );
 }
 
-const PAGES: readonly Page[] = ["start", "panel", "tools", "settings"];
+const PAGES: readonly Page[] = ["start", "audit", "panel", "tools", "settings"];
+const WITHOUT_AUDIT = PAGES.filter((one) => one !== "audit");
 
-function Menu({ page, go }: { page: Page; go: (page: Page) => void }) {
+function Menu({
+  pages,
+  page,
+  go,
+}: {
+  pages: readonly Page[];
+  page: Page;
+  go: (page: Page) => void;
+}) {
   const { t } = useTranslation();
   return (
     <nav className="menu" aria-label={t("menu.title")}>
-      {PAGES.map((one) => (
+      {pages.map((one) => (
         <Button key={one} aria-current={one === page ? "page" : "false"} onPress={() => go(one)}>
           {t(`menu.${one}`)}
         </Button>
@@ -95,14 +132,23 @@ function Menu({ page, go }: { page: Page; go: (page: Page) => void }) {
   );
 }
 
-function Shown({ state, again }: { state: SessionState; again: () => void }) {
+function Shown({
+  state,
+  again,
+  audit,
+}: {
+  state: SessionState;
+  again: () => void;
+  /** Goes to the audit of a paper, where the engine has one. */
+  audit: (() => void) | null;
+}) {
   switch (state.kind) {
     case "starting":
       return <Starting />;
     case "slow":
       return <Slow log={state.log} again={again} />;
     case "ready":
-      return <Ready capabilities={state.capabilities} />;
+      return <Ready capabilities={state.capabilities} audit={audit} />;
     case "refused":
       return <Refused engine={state.engine} version={state.version} />;
     case "stopped":
@@ -163,12 +209,23 @@ function Log({ log }: { log: readonly string[] }) {
   );
 }
 
-function Ready({ capabilities }: { capabilities: Capabilities }) {
+function Ready({
+  capabilities,
+  audit,
+}: {
+  capabilities: Capabilities;
+  audit: (() => void) | null;
+}) {
   const { t } = useTranslation();
   const { engine, commands, gates, features, codes } = capabilities;
   return (
     <Card title={t("ready.title")}>
       <p>{t("ready.engine", { engine })}</p>
+      {audit && (
+        <Button className="main-button" onPress={audit}>
+          {t("audit.title")}
+        </Button>
+      )}
       <h2>{t("ready.can")}</h2>
       <ul>
         <li>{t("ready.commands", { count: commands.length })}</li>

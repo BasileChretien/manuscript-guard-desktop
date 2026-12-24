@@ -4,6 +4,7 @@
 // No console window beside the app's own, in a build made for a person.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audit_files;
 mod engine;
 mod keys;
 mod ollama;
@@ -18,6 +19,7 @@ fn main() -> tauri::Result<()> {
         .manage(engine::Running::default())
         .manage(keys::Keys::default())
         .manage(openrouter::Waiting::default())
+        .manage(audit_files::AuditFiles::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,
             engine::engine_send,
@@ -28,12 +30,18 @@ fn main() -> tauri::Result<()> {
             keys::key_forget,
             ollama::ollama_find,
             openrouter::openrouter_sign_in,
-            openrouter::openrouter_stop
+            openrouter::openrouter_stop,
+            audit_files::audit_files_new,
+            audit_files::audit_file_save
         ])
         .build(tauri::generate_context!())?;
+    // Beside the window, which does not wait for it.
+    std::thread::spawn(audit_files::tidy);
     app.run(|app, event| {
         if matches!(event, RunEvent::Exit) {
+            // The engine first: it may be writing one of them.
             app.state::<engine::Running>().finish();
+            app.state::<audit_files::AuditFiles>().finish();
         }
     });
     Ok(())

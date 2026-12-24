@@ -1,0 +1,82 @@
+# Makes the testers' package, installs it as a tester does, and drives the installed app. It keeps the
+# package nowhere: whoever could fetch it from here would get pandoc and poppler without their source.
+name: Package
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # What decides how the package is made. The screens are not in the list: main tries them.
+    paths:
+      - .github/workflows/package.yml
+      - crates/**
+      - engine/**
+      - packaging/**
+      - scripts/**
+      - src-tauri/**
+      - tests/e2e/**
+      - tests/support/**
+      - .node-version
+      - .npmrc
+      - Cargo.lock
+      - Cargo.toml
+      - index.html
+      - package-lock.json
+      - package.json
+      - rust-toolchain.toml
+      - tsconfig.json
+      - vite.config.ts
+  push:
+    branches: [main]
+    paths-ignore:
+      - docs/**
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    name: The package, installed
+    # A draft runs nothing.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      # rustup is on the runner, and reads the version from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci
+      - run: npm run package
+      # The runner works as an administrator, whom Windows lets install a package that is not signed.
+      # No setting of Windows is changed for it. The app is then started by the name Windows gives it.
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-AppxPackage -AllowUnsigned -Path (Get-Item release\*.msix).FullName
+          $program = "$env:LOCALAPPDATA\Microsoft\WindowsApps\manuscript-guard-desktop.exe"
+          "APP_PROGRAM=$program" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      # The port the tests drive the window through: ci.yml says why it is set so.
+      - run: >-
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments
+          /v manuscript-guard-desktop.exe /t REG_SZ /d --remote-debugging-port=9222 /f
+      - run: npm run test:e2e
+        env:
+          WINDOW_PORT: 9222

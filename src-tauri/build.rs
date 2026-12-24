@@ -13,6 +13,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "ollama_find",
         "openrouter_sign_in",
         "openrouter_stop",
+        "audit_files_new",
+        "audit_file_save",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())

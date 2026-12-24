@@ -1,7 +1,9 @@
 //! The window's commands for the engine, and which engine they are for.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::env;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -80,7 +82,7 @@ pub fn engine_start(
     if let Some(before) = held.take() {
         before.end();
     }
-    let engine = Engine::start(&launch(python(&app)?)?, move |event| {
+    let engine = Engine::start(&pinned(&app)?, move |event| {
         // It fails once the window is gone, and then there is nobody to tell.
         let _ = events.send(event.into());
     });
@@ -114,20 +116,36 @@ fn launch(python: PathBuf) -> Result<Launch, Fault> {
     Ok(described.set.iter().fold(launch, |launch, (name, value)| launch.set(name, value)))
 }
 
-/// The engine's Python: the one the app brings with it, or in a build made to work on the app, the
-/// one `npm run engine` installs.
-fn python(app: &AppHandle) -> Result<PathBuf, Fault> {
-    let bundled = bundled(app);
+/// The engine the app is made for: the one it brings with it, or in a build made to work on the app,
+/// the one `npm run engine` installs, with the programs this computer has.
+fn pinned(app: &AppHandle) -> Result<Launch, Fault> {
+    let engine = bundled(app)?;
+    let brought = launch(engine.join("python").join("python.exe"))?;
+    let brought = with_programs(brought, &engine, env::var_os("PATH"));
     #[cfg(debug_assertions)]
-    let bundled = bundled.map(|_| installed_here());
-    bundled
+    let brought = launch(installed_here()).unwrap_or(brought);
+    Ok(brought)
 }
 
 fn bundled(app: &AppHandle) -> Result<PathBuf, Fault> {
     let resources = app.path().resource_dir();
     let resources =
         resources.map_err(|error| Fault::new("not-started", Some(error.to_string())))?;
-    Ok(resources.join("engine").join("python").join("python.exe"))
+    // Tauri gives it in the form `\\?\C:\...`, which not every program the engine starts can use.
+    Ok(dunce::simplified(&resources).join("engine"))
+}
+
+/// The engine told where the programs beside it are. It looks for pandoc on PATH, where the app's is
+/// put before any other. Poppler's it is told by name, since its folder also has libraries, which
+/// on PATH another program could take for its own.
+fn with_programs(launch: Launch, engine: &Path, path: Option<OsString>) -> Launch {
+    let mut folders = engine.join("pandoc").into_os_string();
+    if let Some(path) = path {
+        folders.push(";");
+        folders.push(path);
+    }
+    let poppler = engine.join("poppler").join("Library").join("bin").join("pdftotext.exe");
+    launch.set("PATH", folders).set("MANUSCRIPT_GUARD_POPPLER", poppler)
 }
 
 /// Not in a release, which would carry the path of the computer it was built on.
@@ -197,5 +215,17 @@ mod tests {
         for part in ["utf8", "-P", "manuscript_guard", "serve", "PYTHONPATH", "NO_UPDATES"] {
             assert!(launch.contains(part), "{part}: {launch}");
         }
+    }
+
+    #[test]
+    fn the_programs_the_app_brings_are_found_first() {
+        let said = |path: Option<&str>| {
+            let launch = Launch::new("python.exe");
+            let launch = with_programs(launch, Path::new("engine"), path.map(OsString::from));
+            format!("{launch:?}").replace("\\\\", "/")
+        };
+        assert!(said(Some("other")).contains(r#"("PATH", Some("engine/pandoc;other"))"#));
+        assert!(said(None).contains(r#"("PATH", Some("engine/pandoc"))"#));
+        assert!(said(None).contains(r#"Some("engine/poppler/Library/bin/pdftotext.exe")"#));
     }
 }

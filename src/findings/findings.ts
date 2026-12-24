@@ -187,19 +187,10 @@ export function compared(before: readonly Finding[], now: readonly Finding[]): C
   };
 }
 
-/** Those of `these` that `those` do not match, one for one. Two papers can give one key, so each is
- * matched in its own file first, and what is left in any: a paper can be given another name. */
+/** Those of `these` that `those` do not match, one for one, each in its own file: two papers can give
+ * one key. What a paper that was given another name holds is new, and gone where it was. */
 function beyond<One extends Part>(these: readonly One[], those: readonly One[]): One[] {
-  const here = (one: Part) => one.key && `${alike(one.key)} ${one.path}`;
-  const anywhere = (one: Part) => one.key && alike(one.key);
-  return unmatched(unmatched(these, those, here), unmatched(those, these, here), anywhere);
-}
-
-function unmatched<One extends Part>(
-  these: readonly One[],
-  those: readonly Part[],
-  by: (one: Part) => string | null,
-): One[] {
+  const by = (one: Part) => one.key && `${alike(one.key)} ${one.path}`;
   const left = Map.groupBy(those, by);
   return these.filter((one) => by(one) !== null && left.get(by(one))?.pop() === undefined);
 }
