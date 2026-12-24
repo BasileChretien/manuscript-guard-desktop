@@ -11,8 +11,9 @@ It needs what working on the app needs, and `makeappx` from the Windows SDK.
    engine in `engine/runtime`. The folders are those the releases of python-build-standalone, pandoc
    and poppler unpack to. The packages come from PyPI, each held to its hash in `engine/uv.lock`.
 2. `npm run package` builds the app, makes `release/ManuscriptGuard-<version>-testers-x64.msix`, and
-   says its size. It refuses an engine that was not laid out to its end, or whose pins have changed
-   since, and a file that names the home folder of whoever makes the package.
+   says its size. It refuses an engine that was not laid out to its end, or not from the present
+   `engine/uv.lock`, and a file that names the home folder of whoever makes the package. Python,
+   pandoc and poppler are not yet held to a pinned version.
 
 ## Installing the testers' package
 

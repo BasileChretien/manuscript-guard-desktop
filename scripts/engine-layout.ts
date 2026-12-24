@@ -104,7 +104,8 @@ export function markWhole(engine: string): void {
  * uv.lock pins now. */
 export function checkWhole(engine: string): void {
   const mark = join(engine, WHOLE);
-  if (existsSync(mark) && readFileSync(mark, "utf-8") === pinned(engine)) return;
+  const there = existsSync(mark) && existsSync(join(engine, "runtime", "python", "python.exe"));
+  if (there && readFileSync(mark, "utf-8") === pinned(engine)) return;
   throw new Error(`${engine} holds no whole engine of its pins: run \`npm run engine:bundle\``);
 }
 

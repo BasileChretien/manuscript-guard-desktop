@@ -123,7 +123,9 @@ describe("in a folder", () => {
       ["wide.dll", Buffer.from(home, "utf16le")],
       ["python.json", Buffer.from(ascii(JSON.stringify(home)))],
       ["address.json", Buffer.from(encodeURI(`file:///${home.replaceAll("\\", "/")}/x`))],
+      ["posix.json", Buffer.from(ascii(JSON.stringify(home.replaceAll("\\", "/"))))],
       ["lower.txt", Buffer.from(home.toLowerCase(), "utf-8")],
+      ["upper.txt", Buffer.from(home.toUpperCase(), "utf-8")],
     ];
     const files = written.map(([name, bytes]) => {
       const file = put(name);
@@ -135,6 +137,13 @@ describe("in a folder", () => {
     expect(naming([...files, clean], home)).toEqual(files);
   });
 
+  test("a name Windows' western code page holds is found in it too", () => {
+    const file = put("ansi.dll");
+    const home = String.raw`C:\Users\Chrétien`;
+    writeFileSync(file, Buffer.from(home, "latin1"));
+    expect(naming([file], home)).toEqual([file]);
+  });
+
   test("an engine is packed only once it is whole, and only while its packages are the pinned", () => {
     put("engine", "uv.lock");
     const engine = join(folder, "engine");
@@ -143,6 +152,9 @@ describe("in a folder", () => {
     markWhole(engine);
     expect(() => checkWhole(engine)).not.toThrow();
     writeFileSync(join(engine, "uv.lock"), "another release of the engine");
+    expect(() => checkWhole(engine)).toThrow("engine:bundle");
+    markWhole(engine);
+    rmSync(join(engine, "runtime", "python"), { recursive: true });
     expect(() => checkWhole(engine)).toThrow("engine:bundle");
   });
 
