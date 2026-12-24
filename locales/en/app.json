@@ -228,7 +228,7 @@
       "done": "It finished without an error, and named no document."
     },
     "draft": "Build a draft all the same",
-    "draft_help": "Where checks fail, the engine builds nothing. It can still build a draft for you to read, and puts UNCHECKED in its name.",
+    "draft_help": "Where checks fail, the engine builds nothing. The project’s page lists what they found. The engine can still build a draft for you to read, and puts UNCHECKED in its name.",
     "documents": "What was built",
     "open": "Open {{name}}",
     "show": "Show {{name}} in its folder",

@@ -225,10 +225,17 @@ describe("the app", () => {
     await readable("a draft that was built");
     const word = join(folder, "build", "manuscript.UNCHECKED.docx");
     assert.equal(readFileSync(word).subarray(0, 2).toString(), "PK");
-    // Nothing is opened on the computer of whoever runs this: the file is gone, and Windows says so.
+    const refused = app.page.getByRole("region", { name: /^Windows could not open it/ });
+    if (process.env.CI) {
+      // This opens a window of the Explorer, so not on the computer of whoever runs the test.
+      await press("Show manuscript.UNCHECKED.docx in its folder");
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      assert.equal(await refused.isVisible(), false);
+    }
+    // Nor is Word opened there: the file is gone, and Windows says so.
     rmSync(word);
     await press("Open manuscript.UNCHECKED.docx");
-    await app.page.getByRole("region", { name: /^Windows could not open it/ }).waitFor();
+    await refused.waitFor();
     await press("Back to the project");
     await still.waitFor(LONG);
 
