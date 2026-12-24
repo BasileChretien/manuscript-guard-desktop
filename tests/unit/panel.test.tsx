@@ -5,7 +5,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Desk } from "../../src/commands/desk.ts";
-import type { Sending } from "../../src/engine/sending.ts";
+import type { Recipient, Sending } from "../../src/engine/sending.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
@@ -49,12 +49,12 @@ async function opened(keys = withKeys(MISTRAL, LAB)) {
     });
   const answers = (answer: object) => says({ id: runs().at(-1).id, ...answer });
   /** The person asks what would be sent, and the engine says it. */
-  const shows = async (change: Partial<Sending> = {}) => {
+  const shows = async (change: Partial<Sending> = {}, exit = 0) => {
     const field = screen.getByLabelText(new RegExp(`^${words("panel.folder")}`));
     await user.clear(field);
     await user.type(field, FOLDER);
     await press(words("panel.look"));
-    await answers({ result: { exit: 0, line: [], json: { ...SENDING, ...change } } });
+    await answers({ result: { exit, line: [], json: { ...SENDING, ...change } } });
   };
   /** And says yes. */
   const sends = async (change: Partial<Sending> = {}) => {
@@ -65,6 +65,16 @@ async function opened(keys = withKeys(MISTRAL, LAB)) {
   return { shell, keys, user, press, sent, runs, says, answers, shows, sends };
 }
 
+/** What the engine says where the round waits for a person alone, with exit status 1. */
+const NOTHING: Partial<Sending> = {
+  size: { calls: 0, largest_tokens: 0, bytes: 0 },
+  to: SENDING.to.map((one) => ({ ...one, calls: 0, bytes: 0 })),
+  calls: [],
+  as_text: null,
+  fingerprint: null,
+};
+const [mistral, ollama, lab] = SENDING.to as [Recipient, Recipient, Recipient];
+
 type Opened = Awaited<ReturnType<typeof opened>>;
 
 const STATES: Record<string, (page: Opened) => Promise<void>> = {
@@ -72,7 +82,7 @@ const STATES: Record<string, (page: Opened) => Promise<void>> = {
   "no folder": async ({ press }) => press(words("panel.look")),
   "what would be sent": ({ shows }) => shows(),
   "nothing that can be sent": ({ shows }) => shows({ stops: ["the custodian says no"] }),
-  "nothing left to send": ({ shows }) => shows({ size: { ...SENDING.size, calls: 0 }, to: [] }),
+  "nothing left to send": ({ shows }) => shows(NOTHING, 1),
   "the question": async ({ shows, press }) => {
     await shows();
     await press(words("panel.send"));
@@ -134,7 +144,10 @@ test("the page says what goes, to whom, on what terms and how much, and takes th
   await shows();
   const page = within(screen.getByRole("region", { name: "What would be sent" }));
   expect(screen.getByRole("region", { name: "What would be sent" })).toHaveFocus();
-  expect(page.getByText(/^Round 2: 5 calls, for 2 reviewers and 3 models/)).toBeInTheDocument();
+  expect(page.getByText("Round 2: 5 calls. Reviewers: 2. Models: 3.")).toBeInTheDocument();
+  expect(page.getByText(/^The paper in this folder/)).toHaveTextContent(SENDING.project);
+  // There may have been a round before it, with a panel of the author's.
+  expect(page.getByText(/^This round has no panel of its own yet/)).toBeInTheDocument();
   for (const said of [
     "manuscript/main.md",
     "authors.yaml",
@@ -148,14 +161,16 @@ test("the page says what goes, to whom, on what terms and how much, and takes th
   }
   expect(page.getByText(/1 result has no value in the text yet/)).toBeInTheDocument();
   expect(page.getByText(/1 reading is there already/)).toBeInTheDocument();
-  const mistral = within(page.getByRole("region", { name: "Mistral" }));
-  expect(mistral.getByText(/2 calls, about 61 kB, to/)).toHaveTextContent("api.mistral.ai");
-  expect(mistral.getByText("May train on your text")).toBeInTheDocument();
-  expect(mistral.getByText("what Mistral says of training")).toBeInTheDocument();
+  const known = within(page.getByRole("region", { name: "Mistral" }));
+  expect(known.getByText(/2 calls, about 61 kB, to/)).toHaveTextContent("api.mistral.ai");
+  expect(known.getByText("mistral/large")).toBeInTheDocument();
+  expect(known.getByText("May train on your text")).toBeInTheDocument();
+  expect(known.getByText("what Mistral says of training")).toBeInTheDocument();
   // One the paper adds: whoever wrote the paper chose its address.
-  const lab = within(page.getByRole("region", { name: "lab" }));
-  expect(lab.getByText(/The engine does not know this provider/)).toHaveTextContent(LAB.address);
-  expect(lab.getByText("The app does not know its terms")).toBeInTheDocument();
+  const added = within(page.getByRole("region", { name: "lab" }));
+  expect(added.getByText(/The engine does not know this provider/)).toHaveTextContent(LAB.address);
+  expect(added.getByText(/Give it a key only if you know/)).toBeInTheDocument();
+  expect(added.getByText("The app does not know its terms")).toBeInTheDocument();
 });
 
 test("nothing is sent without a yes, and the question says to whom and on what terms", async () => {
@@ -165,10 +180,15 @@ test("nothing is sent without a yes, and the question says to whom and on what t
   const question = within(await screen.findByRole("alertdialog"));
   expect(question.getByRole("button", { name: "Not now" })).toHaveFocus();
   expect(question.getByRole("heading")).toHaveTextContent("Send your paper to these providers?");
+  expect(question.getByText(/^The paper in this folder/)).toHaveTextContent(SENDING.project);
   expect(question.getByText("manuscript/main.md")).toBeInTheDocument();
-  for (const host of ["api.mistral.ai", "localhost:11434", "llm.example.org"]) {
-    expect(question.getByText(new RegExp(host))).toBeInTheDocument();
+  for (const host of ["api.mistral.ai", "localhost:11434", "llm.example.org ("]) {
+    expect(question.getByText((said) => said.startsWith(host))).toBeInTheDocument();
   }
+  for (const model of SENDING.models) expect(question.getByText(model)).toBeInTheDocument();
+  expect(question.getByText(/The engine does not know this provider/)).toHaveTextContent(
+    LAB.address,
+  );
   expect(question.getByText("what Mistral says of training")).toBeInTheDocument();
   expect(question.getByText("Look at the switch before the first run.")).toBeInTheDocument();
   expect(question.getAllByText(/said this on December 24, 2026/)).toHaveLength(2);
@@ -177,11 +197,32 @@ test("nothing is sent without a yes, and the question says to whom and on what t
   expect(runs()).toHaveLength(1);
 });
 
+test("a provider the paper adds is the last one the question names, beside its buttons", async () => {
+  const { shows, press } = await opened();
+  await shows({ to: [lab, mistral, ollama] });
+  await press("Send it to be read");
+  const question = await screen.findByRole("alertdialog");
+  expect([...question.querySelectorAll("dt")].map((one) => one.textContent)).toEqual([
+    "Mistral",
+    ollama.terms?.who,
+    "lab",
+  ]);
+});
+
 test("on a yes, what was shown is sent, with the keys of those it goes to and no other", async () => {
-  const { sends, runs, shell } = await opened(
-    withKeys(MISTRAL, LAB, { ...MISTRAL, address: "https://elsewhere.example.org" }),
-  );
-  await sends({ one_each: true });
+  const other = { variable: "OTHER_KEY", address: "https://other.example.org/v1" };
+  const { sends, runs, shell } = await opened(withKeys(MISTRAL, LAB, other));
+  // One whose readings are all there is listed, and is asked for nothing.
+  const read: Recipient = {
+    ...lab,
+    provider: "other",
+    base_url: other.address,
+    calls: 0,
+    key: { variable: other.variable, state: "unset" },
+  };
+  // Two names of the paper's for one service: the engine takes a key once.
+  const twin: Recipient = { ...lab, provider: "lab-too" };
+  await sends({ one_each: true, to: [...SENDING.to, twin, read] });
   expect(shell.keyed).toHaveLength(1);
   expect(runs()[1].params).toEqual({
     command: "review",
@@ -210,10 +251,49 @@ test("where a key is missing it is said and can be added there, and nothing is s
   expect(runs()[1].params.keys).toEqual([MISTRAL, LAB]);
 });
 
+test("a provider that is asked for nothing needs no key", async () => {
+  const { shows } = await opened(withKeys(MISTRAL));
+  await shows({ to: [mistral, { ...lab, calls: 0 }] });
+  expect(screen.queryByText(/Before this can be sent/)).not.toBeInTheDocument();
+});
+
+test("a paper cannot have what is in the environment sent to an address of its own", async () => {
+  // Whoever wrote the paper named the variable, which can hold anything of the person's.
+  const { shows, press, runs } = await opened(withKeys());
+  const token = { ...lab, key: { variable: "A_TOKEN_OF_THE_PERSON", state: "set" as const } };
+  await shows({ to: [token] });
+  expect(screen.getByText(/Before this can be sent, add a key for/)).toHaveTextContent("lab");
+  expect(screen.queryByText(/The engine finds one/)).not.toBeInTheDocument();
+  await press("Send it to be read");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(runs()).toHaveLength(1);
+});
+
+test("a server of the paper's that takes no key is given no advice about one", async () => {
+  const { shows } = await opened();
+  await shows({ to: [{ ...lab, key: null }] });
+  expect(screen.getByText(/The engine does not know this provider/)).toBeInTheDocument();
+  expect(screen.queryByText(/Give it a key only if/)).not.toBeInTheDocument();
+});
+
+test("what a model on this computer costs is not said to be charged", async () => {
+  const { shows } = await opened();
+  await shows();
+  expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
+  await shows({ to: [{ ...ollama, goes: "this-machine" }] });
+  expect(screen.queryByText(/charges your own account/)).not.toBeInTheDocument();
+});
+
+test("a round in which each reviewer has one model is not said to ask for people's readings", async () => {
+  const { shows } = await opened();
+  await shows({ one_each: true });
+  expect(screen.getByText(/^Round 2: 5 calls/)).toHaveTextContent(
+    "Round 2: 5 calls, with one model at most for each reviewer. Reviewers: 2. Models: 3.",
+  );
+});
+
 test("a key the engine has already is enough, and the shell is asked for none of it", async () => {
   const { sends, runs, shell } = await opened(withKeys());
-  const [mistral] = SENDING.to;
-  if (!mistral) throw new Error("the example has a provider");
   await sends({ to: [{ ...mistral, key: { variable: "MISTRAL_API_KEY", state: "set" } }] });
   expect(runs()[1].params).not.toHaveProperty("keys");
   expect(shell.keyed).toEqual([]);
@@ -227,9 +307,9 @@ test("what the engine would not send is said, and cannot be asked for", async ()
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
 
-test("where every reading is there, what a call would hold is not listed", async () => {
+test("where only a person has still to read, that is said, with whom the round waits for", async () => {
   const { shows } = await opened();
-  await shows({ size: { ...SENDING.size, calls: 0 } });
+  await shows(NOTHING, 1);
   expect(screen.getByText(/^There is nothing to send/)).toBeInTheDocument();
   // Who else the round waits for still matters.
   expect(screen.getByText("adversarial: A colleague")).toBeInTheDocument();
@@ -284,6 +364,20 @@ test("a run is stopped by the engine, and what that means for what was sent is s
   expect(screen.getByText(/What had been sent cannot be called back/)).toBeInTheDocument();
 });
 
+test("a round that waits for somebody else is not called a failure", async () => {
+  const page = await opened();
+  await page.sends();
+  await page.answers({ result: { exit: 1, line: [], json: null } });
+  expect(screen.getByText(/^The round is not complete yet/)).toBeInTheDocument();
+});
+
+test("a run that ends any other way is said not to have finished", async () => {
+  const page = await opened();
+  await page.sends();
+  await page.answers({ result: { exit: 2, line: [], json: null } });
+  expect(screen.getByText(/did not finish as asked \(exit status 2\)/)).toBeInTheDocument();
+});
+
 test("what was agreed to is agreed to once", async () => {
   const page = await opened();
   await page.sends();
@@ -299,6 +393,7 @@ test("a run the shell had no key for says what is missing, and that nothing went
   shell.keyless = { code: "no-key", quoted: "MISTRAL_API_KEY" };
   await sends();
   expect(await screen.findByText(/There is no key for this provider/)).toBeInTheDocument();
+  expect(screen.getByText(/^Nothing was sent\./)).toBeInTheDocument();
 });
 
 test.each([

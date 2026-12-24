@@ -21,6 +21,8 @@ export class Lab {
   readonly address: string;
   readonly folder: string;
   readonly #server: Server;
+  #models = ["lab/a-model"];
+  #more = "";
 
   private constructor(server: Server) {
     this.#server = server;
@@ -28,16 +30,37 @@ export class Lab {
     this.folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
     mkdirSync(join(this.folder, "manuscript"));
     this.write("We counted.");
-    writeFileSync(
-      join(this.folder, "paper.yaml"),
-      `schema: manuscript-guard/paper/1
-title: A paper
-review:
-  models: [lab/a-model]
-  providers:
-    lab: {base_url: "${this.address}", key_env: ${VARIABLE}}
-`,
+    this.#settle();
+  }
+
+  #settle(): void {
+    const names = new Set(this.#models.map((one) => one.split("/")[0]));
+    const providers = [...names].map(
+      (name) => `    ${name}: {base_url: "${this.address}", key_env: ${VARIABLE}}`,
     );
+    const review = `review:\n  models: [${this.#models}]\n  providers:\n${providers.join("\n")}\n`;
+    const settings = `schema: manuscript-guard/paper/1\ntitle: A paper\n${review}${this.#more}`;
+    writeFileSync(join(this.folder, "paper.yaml"), settings);
+  }
+
+  /** The paper names the service a second time, by another name. */
+  twin(): void {
+    this.#models = [...this.#models, "lab-too/another-model"];
+    this.#settle();
+  }
+
+  /** Adds a line to the paper's settings. */
+  settings(line: string): void {
+    this.#more = `${line}\n`;
+    this.#settle();
+  }
+
+  /** Gives the first round one reviewer, with these readers. */
+  panel(...readers: string[]): void {
+    mkdirSync(join(this.folder, "review"));
+    const reviewer = `{id: statistics, role: Statistician, remit: The numbers., why: It counts., readers: [${readers}]}`;
+    const text = `schema: manuscript-guard/panel/1\nround: 1\nopened_on: 2026-12-24\nblinded: false\nrationale: One is enough here.\nreviewers:\n- ${reviewer}\n`;
+    writeFileSync(join(this.folder, "review/panel-1.yaml"), text);
   }
 
   static async open(): Promise<Lab> {

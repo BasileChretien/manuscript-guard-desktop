@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Pairing, Recipient, Sending } from "../engine/sending.ts";
+import {
+  askedOf,
+  keyOf,
+  modelsOf,
+  type Pairing,
+  type Recipient,
+  type Sending,
+} from "../engine/sending.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { KeyAt } from "../settings/KeyAt.tsx";
 import type { Providers } from "../settings/providers.ts";
@@ -30,6 +37,9 @@ export function Statement({ sending, panel, providers }: Given) {
   return (
     <div className="statement">
       <h2>{t("panel.shown")}</h2>
+      <p>
+        {t("panel.of")} <PersonText>{sending.project}</PersonText>
+      </p>
       <p>{size.calls === 0 ? t("panel.nothing") : t(each, { count: size.calls, ...counts })}</p>
       <Stops stops={sending.stops} />
       {sending.already_filed > 0 && <p>{t("panel.filed", { count: sending.already_filed })}</p>}
@@ -40,7 +50,7 @@ export function Statement({ sending, panel, providers }: Given) {
           <Call sending={sending} />
           <h2>{t("panel.to")}</h2>
           {askedOf(sending).map((one) => (
-            <To key={one.provider} to={one} providers={providers} />
+            <To key={one.provider} to={one} sending={sending} providers={providers} />
           ))}
           <Amount sending={sending} />
           {keyless.length > 0 && (
@@ -113,27 +123,59 @@ function Call({ sending }: { sending: Sending }) {
   );
 }
 
-function Amount({ sending: { size, reply } }: { sending: Sending }) {
+function Amount({ sending }: { sending: Sending }) {
   const { t } = useTranslation();
-  const { calls, bytes, largest_tokens: tokens } = size;
+  const { calls, bytes, largest_tokens: tokens } = sending.size;
+  const leaves = askedOf(sending).some((one) => one.goes !== "this-machine");
   return (
     <>
       <h2>{t("panel.how_much")}</h2>
       <p>{t("panel.size", { calls, size: kilobytes(bytes), tokens })}</p>
-      <Said each={reply.said} />
-      <p>{t("panel.price")}</p>
+      <Said each={sending.reply.said} />
+      {leaves && <p>{t("panel.price")}</p>}
     </>
   );
 }
 
-/** Those a yes would send something to. */
-export const askedOf = ({ to }: Sending) => to.filter((one) => one.calls > 0);
-
 export const whoIs = ({ terms, provider }: Recipient) => terms?.who ?? provider;
 
-function To({ to, providers }: { to: Recipient; providers: Providers }) {
+/** The models that read, as the paper's author wrote them: one can stand for another company, and
+ * for another price. */
+export function Models({ sending, to }: { sending: Sending; to: Recipient }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {t("panel.models")}{" "}
+      {modelsOf(sending, to).map((one, at) => (
+        <span key={one}>
+          {at > 0 && ", "}
+          <PersonText>{one}</PersonText>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Whose a provider's address is, for one the engine does not know. */
+export function Added({ to }: { to: Recipient }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {t("panel.added")} <PersonText>{to.base_url}</PersonText>
+    </>
+  );
+}
+
+interface ToGiven {
+  to: Recipient;
+  sending: Sending;
+  providers: Providers;
+}
+
+function To({ to, sending, providers }: ToGiven) {
   const { t } = useTranslation();
   const who = whoIs(to);
+  const key = keyOf(to);
   const id = `to-${to.provider}`;
   return (
     <section className="provider" aria-labelledby={id}>
@@ -147,12 +189,18 @@ function To({ to, providers }: { to: Recipient; providers: Providers }) {
         {t("panel.calls_to", { count: to.calls, size: kilobytes(to.bytes) })}{" "}
         <EngineText>{to.host}</EngineText> <Aside>{to.where}</Aside>
       </p>
+      <p>
+        <Models sending={sending} to={to} />
+      </p>
       {!to.builtin && (
-        <p className="wrong">
-          {t("panel.added")} <PersonText>{to.base_url}</PersonText>
-        </p>
+        <div className="wrong">
+          <p>
+            <Added to={to} />
+          </p>
+          {key && <p>{t("panel.added_key")}</p>}
+        </div>
       )}
-      {to.key && <KeyAt who={who} named={to.key} address={to.base_url} providers={providers} />}
+      {key && <KeyAt who={who} named={key} address={to.base_url} providers={providers} />}
       {to.terms && (
         <details>
           <summary>{t("terms.title", { who })}</summary>

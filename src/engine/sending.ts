@@ -1,8 +1,8 @@
 // What a review panel would send, to whom, how much and on what terms, as the engine says it
 // (`review --run --dry-run --json`), by its own schema `review-sending`.
 
-import type { Outcome } from "./client.ts";
-import { documentOf, type NamedKey, type Terms } from "./providers.ts";
+import type { Outcome, Place } from "./client.ts";
+import { documentOf, type NamedKey, placed, placeOf, type Terms } from "./providers.ts";
 
 /** One provider, and all the calls it would be sent. */
 export interface Recipient {
@@ -11,6 +11,7 @@ export interface Recipient {
   builtin: boolean;
   host: string;
   base_url: string;
+  goes: "this-machine" | "third-party" | "passed-on";
   /** Where its calls go, in the engine's words. */
   where: string;
   calls: number;
@@ -47,14 +48,41 @@ export interface Sending {
   };
   to: Recipient[];
   size: { calls: number; largest_tokens: number; bytes: number };
+  calls: Pairing[];
   /** The requests laid out for a person to read: a file of the project. */
   as_text: string | null;
   reply: { said: string[] };
   /** Why a run would send nothing, whatever the person says. */
   stops: string[];
-  /** Stands for every request above. A run given it sends nothing else. */
-  fingerprint: string;
+  /** Stands for every request above. A run given it sends nothing else. Null where there is none. */
+  fingerprint: string | null;
 }
 
+/** Exit status 1 is a document too: nothing is left to send, and the round waits for somebody. */
 export const sendingOf = (outcome: Outcome) =>
-  documentOf<Sending>(outcome, "manuscript-guard/review-sending/1");
+  documentOf<Sending>(outcome, "manuscript-guard/review-sending/1", [0, 1]);
+
+/** Those a yes would send something to. Last is what a person has most to look at: one the engine
+ * does not know, whose name and address the paper's author chose. */
+export function askedOf({ to }: Sending): Recipient[] {
+  const asked = to.filter((one) => one.calls > 0);
+  return [...asked.filter((one) => one.builtin), ...asked.filter((one) => !one.builtin)];
+}
+
+/** The models of a provider that would be asked, as the paper names them. */
+export function modelsOf({ calls }: Sending, { provider }: Recipient): string[] {
+  const readers = calls.map((one) => one.reader).filter((one) => one.startsWith(`${provider}/`));
+  return [...new Set(readers)];
+}
+
+/** The key a provider takes. What the engine's environment holds counts only for a provider the
+ * engine knows: the paper's author chose the variable of any other, and it can be one that holds
+ * something else of the person's. */
+export const keyOf = ({ builtin, key }: Recipient): NamedKey | null =>
+  key && (builtin ? key : { ...key, state: "unset" });
+
+/** Where the keys of these are kept, each place once: the engine takes no key twice. */
+export function placesOf(recipients: readonly Recipient[]): Place[] {
+  const places = recipients.flatMap((one) => placeOf(one) ?? []);
+  return [...new Map(places.map((place) => [placed(place), place])).values()];
+}

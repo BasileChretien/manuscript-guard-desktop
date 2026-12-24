@@ -200,6 +200,7 @@ function Ended({ outcome }: { outcome: Outcome }) {
   const { t } = useTranslation();
   switch (outcome.kind) {
     case "done":
+      if (outcome.exit === 1) return t("panel.waits");
       return outcome.exit === 0 ? t("panel.done") : t("panel.failed", { exit: outcome.exit });
     case "stopped":
       return t("panel.stopped");
@@ -223,7 +224,11 @@ function NotRun({ outcome }: { outcome: Exclude<Outcome, { kind: "done" }> }): R
         </>
       );
     case "unsent":
-      return <FaultWords fault={outcome.fault} />;
+      return (
+        <>
+          {t("panel.unsent")} <FaultWords fault={outcome.fault} />
+        </>
+      );
     default:
       return t(`run.${outcome.kind}`);
   }

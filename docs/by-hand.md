@@ -2,11 +2,14 @@
 
 The tests use invented keys and a stand-in for each provider, on the computer they run on. These steps
 need a real account, so the person whose account it is does them, before a release that changes keys,
-the sign-in or the review panel. Use a paper you may show to the provider, such as the worked example of
-manuscript-guard, and not one that is confidential. Never put a key in an issue, a chat or a file.
+the sign-in or the review panel. Use a paper you may show to the provider, and not one that is
+confidential. Never put a key in an issue, a chat or a file.
 
-The panel's calls are charged to your account with the provider. The example with one model is four short
-calls, and the page says how long they are before anything is sent.
+The worked example of manuscript-guard will do. Copy its folder `example`, and delete the folder `review`
+in the copy: it holds the example's own rounds, and the panel would go on from the last of them.
+
+The panel's calls are charged to your account with the provider. The copy with one model is four calls
+of about 30 kB each, and the page says so before anything is sent.
 
 ## A key you type
 
@@ -38,7 +41,7 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
    ```
 
 2. Open **Review panel**, choose the paper's folder and press **See what would be sent**. Read the
-   page: the files, what is never sent, the provider and its terms. Open the file it names, which has
+   page: the files, what is never sent, the provider, its model and its terms. Open the file it names, which has
    every request as it would go.
 3. Press **Send it to be read**, then **Not now**. On the provider's site, your use has not changed.
 4. Press **Send it to be read**, then **Send it**. It ends with where each reading is kept. On the

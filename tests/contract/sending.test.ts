@@ -53,6 +53,7 @@ test("the engine says all that the page shows, and sends nothing", async () => {
       for (const inner of Object.keys(value)) expect(sending, part).toHaveProperty([part, inner]);
     }
   }
+  expect(sending.calls[0]).toMatchObject({ reviewer: expect.any(String), reader: "lab/a-model" });
   const [recipient] = sending.to;
   for (const part of Object.keys(SENDING.to[0] ?? {})) expect(recipient).toHaveProperty(part);
   expect(recipient).toMatchObject({ builtin: false, base_url: lab.address, terms: null });
@@ -80,6 +81,41 @@ test("on a yes the provider has what was shown, with the key, and the round is n
   await one.look(lab.folder);
   // The round is complete, so what comes next is another.
   expect(shown(one).round).toBe(2);
+});
+
+test("a round that waits for a person alone is shown as that, and has nothing to send", async () => {
+  lab.panel("lab/a-model", "A colleague");
+  const { keys, panel: one } = panel();
+  await keys.keep(place, KEY);
+  await one.look(lab.folder);
+  expect(shown(one).waiting).toEqual([{ reviewer: "statistics", reader: "A colleague" }]);
+  await one.send();
+  expect(lab.calls).toHaveLength(1);
+  // The model's reading is filed, and the round is not complete.
+  expect(printed(one)).toContain("Filed 1 of 1");
+  expect(one.state.phase).toMatchObject({ outcome: { kind: "done", exit: 1 } });
+  await one.look(lab.folder);
+  expect(shown(one)).toMatchObject({ size: { calls: 0 }, as_text: null, fingerprint: null });
+  expect(shown(one).waiting).toEqual([{ reviewer: "statistics", reader: "A colleague" }]);
+});
+
+test("two names of a paper's for one service are given its key once", async () => {
+  lab.twin();
+  const { keys, panel: one } = panel();
+  await keys.keep(place, KEY);
+  await one.look(lab.folder);
+  const { to, size } = shown(one);
+  expect(to).toHaveLength(2);
+  await one.send();
+  expect(lab.calls).toHaveLength(size.calls);
+});
+
+test("a paper that would write what is sent somewhere else is not even prepared", async () => {
+  lab.settings("paths: {build: ../elsewhere-of-the-author}");
+  const { panel: one } = panel();
+  await one.look(lab.folder);
+  expect(one.state.phase).toMatchObject({ kind: "unshown", outcome: { exit: 2 } });
+  expect(one.state.phase).toHaveProperty("said", expect.stringContaining("`paths.build`"));
 });
 
 test("a paper changed since it was shown is not sent", async () => {

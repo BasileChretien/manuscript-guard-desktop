@@ -2,10 +2,10 @@
 
 import { useTranslation } from "react-i18next";
 import type { Terms } from "../engine/providers.ts";
-import type { Sending } from "../engine/sending.ts";
+import { askedOf, type Sending } from "../engine/sending.ts";
 import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
-import { askedOf, kilobytes, whoIs } from "./Statement.tsx";
+import { Added, kilobytes, Models, whoIs } from "./Statement.tsx";
 
 interface Given {
   sending: Sending;
@@ -15,7 +15,7 @@ interface Given {
 
 export function AskToSend({ sending, open, answer }: Given) {
   const { t } = useTranslation();
-  const { design, sends } = sending;
+  const { design, project, sends } = sending;
   return (
     <Question
       title={t(design ? "ask_panel.title_design" : "ask_panel.title")}
@@ -24,6 +24,9 @@ export function AskToSend({ sending, open, answer }: Given) {
       yes={t("ask_panel.yes")}
       no={t("ask.no")}
     >
+      <p>
+        {t("panel.of")} <PersonText>{project}</PersonText>
+      </p>
       <p>{t("ask_panel.files")}</p>
       <ul>
         {sends.files.map(({ name }) => (
@@ -43,6 +46,14 @@ export function AskToSend({ sending, open, answer }: Given) {
               {t("panel.calls_to", { count: one.calls, size: kilobytes(one.bytes) })}{" "}
               <EngineText>{`${one.host} (${one.where})`}</EngineText>
             </dd>
+            <dd>
+              <Models sending={sending} to={one} />
+            </dd>
+            {!one.builtin && (
+              <dd className="wrong">
+                <Added to={one} />
+              </dd>
+            )}
             {one.terms ? (
               <Said terms={one.terms} />
             ) : (

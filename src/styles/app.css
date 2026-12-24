@@ -205,6 +205,11 @@ h1:focus {
   font-weight: 600;
 }
 
+/* A name in another script turns round no word beside it. */
+[data-from] {
+  unicode-bidi: isolate;
+}
+
 :is(.field > label, .switch, dt) [data-from="engine"],
 .tool-name {
   font-family: var(--mono);

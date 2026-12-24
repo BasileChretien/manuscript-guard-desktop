@@ -37,9 +37,9 @@ export interface Provider {
 
 const PROVIDERS = "manuscript-guard/review-providers/1";
 
-/** The document a command gave, where it gave one of `schema`. */
-export function documentOf<Read>(outcome: Outcome, schema: string): Read | null {
-  if (outcome.kind !== "done" || outcome.exit !== 0) return null;
+/** The document a command gave, where it gave one of `schema` and ended with one of `exits`. */
+export function documentOf<Read>(outcome: Outcome, schema: string, exits = [0]): Read | null {
+  if (outcome.kind !== "done" || !exits.includes(outcome.exit)) return null;
   const { json } = outcome;
   const said = typeof json === "object" && json !== null && "schema" in json ? json.schema : null;
   return said === schema ? (json as Read) : null;

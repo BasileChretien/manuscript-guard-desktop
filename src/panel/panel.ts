@@ -3,8 +3,14 @@
 
 import { PRINTED_KEPT, type Step } from "../commands/desk.ts";
 import type { EngineClient, JobEvent, Outcome, Place, RunningJob } from "../engine/client.ts";
-import { placeOf } from "../engine/providers.ts";
-import { type Recipient, type Sending, sendingOf } from "../engine/sending.ts";
+import {
+  askedOf,
+  keyOf,
+  placesOf,
+  type Recipient,
+  type Sending,
+  sendingOf,
+} from "../engine/sending.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
 
@@ -66,14 +72,15 @@ export class Panel extends Store<PanelState> {
     const sending = sendingOf(outcome);
     if (!sending) return this.become({ phase: { kind: "unshown", folder, outcome, said } });
     this.become({ phase: { kind: "shown", folder, sending } });
-    await this.#providers.lookForKeys(sending.to.flatMap((one) => placeOf(one) ?? []));
+    await this.#providers.lookForKeys(placesOf(sending.to));
   }
 
   /** The providers that would be asked and have no key. */
-  keyless({ to }: Sending): Recipient[] {
-    return to.filter(({ calls, key, base_url }) => {
-      if (calls === 0 || key === null || key.state === "set") return false;
-      return this.#providers.keyAt({ variable: key.variable, address: base_url }).held !== true;
+  keyless(sending: Sending): Recipient[] {
+    return askedOf(sending).filter((one) => {
+      const key = keyOf(one);
+      if (key === null || key.state === "set") return false;
+      return !placesOf([one]).every((place) => this.#providers.keyAt(place).held);
     });
   }
 
@@ -111,9 +118,8 @@ export class Panel extends Store<PanelState> {
   }
 
   /** The keys Windows has for those that would be asked. */
-  #held({ to }: Sending): Place[] {
-    const asked = to.filter((one) => one.calls > 0).flatMap((one) => placeOf(one) ?? []);
-    return asked.filter((place) => this.#providers.keyAt(place).held);
+  #held(sending: Sending): Place[] {
+    return placesOf(askedOf(sending)).filter((place) => this.#providers.keyAt(place).held);
   }
 
   async #run(
