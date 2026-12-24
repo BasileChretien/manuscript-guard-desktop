@@ -198,18 +198,27 @@ test("a draft is built as the paper that was refused, though the page was left m
 });
 
 test.each([
-  ["with a document it named", built(WORD)],
+  ["stopped, with a document it named", -32800, /^You stopped it/, built(WORD)],
   // It writes one before it names it.
-  ["with none named yet", "a warning of its own\n"],
-])("what a build that did not finish wrote is not offered, %s", async (_, printed) => {
+  ["stopped, with none named yet", -32800, /^You stopped it/, "a warning of its own\n"],
+  ["ended at its limit, with one it named", -32002, /^It ran past its time/, built(WORD)],
+  ["ended at its limit, with none yet", -32002, /^It ran past its time/, "a warning of its own\n"],
+])("what a build that did not finish wrote is not offered, %s", async (_, code, said, printed) => {
   const app = await building();
   await app.press("Build it");
   await app.prints(printed);
-  await app.press("Stop");
-  await app.fails(-32800, "stopped");
-  expect(await screen.findByText(/^You stopped it/)).toBeInTheDocument();
+  await app.fails(code, "it was ended");
+  expect(await screen.findByText(said)).toBeInTheDocument();
   expect(screen.getByText(/^The build did not finish/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Open manuscript.docx" })).toBeNull();
+});
+
+test("a build that never began is not said to have replaced anything", async () => {
+  const app = await building();
+  await app.press("Build it");
+  await app.fails(-32602, "the folder is not a folder");
+  expect(await screen.findByText(/^The engine did not run it/)).toBeInTheDocument();
+  expect(screen.queryByText(/^The build did not finish/)).toBeNull();
 });
 
 test("the page says what a build replaces, before it is made and after", async () => {

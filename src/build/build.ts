@@ -42,9 +42,10 @@ export function wentHow(run: Run): Went | null {
   return KNOWN.unchecked in run.more ? "draft" : "built";
 }
 
-/** Whether a build ended before its end. It writes a document some time before it names it. */
+/** Whether a build that had begun ended before its end. It writes a document some time before it
+ * names it. One the engine refused never began. */
 export const isUnfinished = (run: Run): boolean =>
-  run.kind === "ended" && ["stopped", "lost", "refused"].includes(run.outcome.kind);
+  run.kind === "ended" && ["stopped", "late", "lost"].includes(run.outcome.kind);
 
 /** What the engine prints where it built nothing because checks fail. It ends as it does then for
  * other faults too, such as one in a paper's LaTeX, which stop a draft as well. */

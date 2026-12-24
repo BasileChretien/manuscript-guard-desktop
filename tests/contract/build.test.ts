@@ -20,6 +20,7 @@ import { Builds, builtIn, canBeDraft, KNOWN, type Wanted, wentHow } from "../../
 import { Desk } from "../../src/commands/desk.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
+import { HAS_PANDOC } from "../support/pandoc.ts";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 1-")));
 let engine: PinnedEngine;
@@ -63,46 +64,50 @@ test("the engine takes what the page gives it by name", () => {
   );
 });
 
-test("a paper is built, is refused once a check fails, and is then built as a draft", async () => {
-  const first = await built();
-  expect(first.run.printed).toMatch(/^built /m);
-  expect(builtIn(first.run)).toEqual([join(root, "out (2)", "manuscript.docx")]);
-  expect(builtIn(first.run).every(isWord)).toBe(true);
-  expect(wentHow(first.run)).toBe("built");
-  expect(first.project.built).toHaveBeenCalledExactlyOnceWith(root);
+test.skipIf(!HAS_PANDOC)(
+  "a paper is built, is refused once a check fails, and is then built as a draft",
+  async () => {
+    const first = await built();
+    expect(first.run.printed).toMatch(/^built /m);
+    expect(builtIn(first.run)).toEqual([join(root, "out (2)", "manuscript.docx")]);
+    expect(builtIn(first.run).every(isWord)).toBe(true);
+    expect(wentHow(first.run)).toBe("built");
+    expect(first.project.built).toHaveBeenCalledExactlyOnceWith(root);
 
-  // What was changed in a document since is lost, and nothing is said of it: the page says so.
-  const [word = ""] = builtIn(first.run);
-  writeFileSync(word, "changed in Word");
-  expect(wentHow((await built()).run)).toBe("built");
-  expect(isWord(word)).toBe(true);
+    // What was changed in a document since is lost, and nothing is said of it: the page says so.
+    const [word = ""] = builtIn(first.run);
+    writeFileSync(word, "changed in Word");
+    expect(wentHow((await built()).run)).toBe("built");
+    expect(isWord(word)).toBe(true);
 
-  // A number that is bound to nothing, at a stage that is held to its numbers.
-  const paper = join(root, "paper.yaml");
-  const early = readFileSync(paper, "utf8");
-  writeFileSync(paper, early.replace(/^stage: design$/m, "stage: drafting"));
-  const main = join(root, "manuscript", "main.md");
-  const checked = readFileSync(main);
-  appendFileSync(main, "\n\nOf 120 patients, 45 improved.\n");
-  const refused = await built();
-  expect(wentHow(refused.run)).toBe("not");
-  expect(canBeDraft(refused.run)).toBe(true);
-  expect(refused.project.built).not.toHaveBeenCalled();
+    // A number that is bound to nothing, at a stage that is held to its numbers.
+    const paper = join(root, "paper.yaml");
+    const early = readFileSync(paper, "utf8");
+    writeFileSync(paper, early.replace(/^stage: design$/m, "stage: drafting"));
+    const main = join(root, "manuscript", "main.md");
+    const checked = readFileSync(main);
+    appendFileSync(main, "\n\nOf 120 patients, 45 improved.\n");
+    const refused = await built();
+    expect(wentHow(refused.run)).toBe("not");
+    expect(canBeDraft(refused.run)).toBe(true);
+    expect(refused.project.built).not.toHaveBeenCalled();
 
-  // Supplementary material keeps its name in a draft, as the page says.
-  mkdirSync(join(root, "manuscript", "supplementary"));
-  writeFileSync(join(root, "manuscript", "supplementary", "s1.md"), "# More\n\nMore of it.\n");
-  const draft = await built({ unchecked: true });
-  expect(wentHow(draft.run)).toBe("draft");
-  expect(builtIn(draft.run)).toEqual([
-    join(root, "out (2)", "manuscript.UNCHECKED.docx"),
-    join(root, "out (2)", "supplementary.docx"),
-  ]);
-  expect(builtIn(draft.run).every(isWord)).toBe(true);
+    // Supplementary material keeps its name in a draft, as the page says.
+    mkdirSync(join(root, "manuscript", "supplementary"));
+    writeFileSync(join(root, "manuscript", "supplementary", "s1.md"), "# More\n\nMore of it.\n");
+    const draft = await built({ unchecked: true });
+    expect(wentHow(draft.run)).toBe("draft");
+    expect(builtIn(draft.run)).toEqual([
+      join(root, "out (2)", "manuscript.UNCHECKED.docx"),
+      join(root, "out (2)", "supplementary.docx"),
+    ]);
+    expect(builtIn(draft.run).every(isWord)).toBe(true);
 
-  // Once the checks pass again, at the stage before, the draft is removed, not replaced, as the page says.
-  writeFileSync(main, checked);
-  writeFileSync(paper, early);
-  expect(wentHow((await built()).run)).toBe("built");
-  expect(existsSync(builtIn(draft.run)[0] ?? root)).toBe(false);
-}, 180_000);
+    // Once the checks pass again, at the stage before, the draft is removed, not replaced, as the page says.
+    writeFileSync(main, checked);
+    writeFileSync(paper, early);
+    expect(wentHow((await built()).run)).toBe("built");
+    expect(existsSync(builtIn(draft.run)[0] ?? root)).toBe(false);
+  },
+  180_000,
+);
