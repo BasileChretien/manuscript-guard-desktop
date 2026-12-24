@@ -27,7 +27,7 @@ function engine() {
 test("what the person starts stops the app's own, and goes once it has ended", async () => {
   const one = engine();
   const turns = new Turns(one);
-  const own = turns.own(job("check"), nothing);
+  const own = turns.own(job("check"), nothing, nothing);
   const theirs = turns.run(job("build"), nothing);
   await settled();
   expect(one.stopped).toEqual(["check"]);
@@ -43,7 +43,7 @@ test("the app's own waits until nothing of the person's runs, whatever began mea
   const one = engine();
   const turns = new Turns(one);
   turns.run(job("build"), nothing);
-  turns.own(job("check"), nothing);
+  turns.own(job("check"), nothing, nothing);
   turns.run(job("audit"), nothing);
   await one.end("build");
   expect(one.started()).toEqual(["build", "audit"]);
@@ -63,12 +63,12 @@ test("two of the person's run side by side, as the engine lets them", () => {
 test("one stopped before its turn never starts, and ends at once", async () => {
   const one = engine();
   const turns = new Turns(one);
-  turns.own(job("check"), nothing);
+  turns.own(job("check"), nothing, nothing);
   const theirs = turns.run(job("build"), nothing);
   theirs.stop();
   expect(await theirs.ended).toEqual({ kind: "stopped" });
   await one.end("check", { kind: "stopped" });
-  const own = turns.own(job("next"), nothing);
+  const own = turns.own(job("next"), nothing, nothing);
   await settled();
   expect(one.started()).toEqual(["check", "next"]);
   own.stop();
@@ -79,9 +79,36 @@ test("the app's own, stopped while it waits, never starts", async () => {
   const one = engine();
   const turns = new Turns(one);
   turns.run(job("build"), nothing);
-  const own = turns.own(job("check"), nothing);
+  const own = turns.own(job("check"), nothing, nothing);
   own.stop();
   expect(await own.ended).toEqual({ kind: "stopped" });
   await one.end("build");
   expect(one.started()).toEqual(["build"]);
+});
+
+test("the app's own waits for one of its own that is still being stopped, and can then be stopped", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.own(job("check"), nothing, nothing).stop();
+  turns.own(job("next"), nothing, nothing);
+  await settled();
+  expect(one.started()).toEqual(["check"]);
+  await one.end("check", { kind: "stopped" });
+  expect(one.started()).toEqual(["check", "next"]);
+  turns.run(job("build"), nothing);
+  expect(one.stopped).toEqual(["check", "next"]);
+  await one.end("next", { kind: "stopped" });
+  expect(one.started()).toEqual(["check", "next", "build"]);
+});
+
+test("the app's own says when it begins", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  const begun: string[] = [];
+  turns.run(job("build"), nothing);
+  turns.own(job("check"), nothing, () => begun.push("check"));
+  await settled();
+  expect(begun).toEqual([]);
+  await one.end("build");
+  expect(begun).toEqual(["check"]);
 });

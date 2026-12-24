@@ -19,6 +19,8 @@ import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
 
 const LONG = { timeout: 120_000 };
+/** For a test that waits for the engine to read a project four times. */
+const LONGER = { timeout: 300_000 };
 
 describe("the app", () => {
   let app: RunningApp;
@@ -167,7 +169,7 @@ describe("the app", () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  test("a project is opened, and checked again when a file in it changes", LONG, async () => {
+  test("a project is opened, and checked again when a file in it changes", LONGER, async () => {
     const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
     const manuscript = join(folder, "manuscript", "main.md");
     mkdirSync(join(folder, "manuscript"));

@@ -54,10 +54,10 @@ afterAll(async () => {
 
 /** A project the test looks at, and changes when it says so. */
 function project(turns = new Turns(engine.client)) {
-  const watched: { folder: string; changed: () => void }[] = [];
+  const watched: string[] = [];
   const one = new Project(turns, {
-    watch: async (folder, changed) => {
-      watched.push({ folder, changed });
+    watch: async (folder) => {
+      watched.push(folder);
     },
     leave: async () => {},
   });
@@ -100,7 +100,7 @@ test("a new project says what to do and what was found, and nothing that is watc
   expect(next?.actions.some((each) => (each.choice?.options.length ?? 0) > 1)).toBe(true);
   expect(report?.stage).toBe("design");
   // It was opened from a folder inside it.
-  expect(watched.map((each) => join(each.folder))).toEqual([paper]);
+  expect(watched.map((each) => join(each))).toEqual([join(paper, "manuscript"), paper]);
   expect(written()).toEqual(before);
 });
 

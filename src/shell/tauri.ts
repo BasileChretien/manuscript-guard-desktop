@@ -5,7 +5,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
-import type { Watcher } from "../project/project.ts";
+import type { Said, Watcher } from "../project/project.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
 
@@ -33,10 +33,10 @@ export const tauriAuditFiles: AuditFiles = {
 };
 
 export const tauriWatcher: Watcher = {
-  watch: (folder, told) => {
-    const changed = new Channel<null>();
-    changed.onmessage = told;
-    return invoke("project_watch", { folder, changed });
+  watch: (folder, whole, says) => {
+    const said = new Channel<Said>();
+    said.onmessage = says;
+    return invoke("project_watch", { folder, whole, said });
   },
   leave: () => invoke("project_leave"),
 };

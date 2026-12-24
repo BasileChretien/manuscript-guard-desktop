@@ -164,18 +164,22 @@ function Opened({ state, capabilities, look, leave, open, focused }: OpenedGiven
 }
 
 /** What the app does with the project at this moment. */
-function Now({ state: { doing, failed, unwatched } }: { state: ProjectState }) {
+function Now({ state }: { state: ProjectState }) {
+  const { doing, waiting, changing, next, failed, unwatched } = state;
   const { t } = useTranslation();
+  const does = doing && t(waiting ? "project.waiting" : `project.doing.${doing}`);
+  const follows = next?.kind === "none" ? "project.empty" : "project.still";
   return (
     <>
-      {doing && (
-        <ProgressBar className="progress" isIndeterminate aria-label={t(`project.doing.${doing}`)}>
+      {does && (
+        <ProgressBar className="progress" isIndeterminate aria-label={does}>
           <div className="progress-fill" />
         </ProgressBar>
       )}
       <p role="status" className="status">
-        {doing && t(`project.doing.${doing}`)}
-        {!doing && !failed && unwatched === null && t("project.still")}
+        {does}
+        {!does && changing && t("project.changing")}
+        {!does && !changing && !failed && unwatched === null && t(follows)}
       </p>
       {unwatched !== null && (
         <p className="note">

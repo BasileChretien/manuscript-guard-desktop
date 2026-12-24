@@ -23,6 +23,16 @@ export function folderOf(path: string): string | null {
 export const shown = (path: string): string =>
   /^([a-z]:|\/\/)/i.test(path) ? path.replaceAll("/", "\\") : path;
 
+/** Whether two paths are written for the same folder. Windows takes capitals and small letters for the
+ * same. */
+export function samePath(one: string, other: string): boolean {
+  const plain = (path: string) => {
+    const bare = shown(path).replace(/(?<=.)[\\/]+$/, "");
+    return bare === path && path.startsWith("/") ? bare : bare.toLowerCase();
+  };
+  return plain(one) === plain(other);
+}
+
 /** What a paper is called, without the ending of its file. A dot in the name of a folder begins none. */
 export function nameOf(path: string): string {
   const plain = path.replace(/[\\/]+$/, "");

@@ -162,6 +162,9 @@
       "next": "Working out what to do now."
     },
     "still": "This is how the project is now. The app looks again when a file in it changes.",
+    "empty": "The app looks again when something is added to this folder.",
+    "changing": "Files in this project are changing. The app looks again once they are still, or when you press “Check again”.",
+    "waiting": "The app waits for another command to end, and then looks at the project.",
     "old": "This is from before the last change.",
     "faults": {
       "not-watched": "The app cannot tell when a file in this folder changes, so press “Check again” after a change. What was said:"

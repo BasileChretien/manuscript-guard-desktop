@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
-import { Project } from "../../src/project/project.ts";
+import { Project, type Said } from "../../src/project/project.ts";
 
 const FRESH = { next: false, check: false };
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -18,25 +18,32 @@ const found = (...keys: string[]) => ({
   findings: keys.map((key) => ({ gate: "G1", code: "c", severity: "fail", message: key, key })),
 });
 
-/** A project whose jobs end, and whose files change, as the test makes them. */
-function opened(folder = "C:/papers/one") {
+/** A project whose jobs begin and end, and whose files change, as the test makes them. */
+async function opened(
+  folder = "C:/papers/one",
+  { held = false, watching = Promise.resolve() } = {},
+) {
   const jobs: { job: Job; say: (event: JobEvent) => void; end: (how: Outcome) => void }[] = [];
+  const begins: (() => void)[] = [];
   const stopped: string[] = [];
-  const watched: { folder: string; changed: () => void }[] = [];
+  const watched: { folder: string; whole: boolean; says: (said: Said) => void }[] = [];
   let refuse: unknown = null;
   let left = 0;
   const project = new Project(
     {
-      own: (job, say) => {
+      own: (job, say, begun) => {
         const { promise, resolve } = Promise.withResolvers<Outcome>();
         jobs.push({ job, say, end: resolve });
+        if (held) begins.push(begun);
+        else begun();
         return { ended: promise, stop: () => stopped.push(job.command) };
       },
     },
     {
-      watch: async (one, changed) => {
+      watch: async (one, whole, says) => {
+        await watching;
         if (refuse) throw refuse;
-        watched.push({ folder: one, changed });
+        watched.push({ folder: one, whole, says });
       },
       leave: async () => {
         left += 1;
@@ -49,9 +56,17 @@ function opened(folder = "C:/papers/one") {
     last?.end(how);
     await settled();
   };
+  /** A file that changes, and what the app makes of it. */
+  const changed = async () => {
+    watched.at(-1)?.says("changing");
+    watched.at(-1)?.says("still");
+    await settled();
+  };
   project.open(folder);
+  await settled();
   return {
-    ...{ project, jobs, stopped, watched, end },
+    ...{ project, jobs, begins, stopped, watched, end, changed },
+    says: (said: Said) => watched.at(-1)?.says(said),
     ran: () => jobs.map((one) => one.job.command),
     left: () => left,
     refuse: (why: unknown) => {
@@ -62,14 +77,14 @@ function opened(folder = "C:/papers/one") {
 
 /** One that has been looked at whole. */
 async function looked(...keys: string[]) {
-  const one = opened();
+  const one = await opened();
   await one.end("next", done(next()));
   await one.end("check", done(found(...keys), 1));
   return one;
 }
 
 test("a project that is opened says what to do, and then what is found in it", async () => {
-  const one = opened();
+  const one = await opened();
   expect(one.jobs[0]?.job).toEqual({
     command: "next",
     values: { json: true },
@@ -84,25 +99,103 @@ test("a project that is opened says what to do, and then what is found in it", a
   expect(one.ran()).toEqual(["next", "check"]);
 });
 
-test("the folder that is watched is the project's own, which can be above the one named", async () => {
-  const one = opened("C:/papers/one/manuscript");
+test("the folder is watched before anything is read, so that no change is missed", async () => {
+  const one = await opened();
+  expect(one.watched).toMatchObject([{ folder: "C:/papers/one", whole: true }]);
+  // A file is saved after the engine has read it.
+  await one.changed();
   await one.end("next", done(next()));
-  expect(one.watched.map((each) => each.folder)).toEqual(["C:\\papers\\one"]);
+  expect(one.project.state.old.next).toBe(true);
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+  expect(one.watched).toHaveLength(1);
 });
 
-test("a folder that is no project is not checked, and is looked at again once it changes", async () => {
-  const one = opened();
+test("a project above the folder named is watched whole, and what was read before that again", async () => {
+  const one = await opened("C:/papers/one/manuscript");
+  await one.end("next", done(next()));
+  expect(one.watched.at(-1)).toMatchObject({ folder: "C:\\papers\\one", whole: true });
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.ran()).toEqual(["next", "check", "next"]);
+  expect(one.watched).toHaveLength(2);
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+});
+
+test("a folder that is long to watch is read all the same, and again once it is watched", async () => {
+  vi.useFakeTimers();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const opening = opened("C:/papers/one", { watching: promise });
+  await vi.advanceTimersByTimeAsync(1);
+  const one = await opening;
+  expect(one.ran()).toEqual([]);
+  expect(one.project.state.doing).toBe("next");
+  await vi.advanceTimersByTimeAsync(2000);
+  vi.useRealTimers();
+  expect(one.ran()).toEqual(["next"]);
+  await one.end("next", done(next()));
+  await vi.waitFor(() => expect(one.ran()).toEqual(["next", "check"]), 5000);
+  await one.end("check", done(found()));
+  expect(one.project.state.doing).toBeNull();
+  resolve();
+  await settled();
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+});
+
+test("of a folder that is no project only what comes and goes is told, and it is looked at then", async () => {
+  const one = await opened();
+  await one.end("next", done(next("none")));
+  expect(one.watched.at(-1)).toMatchObject({ folder: "C:\\papers\\one", whole: false });
   await one.end("next", done(next("none")));
   expect(one.project.state).toMatchObject({ doing: null, next: { kind: "none" }, report: null });
-  one.watched[0]?.changed();
+  await one.changed();
   await one.end("next", done(next()));
+  expect(one.watched.at(-1)?.whole).toBe(true);
   await one.end("check", done(found()));
-  expect(one.ran()).toEqual(["next", "next", "check"]);
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, next: { kind: "project" } });
+  expect(one.watched).toHaveLength(3);
+});
+
+test("while files are changing what was found is old, and it is looked at once they are still", async () => {
+  const one = await looked("a");
+  one.says("changing");
+  await settled();
+  expect(one.project.state).toMatchObject({
+    ...{ changing: true, doing: null },
+    old: { next: true, check: true },
+  });
+  // The person does not wait for that. What is read while files change is old as well.
+  one.project.look();
+  await settled();
+  await one.end("check", done(found("a"), 1));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, old: { next: true, check: true } });
+  one.says("still");
+  await settled();
+  expect(one.project.state).toMatchObject({ changing: false, doing: "check" });
+  await one.end("check", done(found("a"), 1));
+  await one.end("next", done(next()));
+  expect(one.project.state.old).toEqual(FRESH);
+});
+
+test("a folder that went and came back is watched again", async () => {
+  const one = await looked();
+  one.says("lost");
+  await settled();
+  expect(one.watched).toHaveLength(2);
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  await one.changed();
+  expect(one.project.state.doing).toBe("check");
 });
 
 test("a change is checked, with what was there marked as from before it until then", async () => {
   const one = await looked("a", "b");
-  one.watched[0]?.changed();
+  await one.changed();
   expect(one.project.state).toMatchObject({ old: { next: true, check: true }, doing: "check" });
   expect(one.project.state.report?.findings).toHaveLength(2);
   await one.end("check", done(found("b"), 1));
@@ -117,9 +210,9 @@ test("a change is checked, with what was there marked as from before it until th
 
 test("a change during a check lets it end, and is checked after it", async () => {
   const one = await looked();
-  one.watched[0]?.changed();
-  one.watched[0]?.changed();
-  one.watched[0]?.changed();
+  await one.changed();
+  await one.changed();
+  await one.changed();
   await one.end("check", done(found()));
   await one.end("next", done(next()));
   expect(one.stopped).toEqual([]);
@@ -131,8 +224,23 @@ test("a change during a check lets it end, and is checked after it", async () =>
   expect(one.ran()).toEqual(["next", "check", "check", "next", "check", "next"]);
 });
 
+test("while the engine is at something else the app says that it waits, and then reads once", async () => {
+  const one = await opened("C:/papers/one", { held: true });
+  expect(one.project.state).toMatchObject({ doing: "next", waiting: true });
+  // The person's command writes in the project: what is read after it holds that already.
+  await one.changed();
+  one.begins[0]?.();
+  expect(one.project.state).toMatchObject({ doing: "next", waiting: false });
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: "check", waiting: true, old: { next: false } });
+  one.begins[1]?.();
+  await one.end("check", done(found()));
+  expect(one.project.state).toMatchObject({ doing: null, waiting: false });
+  expect(one.ran()).toEqual(["next", "check"]);
+});
+
 test("one that gave way to a command of the person's is made again", async () => {
-  const one = opened();
+  const one = await opened();
   await one.end("next", done(next()));
   await one.end("check", { kind: "stopped" });
   await one.end("check", done(found("a"), 1));
@@ -141,8 +249,9 @@ test("one that gave way to a command of the person's is made again", async () =>
 });
 
 test("a project left, or another opened, hears no more of the first", async () => {
-  const one = opened();
+  const one = await opened();
   one.project.open("C:/papers/two");
+  await settled();
   expect(one.stopped).toEqual(["next"]);
   one.jobs[0]?.end(done(next("none")));
   await settled();
@@ -152,7 +261,7 @@ test("a project left, or another opened, hears no more of the first", async () =
   expect(one.project.state).toMatchObject({ folder: null, next: null, report: null, doing: null });
   expect(one.left()).toBeGreaterThan(0);
   const before = one.jobs.length;
-  one.watched[0]?.changed();
+  await one.changed();
   one.jobs.at(-1)?.end(done(found()));
   await settled();
   expect(one.jobs.length).toBe(before);
@@ -160,7 +269,7 @@ test("a project left, or another opened, hears no more of the first", async () =
 });
 
 test("what cannot be read is said, with what the engine printed, and can be asked for again", async () => {
-  const one = opened();
+  const one = await opened();
   one.jobs[0]?.say({ kind: "output", stream: "stderr", text: "no such folder" });
   await one.end("next", done(null, 2));
   expect(one.project.state).toMatchObject({
@@ -168,6 +277,7 @@ test("what cannot be read is said, with what the engine printed, and can be aske
     failed: { command: "next", printed: "no such folder", outcome: { kind: "done", exit: 2 } },
   });
   one.project.look();
+  await settled();
   expect(one.project.state.failed).toBeNull();
   await one.end("next", done(next()));
   await one.end("check", { kind: "busy", command: "audit" });
@@ -177,26 +287,34 @@ test("what cannot be read is said, with what the engine printed, and can be aske
 
 test("a check that fails leaves the next step to be asked for", async () => {
   const one = await looked("a");
-  one.watched[0]?.changed();
+  await one.changed();
   await one.end("check", done(null, 2));
   await one.end("next", done(next("unreadable")));
   expect(one.project.state).toMatchObject({ next: { kind: "unreadable" }, doing: null });
 });
 
-test("a folder that cannot be watched is checked all the same, and that is said", async () => {
-  const one = opened();
+test("a folder that cannot be watched is checked all the same, and that is said and tried again", async () => {
+  const one = await looked();
   one.refuse({ code: "not-watched", quoted: "the network path was not found" });
-  await one.end("next", done(next()));
+  one.says("lost");
+  await settled();
   await one.end("check", done(found()));
+  await one.end("next", done(next()));
   expect(one.project.state).toMatchObject({
     unwatched: "the network path was not found",
-    old: FRESH,
     doing: null,
   });
+  one.refuse(null);
+  one.project.look();
+  await settled();
+  expect(one.project.state.unwatched).toBeNull();
+  await one.end("check", done(found()));
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
 });
 
 test("whoever watches is told of each change", async () => {
-  const one = opened();
+  const one = await opened();
   let told = 0;
   const leave = one.project.subscribe(() => {
     told += 1;

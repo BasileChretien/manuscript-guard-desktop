@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { folderOf, nameOf, pathFrom, shown } from "../../src/commands/paths.ts";
+import { folderOf, nameOf, pathFrom, samePath, shown } from "../../src/commands/paths.ts";
 
 test("the quotation marks Windows copies a path with are no part of it", () => {
   expect(pathFrom(' "C:\\papers\\my paper.docx" ')).toBe("C:\\papers\\my paper.docx");
@@ -38,4 +38,14 @@ test("a path of Windows is shown with its own slashes, and another as it is", ()
   expect(shown("C:/papers/論文")).toBe("C:\\papers\\論文");
   expect(shown("//server/share/one")).toBe("\\\\server\\share\\one");
   expect(shown("/home/one")).toBe("/home/one");
+});
+
+test.each([
+  ["C:/papers/One/", "c:\\papers\\one", true],
+  ["\\\\server\\share", "//Server/share", true],
+  ["C:/papers/one", "C:/papers/one/manuscript", false],
+  ["/home/one", "/home/One", false],
+  ["/", "/", true],
+])("%s and %s are the same folder: %s", (one, other, same) => {
+  expect(samePath(one, other)).toBe(same);
 });

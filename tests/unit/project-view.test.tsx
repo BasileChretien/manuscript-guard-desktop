@@ -8,7 +8,7 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
-import { Project } from "../../src/project/project.ts";
+import { Project, type Said } from "../../src/project/project.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
@@ -75,16 +75,16 @@ async function ready(document: unknown = CAPABLE) {
   shell.document = document;
   const session = new Session(shell);
   const turns = new Turns(session);
-  const watched: { folder: string; changed: () => void }[] = [];
+  const watched: { folder: string; says: (said: Said) => void }[] = [];
   const watcher = {
-    watch: vi.fn(async (folder: string, changed: () => void) => {
-      watched.push({ folder, changed });
+    watch: vi.fn(async (folder: string, _whole: boolean, says: (said: Said) => void) => {
+      watched.push({ folder, says });
     }),
     leave: vi.fn(async () => {}),
   };
   const choose = {
     file: async () => null,
-    folder: vi.fn(async (): Promise<string | null> => `${ROOT}/manuscript`),
+    folder: vi.fn(async (): Promise<string | null> => ROOT),
     newFile: async () => null,
   };
   const desk = new Desk(turns);
@@ -110,8 +110,8 @@ async function ready(document: unknown = CAPABLE) {
     await waitFor(() => expect(runs().at(-1)?.params.command).toBe(name));
     await says({ id: runs().at(-1)?.id, result: { exit, line: [name], json } });
   };
-  const changes = () => act(async () => watched.at(-1)?.changed());
-  return { view, user, press, runs, says, ends, changes, watched, watcher, desk, shell };
+  const changes = (said: Said = "still") => act(async () => watched.at(-1)?.says(said));
+  return { view, user, press, runs, says, ends, changes, watched, watcher, turns, shell };
 }
 
 /** One that is open, with what was found in it. */
@@ -129,7 +129,7 @@ afterEach(() => i18n.changeLanguage("en"));
 
 test("a project is opened from its folder, and says what to do and what was found", async () => {
   const app = await opened("no review is recorded");
-  expect(app.runs()[0].params).toMatchObject({ folder: `${ROOT}/manuscript` });
+  expect(app.runs()[0].params).toMatchObject({ folder: ROOT });
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   expect(screen.getByText(SHOWN)).toHaveAttribute("data-from", "person");
   expect(screen.getByText(/^The stage the paper is at:/)).toHaveTextContent(/design/);
@@ -192,7 +192,27 @@ test.each([
   expect(screen.getByText(says)).toBeInTheDocument();
   expect(screen.queryAllByText("line 2: no")).toHaveLength(error ? 1 : 0);
   expect(screen.queryByRole("list", { name: "What it found" })).toBeNull();
-  expect(app.runs()).toHaveLength(1);
+  if (kind === "none") await app.ends("next", next(kind, { project: { kind, error }, stage: {} }));
+  expect(app.runs().map((one) => one.params.command)).not.toContain("check");
+  const added = "The app looks again when something is added to this folder.";
+  expect(screen.queryAllByText(added)).toHaveLength(kind === "none" ? 1 : 0);
+});
+
+test("files that go on changing are said to, and so is a command the app waits for", async () => {
+  const app = await opened("a");
+  await app.changes("changing");
+  expect(screen.getByText(/^Files in this project are changing/)).toBeInTheDocument();
+  expect(screen.queryByText(/^This is how the project is/)).toBeNull();
+  expect(app.runs()).toHaveLength(2);
+  await act(async () => {
+    app.turns.run({ command: "check", values: {}, folder: ROOT }, () => {});
+  });
+  await app.changes("still");
+  expect(screen.getByText(/^The app waits for another command/)).toBeInTheDocument();
+  expect(screen.queryByText("Checking the project.")).toBeNull();
+  await app.ends("check", null);
+  await waitFor(() => expect(app.runs()).toHaveLength(4));
+  expect(screen.getByText("Checking the project.")).toBeInTheDocument();
 });
 
 test("what went wrong is said with what the engine printed, and can be tried again", async () => {
