@@ -571,6 +571,16 @@ dd {
   font-weight: 600;
 }
 
+.built {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.built li + li {
+  margin-top: 0.5rem;
+}
+
 /* In view however far down the page is. */
 .unknown {
   position: sticky;

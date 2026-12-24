@@ -123,9 +123,21 @@ app's own run, waits for the engine to say that it has ended, and goes first. Th
 stopped is made again once nothing of the person's runs, and the screen says that the app waits. A
 command that ran while the app did nothing makes it look again only by the files it changed.
 
-A button that builds the paper comes with the seventh step. It builds with `--offline`, the
-citations as plain text. Live Zotero citations are a choice beside it, and are asked about: for them
-the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and pandoc runs it.
+**Building the paper.** A button on the project's screen leads to a page of its own. The engine runs
+its checks first and builds nothing where one fails: the page then says so, with what the engine
+printed, and a second button builds a draft all the same (`--skip-checks`), which the engine names
+UNCHECKED. The build is made with `--offline`, the citations as plain text. Live Zotero citations
+are a choice beside it, and are asked about each time: for them the engine downloads Better BibTeX's
+pandoc filter from GitHub, once a project, and pandoc runs it.
+
+The page lists each Word file and PDF that was built, with a button that opens it in the program
+Windows opens such a file with, and one that shows it in its folder. The engine says which files
+these are in the lines it prints and nowhere else, so the app reads them there, and a test holds the
+pinned engine to the form of these lines. Once the engine has a `--json` for `build`, the app reads
+that. Where the engine built a document and ended with an error, as for one that names an author in
+a journal whose review is blind, the page says that something is wrong with it before it offers to
+open it. After a build the app looks at the project again, since what a check says of the document
+has changed.
 
 **Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it

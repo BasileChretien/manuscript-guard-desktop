@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, to have Windows ask for the name of a file or a folder, to keep the files of an audit until the person saves them where Windows asks, to say when something in the folder of the project that is open has changed, to keep the list of the projects opened last, and to say what is dropped on the window.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, to have Windows ask for the name of a file or a folder, to keep the files of an audit until the person saves them where Windows asks, to say when something in the folder of the project that is open has changed, to keep the list of the projects opened last, to say what is dropped on the window, and to open a Word or PDF document that was built, or show it in its folder.",
   "windows": ["main"],
   "permissions": [
     "allow-engine-start",
@@ -14,6 +14,8 @@
     "allow-projects-recent",
     "allow-projects-keep",
     "allow-drops-tell",
+    "allow-document-open",
+    "allow-document-show",
     "dialog:allow-open",
     "dialog:allow-save"
   ]
