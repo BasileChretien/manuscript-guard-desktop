@@ -11,10 +11,11 @@ import { type Browser, chromium, type Page } from "playwright-core";
 
 /** The port already set for the whole machine, as CI does on its runner. */
 const PORT_SET = process.env.WINDOW_PORT;
-/** The app to start: the one built to work on it, or the one named, such as an installed package. */
-const PROGRAM =
-  process.env.APP_PROGRAM ??
-  join(import.meta.dirname, "../../target/debug/manuscript-guard-desktop.exe");
+/** The app built to work on it. */
+const BUILT = join(import.meta.dirname, "../../target/debug/manuscript-guard-desktop.exe");
+/** The one to start: that one, or the one named, such as the name Windows gives an installed
+ * package's program, which Node can start and says does not exist. */
+const PROGRAM = process.env.APP_PROGRAM ?? BUILT;
 
 interface Process {
   id: number;
@@ -43,7 +44,8 @@ export class RunningApp {
   }
 
   static async start(): Promise<RunningApp> {
-    if (!existsSync(PROGRAM)) throw new Error("the app is not built: npm run app:build");
+    if (PROGRAM === BUILT && !existsSync(BUILT))
+      throw new Error("the app is not built: npm run app:build");
     if (!PORT_SET && elevated()) {
       throw new Error(
         "WebView2 takes no environment variable from an administrator's process: run the tests from " +
