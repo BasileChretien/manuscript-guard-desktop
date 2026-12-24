@@ -4,11 +4,12 @@
 //! names a place. The files hold what the paper says, so the folder goes when another audit begins
 //! and when the app ends. One that a crash left goes when the app starts again.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, DirEntry, File, OpenOptions};
 use std::io::{Error, ErrorKind, Result as Done};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime};
 
 use engine_host::Fault;
 use serde::{Deserialize, Serialize};
@@ -19,8 +20,10 @@ use tauri_plugin_dialog::DialogExt;
 const NAME: &str = "manuscript-guard-audit-";
 /// A file that the app keeps open in its folder, for itself alone. Windows closes it when the app
 /// ends, however it ends, so a folder is nobody's when its file can be opened. One without it is
-/// being made.
+/// being made, or was when its app crashed.
 const HELD: &str = "in-use";
+/// Far longer than it takes to make one and its file.
+const BEING_MADE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -98,17 +101,35 @@ fn alone(file: &Path, new: bool) -> Done<File> {
 
 /// Removes the folders that apps which have ended left among the computer's temporary files.
 pub fn tidy() {
-    sweep(&std::env::temp_dir());
+    sweep(&std::env::temp_dir(), SystemTime::now());
 }
 
-fn sweep(among: &Path) {
+fn sweep(among: &Path, now: SystemTime) {
     let Ok(all) = fs::read_dir(among) else { return };
     for one in all.flatten() {
         let ours = one.file_name().to_string_lossy().starts_with(NAME);
-        if ours && alone(&one.path().join(HELD), false).is_ok() {
-            let _ = clear(&one.path());
+        // A link leads to what is another's.
+        if !ours || !one.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let folder = one.path();
+        // Closed again at once, or it would be in the way.
+        match alone(&folder.join(HELD), false).map(drop) {
+            Ok(()) => {
+                let _ = clear(&folder);
+            }
+            // This removes an empty folder, and no other.
+            Err(error) if error.kind() == ErrorKind::NotFound && is_old(&one, now) => {
+                let _ = fs::remove_dir(folder);
+            }
+            Err(_) => {}
         }
     }
+}
+
+fn is_old(folder: &DirEntry, now: SystemTime) -> bool {
+    let changed = folder.metadata().and_then(|about| about.modified());
+    changed.is_ok_and(|then| now.duration_since(then).is_ok_and(|age| age > BEING_MADE))
 }
 
 /// The folder of the last audit.
@@ -123,7 +144,7 @@ impl AuditFiles {
     fn make(&self, among: &Path) -> Done<Places> {
         let mut last = self.folder();
         *last = None;
-        sweep(among);
+        sweep(among, SystemTime::now());
         let folder = last.insert(Folder::new(among)?);
         Ok(Places {
             report: Which::Report.within(&folder.path),
@@ -185,6 +206,8 @@ pub fn audit_file_save(
 mod tests {
     // Clippy lets a test stop at once, but not the functions the tests share.
     #![allow(clippy::unwrap_used)]
+
+    use std::process::Command;
 
     use serde_json::Value;
 
@@ -303,8 +326,41 @@ mod tests {
         let among = Among::new("making");
         let making = among.0.join(format!("{NAME}0-0"));
         fs::create_dir(&making).unwrap();
-        sweep(&among.0);
+        sweep(&among.0, SystemTime::now());
         assert!(making.exists());
+    }
+
+    /// An app can crash after it made the folder and before it took it.
+    #[test]
+    fn an_empty_folder_that_is_nobodys_goes_once_it_is_old() {
+        let among = Among::new("empty");
+        let [empty, full] = ["0-0", "0-1"].map(|one| among.0.join(format!("{NAME}{one}")));
+        for one in [&empty, &full] {
+            fs::create_dir(one).unwrap();
+        }
+        fs::write(full.join("a-file"), "whose it is, nothing says").unwrap();
+        sweep(&among.0, SystemTime::now() + BEING_MADE * 2);
+        assert!(!empty.exists());
+        assert!(full.join("a-file").exists());
+    }
+
+    #[test]
+    fn a_link_that_has_the_name_of_our_folders_is_not_followed() {
+        let among = Among::new("link");
+        let elsewhere = among.0.join("a-folder-of-another-program");
+        fs::create_dir(&elsewhere).unwrap();
+        for one in [HELD, "paper.docx"] {
+            fs::write(elsewhere.join(one), "theirs").unwrap();
+        }
+        let link = among.0.join(format!("{NAME}0-0"));
+        let mut made = Command::new("cmd");
+        made.args(["/c", "mklink", "/J"]).arg(&link).arg(&elsewhere);
+        assert!(made.output().unwrap().status.success());
+        assert!(link.join(HELD).exists());
+        sweep(&among.0, SystemTime::now());
+        assert!(elsewhere.join("paper.docx").exists());
+        assert!(elsewhere.join(HELD).exists());
+        fs::remove_dir(&link).unwrap();
     }
 
     #[test]

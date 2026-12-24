@@ -1661,6 +1661,7 @@ dependencies = [
  "engine-host",
  "keyring-core",
  "notify",
+ "same-file",
  "serde",
  "serde_json",
  "tauri",
