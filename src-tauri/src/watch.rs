@@ -25,9 +25,12 @@ const STILL: Duration = Duration::from_secs(2);
 /// told of a change there only by that computer, and not every one tells.
 const COMPARED: Duration = Duration::from_secs(15);
 
-/// The folders at the top of a project that are not watched: the engine writes in the first at each
-/// check, which would start another, and git in the second.
+/// The folders at the top of a project that are not watched: the paper is built in the first, and git
+/// writes in the second.
 const LEFT_OUT: [&str; 2] = ["build", ".git"];
+/// The folder the engine writes in at each check, which would start another. It is in the one the
+/// paper is built in, which a project can call what it likes.
+const EACH_CHECK: &str = ".cache";
 
 type Watching = Box<dyn Watcher + Send>;
 
@@ -249,12 +252,14 @@ impl Ear {
 
     fn left_out(&self, paths: &[PathBuf], dated: bool) -> bool {
         paths.iter().all(|path| {
-            let inside = path.strip_prefix(&self.root).ok();
-            let first = inside.and_then(|inside| inside.components().next());
-            let named = first.is_some_and(|first| {
-                LEFT_OUT.iter().any(|name| first.as_os_str().eq_ignore_ascii_case(name))
-            });
-            named || (dated && path.is_dir())
+            let mut names = path.strip_prefix(&self.root).into_iter().flatten();
+            let named = names
+                .clone()
+                .next()
+                .is_some_and(|first| LEFT_OUT.iter().any(|name| first.eq_ignore_ascii_case(name)));
+            named
+                || names.any(|name| name.eq_ignore_ascii_case(EACH_CHECK))
+                || (dated && path.is_dir())
         })
     }
 }
@@ -394,6 +399,22 @@ mod tests {
             project.write(".git/index");
             told.nothing();
             project.write("analysis/build/results.json");
+            told.once();
+        }
+    }
+
+    /// A project can call the folder its paper is built in what it likes.
+    #[test]
+    fn what_a_check_writes_is_not_told_whatever_the_folder_is_called() {
+        for how in [HERE, ELSEWHERE] {
+            let project = Project::new("called");
+            fs::create_dir_all(project.0.join("out/.cache")).unwrap();
+            project.write("out/paper.docx");
+            let told = project.watched(how);
+            thread::sleep(Duration::from_millis(1100));
+            project.write("out/.cache/last-check.json");
+            told.nothing();
+            project.write("out/paper.docx");
             told.once();
         }
     }

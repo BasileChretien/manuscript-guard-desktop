@@ -3,6 +3,8 @@
 
 import { once } from "node:events";
 import {
+  appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -56,6 +58,8 @@ beforeAll(async () => {
     () => {},
   );
   expect(await ended).toMatchObject({ kind: "done", exit: 0 });
+  // The app leaves out a folder named `build`, and has to hear of nothing in one of another name.
+  appendFileSync(join(paper, "paper.yaml"), "\npaths:\n  build: out\n");
 });
 afterAll(async () => {
   await engine.stop();
@@ -82,11 +86,13 @@ function project(turns = new Turns(engine.client)) {
   return { one, watched, until, looked: () => until((state) => state.doing === null) };
 }
 
-/** Each file outside `build` with when it was last written. */
+/** Each file outside the folders named `.cache` with when it was last written. */
 const written = () =>
   readdirSync(paper, { recursive: true, encoding: "utf8" })
-    .filter((one) => one.split(sep)[0] !== "build")
-    .map((one) => `${one} ${statSync(join(paper, one)).mtimeMs}`);
+    .filter((one) => !one.split(sep).includes(".cache"))
+    .map((one) => ({ one, is: statSync(join(paper, one)) }))
+    .filter(({ is }) => is.isFile())
+    .map(({ one, is }) => `${one} ${is.mtimeMs}`);
 
 test("the app knows each kind of folder and each who the engine can say", async () => {
   const python = startPython(["-c", WORDS]);
@@ -112,6 +118,7 @@ test("a new project says what to do and what was found, and nothing that is watc
   // It was opened from a folder inside it.
   expect(watched.map((each) => join(each))).toEqual([join(paper, "manuscript"), paper]);
   expect(written()).toEqual(before);
+  expect(existsSync(join(paper, "out", ".cache"))).toBe(true);
 });
 
 test("a folder that is no project, one that is not there and one that cannot be read are told", async () => {
