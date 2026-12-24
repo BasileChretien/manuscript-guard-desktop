@@ -218,6 +218,7 @@
     "title": "AI providers",
     "says": "A review panel has your paper read by AI models of the providers you choose. Add a key for those you want to use. Nothing of your paper is sent from this page.",
     "costs": "A key is tied to your own account with the provider, and what a panel reads is charged there. The app charges nothing.",
+    "stay": "If you remove the app, your keys stay in Windows. Remove here first those you do not want kept.",
     "looking": "Asking the engine which providers it knows.",
     "failed": "The engine did not say which providers it knows.",
     "again": "Ask again"
