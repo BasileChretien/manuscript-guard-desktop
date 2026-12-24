@@ -1,0 +1,216 @@
+// What `check`, `audit` and `compare` found, as their `--json` gives it. The engine announces no
+// schema for it yet, so what is read here is checked here, and against the pinned engine in
+// `tests/contract`.
+
+/** What must be fixed now, what to look at, and what is only said. The first is the gravest. */
+export const SEVERITIES = ["fail", "warn", "info"] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+/** Where in a file: at a line of a text, at a line of a PDF's page, which the PDF may number
+ * otherwise, or at a paragraph of a Word file under its heading, where 0 is the heading itself. */
+export type Place =
+  | { kind: "line"; line: number }
+  | { kind: "page"; page: number; line: number; printed: number | null }
+  | { kind: "paragraph"; heading: string | null; paragraph: number };
+
+/** What is said of one place. */
+export interface Part {
+  message: string;
+  path: string | null;
+  place: Place | null;
+  /** The words of the paper it is about. */
+  context: string | null;
+  /** The same from one run to the next, wherever it has moved. Not every place of a finding has one. */
+  key: string | null;
+}
+
+export interface Finding extends Part {
+  gate: string;
+  code: string;
+  severity: Severity;
+  /** What to do about it. */
+  hint: string | null;
+  key: string;
+  /** The part of an audit or a comparison it belongs to. */
+  section: string | null;
+  /** Whether it asks the author something, and says of nothing that it is wrong. */
+  question: boolean;
+  /** Whether a comparison says it is new in the second version or stood in the first. */
+  mark: string | null;
+  /** Each place, for one finding on several, such as the short forms never defined. */
+  parts: Part[];
+}
+
+/** What a statement of the engine's is about: what was checked, or what a match is worth. */
+export const ABOUT = {
+  what_a_match_is_worth: "match",
+  what_a_rounding_is_worth: "rounding",
+  what_a_percentage_is_worth: "percentage",
+  what_an_abstract_match_is_worth: "abstract",
+} as const;
+export type About = "checked" | "package" | (typeof ABOUT)[keyof typeof ABOUT];
+
+export interface Statement {
+  about: About;
+  says: string;
+}
+
+export interface Report {
+  /** The engine's own verdict. An audit does not count every failure in it, so it is never the only
+   * thing to go by: `mustFix`. */
+  ok: boolean;
+  findings: Finding[];
+  /** The stage of the paper a check was made for: what is not due yet at that stage is not to fix. */
+  stage: string | null;
+  /** How many of each thing was read, compared or set aside, under the engine's names. */
+  counts: [name: string, count: number][];
+  /** Whether the engine says that it compared no number with the analysis. */
+  uncompared: boolean;
+  statements: Statement[];
+}
+
+/** The report, or `null` where any of it cannot be read: a finding left out would be one the person
+ * is never told of. */
+export function readReport(json: unknown): Report | null {
+  if (!isObject(json) || typeof json.ok !== "boolean" || !Array.isArray(json.findings)) return null;
+  const findings = json.findings.map(readFinding);
+  const statements = readStatements(json);
+  const counts = readCounts(json.counts);
+  if (!statements || !counts || !findings.every((one) => one !== null)) return null;
+  const { ok, stage, compared } = json;
+  return { ok, findings, stage: text(stage), counts, uncompared: compared === false, statements };
+}
+
+function readCounts(counts: unknown = {}): Report["counts"] | null {
+  if (!isObject(counts)) return null;
+  const read = Object.entries(counts);
+  return read.every((one): one is [string, number] => isNumber(one[1])) ? read : null;
+}
+
+/** `check` says what was checked in lines, and `audit` says what each kind of match is worth. */
+function readStatements(json: Record<string, unknown>): Statement[] | null {
+  const { assurance = [], package_said } = json;
+  if (!Array.isArray(assurance) || !assurance.every((one) => typeof one === "string")) return null;
+  const said: Statement[] = [];
+  if (assurance.length > 0) said.push({ about: "checked", says: assurance.join("\n") });
+  for (const [name, about] of Object.entries(ABOUT)) {
+    const worth = json[name] ?? null;
+    if (worth === null) continue;
+    if (!isObject(worth) || !isText(worth.verdict)) return null;
+    said.push({ about, says: worth.verdict });
+  }
+  if (isText(package_said)) said.push({ about: "package", says: package_said });
+  return said;
+}
+
+function readFinding(one: unknown): Finding | null {
+  if (!isObject(one)) return null;
+  const { gate, code, key } = one;
+  const severity = SEVERITIES.find((known) => known === one.severity);
+  const part = readPart(one);
+  // Each kind of finding has a name of its own for its places: `forms`, `entries`.
+  const lists = Object.values(one).filter((each) => Array.isArray(each) && each.some(isObject));
+  const parts = lists.flat().map(readPart);
+  if (!isText(gate) || !isText(code) || !isText(key) || !severity || !part) return null;
+  if (!parts.every((each) => each !== null)) return null;
+  return {
+    ...{ gate, code, severity, ...part, key, parts },
+    hint: text(one.hint),
+    section: text(one.section),
+    question: one.question === true,
+    mark: text(one.mark),
+  };
+}
+
+function readPart(one: unknown): Part | null {
+  if (!isObject(one) || !isText(one.message)) return null;
+  return {
+    message: one.message,
+    path: text(one.path),
+    place: readPlace(one),
+    context: text(one.context),
+    key: text(one.key),
+  };
+}
+
+function readPlace({ line, page, printed_line, heading, paragraph }: Record<string, unknown>) {
+  if (isNumber(paragraph)) return { kind: "paragraph", heading: text(heading), paragraph } as const;
+  if (!isNumber(line)) return null;
+  if (!isNumber(page)) return { kind: "line", line } as const;
+  return {
+    kind: "page",
+    page,
+    line,
+    printed: isNumber(printed_line) ? printed_line : null,
+  } as const;
+}
+
+const isObject = (one: unknown): one is Record<string, unknown> =>
+  typeof one === "object" && one !== null && !Array.isArray(one);
+const isNumber = (one: unknown): one is number => typeof one === "number";
+const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
+const text = (one: unknown) => (isText(one) ? one : null);
+
+/** Whether anything must be fixed now, by the engine's verdict or by any one finding. */
+export const mustFix = ({ ok, findings }: Report): boolean =>
+  !ok || findings.some((one) => one.severity === "fail");
+
+export interface Filter {
+  gate: string | null;
+  severity: Severity | null;
+}
+
+/** Those the person asks for, the gravest first, and in the engine's order within. */
+export function filtered(findings: readonly Finding[], { gate, severity }: Filter): Finding[] {
+  return SEVERITIES.filter((one) => severity === null || one === severity).flatMap((one) =>
+    findings.filter((found) => found.severity === one && (gate === null || found.gate === gate)),
+  );
+}
+
+export interface Change {
+  /** Those that were not there before: findings, and places of a finding that was. */
+  fresh: ReadonlySet<Part>;
+  gone: Part[];
+}
+
+/** What has changed from one run to the next. The engine makes the key of the sentence the finding
+ * stands in: change it, and all it holds is new. */
+export function compared(before: readonly Finding[], now: readonly Finding[]): Change {
+  const fresh = beyond(now, before);
+  const gone = beyond(before, now);
+  // Of a finding on several places the key can stay while they change, and each has its own.
+  const places = (all: readonly Finding[], but: readonly Finding[]) =>
+    all.filter((one) => !but.includes(one)).flatMap((one) => one.parts);
+  return {
+    fresh: new Set<Part>([...fresh, ...beyond(places(now, fresh), places(before, []))]),
+    gone: [...gone, ...beyond(places(before, gone), places(now, []))],
+  };
+}
+
+/** Those of `these` that `those` do not match, one for one. Two papers can give one key, so each is
+ * matched in its own file first, and what is left in any: a paper can be given another name. */
+function beyond<One extends Part>(these: readonly One[], those: readonly One[]): One[] {
+  const here = (one: Part) => one.key && `${alike(one.key)} ${one.path}`;
+  const anywhere = (one: Part) => one.key && alike(one.key);
+  return unmatched(unmatched(these, those, here), unmatched(those, these, here), anywhere);
+}
+
+function unmatched<One extends Part>(
+  these: readonly One[],
+  those: readonly Part[],
+  by: (one: Part) => string | null,
+): One[] {
+  const left = Map.groupBy(those, by);
+  return these.filter((one) => by(one) !== null && left.get(by(one))?.pop() === undefined);
+}
+
+/** The key without the number the engine gives to two alike in one sentence, `45#2`, and to neither
+ * once one of them is put right. */
+const alike = (key: string) => key.replace(/(?<=\S)#\d+(?=\|[^|]*$)/, "");
+
+/** A path as a person knows it: from the folder it ran in, where it is there. */
+export function placed(path: string, folder: string): string {
+  const root = `${folder.replace(/[\\/]+$/, "")}/`;
+  const plain = (one: string) => one.replaceAll("\\", "/").toLowerCase();
+  return plain(path).startsWith(plain(root)) ? path.slice(root.length) : path;
+}

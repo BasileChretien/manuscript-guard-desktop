@@ -5,12 +5,23 @@ import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
+import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Outcome } from "../engine/client.ts";
+import { Findings } from "../findings/Findings.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { Run, Step } from "./desk.ts";
 import { losesQuotes, typed } from "./typed.ts";
 
-export function RunView({ run, stop }: { run: Run | null; stop: () => void }) {
+interface Given {
+  command: Command;
+  run: Run | null;
+  stop: () => void;
+  capabilities: Capabilities;
+  /** Opens another tool. */
+  open: (command: Command) => void;
+}
+
+export function RunView({ command, run, stop, capabilities, open }: Given) {
   const { t } = useTranslation();
   const section = useRef<HTMLElement>(null);
   const kind = run?.kind;
@@ -28,7 +39,7 @@ export function RunView({ run, stop }: { run: Run | null; stop: () => void }) {
       {run?.kind === "running" && <Progress step={run.step} />}
       <p role="status" className="status">
         {run?.kind === "running" && t(run.stopping ? "run.ending" : "run.running")}
-        {run?.kind === "ended" && <Ended outcome={run.outcome} />}
+        {run?.kind === "ended" && <Ended outcome={run.outcome} found={run.report !== null} />}
       </p>
       {run?.kind === "running" && (
         <>
@@ -38,10 +49,22 @@ export function RunView({ run, stop }: { run: Run | null; stop: () => void }) {
           </Button>
         </>
       )}
+      {run?.kind === "ended" && run.report && (
+        <Findings
+          report={run.report}
+          before={run.before}
+          folder={run.folder}
+          capabilities={capabilities}
+          tool={command.name}
+          open={open}
+        />
+      )}
       {run?.kind === "ended" && run.outcome.kind === "done" && (
         <Line line={run.outcome.line} folder={run.folder} />
       )}
-      {run && run.printed !== "" && <Printed text={run.printed} cut={run.cut} />}
+      {run && run.printed !== "" && (
+        <Printed {...run} folded={run.kind === "ended" && !!run.report} />
+      )}
     </section>
   );
 }
@@ -74,10 +97,12 @@ function At({ step: { step, done, total } }: { step: Step }) {
   );
 }
 
-function Ended({ outcome }: { outcome: Outcome }) {
+function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) {
   const { t } = useTranslation();
   switch (outcome.kind) {
     case "done":
+      // A check that found something ends with 1, and one that could not be made with 2.
+      if (found && outcome.exit <= 1) return t("run.found");
       return outcome.exit === 0 ? t("run.done") : t("run.failed", { exit: outcome.exit });
     case "busy":
       return t("run.busy", { command: outcome.command });
@@ -109,17 +134,16 @@ function Line({ line, folder }: { line: readonly string[]; folder: string }) {
 }
 
 /** What it printed. The last lines stay in view as it grows, unless the person scrolled away. */
-function Printed({ text, cut }: { text: string; cut: boolean }) {
+function Printed({ printed, cut, folded }: { printed: string; cut: boolean; folded: boolean }) {
   const { t } = useTranslation();
   const box = useRef<HTMLElement>(null);
   const follows = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is the text that makes it grow
   useEffect(() => {
     if (box.current && follows.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [text]);
-  return (
+  }, [printed]);
+  const said = (
     <>
-      <h2>{t("run.printed")}</h2>
       {cut && <p>{t("run.cut")}</p>}
       <Box
         label={t("run.printed")}
@@ -128,8 +152,23 @@ function Printed({ text, cut }: { text: string; cut: boolean }) {
           follows.current = scrollTop + clientHeight >= scrollHeight - 4;
         }}
       >
-        <EngineText>{text}</EngineText>
+        <EngineText>{printed}</EngineText>
       </Box>
+    </>
+  );
+  // A report is printed for a program to read, and is shown as findings above.
+  if (folded) {
+    return (
+      <details>
+        <summary>{t("run.printed")}</summary>
+        {said}
+      </details>
+    );
+  }
+  return (
+    <>
+      <h2>{t("run.printed")}</h2>
+      {said}
     </>
   );
 }

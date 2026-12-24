@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { accept, KNOWN_VERSION } from "../../src/engine/capabilities.ts";
+import {
+  accept,
+  type Capabilities,
+  KNOWN_VERSION,
+  routeOf,
+} from "../../src/engine/capabilities.ts";
 import { DOCUMENT } from "../support/shell.ts";
 
 test("a document of the known number and shape is taken as it is", () => {
@@ -25,7 +30,20 @@ test.each([
   ["gates", { ...DOCUMENT, gates: undefined }],
   ["features", { ...DOCUMENT, features: ["editor"] }],
   ["codes", { ...DOCUMENT, codes: {} }],
+  ["code_prefixes", { ...DOCUMENT, code_prefixes: [{ route: null }] }],
   ["work_stages", { ...DOCUMENT, work_stages: [{ title: "Start" }] }],
 ])("a wrong %s is named", (where, document) => {
   expect(accept(document)).toEqual({ kind: "malformed", where });
+});
+
+test("of two beginnings a code has, the longer one says what answers it", () => {
+  const route = (skill: string) => ({ skill, command: null });
+  const code_prefixes = [
+    { prefix: "design-", route: route("wide") },
+    { prefix: "design-major-", route: route("near") },
+  ];
+  const capabilities = { ...DOCUMENT, code_prefixes } as unknown as Capabilities;
+  expect(routeOf("design-major-open", capabilities)?.skill).toBe("near");
+  expect(routeOf("design-power", capabilities)?.skill).toBe("wide");
+  expect(routeOf("no-such", capabilities)).toBeNull();
 });
