@@ -135,14 +135,15 @@ function licencesOfAll(): string {
     licence: "MIT",
     texts: [readFileSync(join(ROOT, "LICENSE"), "utf-8")],
   };
-  const releases = [...programsIn(RUNTIME, pins), ...pythonIn(join(RUNTIME, PACKAGES))];
-  const old = stale(releases);
+  const packages = pythonIn(join(RUNTIME, PACKAGES));
+  const old = stale(pins, packages);
   if (old.length > 0) {
-    throw new Error(`carried.json lists what is inside ${old.join(", ")}, and another is carried`);
+    throw new Error(`carried.json was read for another ${old.join(", ")}: read it again`);
   }
   const page = licencesPage([
     app,
-    ...releases,
+    ...programsIn(RUNTIME, pins),
+    ...packages,
     ...listed,
     ...haskellIn(readFileSync(join(RUNTIME, "pandoc", "pandoc.exe"), "latin1")),
     ...cratesIn(JSON.parse(crates)),

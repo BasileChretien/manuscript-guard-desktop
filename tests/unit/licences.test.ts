@@ -55,7 +55,12 @@ test("the notice says where the source of each GPL program is, and names each fi
     expect(notice).toContain(name);
     expect(notice).toContain(url);
   }
-  expect(notice).toContain("Hackage");
+  // GHC's own libraries and the GMP they hold are in no such file, so their entries say where.
+  for (const name of ["GHC's own libraries", "GMP"]) {
+    const one = withoutManager().find((listed) => listed.name === name);
+    expect(one?.version, name).toMatch(/^\d/);
+    expect(one?.source, name).toMatch(/ghc-9\.10\.3-src\.tar\.xz$/);
+  }
 });
 
 test("the window's npm packages are listed, and not those that only build it", () => {
@@ -97,25 +102,33 @@ describe("what no package manager describes", () => {
 
   test("was read for the releases carried, and is refused beside any other", () => {
     const pins = pinsOf(readFileSync("engine/programs.json", "utf-8"));
-    const packages = readFileSync("engine/uv.lock", "utf-8");
-    const locked = [...packages.matchAll(/^name = "(.+)"\r?\nversion = "(.+)"/gm)];
-    const carried = [
-      ...PROGRAMS.map(({ name, pin }) => ({ name, version: pins[pin].version })),
-      ...locked.map(([, name = "", version]) => ({ name, version })),
-    ];
-    expect(stale(carried)).toEqual([]);
-    const newer = carried.map((one) => (one.name === "poppler" ? { ...one, version: "99" } : one));
-    expect(stale(newer)).toEqual(["poppler 26.09.0"]);
-    expect(stale(newer.filter(({ name }) => name !== "pandoc"))).toContain("pandoc 3.9.0.2");
+    const lock = readFileSync("engine/uv.lock", "utf-8");
+    const packages = [...lock.matchAll(/^name = "(.+)"\r?\nversion = "(.+)"/gm)].map(
+      ([, name = "", version]) => ({ name, version }),
+    );
+    expect(stale(pins, packages)).toEqual([]);
+    // Another build of the same version may have other libraries inside.
+    const rebuilt = { ...pins, poppler: { ...pins.poppler, sha256: "0".repeat(64) } };
+    expect(stale(rebuilt, packages)).toEqual(["poppler"]);
+    const newer = packages.map((one) => (one.name === "pyyaml" ? { ...one, version: "99" } : one));
+    expect(stale(pins, newer)).toEqual(["PyYAML 6.0.5"]);
   });
 });
 
 describe("the libraries inside pandoc", () => {
-  const program = (...names: string[]) => `MZ\0${names.join("\0..\0")}\0`;
+  const all: { name: string; version: string }[] = JSON.parse(
+    readFileSync(join(TEXTS, "pandoc.json"), "utf-8"),
+  );
+  const whole = all.map(({ name, version }) => `${name}-${version}`);
+  /** A program that names each library listed but those `without`, and `more`. */
+  const program = (more: string[] = [], without: string[] = []) => {
+    const names = whole.filter((name) => !without.includes(name));
+    return `MZ\0${[...names.map((name) => `${name}-f1a2`), ...more].join("\0..\0")}\0`;
+  };
 
   test("are listed with their text and the address of their exact source", () => {
-    const found = haskellIn(program("text-2.1.3-f1a2", "texmath-0.13.1.1-0a"));
-    expect(found.length).toBeGreaterThan(200);
+    const found = haskellIn(program());
+    expect(found).toHaveLength(all.length);
     expect(found.find(({ name }) => name === "texmath")).toMatchObject({
       version: "0.13.1.1",
       licence: "GPL-2.0-or-later",
@@ -125,13 +138,26 @@ describe("the libraries inside pandoc", () => {
   });
 
   test("are known by a shortened name or version too", () => {
-    expect(() => haskellIn(program("commonmark-ex_-0.2.6-789", "yaml-0.11.11_-b0"))).not.toThrow();
+    const cut = program(["commonmark-ex_-0.2.6-789"], ["commonmark-extensions-0.2.6"]);
+    expect(() => haskellIn(cut)).not.toThrow();
+    const cutToo = program(["yaml-0.11.11_-b0"], ["yaml-0.11.11.2"]);
+    expect(() => haskellIn(cutToo)).not.toThrow();
+  });
+
+  test("stop the package when more are cut to one name than are listed", () => {
+    const cut = ["aa", "bb", "cc"].map((build) => `crypton-x509-_-1.9.0-${build}`);
+    expect(() => haskellIn(program(cut))).not.toThrow();
+    expect(() => haskellIn(program([...cut, "crypton-x509-_-1.9.0-dd"]))).toThrow("crypton-x509-_");
+  });
+
+  test("stop the package when one that is listed is no longer named", () => {
+    expect(() => haskellIn(program([], ["text-2.1.3"]))).toThrow("text 2.1.3");
   });
 
   test("stop the package when the program names one that is not listed, or none at all", () => {
-    expect(() => haskellIn(program("text-2.1.3-f1", "newcomer-1.0-ab"))).toThrow("newcomer-1.0");
-    expect(() => haskellIn(program("text-2.1.4-f1"))).toThrow("text-2.1.4");
-    expect(() => haskellIn(program("commonmark-ex_-0.9-789"))).toThrow("commonmark-ex_-0.9");
+    expect(() => haskellIn(program(["newcomer-1.0-ab"]))).toThrow("newcomer-1.0");
+    expect(() => haskellIn(program(["text-2.1.4-f1"]))).toThrow("text-2.1.4");
+    expect(() => haskellIn(program(["commonmark-ex_-0.9-789"]))).toThrow("commonmark-ex_-0.9");
     expect(() => haskellIn("MZ, and no name")).toThrow("names no library");
   });
 });
@@ -192,13 +218,16 @@ describe("in a folder", () => {
     const brings = listed("brings", "1.0");
     put("its own text", "brings", "license");
     const kept = listed("client-only", "0.0.1");
+    put("the text of a part", "client-only", "vendor", "x", "LICENSE");
     const dialog = listed("@tauri-apps/plugin-dialog", "2.9.0");
     put("PackageLicenseDeclared: MIT", "@tauri-apps/plugin-dialog", "LICENSE.spdx");
     const none = listed("nobody-knows", "1.0");
+    put("the text of a part", "nobody-knows", "vendor", "x", "LICENSE");
 
     const found = npmIn([brings, kept, dialog, none]);
     expect(found[0]?.texts).toEqual(["its own text"]);
     expect(found[1]?.texts[0]).toContain("Meta Platforms");
+    expect(found[1]?.texts[1]).toBe("the text of a part");
     expect(found[2]?.texts[0]).toContain("Tauri Apps");
     expect(found[3]?.texts).toEqual([]);
     expect(() => licencesPage(found)).toThrow("nobody-knows 1.0");

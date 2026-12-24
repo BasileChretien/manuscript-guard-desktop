@@ -87,9 +87,10 @@ export function programsIn(runtime: string, pins: Pins): Carried[] {
   }));
 }
 
-/** `carried.json`: what no package manager lists, and the releases it was found in. */
+/** `carried.json`: what no package manager lists, and where it was found: in which programs, by the
+ * SHA-256 of their pins, and in which Python packages, by their versions. */
 interface Found {
-  readFor: Record<string, string>;
+  readFor: { programs: Record<keyof Pins, string>; packages: Record<string, string> };
   listed: Listed[];
 }
 
@@ -105,13 +106,19 @@ export function withoutManager(): Listed[] {
   }));
 }
 
-/** The releases `withoutManager` was read for, and that `carried` has not: what is inside another
- * release has to be looked up again. */
-export function stale(carried: readonly Pick<Carried, "name" | "version">[]): string[] {
-  const has = new Set(carried.map((one) => title(one).toLowerCase()));
-  return Object.entries(found().readFor)
-    .map(([name, version]) => `${name} ${version}`)
-    .filter((release) => !has.has(release.toLowerCase()));
+/** What `withoutManager` was read for, and is not what is carried: what is inside another build or
+ * another version has to be looked up again. */
+export function stale(
+  pins: Pins,
+  packages: readonly Pick<Carried, "name" | "version">[],
+): string[] {
+  const { readFor } = found();
+  const programs = (["python", "pandoc", "poppler"] as const).filter(
+    (pin) => pins[pin].sha256 !== readFor.programs[pin],
+  );
+  const has = new Set(packages.map((one) => title(one).toLowerCase()));
+  const releases = Object.entries(readFor.packages).map(([name, version]) => `${name} ${version}`);
+  return [...programs, ...releases.filter((release) => !has.has(release.toLowerCase()))];
 }
 
 /** Those of `files`, named from the engine's folder, that hold compiled code nothing listed brings.
@@ -128,31 +135,51 @@ export function unowned(files: readonly string[], listed: readonly Listed[]): st
 /** A Haskell library as a program names it: between two zeros, and with the end of a long name or
  * version cut and marked `_`. What follows the version is a mark of the build. */
 const HASKELL =
-  /\0([a-z][a-z0-9]*(?:-[a-z0-9]*[a-z][a-z0-9]*)*(?:-?_)?)-(\d+(?:\.\d+)+_?)(?:-[a-z0-9-]+)?(?=\0)/gi;
+  /\0([a-z][a-z0-9]*(?:-[a-z0-9]*[a-z][a-z0-9]*)*(?:-?_)?)-(\d+(?:\.\d+)+_?)(?:-([a-z0-9-]+))?(?=\0)/gi;
 
-/** The Haskell libraries inside pandoc, each read from Hackage. Throws when `program`, the bytes of
- * pandoc.exe as Latin-1, names one that is not listed. */
+type Library = Carried & { version: string };
+
+/** The Haskell libraries inside pandoc, each read from Hackage. Throws unless `program`, the bytes of
+ * pandoc.exe as Latin-1, names each one that is listed, and no other. */
 export function haskellIn(program: string): Carried[] {
-  const listed: (Carried & { version: string })[] = JSON.parse(
-    readFileSync(join(TEXTS, "pandoc.json"), "utf-8"),
-  );
-  const is = (said: string, whole: string) =>
-    said.endsWith("_") ? whole.startsWith(said.slice(0, -1)) : said === whole;
-  const named = [...program.matchAll(HASKELL)]
-    .map(([, name = "", version = ""]) => ({ name, version }))
-    .filter(({ name }) => !/^pandoc(-cli|-server|-lua-engine)?$/.test(name));
-  if (named.length === 0) throw new Error("pandoc.exe names no library: is it read rightly?");
-  const strange = named.filter(
-    (one) => !listed.some((lib) => is(one.name, lib.name) && is(one.version, lib.version)),
-  );
-  if (strange.length > 0) {
-    const names = strange.map(({ name, version }) => `${name}-${version}`);
-    throw new Error(`pandoc.json does not list ${names.join(", ")}`);
+  const listed: Library[] = JSON.parse(readFileSync(join(TEXTS, "pandoc.json"), "utf-8"));
+  // Several names can be cut to the same letters: the marks of their builds tell them apart.
+  const named = new Map<string, Set<string>>();
+  for (const [, name = "", version = "", build = ""] of program.matchAll(HASKELL)) {
+    if (/^pandoc(-cli|-server|-lua-engine)?$/.test(name)) continue;
+    const key = `${name}-${version}`;
+    named.set(key, new Set([...(named.get(key) ?? []), build]));
   }
-  return listed.map((lib) => ({
-    ...lib,
-    source: `https://hackage.haskell.org/package/${lib.name}-${lib.version}`,
+  if (named.size === 0) throw new Error("pandoc.exe names no library: is it read rightly?");
+
+  const matches = [...named].map(([key, builds]) => ({
+    key,
+    libraries: listed.filter((one) => isNamed(one, key)),
+    needed: key.includes("_-") ? builds.size : 1,
   }));
+  const strange = matches.filter(({ libraries, needed }) => libraries.length < needed);
+  const seen = new Set(matches.flatMap(({ libraries }) => libraries));
+  const gone = listed.filter((one) => !seen.has(one));
+  if (strange.length > 0) {
+    throw new Error(`pandoc.json does not list all of ${strange.map(({ key }) => key).join(", ")}`);
+  }
+  if (gone.length > 0) {
+    throw new Error(
+      `pandoc.exe does not name ${gone.map(title).join(", ")}, listed in pandoc.json`,
+    );
+  }
+  return listed.map((one) => ({
+    ...one,
+    source: `https://hackage.haskell.org/package/${one.name}-${one.version}`,
+  }));
+}
+
+/** Whether `key`, a name and a version of which either can be cut, is this library's. */
+function isNamed({ name, version }: Library, key: string): boolean {
+  const [, said = "", at = ""] = /^(.*)-([\d.]+_?)$/.exec(key) ?? [];
+  const is = (part: string, whole: string) =>
+    part.endsWith("_") ? whole.startsWith(part.slice(0, -1)) : part === whole;
+  return is(said, name) && is(at, version);
 }
 
 /** What is read of `cargo metadata`. */
@@ -238,13 +265,18 @@ export function pythonIn(folder: string): Carried[] {
   });
 }
 
-/** The licences a package brings anywhere in its folder, or else the one kept for it in `TEXTS`. */
+/** The package's own licences, at the top of its folder or else kept for it in `TEXTS`, then those of
+ * what it carries deeper. None when its own is nowhere: another's does not stand for it. */
 function textsOf(name: string, folder: string): string[] {
-  const brought = filesUnder(folder).filter((file) => isLicence(relative(folder, file)));
+  const brought = filesUnder(folder)
+    .map((file) => relative(folder, file))
+    .filter(isLicence)
+    .toSorted();
+  const texts = brought.map((file) => readFileSync(join(folder, file), "utf-8"));
+  if (brought.some((file) => isLicence(file.replace(/[\\/].*$/, "")))) return texts;
   const kept = `${name.replace("@", "").replace("/", "-")}.txt`;
-  const texts =
-    brought.length === 0 && readdirSync(TEXTS).includes(kept) ? [join(TEXTS, kept)] : brought;
-  return texts.toSorted().map((file) => readFileSync(file, "utf-8"));
+  if (!readdirSync(TEXTS).includes(kept)) return [];
+  return [readFileSync(join(TEXTS, kept), "utf-8"), ...texts];
 }
 
 /** Whether a package's file is the text of a licence, by its name or its folder's. Code is not, nor
@@ -272,8 +304,8 @@ export function sourceNotice({ pandoc, poppler }: Pins): string {
     "",
     ...lines,
     "",
-    "pandoc is made of Haskell libraries, which are in the list below. The exact source of each is on",
-    "Hackage, at the address below its name.",
+    "pandoc is made of Haskell libraries and of GMP, which are in the list below. The exact source of",
+    "each is at the address below its name: on Hackage, or in the source of the compiler, GHC.",
   ].join("\n");
 }
 

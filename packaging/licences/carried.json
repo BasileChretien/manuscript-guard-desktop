@@ -1,10 +1,14 @@
 {
   "readFor": {
-    "Python": "3.13.18",
-    "pandoc": "3.9.0.2",
-    "poppler": "26.09.0",
-    "PyYAML": "6.0.5",
-    "rpds-py": "2026.9.1"
+    "programs": {
+      "python": "8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932",
+      "pandoc": "c97542f2800f446e788d9f74237856d995421ad1bb3cc8324286840c5f272d3a",
+      "poppler": "7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0"
+    },
+    "packages": {
+      "PyYAML": "6.0.5",
+      "rpds-py": "2026.9.1"
+    }
   },
   "listed": [
     {
@@ -181,15 +185,17 @@
     },
     {
       "name": "GHC's own libraries",
+      "version": "9.10.3",
       "licence": "BSD-3-Clause",
-      "source": "https://gitlab.haskell.org/ghc/ghc",
+      "source": "https://downloads.haskell.org/~ghc/9.10.3/ghc-9.10.3-src.tar.xz",
       "files": [],
       "texts": ["ghc.txt"]
     },
     {
       "name": "GMP",
+      "version": "6.3.0",
       "licence": "GPL-2.0-or-later OR LGPL-3.0-or-later",
-      "source": "https://gmplib.org",
+      "source": "https://downloads.haskell.org/~ghc/9.10.3/ghc-9.10.3-src.tar.xz",
       "files": [],
       "texts": ["gpl-3.txt"]
     },

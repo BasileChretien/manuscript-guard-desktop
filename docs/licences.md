@@ -6,8 +6,8 @@ versions where they are known. `npm run package` writes it, and stops when:
 
 - something listed has no licence, or no text of it;
 - a program, a library or a compiled Python module has no known owner;
-- `pandoc.exe` names a Haskell library that is not listed;
-- Python, pandoc, poppler or a compiled Python package is another release than the one whose inside was
+- `pandoc.exe` names a Haskell library that is not listed, or no longer names one that is;
+- Python, pandoc, poppler or a compiled Python package is another build than the one whose inside was
   looked up.
 
 **What it cannot see:** a library built into a program that does not name it. `pandoc.exe` names 202
@@ -32,8 +32,9 @@ Whoever gives away a program under the GPL has to give its exact source too. For
 `engine/programs.json`, and all of it is published with the release:
 
 - pandoc: its own source at the version carried. The source of each Haskell library inside it is on
-  [Hackage](https://hackage.haskell.org), at the address `licences.txt` gives with its exact version.
-  Version 3 of the GPL allows a source that others keep, as long as it stays there.
+  [Hackage](https://hackage.haskell.org), and that of GHC's own libraries and of GMP is in the source of
+  GHC, the compiler: `licences.txt` gives each address, with the exact version. Version 3 of the GPL
+  allows a source that others keep, as long as it stays there.
 - poppler: its source, the four patches and the build recipe that conda-forge made it with, and the source
   of its language data. The programs come from
   [poppler-windows](https://github.com/oschwartz10612/poppler-windows), which repacks conda-forge's build.
@@ -42,7 +43,7 @@ Whoever gives away a program under the GPL has to give its exact source too. For
 build of conda-forge the new release repacks, and pin that build's source and recipe. Then look up again
 what is inside the new release, each text at its own project, and correct `packaging/licences`:
 
-- `carried.json`: the libraries inside the programs and the compiled Python packages, and in `readFor` the
-  releases they were read for.
+- `carried.json`: the libraries inside the programs and the compiled Python packages. `readFor` has what
+  they were read for: the SHA-256 of each program's pin, and the version of each package.
 - `pandoc.json`: the Haskell libraries, from their pages on Hackage. `npm run package` names those that are
-  missing. A name of 14 letters or more is cut in `pandoc.exe` and ends with `_`.
+  missing and those to take out. A name of more than 14 letters is cut in `pandoc.exe`, and ends with `_`.
