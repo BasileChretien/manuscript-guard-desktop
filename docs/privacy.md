@@ -14,10 +14,11 @@ each time, and nothing goes before your yes.
   to search for to public registries such as Crossref, PubMed, OpenAlex and DataCite. Your email address
   goes with a request only if you have set one for this (`lookup.contact` in the paper's `paper.yaml`, or
   `MANUSCRIPT_GUARD_CONTACT`): some registries ask for one.
-- **A review by an AI model.** The text the review needs goes to the provider you choose. Each provider
-  has terms of its own: read them before you send an unpublished paper. A model that runs on your own
-  computer, with Ollama, sends nothing out. Ollama also has models that run on its own servers: the app
-  marks them, and your text goes there.
+- **A review by an AI model.** The text the review needs goes to the providers that the paper's settings
+  name. Before it asks, the app shows what would be sent, to whom, and what each provider says it does
+  with a text. Read that before you send an unpublished paper, above all if somebody else wrote its
+  settings. A model that runs on your own computer, with Ollama, sends nothing out. Ollama also has
+  models that run on its own servers: the app marks them, and your text goes there.
 - **OpenRouter's sign-in.** When you press its button in Settings, OpenRouter's page opens in your
   browser. If you say yes there, the app asks OpenRouter for a key. Nothing of a paper goes with it.
 - **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,
