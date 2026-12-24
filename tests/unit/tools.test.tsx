@@ -4,11 +4,12 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { command, DOCUMENT, StandInShell } from "../support/shell.ts";
+import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
 const WITH_SERVE = {
@@ -27,7 +28,14 @@ async function ready(document: unknown = WITH_SERVE) {
     folder: vi.fn(async (): Promise<string | null> => "C:/papers"),
     newFile: vi.fn(async (): Promise<string | null> => "C:/papers/report.pdf"),
   };
-  const view = render(<App session={session} desk={new Desk(session)} choose={choose} />);
+  const view = render(
+    <App
+      session={session}
+      desk={new Desk(session)}
+      audit={new Audit(new Desk(session), FILES)}
+      choose={choose}
+    />,
+  );
   const user = userEvent.setup();
   const press = async (name: string | RegExp) =>
     user.click(await screen.findByRole("button", { name }));

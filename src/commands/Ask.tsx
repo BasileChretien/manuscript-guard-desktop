@@ -1,6 +1,7 @@
 // The question before a command runs. The engine does not say yet which commands send something,
 // install something or speak for a person, so each is asked about, and what is not known is said.
 
+import type { ReactNode } from "react";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
@@ -20,24 +21,36 @@ interface Given {
 
 export function Ask({ command, folder, values, open, answer }: Given) {
   const { t } = useTranslation();
-  const given = fieldsOf(command).filter((field) => field.name in values);
+  return (
+    <Question title={t("ask.title", { command: command.name })} open={open} answer={answer}>
+      <p>{t("ask.unknown")}</p>
+      <dl>
+        <dt>{t("form.folder")}</dt>
+        <dd>
+          <PersonText>{folder.trim()}</PersonText>
+        </dd>
+        <Values command={command} values={values} />
+      </dl>
+    </Question>
+  );
+}
+
+/** A question of the app's own before something runs. No is the answer that needs nothing. */
+export function Question({
+  title,
+  open,
+  answer,
+  children,
+}: Pick<Given, "open" | "answer"> & { title: string; children: ReactNode }) {
+  const { t } = useTranslation();
   return (
     <ModalOverlay className="veil" isOpen={open} onOpenChange={(now) => !now && answer(false)}>
       <Modal className="modal">
         <Dialog role="alertdialog" className="card">
           <Heading slot="title" level={2}>
-            {t("ask.title", { command: command.name })}
+            {title}
           </Heading>
-          <p>{t("ask.unknown")}</p>
-          <dl>
-            <dt>{t("form.folder")}</dt>
-            <dd>
-              <PersonText>{folder.trim()}</PersonText>
-            </dd>
-            {given.map((field) => (
-              <Filled key={field.name} field={field} value={values[field.name]} />
-            ))}
-          </dl>
+          {children}
           <div className="buttons">
             <Button className="quiet-button" autoFocus onPress={() => answer(false)}>
               {t("ask.no")}
@@ -50,6 +63,12 @@ export function Ask({ command, folder, values, open, answer }: Given) {
       </Modal>
     </ModalOverlay>
   );
+}
+
+function Values({ command, values }: Pick<Given, "command" | "values">) {
+  return fieldsOf(command)
+    .filter((field) => field.name in values)
+    .map((field) => <Filled key={field.name} field={field} value={values[field.name]} />);
 }
 
 function Filled({ field, value }: { field: Field; value: unknown }) {

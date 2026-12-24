@@ -1,0 +1,117 @@
+// The audit screen against the pinned engine: what it asks for by name is there, an invented paper is
+// audited as the screen has it audited, and the files it can save are written.
+
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { text } from "node:stream/consumers";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
+import { Audit, KNOWN, lostToFiles, parted, STEPS } from "../../src/audit/audit.ts";
+import { Desk } from "../../src/commands/desk.ts";
+import { fieldsOf } from "../../src/commands/form.ts";
+import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
+
+/** Says the engine's steps, and writes a Word file with one number that is in no result. */
+const PREPARE = `
+import json, sys, zipfile
+from manuscript_guard.auditing.progress import STEPS
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+OFFICE = "http://schemas.openxmlformats.org"
+TYPES = f"""<Types xmlns="{OFFICE}/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>"""
+RELS = f"""<Relationships xmlns="{OFFICE}/package/2006/relationships"><Relationship Id="rId1"
+Type="{OFFICE}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"""
+said = "".join(f"<w:p><w:r><w:t>{one}</w:t></w:r></w:p>" for one in ("Results", "Of 120 participants, 45 improved."))
+with zipfile.ZipFile(sys.argv[1], "w") as word:
+    word.writestr("[Content_Types].xml", TYPES)
+    word.writestr("_rels/.rels", RELS)
+    word.writestr("word/document.xml", f'<w:document xmlns:w="{W}"><w:body>{said}</w:body></w:document>')
+print(json.dumps(list(STEPS)))
+`;
+
+const home = mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-"));
+const paper = join(home, "論文 1.docx");
+let engine: PinnedEngine;
+let command: Command;
+let steps: string[];
+
+beforeAll(async () => {
+  writeFileSync(join(home, "results.csv"), "group,n,improved\nall,120,46\n");
+  const python = startPython(["-c", PREPARE, paper]);
+  const [said, log] = await Promise.all([text(python.stdout), text(python.stderr)]);
+  if (python.exitCode === null) await once(python, "close");
+  expect(log).toBe("");
+  steps = JSON.parse(said);
+  engine = startPinnedEngine();
+  const { commands } = (await engine.client.capabilities()) as Capabilities;
+  command = commands.find((one) => one.name === "audit") as Command;
+});
+afterAll(async () => {
+  await engine.stop();
+  rmSync(home, { recursive: true, force: true });
+});
+
+/** The audit of the paper, as the screen makes it, and how it went. */
+async function audited(during: (folder: string) => void = () => {}) {
+  const desk = new Desk(engine.client);
+  const folder = mkdtempSync(join(home, "files-"));
+  const places = { report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") };
+  const audit = new Audit(desk, { make: async () => places, save: async () => false });
+  desk.fill(command, "paper", [paper]);
+  desk.fill(command, "against", [join(home, "results.csv")]);
+  const seen = new Set<string>();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  desk.subscribe(() => {
+    const { run } = desk.of(command);
+    if (run?.kind === "running" && run.step && !seen.has(run.step.step)) {
+      seen.add(run.step.step);
+      if (seen.size === 1) during(folder);
+    }
+    if (run?.kind === "ended") resolve();
+  });
+  await audit.start(command);
+  await promise;
+  const { run } = desk.of(command);
+  if (run?.kind !== "ended") throw new Error("it has not ended");
+  return { run, places, seen: [...seen] };
+}
+
+test("what the screen asks for by name is an argument of the audit, of the kind it takes", () => {
+  const kinds = Object.fromEntries(fieldsOf(command).map((one) => [one.name, one.kind]));
+  expect(kinds).toMatchObject({ paper: "list", against: "list", lookup: "switch" });
+  expect(kinds).toMatchObject({ json: "switch", pdf: "path", commented: "path" });
+  expect(kinds).toMatchObject({ [KNOWN.dry]: "switch" });
+  const { first, others } = parted(command);
+  expect(first.map((one) => one.name)).toEqual(KNOWN.first);
+  // Each argument is asked for, or given by the screen: none is lost.
+  expect(first.length + others.length + KNOWN.given.length).toBe(Object.keys(kinds).length);
+  // What a person agrees to when they turn the lookup on.
+  expect(first.at(-1)?.argument.description).toMatch(/nothing is sent without it/);
+});
+
+test("the app has words for each step of an audit", () => {
+  expect(steps).toEqual(STEPS);
+});
+
+test("a Word file is audited, and its report and its copy with comments are written", async () => {
+  const { run, places, seen } = await audited();
+  expect(run.report?.findings.map((one) => one.message).join()).toMatch(/45/);
+  expect(readFileSync(places.report).subarray(0, 5).toString()).toBe("%PDF-");
+  expect(readFileSync(places.commented).subarray(0, 2).toString()).toBe("PK");
+  expect(steps).toEqual(expect.arrayContaining(seen));
+  expect(seen).toContain("numbers");
+});
+
+// If this fails, the engine gives its findings though a file could not be written, and the screen
+// needs to audit nothing again.
+test("an audit that cannot write one of its files ends without its findings", async () => {
+  const { run } = await audited((folder) => rmSync(folder, { recursive: true }));
+  expect(run.printed).toMatch(/--(pdf|commented)/);
+  expect(run.report).toBeNull();
+  expect(lostToFiles(run)).toBe(true);
+});

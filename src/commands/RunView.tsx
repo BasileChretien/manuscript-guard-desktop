@@ -1,6 +1,6 @@
 // How a command goes: the step it is at, what it prints, and how it ended.
 
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
@@ -19,9 +19,12 @@ interface Given {
   capabilities: Capabilities;
   /** Opens another tool. */
   open: (command: Command) => void;
+  /** What a screen of its own adds: what it calls a step, where it has a word for it, and what it
+   * offers once the run has ended. The line for a terminal is for the tools alone. */
+  own?: { step: (step: string) => string | null; after: ReactNode };
 }
 
-export function RunView({ command, run, stop, capabilities, open }: Given) {
+export function RunView({ command, run, stop, capabilities, open, own }: Given) {
   const { t } = useTranslation();
   const section = useRef<HTMLElement>(null);
   const kind = run?.kind;
@@ -43,12 +46,13 @@ export function RunView({ command, run, stop, capabilities, open }: Given) {
       </p>
       {run?.kind === "running" && (
         <>
-          {run.step && <At step={run.step} />}
+          {run.step && <At step={run.step} word={own?.step(run.step.step) ?? null} />}
           <Button className="quiet-button" onPress={stop} aria-disabled={run.stopping}>
             {t(run.stopping ? "run.stopping" : "run.stop")}
           </Button>
         </>
       )}
+      {run?.kind === "ended" && own?.after}
       {run?.kind === "ended" && run.report && (
         <Findings
           report={run.report}
@@ -59,7 +63,7 @@ export function RunView({ command, run, stop, capabilities, open }: Given) {
           open={open}
         />
       )}
-      {run?.kind === "ended" && run.outcome.kind === "done" && (
+      {!own && run?.kind === "ended" && run.outcome.kind === "done" && (
         <Line line={run.outcome.line} folder={run.folder} />
       )}
       {run && run.printed !== "" && (
@@ -88,11 +92,11 @@ function Progress({ step }: { step: Step | null }) {
 }
 
 /** The step it is at. It is not said aloud at each change, of which there can be hundreds. */
-function At({ step: { step, done, total } }: { step: Step }) {
+function At({ step: { step, done, total }, word }: { step: Step; word: string | null }) {
   const { t } = useTranslation();
   return (
     <p>
-      <EngineText>{step}</EngineText> {total > 0 && t("run.counted", { done, total })}
+      {word ?? <EngineText>{step}</EngineText>} {total > 0 && t("run.counted", { done, total })}
     </p>
   );
 }

@@ -2,6 +2,7 @@
 
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
+import type { AuditFiles } from "../../src/shell/audit-files.ts";
 
 /** A command that takes a paper, a stage and a flag. */
 export function command(name: string, help: string): Command {
@@ -85,3 +86,9 @@ export class StandInShell implements Shell {
     return last;
   }
 }
+
+/** The files of an audit, in a folder that is not there, and none saved. */
+export const FILES: AuditFiles = {
+  make: async () => ({ report: "C:/temp/audit.pdf", commented: "C:/temp/audit.docx" }),
+  save: async () => false,
+};

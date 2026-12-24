@@ -4,6 +4,7 @@
 // No console window beside the app's own, in a build made for a person.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audit_files;
 mod engine;
 mod keys;
 
@@ -14,6 +15,7 @@ fn main() -> tauri::Result<()> {
         .plugin(tauri_plugin_dialog::init())
         .manage(engine::Running::default())
         .manage(keys::Keys::default())
+        .manage(audit_files::AuditFiles::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,
             engine::engine_send,
@@ -21,12 +23,16 @@ fn main() -> tauri::Result<()> {
             keys::engine_run_with_keys,
             keys::key_keep,
             keys::keys_held,
-            keys::key_forget
+            keys::key_forget,
+            audit_files::audit_files_new,
+            audit_files::audit_file_save
         ])
         .build(tauri::generate_context!())?;
     app.run(|app, event| {
         if matches!(event, RunEvent::Exit) {
+            // The engine first: it may be writing one of them.
             app.state::<engine::Running>().finish();
+            app.state::<audit_files::AuditFiles>().finish();
         }
     });
     Ok(())

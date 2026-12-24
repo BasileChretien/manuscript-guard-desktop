@@ -198,6 +198,13 @@ test("of two papers that share a key, the one put right is gone, and never the o
   expect(compared([a], [at("a-2.md")])).toEqual({ fresh: new Set(), gone: [] });
 });
 
+test("put right in one paper and newly made in another, a finding is gone and new", () => {
+  const at = (key: string, path: string) => some(key, { path });
+  const kept = [at("other", "a.md"), at("other", "b.md")];
+  const [was, is] = [at("colour|-", "a.md"), at("colour|-", "b.md")];
+  expect(compared([...kept, was], [...kept, is])).toEqual({ fresh: new Set([is]), gone: [was] });
+});
+
 test("the places of a finding are new and gone by themselves, where they have a key", () => {
   const at = (key: string | null) => ({ ...some("x"), key });
   const [ci, or, rr] = [at("CI"), at("OR"), at("RR")];

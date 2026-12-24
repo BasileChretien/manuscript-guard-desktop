@@ -49,6 +49,40 @@ test("a command is run with the values of its form, in the folder", () => {
   expect(desk.of(CHECK).run).toMatchObject({ kind: "running", stopping: false });
 });
 
+test("a run can have a folder of its own, and more than the person filled in", async () => {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.fill(CHECK, "paper", "C:/papers/p.docx");
+  const run = async (report: string) => {
+    desk.run(CHECK, { folder: "C:/papers", more: { json: true, report } });
+    engine.jobs.at(-1)?.end(found(FOUND));
+    await vi.runAllTimersAsync();
+  };
+  await run("C:/temp/1.pdf");
+  await run("C:/temp/2.pdf");
+  expect(engine.jobs[0]?.job).toEqual({
+    command: "check",
+    values: { paper: "C:/papers/p.docx", json: true, report: "C:/temp/1.pdf" },
+    folder: "C:/papers",
+  });
+  expect(desk.folder).toBe("");
+  // It is the same run to the person, so the one before is the one it is compared with.
+  expect(desk.of(CHECK).run).toMatchObject({
+    folder: "C:/papers",
+    more: { json: true, report: "C:/temp/2.pdf" },
+    before: { ok: false },
+  });
+});
+
+test("the folder is read without the quotation marks it was copied with", () => {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.setFolder('"C:\\papers\\one"');
+  desk.fill(CHECK, "paper", "p.docx");
+  desk.run(CHECK);
+  expect(engine.jobs[0]?.job.folder).toBe("C:\\papers\\one");
+});
+
 test("nothing runs while the engine would refuse the form, or no folder is named", () => {
   const engine = runner();
   const desk = new Desk(engine);
@@ -82,6 +116,7 @@ test("what a job prints is kept in order, with the step it is at, and then how i
   expect(desk.of(CHECK).run).toEqual({
     kind: "running",
     folder: "C:/papers/one",
+    more: {},
     stopping: false,
     printed: "one\ntwo\n",
     cut: false,
@@ -95,6 +130,7 @@ test("what a job prints is kept in order, with the step it is at, and then how i
     kind: "ended",
     outcome: DONE,
     folder: "C:/papers/one",
+    more: {},
     printed: "one\ntwo\n",
     cut: false,
     report: null,

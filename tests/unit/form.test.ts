@@ -114,6 +114,19 @@ test("each kind of field gives the value the engine takes", () => {
   });
 });
 
+test("a path is read without the quotation marks it was copied with, and a text with its own", () => {
+  const { values } = given({
+    paper: ' "C:\\papers\\my paper.docx" ',
+    files: ['"C:\\papers\\one.csv"', "C:/papers/two.csv"],
+    only: ['"odds ratio"'],
+  });
+  expect(values).toMatchObject({
+    paper: "C:\\papers\\my paper.docx",
+    files: ["C:\\papers\\one.csv", "C:/papers/two.csv"],
+    only: ['"odds ratio"'],
+  });
+});
+
 test("an option that can be given without its value is given bare, or with it", () => {
   expect(given({ flagged: { on: true, text: "" } }).values).toMatchObject({ flagged: "" });
   expect(given({ flagged: { on: true, text: "a word" } }).values).toMatchObject({

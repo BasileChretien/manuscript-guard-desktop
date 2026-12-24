@@ -22,10 +22,12 @@ interface Given {
   visit: number;
   /** Whether the tools come back by themselves, to a person whose focus is on nothing. */
   back: boolean;
+  /** The tool another screen opens. */
+  first: Command | null;
 }
 
-export function Tools({ capabilities, desk, choose, visit, back }: Given) {
-  const [open, setOpen] = useState<{ command: Command; visit: number } | null>(null);
+export function Tools({ capabilities, desk, choose, visit, back, first }: Given) {
+  const [open, setOpen] = useState(first && { command: first, visit });
   const [came, setCame] = useState(back);
   const [looked, setLooked] = useState("");
   const openTool = (command: Command) => {
