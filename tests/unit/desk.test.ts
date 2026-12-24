@@ -49,12 +49,13 @@ test("a command is run with the values of its form, in the folder", () => {
   expect(desk.of(CHECK).run).toMatchObject({ kind: "running", stopping: false });
 });
 
-test("a run can have a folder of its own, and more than the person filled in", async () => {
+test("a screen of its own says what runs, whatever the form holds by then", async () => {
   const engine = runner();
   const desk = new Desk(engine);
-  desk.fill(CHECK, "paper", "C:/papers/p.docx");
+  desk.fill(CHECK, "paper", "C:/papers/other.docx");
+  const values = { paper: "C:/papers/p.docx" };
   const run = async (report: string) => {
-    desk.run(CHECK, { folder: "C:/papers", more: { json: true, report } });
+    desk.run(CHECK, { folder: "C:/papers", values, more: { json: true, report } });
     engine.jobs.at(-1)?.end(found(FOUND));
     await vi.runAllTimersAsync();
   };

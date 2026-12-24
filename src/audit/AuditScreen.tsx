@@ -12,16 +12,16 @@ import {
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Card } from "../card.tsx";
-import { Question } from "../commands/Ask.tsx";
 import type { Run } from "../commands/desk.ts";
 import { type Choices, FieldInput } from "../commands/FieldInput.tsx";
 import type { Field } from "../commands/form.ts";
 import { nameOf } from "../commands/paths.ts";
 import { RunView } from "../commands/RunView.tsx";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
-import { EngineText } from "../quoted.tsx";
+import { Question } from "../question.tsx";
+import { EngineText, OutsideText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import { type Audit, asked, filesOf, lostToFiles, parted, STEPS } from "./audit.ts";
+import { type Asked, type Audit, asked, filesOf, lostToFiles, parted, STEPS } from "./audit.ts";
 import { Save } from "./Save.tsx";
 
 interface Given {
@@ -44,11 +44,11 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
   const { desk } = audit;
   useSyncExternalStore(desk.subscribe, () => desk.state);
   const { entries, run } = desk.of(command);
-  const { wrong, sends } = asked(command, desk);
+  const { wrong, audit: wanted } = asked(command, desk);
   const { first, others } = parted(command);
   const [tries, setTries] = useState(0);
-  /** The audit the question is about: whether it is to have its files. */
-  const [asking, setAsking] = useState<{ withFiles: boolean } | null>(null);
+  /** The audit the question is about. */
+  const [asking, setAsking] = useState<Asked | null>(null);
   const [more, setMore] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -61,11 +61,11 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
 
   const begin = (withFiles: boolean) => {
     if (run?.kind === "running") return;
-    if (count > 0) {
+    if (wanted === null) {
       if (others.some((field) => field.name in wrong)) setMore(true);
       setTries(tries + 1);
-    } else if (sends) setAsking({ withFiles });
-    else void audit.start(command, withFiles);
+    } else if (wanted.sends) setAsking({ ...wanted, withFiles });
+    else void audit.start(command, { ...wanted, withFiles });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -141,8 +141,10 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
         open={asking !== null}
         answer={(yes) => {
           setAsking(null);
-          if (yes && asking) void audit.start(command, asking.withFiles);
+          if (yes && asking) void audit.start(command, asking);
         }}
+        yes={t("ask.yes")}
+        no={t("ask.no")}
       >
         <p>{t("audit.ask_says")}</p>
         <p>{sent}</p>
@@ -169,6 +171,14 @@ function After({ run, audit, again }: { run: Run; audit: Audit; again: () => voi
   }
   if (!run.report) return null;
   const files = filesOf(run);
-  if (files.length === 0) return <p>{t("audit.no_files")}</p>;
+  if (files.length === 0) {
+    const { refused } = audit;
+    if (refused === null) return <p>{t("audit.no_files")}</p>;
+    return (
+      <p>
+        {t("audit.faults.no-folder")} <OutsideText>{refused}</OutsideText>
+      </p>
+    );
+  }
   return <Save files={files} paper={nameOf(audit.paper)} save={audit.files.save} />;
 }

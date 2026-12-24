@@ -73,10 +73,11 @@ the commented copy of a Word file. The engine writes both during the audit, so t
 each time, and saving is a copy: nothing is audited or looked up twice.
 
 The shell makes a temporary folder for these two files, one for each audit. It removes the folder
-when the next audit begins and when the app ends. A folder that a crash left is removed at the next
-audit, and one that another running app uses is not touched. To save, the window says which of the
-two files. The shell has Windows ask where, and copies it: the window never names a place. When
-Windows gives no folder, the paper is audited without the files, and the screen says so.
+when the next audit begins and when the app ends. A folder that a crash left is removed when the app
+starts again, and one that another running app uses is not touched. To save, the window says which of
+the two files. The shell has Windows ask where, and copies it: the window can propose a name, and
+never a place. When Windows gives no folder, the paper is audited without the files, and the screen
+says so, with what Windows said.
 
 **A project.** The stage the paper is at, the next step (`next --json`), the findings of the last
 check, and a button that builds the paper. It builds with `--offline`, the citations as plain text.

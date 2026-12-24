@@ -17,10 +17,11 @@ export function folderOf(path: string): string | null {
   return /^[\\/]{2}[^\\/]*$/.test(folder) ? plain : folder;
 }
 
-/** What a file is called, without its ending. */
+/** What a file is called, without its ending, or what a folder is: a dot in its name begins no ending
+ * where a space or a number comes after it. */
 export function nameOf(path: string): string {
   const plain = path.replace(/[\\/]+$/, "");
-  return plain.slice(lastSlash(plain) + 1).replace(/(?<=.)\.[^.]*$/, "");
+  return plain.slice(lastSlash(plain) + 1).replace(/(?<=.)\.[a-z][a-z0-9]*$/i, "");
 }
 
 const lastSlash = (path: string) => Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));

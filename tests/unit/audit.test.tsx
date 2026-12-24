@@ -139,6 +139,15 @@ const SCREENS: Record<string, () => Promise<Ready>> = {
     await screen.findByText("The disk is full.");
     return app;
   },
+  "an audit without a folder for its files": async () => {
+    const app = await auditing();
+    app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
+    await app.user.type(label("audit.paper"), "C:/papers/p.docx");
+    await app.press(words("audit.run"));
+    await waitFor(() => expect(app.runs()).toHaveLength(1));
+    await app.ends({ json: FOUND });
+    return app;
+  },
   "an audit lost to its files": async () => {
     const app = await audited();
     await app.ends({ exit: 2 });
@@ -265,6 +274,28 @@ describe("a lookup", () => {
   });
 });
 
+test("what is changed after the press is not in the audit that was agreed to", async () => {
+  const { user, press, runs, files, ends } = await auditing();
+  const { promise, resolve } = Promise.withResolvers<Awaited<ReturnType<typeof FILES.make>>>();
+  files.make.mockReturnValueOnce(promise);
+  await user.type(label("audit.paper"), "C:/papers/one.docx");
+  await press("Audit the paper");
+  // The shell has not answered yet, and the form can still be changed.
+  await user.click(label("audit.lookup"));
+  await user.clear(label("audit.paper"));
+  await user.type(label("audit.paper"), "C:/others/two.md");
+  resolve({ report: "C:/temp/audit.pdf", commented: "C:/temp/audit.docx" });
+  await waitFor(() => expect(runs()).toHaveLength(1));
+  expect(runs()[0].params).toMatchObject({
+    folder: "C:/papers",
+    values: { paper: ["C:/papers/one.docx"], commented: "C:/temp/audit.docx" },
+  });
+  expect(runs()[0].params.values).not.toHaveProperty("lookup");
+  await ends({ json: FOUND });
+  await press("Save the report as a PDF");
+  expect(files.save).toHaveBeenLastCalledWith("report", "one - audit");
+});
+
 test("while it runs it says the step in words, and a step it has no word for as it is", async () => {
   const { says, runs } = await audited();
   const id = runs()[0].id;
@@ -303,6 +334,16 @@ test("the tool that answers a finding opens among the tools", async () => {
   expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
 });
 
+test("a tool opened from a finding does not come back once the engine was lost", async () => {
+  const { ends, press, shell } = await audited();
+  await ends({ json: FOUND });
+  await press("Open the tool check");
+  await press("Back to all tools");
+  await act(async () => shell.latest.say({ kind: "ended", status: 1, broken: null }));
+  await press("Start the engine again");
+  expect(await screen.findByRole("heading", { level: 1, name: "All tools" })).toHaveFocus();
+});
+
 test("findings lost to a file that could not be written are said, and one press audits again", async () => {
   const { ends, press, runs } = await audited();
   await ends({ exit: 2 });
@@ -331,8 +372,10 @@ test("audited again, it asks before a lookup that was turned on since, and keeps
 
 test("an audit the engine refused is not said to be lost to a file", async () => {
   const { ends } = await audited();
-  await ends({ exit: 2, json: { ok: false, error: "it does not exist", details: [] } });
+  await ends({ exit: 2, json: { ok: false, error: "p.docx does not exist", details: [] } });
   expect(screen.queryByText(/^The audit gave no findings/)).toBeNull();
+  expect(screen.getByText("p.docx does not exist")).toHaveAttribute("data-from", "engine");
+  expect(screen.getByText(/^The engine did not run it, and says why/)).toBeInTheDocument();
 });
 
 test("without a folder for its files the paper is audited all the same", async () => {
@@ -342,6 +385,9 @@ test("without a folder for its files the paper is audited all the same", async (
   await app.press("Audit the paper");
   await waitFor(() => expect(app.runs()).toHaveLength(1));
   expect(app.runs()[0].params.values).toEqual({ paper: ["C:/papers/p.docx"], json: true });
+  await app.ends({ json: FOUND });
+  expect(screen.getByText(/^Windows made no folder/)).toBeInTheDocument();
+  expect(screen.getByText("Access is denied.")).toHaveAttribute("data-from", "outside");
 });
 
 test("the first screen leads to it, and the title takes the focus from the button", async () => {

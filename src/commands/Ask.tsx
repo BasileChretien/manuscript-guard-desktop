@@ -1,13 +1,9 @@
 // The question before a command runs. The engine does not say yet which commands send something,
 // install something or speak for a person, so each is asked about, and what is not known is said.
 
-import type { ReactNode } from "react";
-import { Button } from "react-aria-components/Button";
-import { Dialog } from "react-aria-components/Dialog";
-import { Heading } from "react-aria-components/Heading";
-import { Modal, ModalOverlay } from "react-aria-components/Modal";
 import { useTranslation } from "react-i18next";
 import type { Command } from "../engine/capabilities.ts";
+import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { type Field, fieldsOf } from "./form.ts";
 
@@ -22,7 +18,13 @@ interface Given {
 export function Ask({ command, folder, values, open, answer }: Given) {
   const { t } = useTranslation();
   return (
-    <Question title={t("ask.title", { command: command.name })} open={open} answer={answer}>
+    <Question
+      title={t("ask.title", { command: command.name })}
+      open={open}
+      answer={answer}
+      yes={t("ask.yes")}
+      no={t("ask.no")}
+    >
       <p>{t("ask.unknown")}</p>
       <dl>
         <dt>{t("form.folder")}</dt>
@@ -32,36 +34,6 @@ export function Ask({ command, folder, values, open, answer }: Given) {
         <Values command={command} values={values} />
       </dl>
     </Question>
-  );
-}
-
-/** A question of the app's own before something runs. No is the answer that needs nothing. */
-export function Question({
-  title,
-  open,
-  answer,
-  children,
-}: Pick<Given, "open" | "answer"> & { title: string; children: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <ModalOverlay className="veil" isOpen={open} onOpenChange={(now) => !now && answer(false)}>
-      <Modal className="modal">
-        <Dialog role="alertdialog" className="card">
-          <Heading slot="title" level={2}>
-            {title}
-          </Heading>
-          {children}
-          <div className="buttons">
-            <Button className="quiet-button" autoFocus onPress={() => answer(false)}>
-              {t("ask.no")}
-            </Button>
-            <Button className="main-button" onPress={() => answer(true)}>
-              {t("ask.yes")}
-            </Button>
-          </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
   );
 }
 

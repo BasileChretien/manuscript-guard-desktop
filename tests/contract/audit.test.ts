@@ -2,13 +2,13 @@
 // audited as the screen has it audited, and the files it can save are written.
 
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
-import { Audit, KNOWN, lostToFiles, parted, STEPS } from "../../src/audit/audit.ts";
+import { Audit, asked, KNOWN, lostToFiles, parted, STEPS } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
@@ -57,13 +57,17 @@ afterAll(async () => {
 });
 
 /** The audit of the paper, as the screen makes it, and how it went. */
-async function audited(during: (folder: string) => void = () => {}) {
+async function audited(
+  during: (folder: string) => void = () => {},
+  also: Record<string, string> = {},
+) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(home, "files-"));
   const places = { report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") };
   const audit = new Audit(desk, { make: async () => places, save: async () => false });
   desk.fill(command, "paper", [paper]);
   desk.fill(command, "against", [join(home, "results.csv")]);
+  for (const [name, value] of Object.entries(also)) desk.fill(command, name, value);
   const seen = new Set<string>();
   const { promise, resolve } = Promise.withResolvers<void>();
   desk.subscribe(() => {
@@ -74,7 +78,9 @@ async function audited(during: (folder: string) => void = () => {}) {
     }
     if (run?.kind === "ended") resolve();
   });
-  await audit.start(command);
+  const { audit: wanted } = asked(command, desk);
+  if (!wanted) throw new Error("the form does not stand");
+  await audit.start(command, { ...wanted, withFiles: true });
   await promise;
   const { run } = desk.of(command);
   if (run?.kind !== "ended") throw new Error("it has not ended");
@@ -114,4 +120,14 @@ test("an audit that cannot write one of its files ends without its findings", as
   expect(run.printed).toMatch(/--(pdf|commented)/);
   expect(run.report).toBeNull();
   expect(lostToFiles(run)).toBe(true);
+});
+
+// So the screen does not say which file it was: what the engine printed does.
+test("a file the person asked for ends it the same way, and the engine says which it was", async () => {
+  const folder = join(home, "cited");
+  mkdirSync(folder);
+  const gone = () => rmSync(folder, { recursive: true });
+  const { run } = await audited(gone, { cited: join(folder, "cited.md") });
+  expect(lostToFiles(run)).toBe(true);
+  expect(run.printed).toMatch(/--cited/);
 });

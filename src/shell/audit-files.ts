@@ -10,3 +10,10 @@ export interface AuditFiles {
    * without an ending. */
   save: (which: AuditFile, name: string) => Promise<boolean>;
 }
+
+/** What Windows said, which the shell quotes, or what refused the call. */
+export function saidOf(error: unknown): string {
+  const { quoted } = (typeof error === "object" && error ? error : {}) as { quoted?: unknown };
+  if (typeof quoted === "string") return quoted;
+  return error instanceof Error ? error.message : String(error);
+}

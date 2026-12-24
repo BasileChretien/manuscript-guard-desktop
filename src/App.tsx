@@ -42,7 +42,10 @@ export function App({ session, desk, audit, choose }: Given) {
   };
   useEffect(() => session.start(), [session]);
   const ready = state.kind === "ready";
-  if (!ready && page !== "start" && !lost) setLost(true);
+  if (!ready && page !== "start" && !lost) {
+    setLost(true);
+    setFrom(null);
+  }
   const commands = ready ? state.capabilities.commands : [];
   const auditing = commands.find((one) => one.name === "audit");
   const at = page === "audit" && ready && !auditing ? "start" : page;

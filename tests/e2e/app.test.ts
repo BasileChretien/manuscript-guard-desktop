@@ -2,7 +2,15 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -195,12 +203,21 @@ describe("the app", () => {
   });
 });
 
-test("an app that crashes leaves no engine behind", LONG, async () => {
-  const app = await RunningApp.start();
-  const engine = await until("the engine runs", () => {
-    const running = app.engine();
-    return running.length > 0 ? running : undefined;
-  });
-  await app.crash();
-  await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
-});
+test(
+  "an app that crashes leaves no engine behind, and the next one removes its files",
+  LONG,
+  async () => {
+    // What an app that crashed after an audit leaves. No process has the number 0 but Windows' own.
+    const left = join(tmpdir(), "manuscript-guard-audit-0-0");
+    mkdirSync(left, { recursive: true });
+    for (const name of ["in-use", "audit.docx"]) writeFileSync(join(left, name), "a paper");
+    const app = await RunningApp.start();
+    await until("what a crash left is gone", () => (existsSync(left) ? undefined : true));
+    const engine = await until("the engine runs", () => {
+      const running = app.engine();
+      return running.length > 0 ? running : undefined;
+    });
+    await app.crash();
+    await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
+  },
+);

@@ -5,7 +5,7 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
 import { OutsideText } from "../quoted.tsx";
-import type { AuditFile, AuditFiles } from "../shell/audit-files.ts";
+import { type AuditFile, type AuditFiles, saidOf } from "../shell/audit-files.ts";
 
 interface Given {
   files: readonly AuditFile[];
@@ -44,11 +44,4 @@ export function Save({ files, paper, save }: Given) {
       )}
     </>
   );
-}
-
-/** What Windows said, which the shell quotes, or what refused the call. */
-function saidOf(error: unknown): string {
-  const { quoted } = (typeof error === "object" && error ? error : {}) as { quoted?: unknown };
-  if (typeof quoted === "string") return quoted;
-  return error instanceof Error ? error.message : String(error);
 }

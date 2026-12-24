@@ -5,7 +5,7 @@ import type { Desk, Run } from "../commands/desk.ts";
 import { type Field, type Filled, fieldsOf, filled } from "../commands/form.ts";
 import { folderOf } from "../commands/paths.ts";
 import type { Command } from "../engine/capabilities.ts";
-import { AUDIT_FILES, type AuditFile, type AuditFiles } from "../shell/audit-files.ts";
+import { AUDIT_FILES, type AuditFile, type AuditFiles, saidOf } from "../shell/audit-files.ts";
 
 /** The arguments of the engine's `audit` this screen knows by name. */
 export const KNOWN = {
@@ -34,29 +34,33 @@ export function parted(command: Command): { first: Field[]; others: Field[] } {
   };
 }
 
-export interface Asked extends Filled {
+/** An audit as the person asked for it. */
+export interface Asked {
+  values: Record<string, unknown>;
   /** The paper itself: the first that is named. */
-  paper: string | null;
+  paper: string;
   /** Where it runs: the folder the paper is in. */
-  folder: string | null;
-  /** Whether it would send something off this computer. */
+  folder: string;
+  /** Whether it sends something off this computer. */
   sends: boolean;
+  /** Whether the engine is to write the files that can be saved. */
+  withFiles: boolean;
 }
 
-/** What the person asks for, and what stops it: this screen needs a paper, and to be told where it
- * is. */
-export function asked(command: Command, desk: Desk): Asked {
+/** What the form asks for, or `null` where something stops it: this screen needs a paper, and to be
+ * told where it is. */
+export function asked(
+  command: Command,
+  desk: Desk,
+): { wrong: Filled["wrong"]; audit: Omit<Asked, "withFiles"> | null } {
   const { values, wrong } = filled(command, desk.of(command).entries);
-  const [paper = null] = Array.isArray(values.paper) ? (values.paper as string[]) : [];
-  const folder = paper === null ? null : folderOf(paper);
-  const why = paper === null ? "missing" : "not-whole";
-  return {
-    values,
-    wrong: folder === null ? { ...wrong, paper: { kind: why } } : wrong,
-    paper,
-    folder,
-    sends: values.lookup === true && values[KNOWN.dry] !== true,
-  };
+  const [paper] = Array.isArray(values.paper) ? (values.paper as string[]) : [];
+  if (paper === undefined) return { wrong: { ...wrong, paper: { kind: "missing" } }, audit: null };
+  const folder = folderOf(paper);
+  if (folder === null) return { wrong: { ...wrong, paper: { kind: "not-whole" } }, audit: null };
+  const sends = values.lookup === true && values[KNOWN.dry] !== true;
+  const audit = Object.keys(wrong).length > 0 ? null : { values, paper, folder, sends };
+  return { wrong, audit };
 }
 
 /** The files the engine was asked to write in this run. */
@@ -64,7 +68,7 @@ export const filesOf = ({ more }: Run): AuditFile[] =>
   AUDIT_FILES.filter((one) => OPTION[one] in more);
 
 /** Whether the audit ended with nothing to show though it was asked for a file. The engine gives no
- * finding where it cannot write one. */
+ * finding where it cannot write one, be it these or another the person asked for. */
 export const lostToFiles = (run: Run): boolean =>
   run.kind === "ended" &&
   run.outcome.kind === "done" &&
@@ -77,6 +81,8 @@ export class Audit {
   readonly files: AuditFiles;
   /** The paper of the last run, whatever is filled in since. */
   #paper = "";
+  /** What was said of the folder for its files, where there was none. */
+  #refused: string | null = null;
   #starting = false;
 
   constructor(desk: Desk, files: AuditFiles) {
@@ -88,29 +94,34 @@ export class Audit {
     return this.#paper;
   }
 
-  /** Audits the paper, with the files it can be asked for or without them. */
-  async start(command: Command, withFiles = true): Promise<void> {
-    const { paper, folder, wrong } = asked(command, this.desk);
-    const busy = this.#starting || this.desk.of(command).run?.kind === "running";
-    if (busy || paper === null || folder === null || Object.keys(wrong).length > 0) return;
+  get refused(): string | null {
+    return this.#refused;
+  }
+
+  /** Audits what was asked for. The form can change while the shell makes the folder, and what the
+   * person said yes to does not. */
+  async start(command: Command, { paper, folder, values, withFiles }: Asked): Promise<void> {
+    if (this.#starting || this.desk.of(command).run?.kind === "running") return;
     this.#starting = true;
-    try {
-      const more = withFiles ? await this.#places(paper) : {};
-      this.#paper = paper;
-      this.desk.run(command, { folder, more: { json: true, ...more } });
-    } finally {
-      this.#starting = false;
-    }
+    this.#refused = null;
+    const more = withFiles ? await this.#places(paper) : {};
+    this.#starting = false;
+    this.#paper = paper;
+    this.desk.run(command, { folder, values, more: { json: true, ...more } });
   }
 
   /** Where the engine is to write each file. Without a folder for them the paper is audited all the
    * same, and there is nothing to save. */
   async #places(paper: string): Promise<Record<string, string>> {
-    const places = await this.files.make().catch(() => null);
-    if (!places) return {};
-    // The engine puts its comments in a copy of a Word file, and of the paper named first alone.
-    const word = /\.docx$/i.test(paper);
-    const these = AUDIT_FILES.filter((one) => one === "report" || word);
-    return Object.fromEntries(these.map((one) => [OPTION[one], places[one]]));
+    try {
+      const places = await this.files.make();
+      // The engine puts its comments in a copy of a Word file, and of the paper named first alone.
+      const word = /\.docx$/i.test(paper);
+      const these = AUDIT_FILES.filter((one) => one === "report" || word);
+      return Object.fromEntries(these.map((one) => [OPTION[one], places[one]]));
+    } catch (error) {
+      this.#refused = saidOf(error);
+      return {};
+    }
   }
 }

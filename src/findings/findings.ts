@@ -176,10 +176,6 @@ export interface Change {
 /** What has changed from one run to the next. The engine makes the key of the sentence the finding
  * stands in: change it, and all it holds is new. */
 export function compared(before: readonly Finding[], now: readonly Finding[]): Change {
-  const files = (all: readonly Finding[]) =>
-    new Set(all.flatMap((one) => [one, ...one.parts]).map((one) => one.path));
-  const [then, since] = [files(before), files(now)];
-  const beyond = beyondIn((one) => then.has(one.path) && since.has(one.path));
   const fresh = beyond(now, before);
   const gone = beyond(before, now);
   // Of a finding on several places the key can stay while they change, and each has its own.
@@ -191,22 +187,10 @@ export function compared(before: readonly Finding[], now: readonly Finding[]): C
   };
 }
 
-/** Those of `these` that `those` do not match, one for one. Two papers can give one key, so each is
- * matched in its own file. What is left is matched in any file where its own had findings in one run
- * alone: a paper can be given another name between the two. */
-const beyondIn =
-  (inBoth: (one: Part) => boolean) =>
-  <One extends Part>(these: readonly One[], those: readonly One[]): One[] => {
-    const here = (one: Part) => one.key && `${alike(one.key)} ${one.path}`;
-    const anywhere = (one: Part) => one.key && (inBoth(one) ? here(one) : alike(one.key));
-    return unmatched(unmatched(these, those, here), unmatched(those, these, here), anywhere);
-  };
-
-function unmatched<One extends Part>(
-  these: readonly One[],
-  those: readonly Part[],
-  by: (one: Part) => string | null,
-): One[] {
+/** Those of `these` that `those` do not match, one for one, each in its own file: two papers can give
+ * one key. What a paper that was given another name holds is new, and gone where it was. */
+function beyond<One extends Part>(these: readonly One[], those: readonly One[]): One[] {
+  const by = (one: Part) => one.key && `${alike(one.key)} ${one.path}`;
   const left = Map.groupBy(those, by);
   return these.filter((one) => by(one) !== null && left.get(by(one))?.pop() === undefined);
 }

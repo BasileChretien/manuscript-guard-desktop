@@ -27,6 +27,9 @@ interface Kept {
   cut: boolean;
 }
 
+/** What a screen of its own has run. */
+export type Asked = Pick<Kept, "folder" | "more"> & { values: Readonly<Record<string, unknown>> };
+
 export type Run = Kept &
   (
     | { kind: "running"; step: Step | null; stopping: boolean }
@@ -92,13 +95,17 @@ export class Desk {
     this.#put(command, { entries: { ...entries, [field]: entry } });
   }
 
-  /** Runs a command as its form is filled in, where the engine would take it. A screen can name
-   * another folder than the desk's, and ask for more than the person did. */
-  run(command: Command, { folder: where = this.folder, more = {} }: Partial<Kept> = {}): void {
-    const { entries } = this.of(command);
-    const { values, wrong } = filled(command, entries);
-    const folder = pathFrom(where);
-    if (folder === "" || Object.keys(wrong).length > 0 || this.#jobs.has(command.name)) return;
+  /** Runs a command as its form is filled in, where the engine would take it. A screen of its own
+   * says what it runs, which the form may no longer hold, and can ask for more than the person did. */
+  run(command: Command, asked?: Asked): void {
+    const form = filled(command, this.of(command).entries);
+    const sound = asked !== undefined || Object.keys(form.wrong).length === 0;
+    const { folder, values, more } = asked ?? {
+      folder: pathFrom(this.folder),
+      values: form.values,
+      more: {},
+    };
+    if (folder === "" || !sound || this.#jobs.has(command.name)) return;
     const start = { folder, more, printed: "", cut: false, step: null, stopping: false };
     this.#put(command, { run: { kind: "running", ...start } });
     const job = this.#engine.run(
@@ -106,12 +113,12 @@ export class Desk {
       (event) => this.#hear(command, event),
     );
     this.#jobs.set(command.name, job);
-    const asked = JSON.stringify([command.name, folder, values]);
+    const same = JSON.stringify([command.name, folder, values]);
     void job.ended.then((outcome) => {
       this.#jobs.delete(command.name);
       const report = outcome.kind === "done" ? readReport(outcome.json) : null;
-      const before = (report && this.#reports.get(asked)) ?? null;
-      if (report) this.#reports.set(asked, report);
+      const before = (report && this.#reports.get(same)) ?? null;
+      if (report) this.#reports.set(same, report);
       const { run } = this.of(command);
       const { printed = "", cut = false } = run ? this.#withGathered(command.name, run) : {};
       const kept = { folder, more, printed, cut };

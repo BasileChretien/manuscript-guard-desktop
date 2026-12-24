@@ -2,7 +2,7 @@
 //! comments. The engine writes them as it audits, to a folder made here for that audit alone. The
 //! person saves a copy of one, and Windows asks them where: the window says which file, and never
 //! names a place. The files hold what the paper says, so the folder goes when another audit begins
-//! and when the app ends. One that a crash left goes at the next audit.
+//! and when the app ends. One that a crash left goes when the app starts again.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Error, ErrorKind, Result as Done};
@@ -73,7 +73,7 @@ impl Folder {
 impl Drop for Folder {
     fn drop(&mut self) {
         self.held = None;
-        // What cannot be removed now is nobody's from here on, and goes at a later audit.
+        // What cannot be removed now is nobody's from here on, and goes at a later audit or start.
         let _ = fs::remove_dir_all(&self.path);
     }
 }
@@ -87,12 +87,14 @@ fn alone(file: &Path, new: bool) -> Done<File> {
 fn sweep(among: &Path) {
     let Ok(all) = fs::read_dir(among) else { return };
     for one in all.flatten() {
-        let ours = one.file_name().to_string_lossy().starts_with(NAME);
+        if !one.file_name().to_string_lossy().starts_with(NAME) {
+            continue;
+        }
         let used = match alone(&one.path().join(HELD), false) {
             Ok(_) => false,
             Err(error) => error.kind() != ErrorKind::NotFound,
         };
-        if ours && !used {
+        if !used {
             let _ = fs::remove_dir_all(one.path());
         }
     }
@@ -124,10 +126,23 @@ impl AuditFiles {
         fs::copy(which.within(&folder.path), to).map(|_| ())
     }
 
+    /// Removes what apps that have ended left. Not while a folder is made: it is nobody's until its
+    /// file is open.
+    pub fn tidy(&self) {
+        let _making = self.folder();
+        sweep(&std::env::temp_dir());
+    }
+
     /// Removes the folder, when the app ends.
     pub fn finish(&self) {
         *self.folder() = None;
     }
+}
+
+/// The name of a file, with its ending, and nothing of a place.
+fn proposed(name: &str, ending: &str) -> String {
+    let name = name.rsplit(['\\', '/', ':']).next().unwrap_or_default();
+    format!("{name}.{ending}")
 }
 
 /// Makes a folder for the next audit, and says where in it the engine is to write each file.
@@ -152,7 +167,7 @@ pub fn audit_file_save(
         .dialog()
         .file()
         .set_parent(&window)
-        .set_file_name(format!("{name}.{ending}"))
+        .set_file_name(proposed(&name, ending))
         .add_filter(ending, &[ending])
         .blocking_save_file();
     let Some(place) = asked else { return Ok(false) };
@@ -278,6 +293,14 @@ mod tests {
         files.make(&among.0).unwrap();
         assert!(!places.report.exists());
         assert_eq!(among.holds(), 1);
+    }
+
+    #[test]
+    fn the_name_proposed_is_a_name_and_never_a_place() {
+        assert_eq!(proposed("論文 v1.2 - audit", "pdf"), "論文 v1.2 - audit.pdf");
+        for place in ["C:\\papers\\one", "../one", "C:one", "\\\\server\\share\\one", "one"] {
+            assert_eq!(proposed(place, "docx"), "one.docx");
+        }
     }
 
     #[test]

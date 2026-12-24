@@ -85,10 +85,10 @@
     "name_commented": "{{paper}} - with comments",
     "saved": "It is saved.",
     "no_files": "The report and the copy with comments were not written this time, so there is nothing to save.",
-    "lost": "The audit gave no findings. That happens when the engine cannot write its report or the copy with comments. What it printed, below, says why.",
+    "lost": "The audit gave no findings. That happens when the engine cannot write a file it was asked for. What it printed, below, says which. If it is the report or the copy with comments, the paper can be audited again without the two.",
     "again": "Audit again without these files",
     "faults": {
-      "no-folder": "Windows made no folder for the files of the audit.",
+      "no-folder": "Windows made no folder for the report and the copy with comments, so there is nothing to save. This is what it said:",
       "not-saved": "Windows could not save it. This is what it said:"
     }
   },
