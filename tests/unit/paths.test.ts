@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { folderOf, nameOf, pathFrom } from "../../src/commands/paths.ts";
+import { folderOf, nameOf, pathFrom, samePath, shown } from "../../src/commands/paths.ts";
 
 test("the quotation marks Windows copies a path with are no part of it", () => {
   expect(pathFrom(' "C:\\papers\\my paper.docx" ')).toBe("C:\\papers\\my paper.docx");
@@ -32,4 +32,22 @@ test("a paper is called what its file is called without its ending", () => {
   // A folder has no ending, and can have a dot.
   expect(nameOf("C:/papers/Smith et al. 2024")).toBe("Smith et al. 2024");
   expect(nameOf("C:/papers/paper.v2")).toBe("paper.v2");
+});
+
+test("a path of Windows is shown with its own slashes, and another as it is", () => {
+  expect(shown("C:/papers/論文")).toBe("C:\\papers\\論文");
+  expect(shown("//server/share/one")).toBe("\\\\server\\share\\one");
+  expect(shown("/home/one")).toBe("/home/one");
+});
+
+test.each([
+  ["C:/papers/One/", "c:\\papers\\one", true],
+  ["\\\\server\\share", "//Server/share", true],
+  ["C:/papers/one", "C:/papers/one/manuscript", false],
+  ["/home/one", "/home/One", false],
+  ["/home/One/", "/home/One", true],
+  ["/home/One/", "/home/one/", false],
+  ["/", "/", true],
+])("%s and %s are the same folder: %s", (one, other, same) => {
+  expect(samePath(one, other)).toBe(same);
 });

@@ -65,7 +65,7 @@ foot says which engine is running.
 
 **Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
 path, which has to be whole, since the audit runs in the paper's own folder. (Dropping a file on the
-window comes later, with the project's folder.) These two and the registry lookup come first, in the
+window comes later, with the recent projects.) These two and the registry lookup come first, in the
 app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
 until the person turns it on. The screen says what it sends and where, in the engine's words, and
 asks again before the audit runs. Without it nothing is sent, and nothing is asked. While the audit
@@ -81,17 +81,39 @@ the two files. The shell has Windows ask where, and copies it: the window can pr
 never a place. When Windows gives no folder, the paper is audited without the files, and the screen
 says so, with what Windows said.
 
-**A project.** The stage the paper is at, the next step (`next --json`), the findings of the last
-check, and a button that builds the paper. It builds with `--offline`, the citations as plain text.
-Live Zotero citations are a choice beside it, and are asked about: for them the engine downloads
-Better BibTeX's pandoc filter from GitHub, once a project, and pandoc runs it. The app watches the
-project's folder. When a file changes and then stays still, it runs `check` again, so that a person
-who works in another editor, or an agent that does, sees what the change did. A check takes about 25
-seconds on the engine's own small example, and `next`, which reads every gate again, follows it:
-about 50 seconds for both. So the last findings and the last next step stay on the screen, marked as
-from before the change, until the new ones come. The engine runs one job at a time in a folder. A
-command the person starts cancels the app's own run, waits for the engine to say that it has ended,
-and goes first.
+**A project.** It is opened by its folder, or by one inside it. The screen shows what to do now
+(`next --json`): the first thing at length, what comes after it folded, the questions only the
+authors can answer, and the choices the engine puts, each with its effect. Then the stage the paper
+is at, and the findings of the last check. A folder that is no project, that is not there or that
+cannot be read is said to be, with the engine's reason, and is not checked. The project stays open
+while the person is on another page, and a tool opened from it works in its folder.
+
+The app watches the project's own folder. The one the person named is watched before the engine
+first reads it. Where the project turns out to be above that one, or a large folder takes more than
+a second to watch, what was read before is read again. When something in the folder changes, the
+screen says so. Once all has stayed still for two seconds, the app runs `check` again, then `next`,
+so that a person who works in another editor, or an agent that does, sees what the change did. Where
+files go on changing, as while an analysis writes its log, it waits, and a button checks at once. It
+leaves out `build`, where each check writes, and `.git`. A test holds the pinned engine to writing
+nowhere else. A check takes about 25 seconds on the engine's own small example, and `next`, which
+reads every gate again, about as long. So the last findings and the last next step stay on the
+screen, each marked as from before the change until the new one comes. A change during a check does
+not stop it, or it would never end for a person who saves often: another follows it.
+
+In a folder on another computer Windows hears of a change only from that computer, and not every one
+tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
+so where that computer is away for a while. Where a folder cannot be watched, the screen says so,
+and it is tried again at the next look. In a folder that is no project, which can be any folder,
+only what is added to it or taken from it makes the app look again.
+
+The engine runs one job at a time in a folder. A command the person starts, on any page, stops the
+app's own run, waits for the engine to say that it has ended, and goes first. The run that was
+stopped is made again once nothing of the person's runs, and the screen says that the app waits. A
+command that ran while the app did nothing makes it look again only by the files it changed.
+
+A button that builds the paper comes with the seventh step. It builds with `--offline`, the
+citations as plain text. Live Zotero citations are a choice beside it, and are asked about: for them
+the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and pandoc runs it.
 
 **Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
@@ -418,7 +440,8 @@ screen fails the lint.
 3. The screen for any command, and All tools.
 4. The findings view.
 5. Audit a paper.
-6. Check a project.
+6. Check a project: its screen, and then the recent projects and dropping a file or a folder on the
+   window.
 7. Build.
 8. Providers: keys, Ollama found on the computer, OpenRouter's sign-in, and the review panel. Each
    provider's terms are read again first.

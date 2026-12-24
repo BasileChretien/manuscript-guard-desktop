@@ -1,9 +1,11 @@
 // The shell of the app: its commands for the engine (src-tauri/src/engine.rs), with a channel on which
-// it says what the engine does, and for the files of an audit (src-tauri/src/audit_files.rs).
+// it says what the engine does, for the files of an audit (src-tauri/src/audit_files.rs), and
+// for the project's folder, on which it says that something changed (src-tauri/src/watch.rs).
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
+import type { Said, Watcher } from "../project/project.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
 
@@ -28,4 +30,13 @@ export const tauriChoose: Choose = {
 export const tauriAuditFiles: AuditFiles = {
   make: () => invoke("audit_files_new"),
   save: (which, name) => invoke("audit_file_save", { which, name }),
+};
+
+export const tauriWatcher: Watcher = {
+  watch: (folder, whole, says) => {
+    const said = new Channel<Said>();
+    said.onmessage = says;
+    return invoke("project_watch", { folder, whole, said });
+  },
+  leave: () => invoke("project_leave"),
 };

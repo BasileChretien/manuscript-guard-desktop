@@ -101,7 +101,7 @@ function At({ step: { step, done, total }, word }: { step: Step; word: string | 
   );
 }
 
-function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) {
+export function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) {
   const { t } = useTranslation();
   switch (outcome.kind) {
     case "done":

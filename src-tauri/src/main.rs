@@ -7,6 +7,7 @@
 mod audit_files;
 mod engine;
 mod keys;
+mod watch;
 
 use tauri::{Manager, RunEvent};
 
@@ -16,6 +17,7 @@ fn main() -> tauri::Result<()> {
         .manage(engine::Running::default())
         .manage(keys::Keys::default())
         .manage(audit_files::AuditFiles::default())
+        .manage(watch::Watched::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,
             engine::engine_send,
@@ -25,7 +27,9 @@ fn main() -> tauri::Result<()> {
             keys::keys_held,
             keys::key_forget,
             audit_files::audit_files_new,
-            audit_files::audit_file_save
+            audit_files::audit_file_save,
+            watch::project_watch,
+            watch::project_leave
         ])
         .build(tauri::generate_context!())?;
     // Beside the window, which does not wait for it.

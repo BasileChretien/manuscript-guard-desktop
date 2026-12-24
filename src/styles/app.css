@@ -178,10 +178,18 @@ main > .quiet-button {
   margin-bottom: 1rem;
 }
 
+.action-title {
+  font-weight: 600;
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.card > .buttons {
+  margin-bottom: 1rem;
 }
 
 h1:focus {

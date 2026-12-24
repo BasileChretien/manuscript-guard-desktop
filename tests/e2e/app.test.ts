@@ -19,6 +19,8 @@ import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
 
 const LONG = { timeout: 120_000 };
+/** For a test that waits for the engine to read a project four times. */
+const LONGER = { timeout: 300_000 };
 
 describe("the app", () => {
   let app: RunningApp;
@@ -165,6 +167,42 @@ describe("the app", () => {
     assert.equal(readFileSync(report).subarray(0, 5).toString(), "%PDF-");
     await readable("an audit that has ended");
     rmSync(folder, { recursive: true, force: true });
+  });
+
+  test("a project is opened, and checked again when a file in it changes", LONGER, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    const manuscript = join(folder, "manuscript", "main.md");
+    mkdirSync(join(folder, "manuscript"));
+    writeFileSync(
+      join(folder, "paper.yaml"),
+      "schema: manuscript-guard/paper/1\ntitle: An invented paper\nstage: drafting\n",
+    );
+    writeFileSync(manuscript, "# Results\n\nOf 120 patients, 45 improved.\n");
+    await press("Your project");
+    await heading(/^Open a project$/).waitFor();
+    await readable("the form of a project");
+    await app.page.getByLabel(/^The project’s folder/).fill(folder);
+    await press("Open the project");
+    const found = app.page.getByRole("list", { name: "What it found" });
+    const still = app.page.getByText(/^This is how the project is now/);
+    await still.waitFor(LONG);
+    assert.match(await found.innerText(), /45/);
+    await app.page.getByRole("region", { name: "What to do now" }).waitFor();
+    await readable("a project");
+    // An editor saves the file, and nobody touches the app.
+    writeFileSync(manuscript, "# Results\n\nMost of the patients improved.\n");
+    await app.page
+      .getByText(/^This is from before the last change/)
+      .first()
+      .waitFor(LONG);
+    await still.waitFor(LONG);
+    assert.doesNotMatch(await found.innerText(), /45/);
+    // The app's own check does not start another.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    assert.equal(await still.isVisible(), true);
+    await press("Open another project");
+    rmSync(folder, { recursive: true, force: true });
+    await press("Audit a paper");
   });
 
   test(
