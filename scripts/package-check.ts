@@ -3,14 +3,17 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
+/** The home folder on each of GitHub's Windows computers. */
+const RUNNER = /[\\/]runneradmin$/i;
+
 /** Those of `files` that hold `folder`, the home of whoever makes the package, as a path. Compilers
  * write in a program where its sources were, and a package is for anyone. A longer name that begins
  * as this one does is taken for it: programs hold their texts end to end, so what follows a path in
  * a file does not say where its name ends.
  *
- * A compiled module of a Python package (.pyd) is not looked at. It is the same whoever makes the
- * package, since it comes whole from a download held to its hash. And it may name the folder of who
- * built it: that is the same folder on each of GitHub's computers, where this runs too. */
+ * On GitHub's computers, a compiled module of a Python package (.pyd) is not looked at. It comes whole
+ * from a download held to its hash, and its authors may have built it on such a computer: it then names
+ * their home, which is spelled as this one's. */
 export function naming(files: readonly string[], folder: string): string[] {
   // Windows makes a capital of one letter at a time, and leaves the German sharp s as it is.
   const capitals = folder.replace(/./gu, (one) => {
@@ -18,7 +21,7 @@ export function naming(files: readonly string[], folder: string): string[] {
     return capital.length > one.length ? one : capital;
   });
   const written = [folder, folder.toLowerCase(), capitals].flatMap(forms);
-  const made = files.filter((file) => !file.endsWith(".pyd"));
+  const made = files.filter((file) => !(RUNNER.test(folder) && file.endsWith(".pyd")));
   return made.filter((file) => {
     const bytes = lowered(readFileSync(file));
     return written.some((one) => bytes.includes(one));
