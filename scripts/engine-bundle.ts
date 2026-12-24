@@ -1,6 +1,6 @@
 // `npm run engine:bundle`: lays out in engine/runtime the engine a release brings. Its programs are
 // those engine/programs.json pins and its packages those uv.lock pins, each held to its hash. It does
-// nothing where that is there already, to the byte.
+// nothing where that is there already, to the byte, and neither a pin nor this has changed since.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
