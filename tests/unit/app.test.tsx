@@ -4,13 +4,14 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { DOCUMENT, StandInShell } from "../support/shell.ts";
+import { DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -45,6 +46,7 @@ async function drawn(name: keyof typeof STATES) {
       session={session}
       desk={new Desk(session)}
       providers={new Providers(session, new StandInKeys())}
+      audit={new Audit(new Desk(session), FILES)}
       choose={NO_CHOICE}
     />,
   );

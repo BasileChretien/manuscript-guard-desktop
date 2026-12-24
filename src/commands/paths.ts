@@ -1,0 +1,28 @@
+// Paths as a person gives them: typed, chosen, or pasted.
+
+/** The path that is meant. "Copy as path" of Windows puts quotation marks around it, and no path of
+ * Windows holds one. */
+export function pathFrom(text: string): string {
+  const plain = text.trim();
+  return /^"[^"]*"$/.test(plain) ? plain.slice(1, -1).trim() : plain;
+}
+
+/** The folder a file or a folder is in, or the path itself where that is a whole drive or share.
+ * `null` where the path begins at none of these, nor at the `/` of a computer that has no drives, and
+ * so does not say where it is. */
+export function folderOf(path: string): string | null {
+  if (!/^([a-z]:[\\/]|[\\/]{2}[^\\/]|\/)/i.test(path)) return null;
+  const plain = path.replace(/[\\/]+$/, "");
+  const folder = plain.slice(0, Math.max(lastSlash(plain), 0));
+  if (/^[a-z]:$/i.test(plain) || /^[a-z]:$/i.test(folder)) return `${plain.slice(0, 2)}\\`;
+  if (folder === "") return "/";
+  return /^[\\/]{2}[^\\/]*$/.test(folder) ? plain : folder;
+}
+
+/** What a paper is called, without the ending of its file. A dot in the name of a folder begins none. */
+export function nameOf(path: string): string {
+  const plain = path.replace(/[\\/]+$/, "");
+  return plain.slice(lastSlash(plain) + 1).replace(/(?<=.)\.(docx|pdf|tex|md)$/i, "");
+}
+
+const lastSlash = (path: string) => Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));

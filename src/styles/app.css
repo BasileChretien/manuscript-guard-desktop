@@ -200,12 +200,12 @@ h1:focus {
   margin-bottom: 1.5rem;
 }
 
-.field > label,
+.field > .react-aria-Label,
 .switch {
   font-weight: 600;
 }
 
-:is(.field > label, .switch, dt) [data-from="engine"],
+:is(.field > .react-aria-Label, .switch, dt) [data-from="engine"],
 .tool-name {
   font-family: var(--mono);
 }

@@ -3,6 +3,7 @@
   "menu": {
     "title": "Menu",
     "start": "Start",
+    "audit": "Audit a paper",
     "tools": "All tools",
     "settings": "Settings"
   },
@@ -23,7 +24,7 @@
     "features_other": "{{count, number}} features",
     "codes_one": "{{count, number}} kind of finding",
     "codes_other": "{{count, number}} kinds of finding",
-    "development": "This app is in development. Its screens for a paper are not here yet: All tools has everything the engine can do."
+    "development": "This app is in development. Its screen for a project is not here yet: All tools has everything the engine can do."
   },
   "refused": {
     "title": "This app cannot use the engine it found",
@@ -58,6 +59,40 @@
       "unknown": "The app has no words for what went wrong. This is what it was told:"
     }
   },
+  "audit": {
+    "title": "Audit a paper",
+    "says": "For any paper, however it was written. The engine checks its numbers, its references and its wording, and changes nothing in it.",
+    "paper": "The paper",
+    "paper_help": "A Word, PDF, LaTeX or Markdown file, or a folder. In a folder, PDF files are passed over: name each by itself. One on each line, the paper first and what goes with it after.",
+    "against": "The results of the analysis",
+    "against_help": "The files the numbers come from, such as tables saved as CSV, or their folder. One on each line. Without them, no number is compared with the analysis.",
+    "lookup": "Look the references up on the internet",
+    "lookup_help": "Nothing is sent unless you turn this on, and the app asks before it is. What the engine says of it:",
+    "more": "More options",
+    "more_help": "The engine’s other options for an audit, in its own words.",
+    "run": "Audit the paper",
+    "ask": "Look the references up on the internet?",
+    "ask_says": "This sends something off this computer. The engine says what, and to whom:",
+    "steps": {
+      "read": "Reading the paper",
+      "numbers": "Checking the numbers",
+      "words": "Checking the wording",
+      "lookup": "Looking the references up",
+      "report": "Writing the report"
+    },
+    "save_report": "Save the report as a PDF",
+    "save_commented": "Save a copy of the paper with comments",
+    "name_report": "{{paper}} - audit",
+    "name_commented": "{{paper}} - with comments",
+    "saved": "It is saved.",
+    "no_files": "The report and the copy with comments were not written this time, so there is nothing to save.",
+    "lost": "The audit stopped before its end, and gave no findings. What it printed, below, says why. If it could not write the report or the copy with comments, audit the paper again without them.",
+    "again": "Audit again without these files",
+    "faults": {
+      "no-folder": "Windows made no folder for the report and the copy with comments, so there is nothing to save. This is what it said:",
+      "not-saved": "Windows could not save it. This is what it said:"
+    }
+  },
   "tools": {
     "says": "Everything the engine can do, in the order of the work on a paper. The names and descriptions are the engine’s own, in English.",
     "look": "Look for a tool",
@@ -86,6 +121,7 @@
   },
   "wrong": {
     "missing": "This is needed.",
+    "not-whole": "This needs the whole path, from the drive on, such as C:\\Papers\\paper.docx.",
     "not-a-number": "This takes a whole number.",
     "not-seconds": "This takes a whole number of seconds, 1 or more.",
     "at_least_one": "This takes at least {{count, number}} line.",
@@ -129,7 +165,8 @@
     "info": "To know",
     "question": "Question",
     "fresh": "New since the last run",
-    "why_fresh": "A finding whose sentence has changed since the run before is also marked as new.",
+    "why_fresh": "A finding whose sentence has changed since the run before, or whose file has another name, is also marked as new.",
+    "why_gone": "A finding whose sentence has changed, or whose file has another name, is here as it was before.",
     "line": "(line {{line}})",
     "page": "(page {{page}}, line {{line}})",
     "page_numbered": "(page {{page}}, line {{line}}, which the PDF numbers {{printed}})",
@@ -145,8 +182,8 @@
     "skill": "For findings of this kind, an AI agent has the skill:",
     "skill_author": "Findings of this kind are for a person to settle. The skill that says how:",
     "tool": "Open the tool {{command}}",
-    "gone_one": "{{count, number}} thing the run before found is gone",
-    "gone_other": "{{count, number}} things the run before found are gone",
+    "gone_one": "{{count, number}} thing the run before found is gone or has changed",
+    "gone_other": "{{count, number}} things the run before found are gone or have changed",
     "statements": "What the engine says of its checks",
     "about_checked": "What was checked, and what was not",
     "about_match": "What it is worth that a number is in the outputs",
@@ -169,6 +206,7 @@
     "busy": "It did not run: {{command}} still runs in this folder. Wait for it, or stop it first.",
     "late": "It ran past its time limit, and the engine ended it.",
     "refused": "The engine did not run it, and says why:",
+    "not_done": "It was not done. The engine says why:",
     "lost": "The engine stopped, and this tool with it. What it had already written is still there.",
     "line": "The same at a terminal",
     "line_in": "In PowerShell, in this folder:",

@@ -56,18 +56,28 @@ marks are the option he chose.
 
 ## The screens
 
-A menu on the left holds Start, the open project, All tools and Settings.
+A menu on the left holds Start, Audit a paper, the open project, All tools and Settings.
 
 **Start.** Three ways in: audit a paper, open a project, or go on with a recent one. A line at the
 foot says which engine is running.
 
-**Audit a paper.** Drop or choose a paper, and the analysis outputs if there are any. The options
-come from the engine's description of `audit`, the common ones first. The registry lookup is off
-until the person turns it on, and the screen says what it sends and where. While the audit runs the
-screen shows the steps the engine says (`read`, `numbers`, `words`, `lookup`, `report`) and a button
-that stops it. Then the findings, with buttons to save the PDF report and the commented copy of a
-Word file. The engine writes both during the audit, so the app asks for them each time, in a
-temporary folder, and saving is a copy: nothing is audited or looked up twice.
+**Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
+path, which has to be whole, since the audit runs in the paper's own folder. (Dropping a file on the
+window comes later, with the project's folder.) These two and the registry lookup come first, in the
+app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
+until the person turns it on. The screen says what it sends and where, in the engine's words, and
+asks again before the audit runs. Without it nothing is sent, and nothing is asked. While the audit
+runs the screen names the step the engine says it is at (`read`, `numbers`, `words`, `lookup`,
+`report`), with a button that stops it. Then the findings, with buttons to save the PDF report and
+the commented copy of a Word file. The engine writes both during the audit, so the app asks for them
+each time, and saving is a copy: nothing is audited or looked up twice.
+
+The shell makes a temporary folder for these two files, one for each audit. It removes the folder
+when the next audit begins and when the app ends. A folder that a crash left is removed when the app
+starts again, and one that another running app uses is not touched. To save, the window says which of
+the two files. The shell has Windows ask where, and copies it: the window can propose a name, and
+never a place. When Windows gives no folder, the paper is audited without the files, and the screen
+says so, with what Windows said.
 
 **A project.** The stage the paper is at, the next step (`next --json`), the findings of the last
 check, and a button that builds the paper. It builds with `--offline`, the citations as plain text.
@@ -173,29 +183,106 @@ hand before each release.
 `manuscript-guard[editor]`, and `engine/uv.lock` pins every package with its hash. Dependabot opens
 a pull request when there is a new one, once a week, and the parity test says what it adds.
 
-**pandoc and poppler** are pinned by version and SHA-256 in `engine/programs.json`. pandoc is the
-version the engine's own tests use. Of poppler, only the three programs the engine calls and the
-libraries they load are carried: 57 MB unpacked, out of 122. The shell puts pandoc's folder first on
-the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`.
+**Python, pandoc and poppler** are pinned by version and SHA-256 in `engine/programs.json`. pandoc
+is the version the engine's own tests use. Of poppler, only the three programs the engine calls and
+the libraries they load are carried, 57 MB unpacked out of 122, and its language data, 13 MB.
+Without that data `pdftotext` read nothing from a Japanese PDF whose characters are coded in a table
+the file does not hold; with it, it read the text (tried on 2026-12-24). The shell puts pandoc's
+folder first on the engine's PATH and names poppler's `pdftotext` in `MANUSCRIPT_GUARD_POPPLER`. The
+engine asks that one first where each word of a PDF is. It reads a PDF's lines with the first
+`pdftotext` on PATH that works, and with the app's where there is none. So on a computer that has
+another, such as MiKTeX's, the lines are read by that one, as at a terminal, and an audit may find
+something else than on a computer that has none. Whether the app's should come first there is the
+engine's to decide.
 
-**Size.** About 90 MB to download: Python 22, the engine and its packages 5, pandoc 41, poppler 21,
-and the shell's few. This is the sum of the parts as measured on 2026-12-23. The installer has not
-been built yet.
+**Size.** 108 MB to download and 402 MB once installed, as measured on 2026-12-24. pandoc is 231 MB
+of the second, and poppler 70. Python's compiled files, 29 MB, are made when the package is: the
+installed folder is read-only, so Python could not keep them, and would compile every module again
+at each start.
 
 **The app fetches no program after the install but those the person agrees to**: what `doctor`
 installs, and the pandoc filter of a build with live citations, which the engine holds to a recorded
-hash. `npm run engine` prepares the folder at build time and checks every file's hash. The engine
-never updates itself inside the app: a new engine is a new release of the app. The Store's policy
-10.2.2 (version 7.20, read on 2026-12-23) forbids a product to change what it is described to do, or
-to add what breaks a policy, "through any form of dynamic inclusion of code"; an engine that never
-changes between releases raises no question under it. The installer's pull request holds the filter
-and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
+hash. `npm run engine:bundle` prepares the folder at build time and checks the hash of all it
+fetches. The engine never updates itself inside the app: a new engine is a new release of the app.
+The Store's policy 10.2.2 (version 7.20, read on 2026-12-23) forbids a product to change what it is
+described to do, or to add what breaks a policy, "through any form of dynamic inclusion of code"; an
+engine that never changes between releases raises no question under it. The installer's pull request
+holds the filter and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
 
 **Licences.** pandoc and poppler are under the GPL and run as programs of their own. Each release
 publishes the exact source of both beside the installer, and the app lists every licence it carries.
 
 Rejected: a PyInstaller executable. It would hide the engine's Python in a program of its own, and
 `serve` starts each job with that Python.
+
+## Inside the package
+
+Tried on 2026-12-24: the unsigned testers' package of [the package](installer.md), on Windows 11 Pro
+10.0.26300, with WebView2 159, the engine 0.2.568, Python 3.13.5, pandoc 3.9.0.2 and poppler
+26.09.0. A script drove the installed app through its window, on an invented paper in a folder under
+Documents, with only Windows' own folders on PATH. The same script had first driven the same build
+outside a package.
+
+**What works as it does outside.** The window opens, from the Start menu too. The engine starts and
+answers. `verify` runs a Python analysis with the app's Python. `build` makes the Word file with the
+app's pandoc. `audit` reads a Word file, writes its report as a PDF, and reads that PDF with the
+app's `pdftotext`. The app reads and writes in the paper's folder. After an ordinary close no engine
+is left.
+
+**Where Windows puts what is written.** The app's own programs, its Python among them, are inside
+the package. The programs of the computer that they start are not: R and PowerShell were tried.
+
+|                                          | the app's own programs               | the computer's programs |
+| ---------------------------------------- | ------------------------------------ | ----------------------- |
+| the paper's folder, Temp                 | the place itself                     | the place itself        |
+| the home folder                          | the place itself                     | not tried               |
+| `AppData\LocalLow`                       | the place itself                     | not tried               |
+| `AppData\Roaming`                        | a private folder of the package      | not tried               |
+| `AppData\Local`                          | a private folder of the package      | the place itself        |
+| the registry, under the person's own key | private to the package               | not tried               |
+| the Credential Manager                   | the person's own, seen by other apps | not tried               |
+| the app's installed folder               | refused: it is read-only             | not tried               |
+
+- The private folder is `%LOCALAPPDATA%\Packages\<the package's name>\LocalCache`. The engine keeps
+  its crash reports under `AppData\Local`, so a report's path as the app says it is not where the
+  Explorer finds the file: the app must open the report itself.
+- R's own library is under `AppData\Local`, and R started from the app writes to the place itself.
+  So an R package installed from the app should be found by RStudio too. `doctor`'s installs
+  themselves are still to be tried.
+- Removing the app asks for no administrator and takes the private folder with it. What R wrote
+  stays, and so does a key in the Credential Manager: the privacy page has to say so, and Settings
+  is where a key is removed.
+
+**What does not work: stopping a program of the computer's.** Windows starts such a program outside
+the package, and in doing so takes it out of the app's job object and of the engine's. So an R
+analysis goes on after Stop, though the app says that it is stopped, and after the app has crashed.
+One left running wrote into the folder that the next trial had just made. Outside a package both end
+it. Two ways to put it right were tried from inside the package, and with each of them the program
+ended with the one that had started it:
+
+1. **The engine puts each program it starts in a job object of its own**, before that program's
+   first instruction, and holds the only handle to it. Nothing else changes for R.
+2. The shell starts the engine with the process attribute that keeps all it starts inside the
+   package (`PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_DISABLE_PROCESS_TREE`). It is a smaller change,
+   and what R writes under `AppData` then becomes private too: a package installed from the app
+   would be missing from RStudio, and lost when the app is removed.
+
+**Decided by Basile on 2026-12-24: the first**, for each outside program that runs long. R keeps its usual
+library. It is a change to the engine, and no package goes to a tester before the app pins an engine that
+has it.
+
+**The first starts are slow.** On a computer that other work kept fully busy, the engine was ready
+210 seconds after the first start, 152 after the second, then 35 and 33. The same build outside a
+package, started in turn with the last three, took 53, 33 and 30. The first answer opens about 640
+files, and the first reading of a file cost from 70 to 130 milliseconds. With the compiled code of
+all modules in one file the answer took 6 and 7 seconds, for 12 and 12: to be tried when the real
+bundle is laid out.
+
+**Windows 10** cannot install the testers' package, whose manifest asks for Windows 11, the first to
+take an unsigned one. Whether the Store's package takes Windows 10 is not decided.
+
+**Not tried yet**: a package signed by the Store, `doctor`'s installs, a folder that
+OneDrive keeps, the file dialogs, and an update of the app while it runs.
 
 ## The shell
 
@@ -213,8 +300,9 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   not know that they hold the folder.
 - **Ending.** The shell closes the engine's input, which `serve` takes as `shutdown` and `exit`
   together: it stops its jobs and ends. The engine also runs in a Windows job object, so if the app
-  crashes, the engine and its jobs end with it. On an ordinary close the job object lets go first,
-  so a browser the engine opened for the person stays open.
+  crashes, the engine and its jobs end with it. In the Store's package this does not yet hold for a
+  program of the computer's, such as R: see "Inside the package". On an ordinary close the job
+  object lets go first, so a browser the engine opened for the person stays open.
 - **What the window may do.** Tauri refuses what its capabilities file does not name. The window
   gets the engine's messages, the file dialogs, opening a file or link the person clicked, and the
   settings. It has no shell command and no network: its content policy allows its own files only.
@@ -304,6 +392,7 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 | All tools | The command line for a form's values without running it. `run` gives the line in its answer, once the command has ended.                                                                                                            |
 | All tools | The most a number of seconds may be (`verify --timeout` takes seven days), and what `checker --check` means without its file: the description says `true`, which the engine then refuses.                                           |
 | Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
+| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
 | Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
 | Findings  | `audit` and `compare` give 67 codes the capabilities document does not list, six of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                      |
 | Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
@@ -344,12 +433,12 @@ screen fails the lint.
 9. The installer: the bundled engine, the MSIX, the testers' build, the privacy and code-signing
    pages, and the steps for the Store that are Basile's to do.
 
-The installer is last, and it holds the largest unknown: whether the engine and the programs it
+The installer is last, and it held the largest unknown: whether the engine and the programs it
 starts run from inside an MSIX, and where Windows then puts what they write to the user's data
-folder. Microsoft's page does not settle it for an app such as this one. So once the scaffold
-builds, a package is made and tried by hand, and what it shows is added here. Tauri makes no MSIX
-itself (its own guide, read on 2026-12-23). The package is made with `makeappx`, from the Windows
-SDK. The Store signs what it publishes, and asks no fee of an individual developer.
+folder. Microsoft's page does not settle it for an app such as this one. So a package was made and
+tried first, and "Inside the package" says what it showed. Tauri makes no MSIX itself (its own
+guide, read on 2026-12-23). The package is made with `makeappx`, from the Windows SDK. The Store
+signs what it publishes, and asks no fee of an individual developer.
 
 ## Not in 0.1
 

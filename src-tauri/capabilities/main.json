@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; and to open in the person's browser one of the pages in which a provider says what it does with what it is sent.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; to keep the files of an audit until the person saves them where Windows asks; and to open in the person's browser one of the pages in which a provider says what it does with what it is sent.",
   "windows": ["main"],
   "permissions": [
     "allow-engine-start",
@@ -14,6 +14,8 @@
     "allow-openrouter-sign-in",
     "allow-openrouter-stop",
     "allow-ollama-find",
+    "allow-audit-files-new",
+    "allow-audit-file-save",
     "dialog:allow-open",
     "dialog:allow-save",
     {

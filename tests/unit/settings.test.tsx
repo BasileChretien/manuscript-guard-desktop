@@ -4,13 +4,14 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { PROVIDERS, StandInKeys } from "../support/keys.ts";
-import { StandInShell } from "../support/shell.ts";
+import { FILES, StandInShell } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -26,7 +27,13 @@ async function opened(keys = new StandInKeys()) {
   const session = new Session(shell);
   const providers = new Providers(session, keys);
   render(
-    <App session={session} desk={new Desk(session)} choose={NO_CHOICE} providers={providers} />,
+    <App
+      session={session}
+      desk={new Desk(session)}
+      audit={new Audit(new Desk(session), FILES)}
+      choose={NO_CHOICE}
+      providers={providers}
+    />,
   );
   const user = userEvent.setup();
   const press = async (name: string | RegExp) =>

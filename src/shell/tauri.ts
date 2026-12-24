@@ -5,6 +5,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { KeyShell } from "../settings/providers.ts";
+import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
 
 export const tauriShell: Shell = {
@@ -33,4 +34,9 @@ export const tauriChoose: Choose = {
   file: () => open(),
   folder: () => open({ directory: true }),
   newFile: () => save(),
+};
+
+export const tauriAuditFiles: AuditFiles = {
+  make: () => invoke("audit_files_new"),
+  save: (which, name) => invoke("audit_file_save", { which, name }),
 };
