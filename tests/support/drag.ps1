@@ -2,7 +2,7 @@
 # what the window did with it.
 #
 # It takes the pointer from whoever is at the computer, so it runs on GitHub's alone.
-param([Parameter(Mandatory)][string]$Path, [int]$Hold = 3000)
+param([Parameter(Mandatory)][string]$Path, [int]$Hold = 8000)
 
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This moves the pointer. It is for a computer nobody works at.' }

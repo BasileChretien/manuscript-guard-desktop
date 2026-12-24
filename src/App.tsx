@@ -87,9 +87,10 @@ export function App({ session, desk, audit, project, recent, drops, choose }: Gi
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && at !== "start" ? "off" : "polite"}>
+          {over && <DropHere auditing={at === "audit"} />}
           {ready && unknown && (
-            <p role="alert" className="note">
-              {t("drop.nothing")}
+            <p role="alert" className="note unknown">
+              {t(at === "audit" ? "drop.audit_nothing" : "drop.nothing")}
             </p>
           )}
           {ready && at === "tools" && (
@@ -136,7 +137,6 @@ export function App({ session, desk, audit, project, recent, drops, choose }: Gi
           )}
         </main>
       </div>
-      {over && <DropHere auditing={at === "audit"} />}
     </>
   );
 }

@@ -571,6 +571,13 @@ dd {
   font-weight: 600;
 }
 
+/* In view however far down the page is. */
+.unknown {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 1;
+}
+
 .drop-here {
   position: fixed;
   inset: 0;
@@ -591,4 +598,5 @@ dd {
   background: var(--teal-soft);
   font-weight: 600;
   text-align: center;
+  text-wrap: balance;
 }

@@ -226,6 +226,7 @@ describe("the app", () => {
       timeout: 60_000,
     });
     await app.page.getByText(/^Drop the paper here/).waitFor({ timeout: 60_000 });
+    await readable("a file held over the window");
     const { stdout } = await dragged;
     const field = app.page.getByLabel(/^The paper/);
     const filled = await until("the paper is in the form", async () => {

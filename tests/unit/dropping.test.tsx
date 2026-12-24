@@ -177,7 +177,7 @@ test("on the audit's page what is no paper is added to the results, once", async
 test("while files are held over the window it says what can be dropped there", async () => {
   const app = await ready();
   await app.drags({ kind: "over" });
-  expect(screen.getByText(words("drop.says"))).toBeInTheDocument();
+  expect(within(screen.getByRole("main")).getByText(words("drop.says"))).toBeInTheDocument();
   await app.drags({ kind: "left" });
   expect(screen.queryByText(words("drop.says"))).toBeNull();
   await app.goTo("Audit a paper");
@@ -194,6 +194,9 @@ test("what the app can do nothing with is said, until the person goes on", async
   expect(title()).toHaveTextContent(words("ready.title"));
   await app.goTo("Audit a paper");
   expect(screen.queryByRole("alert")).toBeNull();
+  // A folder opens no project here.
+  await app.drops("C:\\a.docx", "C:\\b.docx");
+  expect(screen.getByRole("alert")).toHaveTextContent(words("drop.audit_nothing"));
 });
 
 test("nothing is taken while the app asks something, nor where the engine lacks the page", async () => {
