@@ -18,7 +18,8 @@ use tauri_plugin_dialog::DialogExt;
 /// How the name of each folder begins.
 const NAME: &str = "manuscript-guard-audit-";
 /// A file that the app keeps open in its folder, for itself alone. Windows closes it when the app
-/// ends, however it ends, so a folder is nobody's when its file can be opened, or is gone.
+/// ends, however it ends, so a folder is nobody's when its file can be opened. One without it is
+/// being made.
 const HELD: &str = "in-use";
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -74,8 +75,20 @@ impl Drop for Folder {
     fn drop(&mut self) {
         self.held = None;
         // What cannot be removed now is nobody's from here on, and goes at a later audit or start.
-        let _ = fs::remove_dir_all(&self.path);
+        let _ = clear(&self.path);
     }
+}
+
+/// Removes a folder, and last the file that says whose it is: while another program has one of the
+/// others open, the folder stays, and can be removed later.
+fn clear(folder: &Path) -> Done<()> {
+    for one in fs::read_dir(folder)? {
+        let one = one?;
+        if one.file_name() != HELD {
+            fs::remove_file(one.path())?;
+        }
+    }
+    fs::remove_dir_all(folder)
 }
 
 /// Opens a file that no other program can open meanwhile.
@@ -83,19 +96,17 @@ fn alone(file: &Path, new: bool) -> Done<File> {
     OpenOptions::new().write(true).create_new(new).share_mode(0).open(file)
 }
 
-/// Removes the folders that apps which have ended left behind.
+/// Removes the folders that apps which have ended left among the computer's temporary files.
+pub fn tidy() {
+    sweep(&std::env::temp_dir());
+}
+
 fn sweep(among: &Path) {
     let Ok(all) = fs::read_dir(among) else { return };
     for one in all.flatten() {
-        if !one.file_name().to_string_lossy().starts_with(NAME) {
-            continue;
-        }
-        let used = match alone(&one.path().join(HELD), false) {
-            Ok(_) => false,
-            Err(error) => error.kind() != ErrorKind::NotFound,
-        };
-        if !used {
-            let _ = fs::remove_dir_all(one.path());
+        let ours = one.file_name().to_string_lossy().starts_with(NAME);
+        if ours && alone(&one.path().join(HELD), false).is_ok() {
+            let _ = clear(&one.path());
         }
     }
 }
@@ -124,13 +135,6 @@ impl AuditFiles {
         let last = self.folder();
         let folder = last.as_ref().ok_or_else(|| Error::from(ErrorKind::NotFound))?;
         fs::copy(which.within(&folder.path), to).map(|_| ())
-    }
-
-    /// Removes what apps that have ended left. Not while a folder is made: it is nobody's until its
-    /// file is open.
-    pub fn tidy(&self) {
-        let _making = self.folder();
-        sweep(&std::env::temp_dir());
     }
 
     /// Removes the folder, when the app ends.
@@ -283,16 +287,24 @@ mod tests {
         let among = Among::new("open");
         let files = AuditFiles::default();
         let places = files.make(&among.0).unwrap();
-        let folder = places.report.parent().unwrap();
-        let open = alone(&places.report, true).unwrap();
+        // Named to come after the file that says whose the folder is.
+        let last = places.report.with_file_name("zzz.docx");
+        let open = alone(&last, true).unwrap();
         files.finish();
-        assert!(places.report.exists());
+        assert!(last.exists());
         drop(open);
-        // The app may have removed the file that says whose the folder is, and nothing more.
-        let _ = fs::remove_file(folder.join(HELD));
         files.make(&among.0).unwrap();
-        assert!(!places.report.exists());
+        assert!(!last.exists());
         assert_eq!(among.holds(), 1);
+    }
+
+    #[test]
+    fn a_folder_another_app_is_making_stays() {
+        let among = Among::new("making");
+        let making = among.0.join(format!("{NAME}0-0"));
+        fs::create_dir(&making).unwrap();
+        sweep(&among.0);
+        assert!(making.exists());
     }
 
     #[test]

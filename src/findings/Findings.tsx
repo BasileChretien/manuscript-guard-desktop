@@ -91,6 +91,7 @@ export function Findings({ report, before, folder, capabilities, tool, open }: G
       {change && change.gone.length > 0 && (
         <details>
           <summary>{t("findings.gone", { count: change.gone.length })}</summary>
+          <p>{t("findings.why_gone")}</p>
           <Parts parts={change.gone} folder={folder} fresh={NONE} />
         </details>
       )}

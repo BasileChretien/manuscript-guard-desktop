@@ -23,11 +23,11 @@ test.each(["paper.docx", "one/paper.docx", "C:paper.docx", "", "\\papers\\one"])
   (path) => expect(folderOf(path)).toBeNull(),
 );
 
-test("a file is called what it is called without its ending", () => {
+test("a paper is called what its file is called without its ending", () => {
   expect(nameOf("C:\\papers\\my paper.v2.docx")).toBe("my paper.v2");
   expect(nameOf("C:/papers/one/")).toBe("one");
   expect(nameOf("C:/papers/.docx")).toBe(".docx");
   // A folder has no ending, and can have a dot.
   expect(nameOf("C:/papers/Smith et al. 2024")).toBe("Smith et al. 2024");
-  expect(nameOf("C:/papers/version 1.2")).toBe("version 1.2");
+  expect(nameOf("C:/papers/paper.v2")).toBe("paper.v2");
 });

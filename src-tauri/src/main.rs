@@ -28,18 +28,14 @@ fn main() -> tauri::Result<()> {
             audit_files::audit_file_save
         ])
         .build(tauri::generate_context!())?;
-    app.run(|app, event| match event {
-        RunEvent::Ready => {
-            let app = app.clone();
-            // Beside the window, which does not wait for it.
-            std::thread::spawn(move || app.state::<audit_files::AuditFiles>().tidy());
-        }
-        RunEvent::Exit => {
+    // Beside the window, which does not wait for it.
+    std::thread::spawn(audit_files::tidy);
+    app.run(|app, event| {
+        if matches!(event, RunEvent::Exit) {
             // The engine first: it may be writing one of them.
             app.state::<engine::Running>().finish();
             app.state::<audit_files::AuditFiles>().finish();
         }
-        _ => {}
     });
     Ok(())
 }

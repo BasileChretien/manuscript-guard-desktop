@@ -221,9 +221,10 @@ test("after another run it says what is new and what is gone", () => {
   expect(items()[0]).not.toHaveTextContent("New");
   expect(items()[1]).toHaveTextContent("New since the last run");
   const gone = screen
-    .getByText("1 thing the run before found is gone, or its sentence has changed")
+    .getByText("1 thing the run before found is gone or has changed")
     .closest("details");
   expect(gone).toHaveTextContent(ABBREVIATION.message);
+  expect(gone).toHaveTextContent(/sentence has changed, or whose file has another name/);
 });
 
 test("a finding is not new because it shares its key with one that is", () => {

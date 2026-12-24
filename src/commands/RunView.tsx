@@ -107,31 +107,33 @@ function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) {
     case "done":
       // A check that found something ends with 1, and one that could not be made with 2.
       if (found && outcome.exit <= 1) return t("run.found");
-      if (refusalOf(outcome) !== null) return <Refused said={refusalOf(outcome)} />;
+      if (refusalOf(outcome) !== null) {
+        return (
+          <>
+            {t("run.not_done")} <EngineText>{refusalOf(outcome)}</EngineText>
+          </>
+        );
+      }
       return outcome.exit === 0 ? t("run.done") : t("run.failed", { exit: outcome.exit });
     case "busy":
       return t("run.busy", { command: outcome.command });
     case "refused":
-      return <Refused said={outcome.said} />;
+      return (
+        <>
+          {t("run.refused")} <EngineText>{outcome.said}</EngineText>
+        </>
+      );
     default:
       return t(`run.${outcome.kind}`);
   }
 }
 
-function Refused({ said }: { said: string | null }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      {t("run.refused")} <EngineText>{said}</EngineText>
-    </>
-  );
-}
-
 /** Why a command with `--json` did not do its work: it ends with 2, and says so in place of its
  * report. */
 function refusalOf({ exit, json }: Extract<Outcome, { kind: "done" }>): string | null {
-  const { error } = (typeof json === "object" && json ? json : {}) as { error?: unknown };
-  return exit === 2 && typeof error === "string" ? error : null;
+  const said = (typeof json === "object" && json ? json : {}) as Record<string, unknown>;
+  if (exit !== 2 || typeof said.error !== "string") return null;
+  return [said.error, ...(Array.isArray(said.details) ? said.details : [])].join(" ");
 }
 
 /** The same command as a person would type it at a terminal. */

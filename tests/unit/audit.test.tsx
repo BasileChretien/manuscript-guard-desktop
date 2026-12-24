@@ -347,7 +347,8 @@ test("a tool opened from a finding does not come back once the engine was lost",
 test("findings lost to a file that could not be written are said, and one press audits again", async () => {
   const { ends, press, runs } = await audited();
   await ends({ exit: 2 });
-  expect(screen.getByText(/^The audit gave no findings/)).toBeInTheDocument();
+  // The file can be another than these two, and the engine can end so for another reason.
+  expect(screen.getByText(/printed, below, says why\. If it could not write/)).toBeInTheDocument();
   await press("Audit again without these files");
   await waitFor(() => expect(runs()).toHaveLength(2));
   expect(runs()[1].params.values).toEqual({ paper: ["C:/papers/論文.docx"], json: true });
@@ -372,10 +373,14 @@ test("audited again, it asks before a lookup that was turned on since, and keeps
 
 test("an audit the engine refused is not said to be lost to a file", async () => {
   const { ends } = await audited();
-  await ends({ exit: 2, json: { ok: false, error: "p.docx does not exist", details: [] } });
-  expect(screen.queryByText(/^The audit gave no findings/)).toBeNull();
-  expect(screen.getByText("p.docx does not exist")).toHaveAttribute("data-from", "engine");
-  expect(screen.getByText(/^The engine did not run it, and says why/)).toBeInTheDocument();
+  await ends({
+    exit: 2,
+    json: { ok: false, error: "it can read none of these:", details: ["a.bin", "b.bin"] },
+  });
+  expect(screen.queryByRole("button", { name: "Audit again without these files" })).toBeNull();
+  const said = screen.getByText("it can read none of these: a.bin b.bin");
+  expect(said).toHaveAttribute("data-from", "engine");
+  expect(said.parentElement).toHaveTextContent(/^It was not done\. The engine says why:/);
 });
 
 test("without a folder for its files the paper is audited all the same", async () => {
