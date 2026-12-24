@@ -267,8 +267,9 @@ ended with the one that had started it:
    and what R writes under `AppData` then becomes private too: a package installed from the app
    would be missing from RStudio, and lost when the app is removed.
 
-The first is proposed. It is a change to the engine, and no package goes to a tester before the app
-pins an engine that has it.
+**Decided by Basile on 2026-12-24: the first**, for each outside program that runs long. R keeps its usual
+library. It is a change to the engine, and no package goes to a tester before the app pins an engine that
+has it.
 
 **The first starts are slow.** On a computer that other work kept fully busy, the engine was ready
 210 seconds after the first start, 152 after the second, then 35 and 33. The same build outside a
