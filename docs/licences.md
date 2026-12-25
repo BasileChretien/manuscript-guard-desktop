@@ -29,9 +29,11 @@ pandoc and poppler run as programs of their own. The app starts them, and is not
 
 ## The source of pandoc and poppler
 
-Whoever gives away a program under the GPL has to give its exact source too. For each release,
-`npm run sources` gathers it in `release/source`, from the addresses and SHA-256 in
-`engine/programs.json`, and all of it is published with the release:
+Whoever gives away a program under the GPL has to give its exact source too. It is published on a page
+of its own: a release of this repository named for the versions carried, such as
+`source-pandoc-3.9.0.2-poppler-26.09.0`, which holds nothing else. `licences.txt` gives its address. So
+it is published once, for every package that carries those versions, and **it is never taken down while
+one of these packages is in use**. On it are:
 
 - pandoc: its own source at the version carried. The source of each Haskell library inside it is on
   [Hackage](https://hackage.haskell.org), and that of GHC's own libraries and of GMP is in the source of
@@ -40,6 +42,28 @@ Whoever gives away a program under the GPL has to give its exact source too. For
 - poppler: its source, the four patches and the build recipe that conda-forge made it with, and the source
   of its language data. The programs come from
   [poppler-windows](https://github.com/oschwartz10612/poppler-windows), which repacks conda-forge's build.
+
+**To publish it**, which is the owner's to decide, since anyone can see it from then on:
+
+1. `npm run sources` gathers the files in `release/source`, about 15 MB, from the addresses in
+   `engine/programs.json`, each held to its SHA-256. It writes in `release/source.md` what the page is to
+   say, and says which files are not published yet.
+2. This makes the page as a draft, which only the owner sees:
+
+   ```powershell
+   gh release create source-pandoc-3.9.0.2-poppler-26.09.0 --draft --latest=false --title "Source of pandoc 3.9.0.2 and poppler 26.09.0" --notes-file release/source.md (Get-ChildItem release/source).FullName
+   ```
+
+3. This opens it to everyone, and makes the tag of that name on `main`:
+
+   ```powershell
+   gh release edit source-pandoc-3.9.0.2-poppler-26.09.0 --draft=false --latest=false
+   ```
+
+4. `npm run sources` again: it has to end with "All published, to the byte".
+
+`npm run package -- --store` makes no package before that. The testers' package is made without it, for
+the workflow that tries it, and is given to nobody before that.
 
 **When a pin changes**, its sources change with it in `engine/programs.json`. For poppler, look up which
 build of conda-forge the new release repacks, and pin that build's source and recipe. Then look up again

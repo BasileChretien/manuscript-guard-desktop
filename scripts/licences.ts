@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { filesUnder } from "./engine-layout.ts";
 import type { Pins } from "./programs.ts";
+import { pageOf, sourcesOf } from "./published-source.ts";
 
 /** The texts that what is carried does not bring itself, each read from its own project. */
 export const TEXTS = join(import.meta.dirname, "..", "packaging", "licences");
@@ -294,18 +295,14 @@ function isLicence(file: string): boolean {
   return text && named && !/(^|[\\/])node_modules[\\/]/.test(file);
 }
 
-const RELEASES = "https://github.com/BasileChretien/manuscript-guard-desktop/releases";
-
-/** Where the source of the programs under the GPL is: beside each release, and where it is from. */
-export function sourceNotice({ pandoc, poppler }: Pins): string {
-  const lines = [pandoc, poppler].flatMap(({ source = [] }) =>
-    source.map(({ name, url }) => `${name}\n    ${url}`),
-  );
+/** Where the source of the programs under the GPL is: on its own page, and where it is from. */
+export function sourceNotice(pins: Pins): string {
+  const lines = sourcesOf(pins).map(({ name, url }) => `${name}\n    ${url}`);
   return [
     "Manuscript Guard runs pandoc and poppler, two programs under the GNU General Public License.",
-    "You may have their exact source, change it and pass it on. It is published with each release:",
+    "You may have their exact source, change it and pass it on. It is published here:",
     "",
-    `    ${RELEASES}`,
+    `    ${pageOf(pins)}`,
     "",
     "in these files, each first published at the address below it:",
     "",

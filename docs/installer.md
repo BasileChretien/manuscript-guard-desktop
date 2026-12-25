@@ -24,8 +24,8 @@ npm run package
 The workflow "Package" does the same on GitHub, then installs the package and drives the installed app
 through its window. It runs for a pull request that changes how the package is made, and for `main`
 unless only the pages have changed. Where several changes of `main` wait, the newest is tried. It does
-not offer the package for download: that waits until the source of pandoc and poppler is published
-beside it.
+not offer the package for download: that waits until the source of pandoc and poppler is
+[published](licences.md).
 
 **A new release of Python, pandoc or poppler** is pinned by hand: its version, its address, the folder
 its archive unpacks to, and the SHA-256 that its release page gives. No robot proposes it. For poppler,
