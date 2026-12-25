@@ -149,10 +149,11 @@ export class Project {
   }
 
   /** What a change did comes first. In a folder not known to be a project, what it is does, unless one
-   * run can say both. */
+   * run can say both. One known to be no project is not checked. */
   async #round(visit: number): Promise<void> {
-    const known = this.#state.next?.kind === "project";
-    const checks = known || this.#joins();
+    const kind = this.#state.next?.kind;
+    const known = kind === "project";
+    const checks = known || (this.#joins() && kind !== "none");
     const first = checks ? "check" : "next";
     this.#read = false;
     this.#become({ doing: first });

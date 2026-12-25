@@ -477,22 +477,20 @@ describe("with an engine whose check also says what to do now", () => {
     },
   );
 
-  test("a folder that becomes a project is read in one run", async () => {
+  test("a folder that is no project is asked what it is alone, until it becomes one", async () => {
     const one = await joined();
-    // Read twice, as it is watched otherwise once it is known to be no project.
-    for (const _ of [1, 2]) {
-      await one.end("check", done(null, 2));
-      await one.end("next", done(next("none")));
-    }
-    expect(one.project.state).toMatchObject({ doing: null, next: { kind: "none" }, failed: null });
-    const before = one.jobs.length;
+    await one.end("check", done(null, 2));
+    await one.end("next", done(next("none")));
+    // It is watched otherwise now, and so read again.
+    await one.end("next", done(next("none")));
+    expect(one.ran()).toEqual(["check", "next", "next"]);
     await one.changed();
+    // It is not said to be checked.
+    expect(one.project.state.doing).toBe("next");
+    await one.end("next", done(next()));
     await one.end("check", done(both()));
-    expect(one.project.state).toMatchObject({ next: { kind: "project" }, report: { ok: true } });
-    // Once more, as all of it is watched now.
-    await one.end("check", done(both()));
-    expect(one.ran().slice(before)).toEqual(["check", "check"]);
-    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+    expect(one.project.state.next?.kind).toBe("project");
+    expect(one.project.state.report).not.toBeNull();
   });
 
   test("a project that can no longer be checked says why at once", async () => {
