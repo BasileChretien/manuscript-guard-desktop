@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { Project, RETRIED, type Said } from "../../src/project/project.ts";
 
@@ -21,7 +21,7 @@ const found = (...keys: string[]) => ({
 /** A project whose jobs begin and end, and whose files change, as the test makes them. */
 async function opened(
   folder = "C:/papers/one",
-  { held = false, watching = Promise.resolve(), leaving = Promise.resolve() } = {},
+  { held = false, watching = Promise.resolve(), leaving = Promise.resolve(), joins = false } = {},
 ) {
   const jobs: { job: Job; say: (event: JobEvent) => void; end: (how: Outcome) => void }[] = [];
   const begins: (() => void)[] = [];
@@ -50,6 +50,7 @@ async function opened(
         await leaving;
       },
     },
+    () => joins,
   );
   const end = async (command: string, how: Outcome) => {
     const last = jobs.at(-1);
@@ -296,10 +297,11 @@ test("what cannot be read is said, with what the engine printed, and can be aske
   expect(one.project.state.doing).toBeNull();
 });
 
-test("a check that fails leaves the next step to be asked for", async () => {
+test("a check that fails is said at once, and leaves the next step to be asked for", async () => {
   const one = await looked("a");
   await one.changed();
   await one.end("check", done(null, 2));
+  expect(one.project.state).toMatchObject({ doing: "next", failed: { command: "check" } });
   await one.end("next", done(next("unreadable")));
   expect(one.project.state).toMatchObject({ next: { kind: "unreadable" }, doing: null });
 });
@@ -407,4 +409,214 @@ test("a project that was left is not tried again", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("with an engine whose check also says what to do now", () => {
+  const both = (kind = "project", ...keys: string[]) => ({ ...found(...keys), next: next(kind) });
+  const joined = (folder?: string) => opened(folder, { joins: true });
+
+  test("one run of it says both of a project that is opened", async () => {
+    const one = await joined();
+    expect(one.jobs[0]?.job).toEqual({
+      command: "check",
+      values: { json: true, next: true },
+      folder: "C:/papers/one",
+    });
+    expect(one.project.state).toMatchObject({ doing: "check", next: null, report: null });
+    await one.end("check", done(both("project", "a"), 1));
+    expect(one.project.state).toMatchObject({
+      ...{ doing: null, old: FRESH, failed: null },
+      next: { kind: "project", actions: [{ title: "Name the study design" }] },
+      report: { findings: [{ key: "a" }] },
+    });
+    expect(one.ran()).toEqual(["check"]);
+  });
+
+  test("a change is looked at in one run, and what was found is what was before", async () => {
+    const one = await joined();
+    await one.end("check", done(both("project", "a", "b"), 1));
+    await one.changed();
+    expect(one.project.state).toMatchObject({ doing: "check", old: { next: true, check: true } });
+    await one.end("check", done(both("project", "b"), 1));
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+    expect(one.project.state.before?.findings).toHaveLength(2);
+    expect(one.ran()).toEqual(["check", "check"]);
+  });
+
+  test("a change during that run makes both old, and another run follows", async () => {
+    const one = await joined();
+    await one.changed();
+    await one.end("check", done(both()));
+    expect(one.project.state).toMatchObject({ doing: "check", old: { next: true, check: true } });
+    await one.end("check", done(both()));
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+    expect(one.ran()).toEqual(["check", "check"]);
+  });
+
+  test("a project above the folder named is watched whole, and read again", async () => {
+    const one = await joined("C:/papers/one/manuscript");
+    await one.end("check", done(both()));
+    expect(one.watched.at(-1)).toMatchObject({ folder: "C:\\papers\\one", whole: true });
+    await one.end("check", done(both()));
+    expect(one.ran()).toEqual(["check", "check"]);
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+  });
+
+  test.each(["none", "authors-only", "unreadable"])(
+    "of a folder that cannot be checked, %s, `next` says what it is, and no fault is said",
+    async (kind) => {
+      const one = await joined();
+      const failures: unknown[] = [];
+      one.project.subscribe(() => failures.push(one.project.state.failed));
+      one.jobs[0]?.say({ kind: "output", stream: "stderr", text: "no paper.yaml found" });
+      await one.end("check", done(null, 2));
+      expect(one.project.state).toMatchObject({ doing: "next" });
+      await one.end("next", done(next(kind)));
+      expect(one.project.state.next?.kind).toBe(kind);
+      expect(failures.every((each) => each === null)).toBe(true);
+    },
+  );
+
+  test("a folder that is no project is asked what it is alone, until it becomes one", async () => {
+    const one = await joined();
+    await one.end("check", done(null, 2));
+    await one.end("next", done(next("none")));
+    // It is watched otherwise now, and so read again.
+    await one.end("next", done(next("none")));
+    expect(one.ran()).toEqual(["check", "next", "next"]);
+    await one.changed();
+    // It is not said to be checked.
+    expect(one.project.state.doing).toBe("next");
+    await one.end("next", done(next()));
+    // All of it is watched now, and so it is read again.
+    await one.end("check", done(both()));
+    expect(one.ran().slice(3)).toEqual(["next", "check"]);
+    expect(one.project.state).toMatchObject({
+      ...{ doing: null, old: FRESH, failed: null },
+      ...{ next: { kind: "project" }, report: { ok: true } },
+    });
+  });
+
+  test.each(["authors-only", "unreadable"])(
+    "one that may be a project soon, %s, is checked first at each look",
+    async (kind) => {
+      const one = await joined();
+      await one.end("check", done(null, 2));
+      await one.end("next", done(next(kind)));
+      expect(one.project.state.doing).toBeNull();
+      await one.changed();
+      await one.end("check", done(both()));
+      expect(one.ran()).toEqual(["check", "next", "check"]);
+      expect(one.project.state).toMatchObject({ doing: null, next: { kind: "project" } });
+    },
+  );
+
+  test("a project that can no longer be checked says why at once", async () => {
+    const one = await joined();
+    await one.end("check", done(both()));
+    await one.changed();
+    one.jobs.at(-1)?.say({ kind: "output", stream: "stderr", text: "out of memory" });
+    await one.end("check", done(null, 1));
+    expect(one.project.state).toMatchObject({
+      doing: "next",
+      failed: { command: "check", printed: "out of memory" },
+    });
+    await one.end("next", done(next()));
+    one.jobs.at(-1)?.say({ kind: "output", stream: "stderr", text: "still out of memory" });
+    await one.end("check", done(null, 1));
+    expect(one.project.state).toMatchObject({
+      doing: null,
+      failed: { command: "check", printed: "still out of memory", outcome: { exit: 1 } },
+      old: { next: false, check: true },
+    });
+  });
+
+  test("a project whose one run fails is checked by itself, and its findings are shown", async () => {
+    const one = await joined();
+    await one.end("check", done(null, 1));
+    await one.end("next", done(next()));
+    expect(one.jobs.map((each) => each.job.values)).toEqual([
+      { json: true, next: true },
+      { json: true },
+      { json: true },
+    ]);
+    await one.end("check", done(found("a"), 1));
+    expect(one.project.state).toMatchObject({ doing: null, failed: null, old: FRESH });
+    expect(one.project.state.report?.findings).toHaveLength(1);
+  });
+
+  test("where what to do now cannot be said, the findings are shown, and that fault", async () => {
+    const one = await joined();
+    await one.end("check", done(null, 1));
+    one.jobs.at(-1)?.say({ kind: "output", stream: "stderr", text: "a fault" });
+    await one.end("next", done(null, 1));
+    await one.end("check", done(found("a"), 1));
+    expect(one.ran()).toEqual(["check", "next", "check"]);
+    expect(one.project.state).toMatchObject({
+      ...{ doing: null, next: null },
+      failed: { command: "next", printed: "a fault" },
+    });
+    expect(one.project.state.report?.findings).toHaveLength(1);
+  });
+
+  test("a project that is checked, though not read before, is followed where it is", async () => {
+    const one = await joined("C:/papers/one/manuscript");
+    // Twice, as it is watched from its own folder once that is known.
+    for (const _ of [1, 2]) {
+      await one.end("check", done(null, 2));
+      await one.end("next", done(next("unreadable")));
+    }
+    expect(one.project.state).toMatchObject({ doing: null, isProject: false });
+    const lost = vi.fn();
+    one.project.subscribe(() => one.project.state.next || lost());
+    await one.changed();
+    await one.end("check", done(null, 1));
+    await one.end("next", done(null, 1));
+    await one.end("check", done(found("a"), 1));
+    expect(one.project.state).toMatchObject({ doing: null, isProject: true });
+    expect(one.project.state.report?.findings).toHaveLength(1);
+    // What was said of it is kept: its folder is watched, and the recent projects hear of no leaving.
+    expect(one.watched.at(-1)).toMatchObject({ folder: "C:\\papers\\one", whole: true });
+    expect(lost).not.toHaveBeenCalled();
+    one.project.built("C:/papers/one");
+    expect(one.project.state.doing).toBe("check");
+  });
+
+  test("a run the engine did not make, or did not end, is not made again by itself", async () => {
+    const one = await joined();
+    await one.end("check", { kind: "late" });
+    await one.end("next", done(next()));
+    expect(one.ran()).toEqual(["check", "next"]);
+    expect(one.project.state).toMatchObject({
+      doing: null,
+      failed: { command: "check", outcome: { kind: "late" } },
+    });
+  });
+
+  test("where neither can be made, the fault of `next` is said", async () => {
+    const one = await joined();
+    const refused: Outcome = { kind: "refused", said: "no such folder" };
+    await one.end("check", refused);
+    await one.end("next", refused);
+    expect(one.project.state).toMatchObject({
+      ...{ doing: null, next: null },
+      failed: { command: "next", outcome: refused },
+    });
+  });
+
+  test("findings with no word on what to do now are asked for the two ways", async () => {
+    const one = await joined();
+    await one.end("check", done(found("a"), 1));
+    expect(one.project.state.report?.findings).toHaveLength(1);
+    await one.end("next", done(next()));
+    expect(one.project.state).toMatchObject({ doing: null, failed: null, old: FRESH });
+  });
+
+  test("one that gave way to a command of the person's is made again, whole", async () => {
+    const one = await joined();
+    await one.end("check", { kind: "stopped" });
+    await one.end("check", done(both()));
+    expect(one.ran()).toEqual(["check", "check"]);
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH, failed: null });
+  });
 });

@@ -104,17 +104,26 @@ while the person is on another page, and a tool opened from it works in its fold
 The app watches the project's own folder. The one the person named is watched before the engine
 first reads it. Where the project turns out to be above that one, or a large folder takes more than
 a second to watch, what was read before is read again. When something in the folder changes, the
-screen says so. Once all has stayed still for two seconds, the app runs `check` again, then `next`,
-so that a person who works in another editor, or an agent that does, sees what the change did. Where
-files go on changing, as while an analysis writes its log, it waits, and a button checks at once. It
-leaves out `build`, `.git` and each folder named `.cache`: a check writes in the one that is where
-the paper is built, and a project can call that place something other than `build`. A test holds the
-pinned engine to writing nowhere else. The first check in such a project makes that folder, which is
-heard as a change, so one more follows it. A check takes about 25 seconds on the engine's own small
-example, and `next`, which reads every gate again, about as long. So the last findings and the last
-next step stay on the screen, each marked as from before the change until the new one comes. A
-change during a check does not stop it, or it would never end for a person who saves often: another
-follows it.
+screen says so. Once all has stayed still for two seconds, the app looks again, so that a person who
+works in another editor, or an agent that does, sees what the change did. Where files go on
+changing, as while an analysis writes its log, it waits, and a button checks at once. It leaves out
+`build`, `.git` and each folder named `.cache`: a check writes in the one that is where the paper is
+built, and a project can call that place something other than `build`. A test holds the pinned
+engine to writing nowhere else. The first check in such a project makes that folder, which is heard
+as a change, so one more follows it. A check takes about 25 seconds on the engine's own small
+example. So the last findings and the last next step stay on the screen, each marked as from before
+the change until the new one comes. A change during a check does not stop it, or it would never end
+for a person who saves often: another follows it.
+
+One run gives both the findings and what to do now: `check --next --json`. The app asks for it where
+the engine's own description of `check` has `next`. An engine without it is asked twice, `next`
+first when a folder is opened and `check` first after a change, and each takes about as long. A
+folder that `check` cannot read gives no findings, and there `next` says why: that it is no project,
+or what is wrong in it. A folder with no project in it is asked for that alone, and checked once it
+has one. Any other that is no project yet, as one that names only the authors, is checked first at
+each look: it may be one by then. Where the one run comes to its end in a project with nothing to
+read, the app asks for `next`, and then for `check` alone if `next` came to its end too. So the
+findings can be shown even where what to do now cannot be said.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
@@ -463,9 +472,8 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-Since 0.2.574 `check --next` gives the findings and what to do now from one run, and `run` gives a
-key to one job alone. No screen uses these yet. `verify` runs a Python analysis with the project's
-own `.venv` where it has one, which asks nothing of the app.
+Since 0.2.574 `run` gives a key to one job alone, which no screen uses yet, and `verify` runs a
+Python analysis with the project's own `.venv` where it has one, which asks nothing of the app.
 
 | Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
