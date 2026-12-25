@@ -23,8 +23,6 @@ if (missing.length === 0) {
     console.log(join(TO, one.name));
   }
   writeFileSync(join(ROOT, "release", "source.md"), notesOf(pins));
-  const [draft, open] = commandsOf(pins);
   console.log(`\nNot published yet, on ${pageOf(pins)}:\n  ${missing.join("\n  ")}`);
-  console.log(`\nTo make that page as a draft, which only you see:\n\n${draft}`);
-  console.log(`\nTo open it to everyone:\n\n${open}`);
+  for (const { why, command } of commandsOf(pins, missing)) console.log(`\n${why}:\n\n${command}`);
 }

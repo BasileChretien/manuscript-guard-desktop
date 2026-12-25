@@ -47,7 +47,8 @@ down, nor one of its files replaced, while one of these packages is in use**. On
 
 1. `npm run sources` says whether it is published. Where it is not, it gathers the files in
    `release/source`, about 15 MB, from the addresses in `engine/programs.json`, each held to its SHA-256.
-   It writes in `release/source.md` what the page is to say, and prints two commands.
+   It writes in `release/source.md` what the page is to say, and prints two commands,
+   or one that adds what is missing where the page is open and lacks a file.
 2. The first command makes the page as a draft, which only the owner sees. Look at it on GitHub.
 3. The second opens it to everyone, and makes the tag of that name on `main`.
 4. `npm run sources` again: it has to say "All published, to the byte".

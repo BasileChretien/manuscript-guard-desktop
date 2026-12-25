@@ -43,13 +43,24 @@ export function notesOf(pins: Pins): string {
   return `${[what, table, added, others].join("\n\n")}\n`;
 }
 
-/** What makes the page as a draft, which only the owner sees, and what then opens it to everyone. */
-export function commandsOf(pins: Pins): [draft: string, open: string] {
+/** What publishes the files that are missing. Where only some are, the page is open already. */
+export function commandsOf(pins: Pins, missing: string[]): { why: string; command: string }[] {
+  const tag = tagOf(pins);
+  const files = missing.map((name) => `release/source/${name}`).join(" ");
+  if (missing.length < sourcesOf(pins).length) {
+    const command = `gh release upload ${tag} --clobber ${files}`;
+    return [{ why: "To add to that page what it lacks", command }];
+  }
   const title = `Source of pandoc ${pins.pandoc.version} and poppler ${pins.poppler.version}`;
-  const files = sourcesOf(pins).map(({ name }) => `release/source/${name}`);
   return [
-    `gh release create ${tagOf(pins)} --draft --latest=false --title "${title}" --notes-file release/source.md ${files.join(" ")}`,
-    `gh release edit ${tagOf(pins)} --draft=false --latest=false`,
+    {
+      why: "To make that page as a draft, which only you see (once: `gh release list` shows it then)",
+      command: `gh release create ${tag} --draft --latest=false --title "${title}" --notes-file release/source.md ${files}`,
+    },
+    {
+      why: "To open it to everyone",
+      command: `gh release edit ${tag} --draft=false --latest=false`,
+    },
   ];
 }
 

@@ -35,11 +35,19 @@ test("other files under the same versions have another page", () => {
 });
 
 test("the commands to publish it name the page, its notes and each file", () => {
-  const [draft, open] = commandsOf(pins);
+  const names = sourcesOf(pins).map(({ name }) => name);
+  const [draft, open] = commandsOf(pins, names).map(({ command }) => command);
   expect(draft).toContain(`gh release create ${tagOf(pins)} --draft --latest=false `);
   expect(draft).toContain("--notes-file release/source.md");
-  for (const { name } of sourcesOf(pins)) expect(draft).toContain(`release/source/${name}`);
+  for (const name of names) expect(draft).toContain(`release/source/${name}`);
   expect(open).toBe(`gh release edit ${tagOf(pins)} --draft=false --latest=false`);
+});
+
+test("a page that is open and lacks a file is given that file, and is not made again", () => {
+  const [, lacking = ""] = sourcesOf(pins).map(({ name }) => name);
+  expect(commandsOf(pins, [lacking]).map(({ command }) => command)).toEqual([
+    `gh release upload ${tagOf(pins)} --clobber release/source/${lacking}`,
+  ]);
 });
 
 test("its notes name each file, its SHA-256 and where it is from", () => {
