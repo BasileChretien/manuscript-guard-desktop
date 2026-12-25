@@ -46,6 +46,10 @@ pub struct Place {
 }
 
 impl Place {
+    pub fn new(variable: &str, address: &str) -> Self {
+        Self { variable: variable.to_owned(), address: address.to_owned() }
+    }
+
     /// What Windows lists the key under. Windows takes `/Team` and `/team` for one name, and a server
     /// may not, so a capital is marked.
     fn target(&self, name: &str) -> String {
@@ -101,7 +105,7 @@ impl Keys {
         }
     }
 
-    fn keep(&self, place: &Place, typed: &str) -> Result<(), Fault> {
+    pub fn keep(&self, place: &Place, typed: &str) -> Result<(), Fault> {
         let key = typed.trim();
         if key.is_empty() || key.len() > LONGEST || !key.chars().all(|one| one.is_ascii_graphic()) {
             return Err(Fault::new("not-a-key", None));
@@ -218,10 +222,6 @@ mod tests {
     const VARIABLE: &str = "MISTRAL_API_KEY";
     const ADDRESS: &str = "https://api.mistral.ai/v1";
 
-    fn place(variable: &str, address: &str) -> Place {
-        Place { variable: variable.into(), address: address.into() }
-    }
-
     /// Keys under a name no other test has, and not the app's: taken out of Windows at the end, of a
     /// test that fails too.
     struct Own(Keys);
@@ -234,7 +234,7 @@ mod tests {
         }
 
         fn raw(&self) -> Entry {
-            let target = place(VARIABLE, ADDRESS).target(&self.name);
+            let target = Place::new(VARIABLE, ADDRESS).target(&self.name);
             let how = HashMap::from([("target", target.as_str())]);
             Store::new().unwrap().build("", "", Some(&how)).unwrap()
         }
@@ -250,7 +250,7 @@ mod tests {
 
     impl Drop for Own {
         fn drop(&mut self) {
-            let forgotten = self.0.forget(&place(VARIABLE, ADDRESS));
+            let forgotten = self.0.forget(&Place::new(VARIABLE, ADDRESS));
             assert!(forgotten.is_ok() || std::thread::panicking(), "a test left a key in Windows");
         }
     }
@@ -268,7 +268,7 @@ mod tests {
         let refused = keys.put_in(&asked_of.to_string());
         assert_eq!(refused, Err(Fault::new("no-key", Some(VARIABLE.into()))));
 
-        keys.keep(&place(VARIABLE, ADDRESS), &format!("  {KEY}\r\n")).unwrap();
+        keys.keep(&Place::new(VARIABLE, ADDRESS), &format!("  {KEY}\r\n")).unwrap();
         let sent: Value =
             serde_json::from_str(&keys.put_in(&asked_of.to_string()).unwrap()).unwrap();
         asked_of["params"]["keys"][0]["key"] = KEY.into();
@@ -281,14 +281,14 @@ mod tests {
         {
             let refused = keys.put_in(&asked(variable, address).to_string());
             assert_eq!(refused, Err(Fault::new("no-key", Some(variable.into()))));
-            assert!(!keys.holds(&place(variable, address)).unwrap());
+            assert!(!keys.holds(&Place::new(variable, address)).unwrap());
         }
     }
 
     #[test]
     fn a_key_goes_in_no_other_message() {
         let keys = Own::new();
-        keys.keep(&place(VARIABLE, ADDRESS), KEY).unwrap();
+        keys.keep(&Place::new(VARIABLE, ADDRESS), KEY).unwrap();
         // Another request, two that the engine would write in its log, a run nobody said yes to, and
         // places that are none or say more.
         for (at, what) in [
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn a_key_is_replaced_and_then_forgotten() {
         let keys = Own::new();
-        let at = place(VARIABLE, ADDRESS);
+        let at = Place::new(VARIABLE, ADDRESS);
         assert!(!keys.holds(&at).unwrap());
         keys.keep(&at, "invented-first").unwrap();
         keys.keep(&at, KEY).unwrap();
@@ -360,14 +360,14 @@ mod tests {
     #[test]
     fn windows_keeps_a_key_on_this_computer_only() {
         let keys = Own::new();
-        keys.keep(&place(VARIABLE, ADDRESS), KEY).unwrap();
+        keys.keep(&Place::new(VARIABLE, ADDRESS), KEY).unwrap();
         assert_eq!(keys.raw().get_attributes().unwrap()["persistence"], "Local");
     }
 
     #[test]
     fn what_is_no_key_is_not_kept_and_not_said_back() {
         let keys = Own::new();
-        let at = place(VARIABLE, ADDRESS);
+        let at = Place::new(VARIABLE, ADDRESS);
         let long = "k".repeat(LONGEST + 1);
         for typed in ["", " \n", "invented key", "invented\u{e9}", "invented\0", &long] {
             assert_eq!(keys.keep(&at, typed), Err(Fault::new("not-a-key", None)), "{typed:?}");
@@ -390,11 +390,17 @@ mod tests {
     #[test]
     fn the_catalogue_has_words_for_every_fault() {
         let words: Value = serde_json::from_str(include_str!("../../locales/en/app.json")).unwrap();
-        let source = include_str!("keys.rs").split("mod tests").next().unwrap();
-        let codes: Vec<_> = source.split("Fault::new(\"").skip(1).collect();
-        assert_eq!(codes.len(), 5);
-        for code in codes.iter().map(|rest| rest.split('"').next().unwrap()) {
-            assert!(words["keys"]["faults"][code].is_string(), "{code}");
+        for (file, faults) in [
+            (include_str!("keys.rs"), 5),
+            (include_str!("openrouter.rs"), 7),
+            (include_str!("ollama.rs"), 1),
+        ] {
+            let source = file.split("mod tests").next().unwrap();
+            let codes: Vec<_> = source.split("Fault::new(\"").skip(1).collect();
+            assert_eq!(codes.len(), faults);
+            for code in codes.iter().map(|rest| rest.split('"').next().unwrap()) {
+                assert!(words["keys"]["faults"][code].is_string(), "{code}");
+            }
         }
         assert_eq!(LONGEST, 1280);
         assert!(words["keys"]["faults"]["not-a-key"].as_str().unwrap().contains("1,280"));

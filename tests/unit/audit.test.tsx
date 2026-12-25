@@ -12,7 +12,9 @@ import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { StandInKeys } from "../support/keys.ts";
 import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const LOOKS_UP = "ask Crossref about each DOI of the reference list";
@@ -80,6 +82,7 @@ async function ready(document: unknown = WITH_AUDIT) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={choose}
+      providers={new Providers(session, new StandInKeys())}
     />,
   );
   const user = userEvent.setup();

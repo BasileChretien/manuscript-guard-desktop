@@ -12,7 +12,9 @@ import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { StandInKeys } from "../support/keys.ts";
 import { command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const ROOT = "C:\\papers\\論文";
@@ -58,6 +60,7 @@ async function ready(document: unknown = CAPABLE) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
+      providers={new Providers(session, new StandInKeys())}
     />,
   );
   const user = userEvent.setup();

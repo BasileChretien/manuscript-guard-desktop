@@ -1,12 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, to have Windows ask for the name of a file or a folder, to keep the files of an audit until the person saves them where Windows asks, to say when something in the folder of the project that is open has changed, to keep the list of the projects opened last, to say what is dropped on the window, and to open a Word or PDF document that was built, or show it in its folder.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; to keep the files of an audit until the person saves them where Windows asks; to say when something in the folder of the project that is open has changed; to keep the list of the projects opened last; to say what is dropped on the window; to open a Word or PDF document that was built, or show it in its folder; and to open in the person's browser one of the pages in which a provider says what it does with what it is sent.",
   "windows": ["main"],
   "permissions": [
     "allow-engine-start",
     "allow-engine-send",
     "allow-engine-stop",
+    "allow-engine-run-with-keys",
+    "allow-key-keep",
+    "allow-keys-held",
+    "allow-key-forget",
+    "allow-openrouter-sign-in",
+    "allow-openrouter-stop",
+    "allow-ollama-find",
     "allow-audit-files-new",
     "allow-audit-file-save",
     "allow-project-watch",
@@ -17,6 +24,98 @@
     "allow-document-open",
     "allow-document-show",
     "dialog:allow-open",
-    "dialog:allow-save"
+    "dialog:allow-save",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://aistudio.google.com/docs/terms"
+        },
+        {
+          "url": "https://aistudio.google.com/docs/usage-policies"
+        },
+        {
+          "url": "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html"
+        },
+        {
+          "url": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html"
+        },
+        {
+          "url": "https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html"
+        },
+        {
+          "url": "https://developers.openai.com/api/docs/guides/your-data"
+        },
+        {
+          "url": "https://docs.ollama.com/cloud"
+        },
+        {
+          "url": "https://docs.ollama.com/cloud/faq"
+        },
+        {
+          "url": "https://help.mistral.ai/en/articles/347612-can-i-activate-zero-data-retention-zdr"
+        },
+        {
+          "url": "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models"
+        },
+        {
+          "url": "https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data"
+        },
+        {
+          "url": "https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training"
+        },
+        {
+          "url": "https://legal.mistral.ai/terms/commercial-terms-of-service"
+        },
+        {
+          "url": "https://legal.mistral.ai/terms/data-processing-addendum"
+        },
+        {
+          "url": "https://ollama.com/privacy"
+        },
+        {
+          "url": "https://openai.com/policies/services-agreement/"
+        },
+        {
+          "url": "https://openrouter.ai/docs/guides/features/zdr"
+        },
+        {
+          "url": "https://openrouter.ai/docs/guides/privacy/data-collection"
+        },
+        {
+          "url": "https://openrouter.ai/docs/guides/routing/provider-selection"
+        },
+        {
+          "url": "https://openrouter.ai/privacy"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/agreement/modeluse"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/agreement/userprivacy"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/guide/zero-data-retention.md"
+        },
+        {
+          "url": "https://platform.kimi.com/docs/agreement/modeluse"
+        },
+        {
+          "url": "https://platform.kimi.com/docs/agreement/userprivacy"
+        },
+        {
+          "url": "https://privacy.claude.com/en/articles/15425996-data-retention-practices-for-mythos-class-models"
+        },
+        {
+          "url": "https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"
+        },
+        {
+          "url": "https://privacy.claude.com/en/articles/8956058-i-have-a-zero-retention-agreement-with-anthropic-what-products-does-it-apply-to"
+        },
+        {
+          "url": "https://www.anthropic.com/legal/commercial-terms"
+        }
+      ]
+    }
   ]
 }

@@ -12,11 +12,13 @@ import { i18n } from "./i18n/index.ts";
 import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
+import { Providers } from "./settings/providers.ts";
 import {
   tauriAuditFiles,
   tauriChoose,
   tauriDocuments,
   tauriDrops,
+  tauriKeys,
   tauriRecent,
   tauriShell,
   tauriWatcher,
@@ -46,6 +48,7 @@ createRoot(root).render(
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}
+      providers={new Providers(turns, tauriKeys)}
     />
   </StrictMode>,
 );

@@ -30,11 +30,11 @@ which installs the pinned engine in `engine/.venv`.
   the shell and the tests) and the app's map of it (`app-map.json`).
 - `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
 - `src-tauri/`: the shell. Its commands for the engine are in `src/engine.rs`, those for the
-  person's keys in `src/keys.rs`, those for the files of an audit in `src/audit_files.rs`, those
-  that watch a project's folder in `src/watch.rs`, those for what the app remembers in
-  `src/settings.rs`, those that open what was built in `src/documents.rs` and the one for what is
-  dropped on the window in `src/dropped.rs`;
-  `capabilities/` says who may call them.
+  person's keys in `src/keys.rs`, OpenRouter's sign-in in `src/openrouter.rs`, the look for Ollama in
+  `src/ollama.rs`, those for the files of an audit in `src/audit_files.rs`, those that watch a
+  project's folder in `src/watch.rs`, those for what the app remembers in `src/settings.rs`, those that
+  open what was built in `src/documents.rs` and the one for what is dropped on the window in
+  `src/dropped.rs`; `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/audit/`: "Audit a paper".
 - `src/build/`: "Build the paper", a page of the project that is open.
@@ -44,6 +44,8 @@ which installs the pinned engine in `engine/.venv`.
 - `src/commands/`: All tools, and the screen of any command: its form, the question before it runs and
   its run. The form is drawn from the engine's description. The only commands named there are the
   three that wait for another program (`WAITING`).
+- `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
+  engine's.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `e2e` (the built app), `support`.
 

@@ -14,13 +14,23 @@ import {
   NullLogger,
   ResponseError,
 } from "vscode-jsonrpc";
+import { asKeyFault, type Fault, type KeyFaultCode } from "./fault.ts";
 import type { AppMap, Parity } from "./map.ts";
 
-/** A command to run, with the values of its form, in a folder. */
+/** Which key: the variable the engine names it by, and the one address it is sent to. The window has
+ * no key itself, and the shell adds it. */
+export interface Place {
+  variable: string;
+  address: string;
+}
+
+/** A command to run, with the values of its form. With no folder it runs where the engine does, for
+ * what is about no paper. */
 export interface Job {
   command: string;
   values: Record<string, unknown>;
-  folder: string;
+  folder?: string;
+  keys?: readonly Place[];
 }
 
 export type JobEvent =
@@ -37,6 +47,8 @@ export type Outcome =
   | { kind: "late" }
   /** The engine did not run it, or failed over it, and says why. */
   | { kind: "refused"; said: string }
+  /** The shell did not send it, for want of a key it needs. */
+  | { kind: "unsent"; fault: Fault<KeyFaultCode> }
   /** The engine stopped, and the job with it. */
   | { kind: "lost" };
 
@@ -93,7 +105,10 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
       const id = noting.last;
       if (id !== undefined) jobs.set(id, on);
       const ended = answer
-        .then(({ exit, line, json }): Outcome => ({ kind: "done", exit, line, json }), outcomeOf)
+        .then(
+          ({ exit, line, json }): Outcome => ({ kind: "done", exit, line, json }),
+          (error): Outcome => noting.keyFault(id) ?? outcomeOf(error),
+        )
         .finally(() => {
           if (id !== undefined) jobs.delete(id);
         });
@@ -111,9 +126,11 @@ function outcomeOf(error: unknown): Outcome {
   return { kind: "refused", said: error.message };
 }
 
-/** Passes messages on, and keeps the number of the last request. */
+/** Passes messages on, and keeps the number of the last request and what went wrong with each. */
 class NotingWriter implements MessageWriter {
   last: Id | undefined;
+  /** The library gives whoever made a request the message of the error alone. */
+  readonly #errors = new Map<Id | undefined, unknown>();
   readonly onError: MessageWriter["onError"];
   readonly onClose: MessageWriter["onClose"];
   readonly #writer: MessageWriter;
@@ -124,10 +141,23 @@ class NotingWriter implements MessageWriter {
     this.onClose = writer.onClose;
   }
 
-  write(message: Message): Promise<void> {
+  async write(message: Message): Promise<void> {
     const { id, method } = message as { id?: Id; method?: string };
     if (id !== undefined && method !== undefined) this.last = id;
-    return this.#writer.write(message);
+    try {
+      await this.#writer.write(message);
+    } catch (error) {
+      if (id !== undefined) this.#errors.set(id, error);
+      throw error;
+    }
+  }
+
+  /** That request `id` was not sent for want of a key, where that is why. */
+  keyFault(id: Id | undefined): Outcome | undefined {
+    const error = this.#errors.get(id);
+    this.#errors.delete(id);
+    const fault = asKeyFault(error instanceof Error ? error.cause : undefined);
+    return fault.code === "unknown" ? undefined : { kind: "unsent", fault };
   }
 
   end(): void {

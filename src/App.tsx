@@ -19,9 +19,11 @@ import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import { EngineText, OutsideText } from "./quoted.tsx";
+import type { Providers } from "./settings/providers.ts";
+import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
 
-type Page = "start" | "project" | "audit" | "tools";
+type Page = "start" | "project" | "audit" | "tools" | "settings";
 
 interface Given {
   session: Session;
@@ -32,9 +34,20 @@ interface Given {
   recent: Recent;
   drops: Drops;
   choose: Choose;
+  providers: Providers;
 }
 
-export function App({ session, desk, audit, project, builds, recent, drops, choose }: Given) {
+export function App({
+  session,
+  desk,
+  audit,
+  project,
+  builds,
+  recent,
+  drops,
+  choose,
+  providers,
+}: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [page, setPage] = useState<Page>("start");
@@ -132,6 +145,7 @@ export function App({ session, desk, audit, project, builds, recent, drops, choo
               focused={lost || from !== null}
             />
           )}
+          {ready && at === "settings" && <Settings key={visit} providers={providers} />}
           {!(ready && at !== "start") && (
             <Shown
               state={state}
@@ -147,13 +161,14 @@ export function App({ session, desk, audit, project, builds, recent, drops, choo
   );
 }
 
-const PAGES: readonly Page[] = ["start", "project", "audit", "tools"];
+const PAGES: readonly Page[] = ["start", "project", "audit", "tools", "settings"];
 /** The engine's commands each page is made of. */
 const WITH: Record<Page, readonly string[]> = {
   start: [],
   project: ["check", "next"],
   audit: ["audit"],
   tools: [],
+  settings: ["review"],
 };
 /** The pages a person can begin with. */
 type Way = "project" | "audit";

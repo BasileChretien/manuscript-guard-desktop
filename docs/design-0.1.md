@@ -403,8 +403,22 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
 - **Another program of the same person can ask Windows for a key**, as for any other in the Credential
   Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
   it: it is given no key, and can ask for one. The app does not claim to prevent it.
+- **OpenRouter's sign-in** opens its page in the person's browser. The shell listens on a port of this
+  computer for the browser to come back, changes the code it brings for a key (OAuth with PKCE, as
+  OpenRouter's guide has it) and puts the key in Windows. The window is told that it is done. Only a
+  request with the `state` of this sign-in ends it: any page and any program can make another. By its
+  guide OpenRouter gives no `state` back where the person refuses, so a refusal is said in the
+  browser, and the person presses Stop waiting. The shell listens at 127.0.0.1 and not at `[::1]`,
+  where another program could take the browser's return: it could spoil the sign-in, and the code it
+  got is worth nothing without the secret that stays in the app.
+- **Ollama** is asked at its own address on this computer, `localhost:11434`, for its version and its
+  models. A model it passes on to its servers is marked, since a text would leave the computer.
+- **The window opens a page** only where a provider says what it does with what it is sent: the
+  pages the engine gives, and no other page of the same sites, since a link that a paper's author
+  chose could open OpenRouter's own question whether to make a key. A test holds the list in
+  `src-tauri/capabilities/main.json` to them.
 - **The window may use the key commands only with an engine that has all of this.** The pinned
-  engine has it since 0.2.574. The commands are allowed with the first page that uses them.
+  engine has it since 0.2.574. The commands are allowed with Settings, the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms

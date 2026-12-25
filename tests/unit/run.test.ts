@@ -1,5 +1,5 @@
 import "vscode-jsonrpc/node";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { connect, type JobEvent } from "../../src/engine/client.ts";
 import { type EngineEvent, ShellReader, ShellWriter } from "../../src/engine/shell.ts";
 import { StandInShell } from "../support/shell.ts";
@@ -17,7 +17,7 @@ async function connected() {
   const sent = () => shell.latest.sent.map((one) => JSON.parse(one));
   const says = (message: object) =>
     shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
-  return { client, sent, says };
+  return { client, shell, sent, says };
 }
 
 test("a job is asked for with its values and folder, and its end is told", async () => {
@@ -39,6 +39,7 @@ test("what a job prints and its steps go to it, and those of another job do not"
   const second: JobEvent[] = [];
   const one = client.run(JOB, (event) => first.push(event));
   const two = client.run({ ...JOB, folder: "C:/papers/two" }, (event) => second.push(event));
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
   const [a, b] = sent().map((message) => message.id);
   says({ method: "job/output", params: { id: b, stream: "stderr", text: "two\n" } });
   says({ method: "job/output", params: { id: a, stream: "stdout", text: "論文\n" } });
@@ -59,7 +60,9 @@ test("stopped, the engine is told which job, and the job ends when the engine sa
   job.stop();
   job.stop();
   const { id } = sent()[0];
-  expect(sent().slice(1)).toMatchObject([{ method: "$/cancelRequest", params: { id } }]);
+  await vi.waitFor(() =>
+    expect(sent().slice(1)).toMatchObject([{ method: "$/cancelRequest", params: { id } }]),
+  );
   says({ id, error: { code: -32800, message: "cancelled" } });
   expect(await job.ended).toEqual({ kind: "stopped" });
 });
@@ -97,4 +100,50 @@ test("a job whose engine stops is lost, and not left waiting", async () => {
   const job = client.run(JOB, () => {});
   client.dispose();
   expect(await job.ended).toEqual({ kind: "lost" });
+});
+
+const KEYS = [{ variable: "MISTRAL_API_KEY", address: "https://api.mistral.ai/v1" }];
+
+test("a run that needs keys goes where the shell adds them, and no other message does", async () => {
+  const { client, shell, sent, says } = await connected();
+  const job = client.run({ ...JOB, keys: KEYS }, () => {});
+  client.run({ ...JOB, folder: "C:/papers/two" }, () => {});
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+  expect(shell.keyed.map((one) => JSON.parse(one).params.keys)).toEqual([KEYS]);
+  says({ id: sent()[0].id, result: { exit: 0, line: [], json: null } });
+  expect(await job.ended).toMatchObject({ kind: "done" });
+});
+
+test("a run the shell has no key for says so, and is not said to be lost", async () => {
+  const { client, shell, sent } = await connected();
+  shell.keyless = { code: "no-key", quoted: "MISTRAL_API_KEY" };
+  const job = client.run({ ...JOB, keys: KEYS }, () => {});
+  expect(await job.ended).toEqual({ kind: "unsent", fault: shell.keyless });
+  expect(sent()).toEqual([]);
+  shell.keyless = { code: "gone", quoted: null };
+  expect(await client.run({ ...JOB, keys: KEYS }, () => {}).ended).toEqual({ kind: "lost" });
+});
+
+test("a job stopped at once is stopped after it was sent, not before", async () => {
+  const { client, shell } = await connected();
+  const order: string[] = [];
+  const { promise, resolve } = Promise.withResolvers<void>();
+  // The shell looks for the key first, which takes it a moment.
+  shell.sendWithKeys = () => promise.then(() => void order.push("run"));
+  shell.send = async (message) => void order.push(JSON.parse(message).method);
+  client.run({ ...JOB, keys: KEYS }, () => {}).stop();
+  await new Promise((done) => setTimeout(done, 20));
+  expect(order).toEqual([]);
+  resolve();
+  await vi.waitFor(() => expect(order).toEqual(["run", "$/cancelRequest"]));
+});
+
+test("a message the shell refused does not hold back the next", async () => {
+  const { client, shell, sent } = await connected();
+  const failing = { code: "gone", quoted: null };
+  shell.keyless = failing;
+  const lost = client.run({ ...JOB, keys: KEYS }, () => {});
+  client.run(JOB, () => {});
+  expect(await lost.ended).toEqual({ kind: "lost" });
+  await vi.waitFor(() => expect(sent()).toHaveLength(1));
 });

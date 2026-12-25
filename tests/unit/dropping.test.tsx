@@ -12,7 +12,9 @@ import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { StandInKeys } from "../support/keys.ts";
 import { BUILDS, command, DOCUMENT, FILES, StandInShell, WATCHER } from "../support/shell.ts";
 
 const list = (name: string) => ({
@@ -75,6 +77,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
         tell = on;
       }}
       choose={{ file: nothing, folder: nothing, newFile: nothing }}
+      providers={new Providers(session, new StandInKeys())}
     />,
   );
   await screen.findByRole("heading", { name: words("ready.title") });
