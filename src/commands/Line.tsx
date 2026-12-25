@@ -13,7 +13,8 @@ export type Write = EngineClient["line"];
 const SETTLED = 200;
 
 interface Given {
-  /** What the form would run, or `null` while something is missing or wrong in it. */
+  /** The same at a terminal as what the form would run, or `null` while something is missing or wrong
+   * in it. */
   call: Call | null;
   folder: string;
   write: Write;

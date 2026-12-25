@@ -96,6 +96,15 @@ describe("what the engine does not say is never taken for nothing", () => {
     ],
     ["a condition on no argument of its own", { effects: [effect({ when: [{ argument: "x" }] })] }],
     ["a value among none", { effects: [effect({ when: [{ argument: "verb", among: [] }] })] }],
+    [
+      "a value that is no text",
+      { effects: [effect({ when: [{ argument: "verb", among: [3 as never] }] })] },
+    ],
+    [
+      "a condition on what every object has",
+      { effects: [effect({ unless: [{ argument: "constructor" }] })] },
+    ],
+    ["an argument with no name", { undeclared: [null] }],
     ["an effect that is nothing", { effects: [null] }],
     ["a condition that is nothing", { effects: [effect({ unless: [null as never] })] }],
   ])("%s", (_, given) => {

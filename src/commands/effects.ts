@@ -75,9 +75,12 @@ function holds({ argument, among }: Condition, values: Values): boolean {
 
 /** What the engine says of the command, where the app can read all of it. */
 function saidOf({ effects, undeclared, arguments: { properties } }: Command) {
-  if (!Array.isArray(effects) || !Array.isArray(undeclared)) return null;
+  if (!Array.isArray(effects) || !isTexts(undeclared)) return null;
   return effects.every((one) => isEffect(one, properties)) ? { effects, undeclared } : null;
 }
+
+const isTexts = (all: unknown): all is string[] =>
+  Array.isArray(all) && all.every((one) => typeof one === "string");
 
 type Properties = Command["arguments"]["properties"];
 
@@ -94,7 +97,7 @@ function isEffect(one: Partial<Effect> | null, properties: Properties): boolean 
  * with more to it than the app reads. */
 function isCondition(one: Partial<Condition> | null, properties: Properties): boolean {
   const { argument, among, ...more } = one ?? {};
-  if (argument === undefined || !(argument in properties)) return false;
-  if (among !== undefined && !(Array.isArray(among) && among.length > 0)) return false;
+  if (argument === undefined || !Object.hasOwn(properties, argument)) return false;
+  if (among !== undefined && !(isTexts(among) && among.length > 0)) return false;
   return Object.keys(more).length === 0;
 }

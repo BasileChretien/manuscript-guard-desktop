@@ -168,7 +168,7 @@ it calls for: a file to read, a folder, or a file to be written. A number past t
 gives is refused in the form. Beside the form stands the same command as it is typed at a terminal,
 in PowerShell, with the folder it runs in. The engine writes it as the form is filled in, and runs
 nothing for it. What gives the person's yes is not in it, since at a terminal the engine asks by
-itself. The engine is not told the folder for it: it would look there at each letter typed, and a
+itself. The engine is not told the folder for it: it would look there at each pause in typing, and a
 folder on a computer that is away holds it for up to 43 seconds (measured on 2026-12-25). After a
 run the screen shows what the command printed and whether it succeeded. A command that needs an
 answer typed at a terminal, as `deposit --publish` does, refuses in a job. The app says so before it
@@ -190,7 +190,7 @@ an invented language and fails on a word that is neither from the catalogue nor 
 
 A job has nobody at its prompt, so the app asks on its own screen, and starts the job, with the
 engine's flag for a yes where it has one, only after the person's click. Three kinds of thing are
-asked about on every page, and All tools asks about two more (below):
+asked about, and All tools asks about two more (below):
 
 - **Something would leave the computer**: a manuscript sent to a provider, references sent to a
   registry. The question names what is sent, to whom, and what the engine records of the provider's
@@ -217,9 +217,11 @@ asks as it runs, as `deposit --reserve-doi` asks whether to write the DOI into `
 person answers that by a switch in the same question. It starts off, and the rest runs without it.
 `doctor`'s is no flag but the fingerprint of a plan the person has seen, and stays a field of the
 form. The screens the app makes for a command (`check`, `next`, `audit`, `build`, `doctor`,
-`review`) are written knowing what it does, and ask where it does one of the three. The app starts
-nothing by itself but `check` and `next`. On the engine's example each opened one connection, to
-Zotero on the same computer (watched on 2026-12-23).
+`review`) are written knowing what it does, and ask where it does one of the three. One thing is not
+asked there yet: the engine says of every build that pandoc fetches an image the paper names by a
+web address, and the page that builds a paper does not say so. The app starts nothing by itself but
+`check` and `next`. On the engine's example each opened one connection, to Zotero on the same
+computer (watched on 2026-12-23).
 
 ## The map and the parity test
 

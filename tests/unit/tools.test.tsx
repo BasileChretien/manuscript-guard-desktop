@@ -397,7 +397,7 @@ test("the line is the last one asked for, whichever answer comes last", async ()
   const asked = () =>
     app.shell.latest.sent.map((one) => JSON.parse(one)).filter((one) => one.method === "line");
   await waitFor(() => expect(asked().at(-1)?.params.values.paper).toBe("p.docx"));
-  // One on a computer that is away would keep the engine waiting at each letter of its name.
+  // One on a computer that is away would keep the engine waiting at each pause in its name.
   expect(asked().at(-1)?.params).not.toHaveProperty("folder");
   await app.user.type(screen.getByLabelText(/^paper/), "x");
   await waitFor(() => expect(asked().at(-1)?.params.values.paper).toBe("p.docxx"));
