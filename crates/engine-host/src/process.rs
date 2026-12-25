@@ -299,6 +299,6 @@ fn has_ended(child: &Mutex<Child>) -> bool {
 }
 
 /// The lock, also where a thread that held it panicked: what it guards is a handle, whole either way.
-fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }

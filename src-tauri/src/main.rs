@@ -1,5 +1,5 @@
-//! The shell: a window, and the engine it starts and passes messages to. It holds no rule of the
-//! engine's and reads none of its messages.
+//! The shell: a window, and the engine it starts in two processes and passes messages to. It holds no
+//! rule of the engine's and reads none of its messages.
 
 // No console window beside the app's own, in a build made for a person.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -9,6 +9,7 @@ mod documents;
 mod dropped;
 mod engine;
 mod keys;
+mod language;
 mod settings;
 mod watch;
 
@@ -18,16 +19,21 @@ fn main() -> tauri::Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(engine::Running::default())
+        .manage(language::Language::default())
         .manage(keys::Keys::default())
         .manage(audit_files::AuditFiles::default())
         .manage(watch::Watched::default())
         .manage(settings::Settings::default())
         .manage(dropped::Drops::new())
         .on_window_event(dropped::hear)
+        .on_page_load(language::leave)
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,
             engine::engine_send,
             engine::engine_stop,
+            language::language_start,
+            language::language_send,
+            language::language_stop,
             keys::engine_run_with_keys,
             keys::key_keep,
             keys::keys_held,
@@ -47,7 +53,8 @@ fn main() -> tauri::Result<()> {
     std::thread::spawn(audit_files::tidy);
     app.run(|app, event| {
         if matches!(event, RunEvent::Exit) {
-            // The engine first: it may be writing one of them.
+            app.state::<language::Language>().end();
+            // The engine before the files: it may be writing one of them.
             app.state::<engine::Running>().finish();
             app.state::<audit_files::AuditFiles>().finish();
         }

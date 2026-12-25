@@ -4,7 +4,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node";
+import {
+  createMessageConnection,
+  type MessageConnection,
+  StreamMessageReader,
+  StreamMessageWriter,
+} from "vscode-jsonrpc/node";
 import launch from "../engine/launch.json" with { type: "json" };
 import { connect, type EngineClient } from "../src/engine/client.ts";
 
@@ -13,6 +18,13 @@ const PYTHON = [join(VENV, "Scripts/python.exe"), join(VENV, "bin/python")].find
 
 export interface PinnedEngine {
   client: EngineClient;
+  stop: () => Promise<void>;
+}
+
+/** The engine's language server, which speaks the protocol editors know. */
+export interface PinnedLanguageServer {
+  connection: MessageConnection;
+  process: ReturnType<typeof startPython>;
   stop: () => Promise<void>;
 }
 
@@ -30,13 +42,24 @@ export function startPython(args: readonly string[]) {
 }
 
 export function startPinnedEngine(): PinnedEngine {
-  const child = startPython(launch.args);
+  const child = startPython([...launch.args, ...launch.serve]);
   child.stderr.pipe(process.stderr);
   const client = connect(
     new StreamMessageReader(child.stdout),
     new StreamMessageWriter(child.stdin),
   );
   return { client, stop: () => ended(child) };
+}
+
+export function startPinnedLanguageServer(): PinnedLanguageServer {
+  const child = startPython([...launch.args, ...launch.language]);
+  child.stderr.pipe(process.stderr);
+  const connection = createMessageConnection(
+    new StreamMessageReader(child.stdout),
+    new StreamMessageWriter(child.stdin),
+  );
+  connection.listen();
+  return { connection, process: child, stop: () => ended(child) };
 }
 
 /** Closes the engine's input, as the shell does, on which it ends. */

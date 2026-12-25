@@ -54,7 +54,39 @@ describe("the app", () => {
     assert.match(said, new RegExp(`${map.commands.length} commands`));
   });
 
-  test("a page loaded again has one engine", LONG, async () => {
+  /** Starts the engine's language server from the window, as a page of the app will, and gives what it
+   * first answers: what it can do. */
+  const startLanguageServer = async () => {
+    const answer = await app.page.evaluate(`new Promise((resolve, reject) => {
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      const heard = ({ message }) => {
+        if (message?.kind === "message") resolve(message.text);
+        if (message?.kind === "ended") reject(new Error(JSON.stringify(message)));
+      };
+      const events = "__CHANNEL__:" + transformCallback(heard);
+      const params = { processId: null, rootUri: null, capabilities: {} };
+      const message = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params });
+      invoke("language_start", { events })
+        .then(() => invoke("language_send", { message }))
+        .catch(reject);
+    })`);
+    return JSON.parse(String(answer));
+  };
+
+  test("the language server runs beside the engine, and ends without it", LONG, async () => {
+    const engine = app.engine();
+    const { result } = await startLanguageServer();
+    assert.equal(result.serverInfo.name, "manuscript-guard");
+    const language = app.engine().filter((id) => !engine.includes(id));
+    assert.notEqual(language.length, 0);
+    assert.deepEqual(alive(engine), engine);
+    await app.page.evaluate("window.__TAURI_INTERNALS__.invoke('language_stop')");
+    assert.deepEqual(alive(language), []);
+    assert.deepEqual(alive(engine), engine);
+  });
+
+  test("a page loaded again has one engine, and no language server", LONG, async () => {
+    await startLanguageServer();
     const first = app.engine();
     assert.notEqual(first.length, 0);
     await app.page.reload();
@@ -336,6 +368,7 @@ describe("the app", () => {
   });
 
   test("closed, it leaves no engine and no file of an audit behind", LONG, async () => {
+    await startLanguageServer();
     const engine = app.engine();
     assert.notEqual(engine.length, 0);
     await app.close();
