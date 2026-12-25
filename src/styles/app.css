@@ -37,6 +37,7 @@ h2 {
 }
 
 pre {
+  min-height: 1lh;
   margin: 0;
   font: 0.875rem / 1.5 var(--mono);
   white-space: pre-wrap;
@@ -455,6 +456,14 @@ dd {
   margin: 0 0 0.6rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.effects {
+  padding-left: 1.2rem;
+}
+
+.effects li {
+  margin-bottom: 0.6rem;
 }
 
 .veil {

@@ -91,10 +91,8 @@ describe("the app", () => {
     await app.page.getByRole("searchbox").fill("each stage means");
     await press(/^stages /);
     await app.page.getByLabel(/^Folder to work in/).fill(tmpdir());
+    await app.page.getByText("manuscript-guard stages", { exact: true }).waitFor();
     await press("Run");
-    await app.page.getByRole("alertdialog").waitFor();
-    await readable("the question");
-    await press("Run it");
     await app.page.getByText("It finished without an error.").waitFor(LONG);
     assert.equal(await app.page.evaluate("document.activeElement.textContent"), "Run");
     assert.match(
@@ -103,6 +101,24 @@ describe("the app", () => {
     );
     await readable("a run that has ended");
   });
+
+  test(
+    "a tool that sends something says what before it runs, and a no runs nothing",
+    LONG,
+    async () => {
+      await press("All tools");
+      await app.page.getByRole("searchbox").fill("");
+      await press(/^search /);
+      await app.page.getByLabel(/^query/).fill("an invented topic");
+      await press("Run");
+      const question = app.page.getByRole("alertdialog");
+      await question.getByText("It may send something off this computer.").waitFor();
+      await readable("the question");
+      await press("Not now");
+      await question.waitFor({ state: "hidden" });
+      assert.equal(await app.page.getByText("Running.").count(), 0);
+    },
+  );
 
   test("a paper is audited, and what was found is shown to everyone", LONG, async () => {
     const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
@@ -116,7 +132,6 @@ describe("the app", () => {
     await app.page.getByLabel(/^--against/).fill("results.csv");
     await app.page.getByText("--json", { exact: true }).click();
     await press("Run");
-    await press("Run it");
     const found = app.page.getByRole("list", { name: "What it found" });
     await found.waitFor(LONG);
     assert.match(

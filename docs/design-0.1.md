@@ -163,14 +163,16 @@ for, and how much was read, compared and set aside.
 **All tools.** Every command of the engine, under the nine stages of the work the engine names. The
 stages are those of the features that name the command, and a command with features in two stages,
 as nine have, is listed under both. Each opens a form drawn from its arguments: a switch for a flag,
-a list for a fixed choice, a field for a path with buttons to choose a file, choose a folder or name
-a new file. After a run the screen shows what the command printed, whether it succeeded, and the
-same command as it is typed at a terminal, in PowerShell, with the folder it ran in. The line
-belongs beside the form, before the run, and moves there when the engine can give it without running
-it (below). A command that needs an answer typed at a terminal, as `deposit --publish` does, refuses
-in a job, and the app shows what it says. A command added to the engine is here the day the app pins
-that engine. Three commands are shown and explained but not started, since each waits for a program
-at the other end: `serve`, `lsp` and `mcp`.
+a list for a fixed choice, and a field for a path with a button for the window the engine's word for
+it calls for: a file to read, a folder, or a file to be written. A number past the limits the engine
+gives is refused in the form. Beside the form stands the same command as it is typed at a terminal,
+in PowerShell, with the folder it runs in. The engine writes it as the form is filled in, and runs
+nothing for it. A flag that gives the person's yes is not in it, since at a terminal the engine asks
+by itself. After a run the screen shows what the command printed and whether it succeeded. A command
+that needs an answer typed at a terminal, as `deposit --publish` does, refuses in a job. The app
+says so before it runs, and shows what the engine says then. A command added to the engine is here
+the day the app pins that engine. Three commands are shown and explained but not started, since each
+waits for a program at the other end: `serve`, `lsp` and `mcp`.
 
 **Settings.** The AI providers and their keys; the programs on this computer, through `doctor`, with
 looked at when the person asks, since `doctor` may ask a package manager over the network, and with
@@ -195,16 +197,24 @@ asked every time:
 - **Something only an author may do**: approve, sign. No assistant or automatic run reaches these
   buttons.
 
-The engine does not say yet which commands and options do one of these. `search` sends its words as
-soon as it runs, and nothing in its description marks it. The app could keep a list of its own, but
-that would be a rule of the app's, and wrong the day the engine adds a command. So the engine is
-asked to say it (below). Until it does, All tools asks before every command. It shows what was
-filled in, and says that the command may send something, install something or be an act for an
-author alone, and that the engine does not say which. A form whose command has a flag for the
-person's yes shows that flag as any other. The screens the app makes for a command (`check`, `next`,
-`audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of
-the three. The app starts nothing by itself but `check` and `next`. On the engine's example each
-opened one connection, to Zotero on the same computer (watched on 2026-12-23).
+The engine says of each command what it may do beyond the paper's folder: send something, install
+something, do what only a person may, ask at a terminal, or run code that is not the engine's. It
+says each in a sentence, with the arguments it depends on. The app keeps no list of its own: that
+would be a rule of the app's, and wrong the day the engine adds a command. All tools works out what
+applies to the values filled in, by the engine's own rule, which a test holds it to. Where nothing
+does, the tool runs at once. Where something does, the app asks first, with the engine's sentence
+under the app's words for its kind, and shows what was filled in.
+
+What the engine does not say is never taken for nothing. The app asks, and says what it does not
+know, before a command or an argument the engine says nothing of, before a kind of effect it has no
+words for, and where it cannot read what an effect depends on.
+
+A flag that gives the engine the person's yes is not in the form. The app gives it once the person
+has said yes to what it is for, and never otherwise. `doctor`'s is no flag but the fingerprint of a
+plan the person has seen, and stays a field of the form. The screens the app makes for a command
+(`check`, `next`, `audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask
+where it does one of the three. The app starts nothing by itself but `check` and `next`. On the
+engine's example each opened one connection, to Zotero on the same computer (watched on 2026-12-23).
 
 ## The map and the parity test
 
@@ -446,18 +456,14 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-| Needed by | What is missing at 0.2.573                                                                                                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
-| All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
-| All tools | The most a number of seconds may be, as a value of its own: `verify --timeout` gives it in its description's text.                                                                                                                  |
-| Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
-| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                        |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
-| Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                          |
-| All tools | `verify` runs a Python analysis with the engine's own Python. In the app that is the bundled one, which has none of the packages an analysis uses.                                                                                  |
+| Needed by | What is missing at 0.2.573                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                             |
+| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                  |
+| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.      |
+| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind. |
+| Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                               |
+| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                        |
 
 ## How it is tested
 

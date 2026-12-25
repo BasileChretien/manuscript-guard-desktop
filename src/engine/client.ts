@@ -40,6 +40,9 @@ export type Outcome =
   /** The engine stopped, and the job with it. */
   | { kind: "lost" };
 
+/** The command line of a job, after the program's name, or why the engine would not run it. */
+export type Written = { line: string[] } | { said: string };
+
 export interface RunningJob {
   ended: Promise<Outcome>;
   /** Asks the engine to stop it, which `ended` tells once it is done. */
@@ -51,6 +54,8 @@ export interface EngineClient {
   capabilities: () => Promise<unknown>;
   parity: (map: AppMap) => Promise<Parity>;
   run: (job: Job, on: (event: JobEvent) => void) => RunningJob;
+  /** The line `run` would run, with nothing run for it. It is `null` where the engine stopped. */
+  line: (job: Job) => Promise<Written | null>;
   /** Stops listening, and refuses the requests still waiting for an answer. */
   dispose: () => void;
 }
@@ -99,12 +104,21 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
         });
       return { ended, stop: () => stopping.cancel() };
     },
+    line: (job) =>
+      connection.sendRequest<{ line: string[] }>("line", job).then(
+        ({ line }) => ({ line }),
+        (error) => (isAnswer(error) ? { said: error.message } : null),
+      ),
     dispose: () => connection.dispose(),
   };
 }
 
+/** Whether the engine said it, and not the library of an engine that is gone. */
+const isAnswer = (error: unknown): error is ResponseError<{ command?: string }> =>
+  error instanceof ResponseError && !UNANSWERED.includes(error.code);
+
 function outcomeOf(error: unknown): Outcome {
-  if (!(error instanceof ResponseError) || UNANSWERED.includes(error.code)) return { kind: "lost" };
+  if (!isAnswer(error)) return { kind: "lost" };
   if (error.code === CANCELLED) return { kind: "stopped" };
   if (error.code === BUSY) return { kind: "busy", command: String(error.data?.command) };
   if (error.code === LATE) return { kind: "late" };

@@ -13,6 +13,7 @@ import { Text } from "react-aria-components/Text";
 import { TextArea } from "react-aria-components/TextArea";
 import { TextField } from "react-aria-components/TextField";
 import { useTranslation } from "react-i18next";
+import type { Argument } from "../engine/capabilities.ts";
 import { EngineText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { canBeBare, type Entry, type Field, type Wrong } from "./form.ts";
@@ -31,7 +32,11 @@ export function FieldInput({ field, entry, fill, choose, wrong, own }: Given) {
   const { t } = useTranslation();
   const label = <Name field={field} own={own?.name ?? null} />;
   const help = own ? own.help : <Help field={field} />;
-  const paths = { name: own?.name ?? field.written, choices: own?.choices ?? EVERY, choose };
+  const paths = {
+    name: own?.name ?? field.written,
+    choices: own?.choices ?? choicesOf(field.argument),
+    choose,
+  };
   const why = useWhy(wrong);
   if (field.kind === "switch") {
     return <OnOff label={label} help={help} on={entry === true} turn={fill} wrong={why} />;
@@ -111,6 +116,11 @@ function useWhy(wrong: Wrong | null): string | null {
   const { t } = useTranslation();
   if (!wrong) return null;
   if (wrong.kind === "together") return t("wrong.together", { others: wrong.others.join(", ") });
+  if (wrong.kind === "limits") {
+    const { least, most } = wrong;
+    if (most === null) return t("wrong.or_more", { least });
+    return least === null ? t("wrong.or_less", { most }) : t("wrong.from_to", { least, most });
+  }
   if (wrong.kind !== "count") return t(`wrong.${wrong.kind}`);
   const { least, most } = wrong;
   if (most === null) return t("wrong.at_least", { count: least });
@@ -164,8 +174,20 @@ function TextInput({ label, help, wrong, value, change, long = false, children }
 type TypedMore = Typed & { children?: ReactNode };
 
 export type Choices = readonly (keyof Choose)[];
-/** The engine does not say yet whether a path is read, written or a folder, so each is offered. */
 const EVERY: Choices = ["file", "folder", "newFile"];
+/** The window for each thing the engine says a path can be. */
+const WINDOWS = new Map<string, keyof Choose>([
+  ["read", "file"],
+  ["folder", "folder"],
+  ["write", "newFile"],
+]);
+
+/** The windows a path can be named in: every one where the engine does not say what it is, or says
+ * what the app does not know. */
+function choicesOf({ "x-path": roles = [] }: Argument): Choices {
+  const windows = roles.map((one) => WINDOWS.get(one)).filter((one) => one !== undefined);
+  return windows.length > 0 && windows.length === roles.length ? windows : EVERY;
+}
 
 interface PathGiven extends Typed {
   /** The field's name, for the buttons. */

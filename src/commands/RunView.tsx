@@ -8,9 +8,8 @@ import { Box } from "../box.tsx";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Outcome } from "../engine/client.ts";
 import { Findings } from "../findings/Findings.tsx";
-import { EngineText, PersonText } from "../quoted.tsx";
+import { EngineText } from "../quoted.tsx";
 import type { Run, Step } from "./desk.ts";
-import { losesQuotes, typed } from "./typed.ts";
 
 interface Given {
   command: Command;
@@ -20,7 +19,7 @@ interface Given {
   /** Opens another tool. */
   open: (command: Command) => void;
   /** What a screen of its own adds: what it calls a step and how it says that the run ended, where it
-   * has a word for it, and what it offers then. The line for a terminal is for the tools alone. */
+   * has a word for it, and what it offers then. */
   own?: { step: (step: string) => string | null; ended?: string | null; after: ReactNode };
 }
 
@@ -63,9 +62,6 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
           tool={command.name}
           open={open}
         />
-      )}
-      {!own && run?.kind === "ended" && run.outcome.kind === "done" && (
-        <Line line={run.outcome.line} folder={run.folder} />
       )}
       {run && run.printed !== "" && (
         <Printed {...run} folded={run.kind === "ended" && !!run.report} />
@@ -135,22 +131,6 @@ function refusalOf({ exit, json }: Extract<Outcome, { kind: "done" }>): string |
   const said = (typeof json === "object" && json ? json : {}) as Record<string, unknown>;
   if (exit !== 2 || typeof said.error !== "string") return null;
   return [said.error, ...(Array.isArray(said.details) ? said.details : [])].join(" ");
-}
-
-/** The same command as a person would type it at a terminal. */
-function Line({ line, folder }: { line: readonly string[]; folder: string }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <h2>{t("run.line")}</h2>
-      <p>
-        {t(losesQuotes(line) ? "run.line_newer" : "run.line_in")} <PersonText>{folder}</PersonText>
-      </p>
-      <Box label={t("run.line")}>
-        <EngineText>{typed(line)}</EngineText>
-      </Box>
-    </>
-  );
 }
 
 /** What it printed. The last lines stay in view as it grows, unless the person scrolled away. */

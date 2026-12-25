@@ -9,8 +9,10 @@ import { EngineText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { Ask } from "./Ask.tsx";
 import type { Desk } from "./desk.ts";
+import { type Asking, askedOf, givenByYes, yesTo } from "./effects.ts";
 import { FieldInput, PathInput } from "./FieldInput.tsx";
 import { fieldsOf, filled } from "./form.ts";
+import { Line, type Write } from "./Line.tsx";
 import { pathFrom } from "./paths.ts";
 import { RunView } from "./RunView.tsx";
 import { waitsForAnother } from "./stages.ts";
@@ -20,6 +22,7 @@ interface Given {
   capabilities: Capabilities;
   desk: Desk;
   choose: Choose;
+  write: Write;
   back: () => void;
   /** Opens another tool. */
   open: (command: Command) => void;
@@ -52,16 +55,20 @@ export function CommandScreen({ back, ...given }: Given) {
   );
 }
 
-function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">) {
+function Form({ command, desk, choose, write, capabilities, open }: Omit<Given, "back">) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { entries, run } = desk.of(command);
   const [tries, setTries] = useState(0);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const { values, wrong } = filled(command, entries);
-  const homeless = pathFrom(folder) === "";
+  const home = pathFrom(folder);
+  const homeless = home === "";
   const count = Object.keys(wrong).length + (homeless ? 1 : 0);
+  const byYes = givenByYes(command);
+  const start = (asked: Asking | null) =>
+    void desk.run(command, { folder: home, values, more: yesTo(command, asked?.effects ?? []) });
   useEffect(() => {
     if (tries === 0) return;
     const first = form.current?.querySelector("[data-invalid] :is(input, textarea, button)");
@@ -71,8 +78,10 @@ function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (run?.kind === "running") return;
+    const asked = askedOf(command, values);
     if (count > 0) setTries(tries + 1);
-    else setAsking(true);
+    else if (asked) setAsking(asked);
+    else start(null);
   };
   const tried = tries > 0;
   return (
@@ -88,16 +97,22 @@ function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">
           choose={choose}
           wrong={tried && homeless ? t("wrong.missing") : null}
         />
-        {fieldsOf(command).map((field) => (
-          <FieldInput
-            key={field.name}
-            field={field}
-            entry={entries[field.name] ?? ""}
-            fill={(entry) => desk.fill(command, field.name, entry)}
-            choose={choose}
-            wrong={tried ? (wrong[field.name] ?? null) : null}
-          />
-        ))}
+        {fieldsOf(command)
+          .filter((field) => !byYes.has(field.name))
+          .map((field) => (
+            <FieldInput
+              key={field.name}
+              field={field}
+              entry={entries[field.name] ?? ""}
+              fill={(entry) => desk.fill(command, field.name, entry)}
+              choose={choose}
+              wrong={tried ? (wrong[field.name] ?? null) : null}
+            />
+          ))}
+        <Line
+          job={count > 0 ? null : { command: command.name, values, folder: home }}
+          write={write}
+        />
         {tried && count > 0 && (
           <p role="alert" className="wrong">
             {t("form.wrong", { count })}
@@ -118,12 +133,12 @@ function Form({ command, desk, choose, capabilities, open }: Omit<Given, "back">
       />
       <Ask
         command={command}
-        folder={pathFrom(folder)}
+        folder={home}
         values={values}
-        open={asking}
+        asking={asking}
         answer={(yes) => {
-          setAsking(false);
-          if (yes) desk.run(command);
+          setAsking(null);
+          if (yes) start(asking);
         }}
       />
     </>

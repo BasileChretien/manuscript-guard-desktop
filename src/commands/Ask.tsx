@@ -1,39 +1,80 @@
-// The question before a command runs. The engine does not say yet which commands send something,
-// install something or speak for a person, so each is asked about, and what is not known is said.
+// The question before a command that may do more than read and write in the paper's folder: what the
+// engine says it may do, and what the engine does not say.
 
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import type { Command } from "../engine/capabilities.ts";
+import type { Command, Effect } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
+import { type Asking, KINDS, yesTo } from "./effects.ts";
 import { type Field, fieldsOf } from "./form.ts";
 
 interface Given {
   command: Command;
   folder: string;
   values: Record<string, unknown>;
-  open: boolean;
+  /** What is asked, or `null` where nothing is now. */
+  asking: Asking | null;
   answer: (yes: boolean) => void;
 }
 
-export function Ask({ command, folder, values, open, answer }: Given) {
+export function Ask({ command, folder, values, asking, answer }: Given) {
   const { t } = useTranslation();
   return (
     <Question
       title={t("ask.title", { command: command.name })}
-      open={open}
+      open={asking !== null}
       answer={answer}
       yes={t("ask.yes")}
       no={t("ask.no")}
     >
-      <p>{t("ask.unknown")}</p>
+      {asking && <Effects command={command} asking={asking} />}
       <dl>
         <dt>{t("form.folder")}</dt>
         <dd>
-          <PersonText>{folder.trim()}</PersonText>
+          <PersonText>{folder}</PersonText>
         </dd>
         <Values command={command} values={values} />
       </dl>
     </Question>
+  );
+}
+
+/** What the app says of an effect: by its kind, unless the yes answers the question it is, or the app
+ * does not know the kind. */
+const SAID = [...KINDS, "answered", "other"] as const;
+
+function Effects({ command, asking: { effects, unsaid } }: { command: Command; asking: Asking }) {
+  const { t } = useTranslation();
+  const saidOf = (one: Effect): (typeof SAID)[number] => {
+    const answered = one.kind === "terminal" && Object.keys(yesTo(command, [one])).length > 0;
+    return answered ? "answered" : (KINDS.find((kind) => kind === one.kind) ?? "other");
+  };
+  const groups = SAID.map((said) => ({ said, all: effects.filter((one) => saidOf(one) === said) }));
+  return (
+    <>
+      {effects.length > 0 && (
+        <ul className="effects">
+          {groups
+            .filter(({ all }) => all.length > 0)
+            .map(({ said, all }) => (
+              <li key={said}>
+                <strong>{t(`ask.kinds.${said}`)}</strong>
+                {all.map(({ says }) => (
+                  <Fragment key={says}>
+                    {" "}
+                    <EngineText>{says}</EngineText>
+                  </Fragment>
+                ))}
+              </li>
+            ))}
+        </ul>
+      )}
+      {unsaid === "command" && <p>{t("ask.unknown")}</p>}
+      {unsaid !== "command" && unsaid.length > 0 && (
+        <p>{t("ask.unsaid", { given: unsaid.join(", ") })}</p>
+      )}
+    </>
   );
 }
 

@@ -124,6 +124,9 @@
     "not-whole": "This needs the whole path, from the drive on, such as C:\\Papers\\paper.docx.",
     "not-a-number": "This takes a whole number.",
     "not-seconds": "This takes a whole number of seconds, 1 or more.",
+    "from_to": "This takes a whole number from {{least}} to {{most}}.",
+    "or_more": "This takes a whole number, {{least}} or more.",
+    "or_less": "This takes a whole number, {{most}} or less.",
     "at_least_one": "This takes at least {{count, number}} line.",
     "at_least_other": "This takes at least {{count, number}} lines.",
     "exactly_one": "This takes {{count, number}} line, no more and no less.",
@@ -142,7 +145,17 @@
   },
   "ask": {
     "title": "Run {{command}}?",
-    "unknown": "A tool may change files in the folder, send something off this computer, install something, or do what only an author should do. The engine does not say yet which tools do, so the app asks each time. “More about this tool” says what this one does.",
+    "kinds": {
+      "sends": "It may send something off this computer.",
+      "installs": "It may install or update something on this computer.",
+      "act": "This is for a person to do, in their own name.",
+      "terminal": "It asks something at a terminal, which the app does not have, so it may refuse or leave that part undone.",
+      "runs": "It runs code that is not the engine’s, such as the scripts of an analysis.",
+      "answered": "It asks something as it runs, and “Run it” answers yes.",
+      "other": "It may do something this version of the app has no words for."
+    },
+    "unknown": "A tool may change files in the folder, send something off this computer, install something, or do what only an author should do. The engine does not say which of these this one does, so the app asks. “More about this tool” says what it does.",
+    "unsaid": "The engine does not say what {{given}} may do beyond the folder, so the app asks. “More about this tool” may say it.",
     "on": "yes",
     "bare": "given without a value",
     "yes": "Run it",
@@ -281,6 +294,13 @@
     "about_abstract": "What it is worth that a number of the Abstract is in the Results",
     "about_package": "What it is worth that a package agrees with its own manifest"
   },
+  "line": {
+    "title": "The same at a terminal",
+    "in": "In PowerShell, in this folder:",
+    "newer": "In PowerShell 7.3 or later (the one that comes with Windows leaves out the quotation marks inside a value), in this folder:",
+    "none": "It is shown here once nothing above is missing or wrong.",
+    "refused": "The engine would not run this, and says why:"
+  },
   "run": {
     "title": "How it goes",
     "running": "Running.",
@@ -297,9 +317,6 @@
     "refused": "The engine did not run it, and says why:",
     "not_done": "It was not done. The engine says why:",
     "lost": "The engine stopped, and this tool with it. What it had already written is still there.",
-    "line": "The same at a terminal",
-    "line_in": "In PowerShell, in this folder:",
-    "line_newer": "In PowerShell 7.3 or later (the one that comes with Windows leaves out the quotation marks inside a value), in this folder:",
     "printed": "What it printed",
     "cut": "It printed more than the app keeps. This is the last part."
   },
