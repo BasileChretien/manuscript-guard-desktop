@@ -1,0 +1,288 @@
+// The project of a paper: opened from its folder, then what to do now and what the last check found,
+// both of which follow its files.
+
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "react-aria-components/Button";
+import { ProgressBar } from "react-aria-components/ProgressBar";
+import { useTranslation } from "react-i18next";
+import { Box } from "../box.tsx";
+import { BuildScreen } from "../build/BuildScreen.tsx";
+import type { Builds } from "../build/build.ts";
+import { Card } from "../card.tsx";
+import { PathInput } from "../commands/FieldInput.tsx";
+import { folderOf, pathFrom } from "../commands/paths.ts";
+import { Ended } from "../commands/RunView.tsx";
+import type { Capabilities, Command } from "../engine/capabilities.ts";
+import { Findings } from "../findings/Findings.tsx";
+import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
+import type { Choose } from "../shell/choose.ts";
+import type { Next } from "./next.ts";
+import type { Project, ProjectState } from "./project.ts";
+import { Recently } from "./Recently.tsx";
+import type { Recent } from "./recent.ts";
+import { ToDo } from "./ToDo.tsx";
+
+interface Given {
+  project: Project;
+  /** Opens a project. */
+  begin: (folder: string) => void;
+  recent: Recent;
+  capabilities: Capabilities;
+  builds: Builds;
+  choose: Choose;
+  /** Opens a tool, to work in this folder. */
+  open: (command: Command, folder: string) => void;
+  /** Whether the person comes from a button that is no longer there. */
+  focused: boolean;
+}
+
+export function ProjectScreen({
+  project,
+  begin,
+  recent,
+  capabilities,
+  builds,
+  choose,
+  open,
+  focused,
+}: Given) {
+  const state = useSyncExternalStore(project.subscribe, () => project.state);
+  // The button that leaves a project goes with its page.
+  const [came, setCame] = useState(focused);
+  const [last, setLast] = useState("");
+  const [building, setBuilding] = useState(false);
+  useEffect(() => {
+    // The engine stopped during a look, and the app is back because another one is ready.
+    if (project.state.failed?.outcome.kind === "lost") project.look();
+  }, [project]);
+  if (state.folder === null) {
+    return <Opening first={last} recent={recent} choose={choose} open={begin} focused={came} />;
+  }
+  const leave = () => {
+    setCame(true);
+    setLast(state.folder ?? "");
+    project.leave();
+  };
+  const command = capabilities.commands.find((one) => one.name === "build");
+  const root = state.next?.root ?? state.folder;
+  if (building && command) {
+    return (
+      <BuildScreen
+        command={command}
+        capabilities={capabilities}
+        builds={builds}
+        root={root}
+        back={() => {
+          setCame(true);
+          setBuilding(false);
+        }}
+        open={(tool) => open(tool, root)}
+      />
+    );
+  }
+  return (
+    <Opened
+      state={state}
+      capabilities={capabilities}
+      build={command ? () => setBuilding(true) : null}
+      look={() => project.look()}
+      leave={leave}
+      open={open}
+      focused={came}
+    />
+  );
+}
+
+function Opening({
+  first,
+  recent,
+  choose,
+  open,
+  focused,
+}: {
+  /** The folder that is proposed. */
+  first: string;
+  recent: Recent;
+  choose: Choose;
+  open: (folder: string) => void;
+  focused: boolean;
+}) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState(first);
+  const [tries, setTries] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  const folder = pathFrom(typed);
+  const wrong = folder === "" ? "missing" : folderOf(folder) === null ? "not-whole" : null;
+  useEffect(() => {
+    if (tries > 0) form.current?.querySelector("input")?.focus();
+  }, [tries]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (wrong) setTries(tries + 1);
+    else open(folder);
+  };
+  return (
+    <Card title={t("project.open_title")} focused={focused}>
+      <p>{t("project.says")}</p>
+      <form ref={form} onSubmit={submit} noValidate>
+        <PathInput
+          label={t("project.folder")}
+          name={t("project.folder")}
+          help={t("project.folder_help")}
+          value={typed}
+          change={setTyped}
+          choices={["folder"]}
+          choose={choose}
+          wrong={tries > 0 && wrong ? t(`wrong.${wrong}`) : null}
+        />
+        <Button className="main-button" type="submit">
+          {t("project.open")}
+        </Button>
+      </form>
+      <Recently recent={recent} open={open} />
+    </Card>
+  );
+}
+
+interface OpenedGiven {
+  state: ProjectState;
+  capabilities: Capabilities;
+  /** Leads to where the paper is built. */
+  build: (() => void) | null;
+  look: () => void;
+  leave: () => void;
+  open: Given["open"];
+  focused: boolean;
+}
+
+function Opened({ state, capabilities, build, look, leave, open, focused }: OpenedGiven) {
+  const { t } = useTranslation();
+  const { next, report, before, old, failed } = state;
+  const root = next?.root ?? state.folder ?? "";
+  const openHere = (command: Command) => open(command, root);
+  const whole = next?.kind === "project";
+  return (
+    <Card title={t("project.title")} focused={focused}>
+      <p>
+        <PersonText>{root}</PersonText>
+      </p>
+      <Now state={state} />
+      <div className="buttons">
+        {whole && build && (
+          <Button className="main-button" onPress={build}>
+            {t("build.title")}
+          </Button>
+        )}
+        <Button className="quiet-button" onPress={look} aria-disabled={state.doing !== null}>
+          {t("project.look")}
+        </Button>
+        <Button className="quiet-button" onPress={leave}>
+          {t("project.leave")}
+        </Button>
+      </div>
+      {failed && <Failed failed={failed} />}
+      {next && <What next={next} />}
+      {next && (
+        <ToDo
+          next={next}
+          commands={capabilities.commands}
+          open={openHere}
+          old={old.next ? <Old /> : null}
+        />
+      )}
+      {whole && report && (
+        <Findings
+          report={report}
+          before={before}
+          folder={root}
+          capabilities={capabilities}
+          tool="check"
+          open={openHere}
+          old={old.check ? <Old /> : null}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** What the app does with the project at this moment. */
+function Now({ state }: { state: ProjectState }) {
+  const { doing, waiting, changing, next, failed, unwatched } = state;
+  const { t } = useTranslation();
+  const does = doing && t(waiting ? "project.waiting" : `project.doing.${doing}`);
+  const follows = next?.kind === "none" ? "project.empty" : "project.still";
+  return (
+    <>
+      {does && (
+        <ProgressBar className="progress" isIndeterminate aria-label={does}>
+          <div className="progress-fill" />
+        </ProgressBar>
+      )}
+      <p role="status" className="status">
+        {does}
+        {!does && changing && t("project.changing")}
+        {!does && !changing && !failed && unwatched === null && t(follows)}
+      </p>
+      {unwatched !== null && (
+        <p className="note">
+          {t("project.faults.not-watched")} <OutsideText>{unwatched}</OutsideText>
+        </p>
+      )}
+    </>
+  );
+}
+
+function Old() {
+  const { t } = useTranslation();
+  return <p className="note">{t("project.old")}</p>;
+}
+
+function Failed({ failed: { command, outcome, printed } }: { failed: Failure }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="wrong">{t(`project.failed.${command}`)}</p>
+      {outcome.kind !== "done" && (
+        <p>
+          <Ended outcome={outcome} found={false} />
+        </p>
+      )}
+      {printed !== "" && (
+        <Box label={t("run.printed")}>
+          <EngineText>{printed.trim()}</EngineText>
+        </Box>
+      )}
+    </>
+  );
+}
+type Failure = NonNullable<ProjectState["failed"]>;
+
+/** What the folder is, where it is no project that can be checked, and the stage of one that is. */
+function What({ next: { kind, error, stage, notes } }: { next: Next }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {kind !== "project" && <p>{t(`project.kinds.${kind}`)}</p>}
+      {error !== null && (
+        <Box label={t("project.why")}>
+          <EngineText>{error}</EngineText>
+        </Box>
+      )}
+      {stage && (
+        <p>
+          {t("project.stage")} <EngineText>{stage.name}</EngineText>
+          {stage.says !== null && (
+            <span className="said">
+              <EngineText>{stage.says}</EngineText>
+            </span>
+          )}
+        </p>
+      )}
+      {notes.map((one) => (
+        <p key={one}>
+          <EngineText>{one}</EngineText>
+        </p>
+      ))}
+    </>
+  );
+}

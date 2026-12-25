@@ -2,8 +2,8 @@
 // findings it can read, and the two files that can be saved afterwards.
 
 import type { Desk, Run } from "../commands/desk.ts";
-import { type Field, type Filled, fieldsOf, filled } from "../commands/form.ts";
-import { folderOf } from "../commands/paths.ts";
+import { type Entry, type Field, type Filled, fieldsOf, filled } from "../commands/form.ts";
+import { folderOf, pathFrom, samePath } from "../commands/paths.ts";
 import type { Command } from "../engine/capabilities.ts";
 import { AUDIT_FILES, type AuditFile, type AuditFiles, saidOf } from "../shell/audit-files.ts";
 
@@ -98,6 +98,26 @@ export class Audit {
     return this.#refused;
   }
 
+  /** Whether the form names a paper. */
+  isNamed(command: Command): boolean {
+    return pathsIn(this.desk.of(command).entries.paper).length > 0;
+  }
+
+  /** Puts in the form what was dropped on the window. What it held already goes with this paper, and
+   * not with another one. A paper is never where its own numbers come from. */
+  take(command: Command, dropped: { paper: string | null; outputs: readonly string[] }): void {
+    const { entries } = this.desk.of(command);
+    const named = pathsIn(entries.paper);
+    const { paper, outputs } = dropped;
+    const isNew = paper !== null && !named.some((one) => samePath(one, paper));
+    const papers = isNew ? [paper] : named;
+    const before = isNew && named.length > 0 ? [] : pathsIn(entries.against);
+    if (isNew) this.desk.fill(command, "paper", papers);
+    const against = outputs.reduce(withPath, before);
+    const others = against.filter((one) => !papers.some((itself) => samePath(itself, one)));
+    this.desk.fill(command, "against", others);
+  }
+
   /** Audits what was asked for. The form can change while the shell makes the folder, and what the
    * person said yes to does not. */
   async start(command: Command, { paper, folder, values, withFiles }: Asked): Promise<void> {
@@ -125,3 +145,9 @@ export class Audit {
     }
   }
 }
+
+const pathsIn = (entry: Entry | undefined): string[] =>
+  Array.isArray(entry) ? entry.map(pathFrom).filter((one) => one !== "") : [];
+
+const withPath = (paths: string[], path: string): string[] =>
+  paths.some((one) => samePath(one, path)) ? paths : [...paths, path];

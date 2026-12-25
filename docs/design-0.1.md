@@ -60,13 +60,25 @@ marks are the option he chose.
 
 A menu on the left holds Start, Audit a paper, the open project, All tools and Settings.
 
-**Start.** Three ways in: audit a paper, open a project, or go on with a recent one. A line at the
+**Start.** Three ways in: audit a paper, open a project, or go on with a recent one. The last ten
+projects are listed there and where a project is opened, the latest first, each with its name, its
+folder and a button that takes it off the list. A folder comes on the list once the engine has said
+that it is a project, and one that is taken off stays off until it is opened again. A line at the
 foot says which engine is running.
 
+**Dropping.** A file or a folder can be dropped on the window, whatever page it shows. A paper goes
+in the form of an audit, with what is dropped beside it as the analysis outputs, and the person
+starts the audit. A folder, or a `paper.yaml`, is opened as a project. On the page of the audit, a
+folder or a file that is no paper is added to the outputs, and so is an `.md` file where a paper is
+named already or dropped with it, since the engine reads numbers from one. Another paper dropped
+there takes the place of the one before, and of its outputs. Where the app cannot tell what is
+meant, as with two papers, it says what it takes and does nothing. While something is held over the
+window, the window says what can be dropped. Nothing is taken while the app is asking something. The
+shell gives the window the paths and which are folders, and opens nothing.
+
 **Audit a paper.** Choose a paper, and the analysis outputs if there are any: by a button, or by its
-path, which has to be whole, since the audit runs in the paper's own folder. (Dropping a file on the
-window comes later, with the project's folder.) These two and the registry lookup come first, in the
-app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
+path, which has to be whole, since the audit runs in the paper's own folder. These two and the
+registry lookup come first, in the app's words. The engine's other options for `audit` are folded below, in its own. The lookup is off
 until the person turns it on. The screen says what it sends and where, in the engine's words, and
 asks again before the audit runs. Without it nothing is sent, and nothing is asked. While the audit
 runs the screen names the step the engine says it is at (`read`, `numbers`, `words`, `lookup`,
@@ -76,22 +88,68 @@ each time, and saving is a copy: nothing is audited or looked up twice.
 
 The shell makes a temporary folder for these two files, one for each audit. It removes the folder
 when the next audit begins and when the app ends. A folder that a crash left is removed when the app
-starts again, and one that another running app uses is not touched. To save, the window says which of
-the two files. The shell has Windows ask where, and copies it: the window can propose a name, and
-never a place. When Windows gives no folder, the paper is audited without the files, and the screen
-says so, with what Windows said.
+starts again, and one that another running app uses is not touched. An empty one goes at the first
+audit or start once it is a minute old, since another running app may be making it. To save, the
+window says which of the two files. The shell has Windows ask where, and copies it: the window can
+propose a name, and never a place. When Windows gives no folder, the paper is audited without the
+files, and the screen says so, with what Windows said.
 
-**A project.** The stage the paper is at, the next step (`next --json`), the findings of the last
-check, and a button that builds the paper. It builds with `--offline`, the citations as plain text.
-Live Zotero citations are a choice beside it, and are asked about: for them the engine downloads
-Better BibTeX's pandoc filter from GitHub, once a project, and pandoc runs it. The app watches the
-project's folder. When a file changes and then stays still, it runs `check` again, so that a person
-who works in another editor, or an agent that does, sees what the change did. A check takes about 25
-seconds on the engine's own small example, and `next`, which reads every gate again, follows it:
-about 50 seconds for both. So the last findings and the last next step stay on the screen, marked as
-from before the change, until the new ones come. The engine runs one job at a time in a folder. A
-command the person starts cancels the app's own run, waits for the engine to say that it has ended,
-and goes first.
+**A project.** It is opened by its folder, or by one inside it. The screen shows what to do now
+(`next --json`): the first thing at length, what comes after it folded, the questions only the
+authors can answer, and the choices the engine puts, each with its effect. Then the stage the paper
+is at, and the findings of the last check. A folder that is no project, that is not there or that
+cannot be read is said to be, with the engine's reason, and is not checked. The project stays open
+while the person is on another page, and a tool opened from it works in its folder.
+
+The app watches the project's own folder. The one the person named is watched before the engine
+first reads it. Where the project turns out to be above that one, or a large folder takes more than
+a second to watch, what was read before is read again. When something in the folder changes, the
+screen says so. Once all has stayed still for two seconds, the app runs `check` again, then `next`,
+so that a person who works in another editor, or an agent that does, sees what the change did. Where
+files go on changing, as while an analysis writes its log, it waits, and a button checks at once. It
+leaves out `build`, `.git` and each folder named `.cache`: a check writes in the one that is where
+the paper is built, and a project can call that place something other than `build`. A test holds the
+pinned engine to writing nowhere else. The first check in such a project makes that folder, which is
+heard as a change, so one more follows it. A check takes about 25 seconds on the engine's own small
+example, and `next`, which reads every gate again, about as long. So the last findings and the last
+next step stay on the screen, each marked as from before the change until the new one comes. A
+change during a check does not stop it, or it would never end for a person who saves often: another
+follows it.
+
+In a folder on another computer Windows hears of a change only from that computer, and not every one
+tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
+so where that computer is away for a while. Where a folder cannot be watched, the screen says so,
+and it is tried again every 15 seconds and at the next look. In a folder that is no project, which
+can be any folder, only what is added to it or taken from it makes the app look again.
+
+The engine runs one job at a time in a folder. A command the person starts, on any page, stops the
+app's own run, waits for the engine to say that it has ended, and goes first. The run that was
+stopped is made again once nothing of the person's runs, and the screen says that the app waits. A
+command that ran while the app did nothing makes it look again only by the files it changed.
+
+**Building the paper.** A button on the project's screen leads to a page of its own. The engine runs
+its checks first and builds nothing where one fails: the page then says so, with what the engine
+printed, and a second button builds a draft all the same (`--skip-checks`), in all else as the build
+that was refused was made. The engine puts UNCHECKED in the name of the paper then, and not in that
+of a Word file of supplementary material, which the page says. The build is made with `--offline`,
+the citations as plain text. Live Zotero citations are a choice beside it, and are asked about each
+time: for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and
+pandoc runs it.
+
+The page lists each Word file and PDF that was built, with a button that opens it in the program
+Windows opens such a file with, and one that shows it in its folder. The engine says which files
+these are in the lines it prints and nowhere else, so the app reads them there, and a test holds the
+pinned engine to the form of these lines. Once the engine has a `--json` for `build`, the app reads
+that. The page never says by itself that a document was checked or can be sent: it sends the person
+to the engine's own words. Where the engine built a document and ended with an error, as for one
+that names an author in a journal whose review is blind, the page says that something is wrong with
+it before it offers to open it. What a build that was stopped had written is not offered.
+
+A build replaces the documents of the one before, also one that was changed in Word since, and the
+engine says nothing of it. The page says so before a build and beside what was built, until the
+engine can say which document was changed. It sends the person to a folder outside the project for a
+copy, since a check warns of a document in the build folder that no build made. After a build the
+app looks at the project again, since what a check says of the document has changed.
 
 **Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
@@ -137,13 +195,12 @@ asked every time:
 - **Something only an author may do**: approve, sign. No assistant or automatic run reaches these
   buttons.
 
-The engine does not say yet which commands and options do one of these. `search` sends its words as
-soon as it runs, and nothing in its description marks it. The app could keep a list of its own, but
-that would be a rule of the app's, and wrong the day the engine adds a command. So the engine is
-asked to say it (below). Until it does, All tools asks before every command. It shows what was
-filled in, and says that the command may send something, install something or be an act for an
-author alone, and that the engine does not say which. A form whose command has a flag for the
-person's yes shows that flag as any other. The screens the app makes for a command (`check`, `next`,
+The engine says since 0.2.574 which commands and options do one of these, and All tools does not read
+it yet. The app keeps no list of its own: that would be a rule of the app's, and wrong the day the
+engine adds a command. Until All tools reads what the engine says, it asks before every command. It
+shows what was filled in, and says that the command may send something, install something or be an
+act for an author alone, and not which. A form whose command has a flag for the person's yes shows
+that flag as any other. The screens the app makes for a command (`check`, `next`,
 `audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of
 the three. The app starts nothing by itself but `check` and `next`. On the engine's example each
 opened one connection, to Zotero on the same computer (watched on 2026-12-23).
@@ -151,8 +208,8 @@ opened one connection, to Zotero on the same computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.568 that is 55 commands, 17 gates, 101 features,
-775 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.574 that is 55 commands, 17 gates, 103 features,
+779 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an
@@ -211,9 +268,9 @@ described to do, or to add what breaks a policy, "through any form of dynamic in
 engine that never changes between releases raises no question under it. The installer's pull request
 holds the filter and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
 
-**Licences.** pandoc and poppler are under the GPL and run as programs of their own. Each release
-publishes the exact source of both, and `licences.txt` in the package has every licence it carries
-([licences](licences.md)). The app is to show that file.
+**Licences.** pandoc and poppler are under the GPL and run as programs of their own. The exact source of
+both is published on a page of its own, whose address is in the package's `licences.txt`, beside every
+licence it carries ([licences](licences.md)). The app is to show that file.
 
 Rejected: a PyInstaller executable. It would hide the engine's Python in a program of its own, and
 `serve` starts each job with that Python.
@@ -256,10 +313,10 @@ the package. The programs of the computer that they start are not: R and PowerSh
   stays, and so does a key in the Credential Manager: the privacy page has to say so, and Settings
   is where a key is removed.
 
-**What does not work: stopping a program of the computer's.** Windows starts such a program outside
-the package, and in doing so takes it out of the app's job object and of the engine's. So an R
-analysis goes on after Stop, though the app says that it is stopped, and after the app has crashed.
-One left running wrote into the folder that the next trial had just made. Outside a package both end
+**Stopping a program of the computer's.** Windows starts such a program outside the package, and in
+doing so takes it out of the app's job object and of the engine's. So, with the engine 0.2.568, an R
+analysis went on after Stop, though the app said that it was stopped, and after the app had crashed.
+One left running wrote into the folder that the next trial had just made. Outside a package both ended
 it. Two ways to put it right were tried from inside the package, and with each of them the program
 ended with the one that had started it:
 
@@ -271,8 +328,16 @@ ended with the one that had started it:
    would be missing from RStudio, and lost when the app is removed.
 
 **Decided by Basile on 2026-12-24: the first**, for each outside program that runs long. R keeps its usual
-library. It is a change to the engine, and no package goes to a tester before the app pins an engine that
-has it.
+library. The engine has it since 0.2.573, for an analysis, LaTeX and an install.
+
+Tried in the installed package on 2026-12-25, with R 4.6.1 and with LaTeX from MiKTeX and from TinyTeX:
+Stop, and a crash of the app, ended them at once with all they had started. An analysis and a paper left
+to run to their end gave what they give at a terminal. `tests/e2e/stop.test.ts` tries it again on GitHub,
+in the workflow "Package", with a program that takes R's place.
+
+**What Stop still leaves running inside the package** is a program of the computer's that no job object
+holds: one that ends by itself, such as `git`, and one that an analysis written in Python starts, R for
+instance. The second was seen with the app's Python alone, not through `verify`. R's own children are held.
 
 **The first starts are slow on a busy computer.** On a computer that other work kept fully busy, the
 engine was ready 210 seconds after the first start, 152 after the second, then 35 and 33. The same
@@ -304,17 +369,20 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   not know that they hold the folder.
 - **Ending.** The shell closes the engine's input, which `serve` takes as `shutdown` and `exit`
   together: it stops its jobs and ends. The engine also runs in a Windows job object, so if the app
-  crashes, the engine and its jobs end with it. In the Store's package this does not yet hold for a
-  program of the computer's, such as R: see "Inside the package". On an ordinary close the job
-  object lets go first, so a browser the engine opened for the person stays open.
+  crashes, the engine and its jobs end with it. In the Store's package this holds for an analysis
+  itself, LaTeX and an install, and not for every program of the computer's: see "Inside the package".
+  On an ordinary close the job object lets go first, so a browser the engine opened for the person
+  stays open.
 - **What the window may do.** Tauri refuses what its capabilities file does not name. The window
   gets the engine's messages, the file dialogs, opening a file or link the person clicked, and the
   settings. It has no shell command and no network: its content policy allows its own files only.
 
 ## Settings and keys
 
-- **Settings**, such as the recent projects and the window's size, are one JSON file in the app's
-  own data folder. Nothing about a paper is kept there except its folder's path.
+- **Settings**, which are the recent projects for now, are one JSON file in the app's own data
+  folder. Nothing about a paper is kept there except its folder's path. The file is written beside
+  itself and then put in place, so that it is whole however the app ends. One that is damaged is
+  begun anew, and one that cannot be read is left as it is, with what Windows said on the screen.
 - **API keys** go in the Windows Credential Manager, through the keyring project's own two crates
   (`keyring-core` and its Windows store): the `keyring` crate, which joins them, says it is not for an
   app that chooses how a key is kept. Windows would let a key follow the person's profile to other
@@ -349,6 +417,8 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   pages the engine gives, and no other page of the same sites, since a link that a paper's author
   chose could open OpenRouter's own question whether to make a key. A test holds the list in
   `src-tauri/capabilities/main.json` to them.
+- **The window may use the key commands only with an engine that has all of this.** The pinned
+  engine has it since 0.2.574. The commands are allowed with Settings, the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
@@ -389,20 +459,18 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-| Needed by | What is missing at 0.2.568                                                                                                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
-| All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
-| All tools | The command line for a form's values without running it. `run` gives the line in its answer, once the command has ended.                                                                                                            |
-| All tools | The most a number of seconds may be (`verify --timeout` takes seven days), and what `checker --check` means without its file: the description says `true`, which the engine then refuses.                                           |
-| Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
-| Findings  | `check`, `audit` and `compare` take `--json`, and the capabilities document names no schema for what they print. The second test above has nothing to hold the findings view to.                                                    |
-| Findings  | `audit` and `compare` give 67 codes the capabilities document does not list, six of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                      |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
-| Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                          |
-| All tools | `verify` runs a Python analysis with the engine's own Python. In the app that is the bundled one, which has none of the packages an analysis uses.                                                                                  |
+Since 0.2.574 the engine says what each command may do beyond the paper's folder, what each path is
+and the limits of each number. `check --next` gives the findings and what to do now from one run,
+and `run` gives a key to one job alone. No screen uses these yet. `verify` runs a Python analysis with
+the project's own `.venv` where it has one, which asks nothing of the app.
+
+| Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
+| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
+| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
+| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
+| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
 
 ## How it is tested
 
@@ -430,7 +498,8 @@ screen fails the lint.
 3. The screen for any command, and All tools.
 4. The findings view.
 5. Audit a paper.
-6. Check a project.
+6. Check a project: its screen, and then the recent projects and dropping a file or a folder on the
+   window.
 7. Build.
 8. Providers: keys, Ollama found on the computer, OpenRouter's sign-in, and the review panel. Each
    provider's terms are read again first.

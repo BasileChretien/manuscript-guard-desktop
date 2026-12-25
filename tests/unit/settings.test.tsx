@@ -8,10 +8,13 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Project } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { PROVIDERS, StandInKeys } from "../support/keys.ts";
-import { FILES, StandInShell } from "../support/shell.ts";
+import { BUILDS, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -31,6 +34,10 @@ async function opened(keys = new StandInKeys()) {
       session={session}
       desk={new Desk(session)}
       audit={new Audit(new Desk(session), FILES)}
+      project={new Project(new Turns(session), WATCHER)}
+      builds={BUILDS}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
       choose={NO_CHOICE}
       providers={providers}
     />,

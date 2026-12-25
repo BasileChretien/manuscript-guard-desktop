@@ -96,8 +96,9 @@ export class Desk {
   }
 
   /** Runs a command as its form is filled in, where the engine would take it. A screen of its own
-   * says what it runs, which the form may no longer hold, and can ask for more than the person did. */
-  run(command: Command, asked?: Asked): void {
+   * says what it runs, which the form may no longer hold, and can ask for more than the person did.
+   * It gives when that has ended. */
+  run(command: Command, asked?: Asked): Promise<void> {
     const form = filled(command, this.of(command).entries);
     const sound = asked !== undefined || Object.keys(form.wrong).length === 0;
     const { folder, values, more } = asked ?? {
@@ -105,7 +106,7 @@ export class Desk {
       values: form.values,
       more: {},
     };
-    if (folder === "" || !sound || this.#jobs.has(command.name)) return;
+    if (folder === "" || !sound || this.#jobs.has(command.name)) return Promise.resolve();
     const start = { folder, more, printed: "", cut: false, step: null, stopping: false };
     this.#put(command, { run: { kind: "running", ...start } });
     const job = this.#engine.run(
@@ -114,7 +115,7 @@ export class Desk {
     );
     this.#jobs.set(command.name, job);
     const same = JSON.stringify([command.name, folder, values]);
-    void job.ended.then((outcome) => {
+    return job.ended.then((outcome) => {
       this.#jobs.delete(command.name);
       const report = outcome.kind === "done" ? readReport(outcome.json) : null;
       const before = (report && this.#reports.get(same)) ?? null;

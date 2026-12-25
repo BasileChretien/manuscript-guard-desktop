@@ -35,6 +35,7 @@ import {
 import { naming, run } from "./package-check.ts";
 import { filled, identityOf, newestTool, TESTERS } from "./package-manifest.ts";
 import { pinsOf } from "./programs.ts";
+import { pageOf, unpublished } from "./published-source.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const PROGRAM = "manuscript-guard-desktop.exe";
@@ -59,6 +60,15 @@ if (!isWhole(join(ROOT, "engine"))) {
 }
 if (forStore && !existsSync(STORE)) {
   throw new Error(`the Store gives the app its names: docs/store.md says how ${STORE} is made`);
+}
+const pins = pinsOf(readFileSync(join(ROOT, "engine", "programs.json"), "utf-8"));
+if (forStore) {
+  const missing = await unpublished(pins);
+  if (missing.length > 0) {
+    throw new Error(
+      `${pageOf(pins)} has to have ${missing.join(", ")} first: see docs/licences.md`,
+    );
+  }
 }
 const identity = forStore ? identityOf(readFileSync(STORE, "utf-8")) : TESTERS;
 const makeappx = newestTool(KITS, "makeappx.exe");
@@ -115,6 +125,9 @@ try {
     `${megabytes(statSync(MSIX).size)} to download, ${megabytes(unpacked)} installed, ` +
       `${files.length} files, the longest name ${longest} characters`,
   );
+  if (!forStore) {
+    console.log(`Give it to nobody before the source of its GPL programs is on ${pageOf(pins)}`);
+  }
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
@@ -126,7 +139,6 @@ function licencesOfAll(): string {
   const strange = unowned(files, [...listed, ...PROGRAMS]);
   if (strange.length > 0) throw new Error(`whose are ${strange.join(", ")}?`);
 
-  const pins = pinsOf(readFileSync(join(ROOT, "engine", "programs.json"), "utf-8"));
   const target = ["--filter-platform", "x86_64-pc-windows-msvc"];
   const crates = run("cargo", ["metadata", "--format-version", "1", "--locked", ...target]);
   const lock = readFileSync(join(ROOT, "package-lock.json"), "utf-8");

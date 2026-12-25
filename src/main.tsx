@@ -5,28 +5,50 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { Audit } from "./audit/audit.ts";
+import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
+import { Project } from "./project/project.ts";
+import { Recent } from "./project/recent.ts";
+import { Turns } from "./project/turns.ts";
 import { Providers } from "./settings/providers.ts";
-import { tauriAuditFiles, tauriChoose, tauriKeys, tauriShell } from "./shell/tauri.ts";
+import {
+  tauriAuditFiles,
+  tauriChoose,
+  tauriDocuments,
+  tauriDrops,
+  tauriKeys,
+  tauriRecent,
+  tauriShell,
+  tauriWatcher,
+} from "./shell/tauri.ts";
 
 document.documentElement.lang = i18n.language;
 document.title = i18n.t("name");
 
 const session = new Session(tauriShell);
+// What the person runs goes before what the app runs by itself.
+const turns = new Turns(session);
 // The audit has a desk of its own: what is filled in there is not what a tool is given.
-const audit = new Audit(new Desk(session), tauriAuditFiles);
+const audit = new Audit(new Desk(turns), tauriAuditFiles);
+const project = new Project(turns, tauriWatcher);
+const builds = new Builds(new Desk(turns), tauriDocuments, project);
+const recent = new Recent(tauriRecent);
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
   <StrictMode>
     <App
       session={session}
-      desk={new Desk(session)}
+      desk={new Desk(turns)}
       audit={audit}
+      project={project}
+      builds={builds}
+      recent={recent}
+      drops={tauriDrops}
       choose={tauriChoose}
-      providers={new Providers(session, tauriKeys)}
+      providers={new Providers(turns, tauriKeys)}
     />
   </StrictMode>,
 );

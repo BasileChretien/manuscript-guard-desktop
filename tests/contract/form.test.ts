@@ -16,10 +16,6 @@ import {
 import { WAITING } from "../../src/commands/stages.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 
-/** Options that a terminal takes without their value and the engine does not: it describes the value
- * as text, and says that without it the value is `true`. The form asks for the value. */
-const REFUSED_BARE = ["checker check"];
-
 const JUDGE = `
 import contextlib, io, json, sys
 from jsonschema import Draft202012Validator
@@ -73,7 +69,11 @@ async function judged(cases: Case[]): Promise<string[][]> {
 function example({ kind, argument }: Field): Entry {
   if (kind === "switch") return true;
   if (kind === "choice") return argument.enum?.at(-1) ?? "";
-  if (kind === "number" || argument["x-kind"] === "seconds") return "3";
+  if (kind === "number") {
+    // The app's own type of an argument has no limits yet.
+    const { minimum = 3 }: typeof argument & { minimum?: number } = argument;
+    return String(Math.max(3, minimum));
+  }
   if (kind === "list") return Array(argument.minItems ?? 2).fill("論文 one");
   if (kind === "optional-text" || kind === "optional-list") return { on: true, text: "論文 one" };
   return "論文 one";
@@ -111,10 +111,12 @@ test("the engine takes each field of each command, alone and with the others", a
 });
 
 test("a line the engine's own parser refuses is no line the engine takes", async () => {
-  const verify = commands.find((one) => one.name === "verify");
-  const values = { timeout: "ten" };
-  const asked = { title: "", name: "verify", schema: verify?.arguments, values };
-  expect((await judged([asked]))[0]?.[0]).toMatch(/refused:.*--timeout/s);
+  const schema = {
+    type: "object",
+    properties: { odd: { type: "string", "x-argv": { option: "--odd" } } },
+  };
+  const asked = { title: "", name: "verify", schema, values: { odd: "one" } };
+  expect((await judged([asked]))[0]?.[0]).toMatch(/refused:.*--odd/s);
 });
 
 test("the commands that wait for another program are commands of the engine", () => {
@@ -127,13 +129,13 @@ test("an option that can be given without its value is written alone", async () 
       .filter((one) => one.kind === "optional-text" || one.kind === "optional-list")
       .map((field) => ({ command, field, title: `${command.name} ${field.name}` })),
   );
+  expect(optional.length).toBeGreaterThan(2);
+  // The form asks for the value of an option whose meaning without it the engine would refuse.
   const needing = optional.filter((one) => !canBeBare(one.field)).map((one) => one.title);
-  expect(needing).toEqual(REFUSED_BARE);
-  const bare = optional.filter((one) => canBeBare(one.field));
-  expect(bare.length).toBeGreaterThan(2);
+  expect(needing).toEqual([]);
   const lines = await judged(
-    bare.map((one) => filledIn(one.command, [one.field], one.title, true)),
+    optional.map((one) => filledIn(one.command, [one.field], one.title, true)),
   );
-  const refused = bare.filter((one, at) => !lines[at]?.includes(one.field.written));
+  const refused = optional.filter((one, at) => !lines[at]?.includes(one.field.written));
   expect(refused.map((one) => one.title)).toEqual([]);
 });

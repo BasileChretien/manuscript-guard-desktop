@@ -18,7 +18,7 @@
     "test:unit": "vitest run --project unit --project screens",
     "coverage": "vitest run --project unit --project screens --coverage",
     "test:contract": "vitest run --project contract",
-    "test:e2e": "node --test tests/e2e/app.test.ts",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
     "engine": "uv sync --locked --project engine",
     "map": "node scripts/map.ts",
     "tauri": "tauri",
