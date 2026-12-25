@@ -559,6 +559,29 @@ describe("with an engine whose check also says what to do now", () => {
     expect(one.project.state.report?.findings).toHaveLength(1);
   });
 
+  test("a project that is checked, though not read before, is followed where it is", async () => {
+    const one = await joined("C:/papers/one/manuscript");
+    // Twice, as it is watched from its own folder once that is known.
+    for (const _ of [1, 2]) {
+      await one.end("check", done(null, 2));
+      await one.end("next", done(next("unreadable")));
+    }
+    expect(one.project.state).toMatchObject({ doing: null, isProject: false });
+    const lost = vi.fn();
+    one.project.subscribe(() => one.project.state.next || lost());
+    await one.changed();
+    await one.end("check", done(null, 1));
+    await one.end("next", done(null, 1));
+    await one.end("check", done(found("a"), 1));
+    expect(one.project.state).toMatchObject({ doing: null, isProject: true });
+    expect(one.project.state.report?.findings).toHaveLength(1);
+    // What was said of it is kept: its folder is watched, and the recent projects hear of no leaving.
+    expect(one.watched.at(-1)).toMatchObject({ folder: "C:\\papers\\one", whole: true });
+    expect(lost).not.toHaveBeenCalled();
+    one.project.built("C:/papers/one");
+    expect(one.project.state.doing).toBe("check");
+  });
+
   test("a run the engine did not make, or did not end, is not made again by itself", async () => {
     const one = await joined();
     await one.end("check", { kind: "late" });

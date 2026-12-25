@@ -39,6 +39,9 @@ export interface ProjectState {
   /** Whether files are changing, and have not been still since. */
   changing: boolean;
   next: Next | null;
+  /** Whether the folder is a project, by what the engine said last. A check says so too, where `next`
+   * could not say anew what the folder is. */
+  isProject: boolean;
   report: Report | null;
   /** What the check before found. */
   before: Report | null;
@@ -62,6 +65,7 @@ const CLOSED: ProjectState = {
   waiting: false,
   changing: false,
   next: null,
+  isProject: false,
   report: null,
   before: null,
   old: { next: false, check: false },
@@ -177,8 +181,6 @@ export class Project {
         const alone = await this.#run("check", visit, false);
         if (!alone) return;
         failed = alone.failed ?? null;
-        // It is a project, whatever the folder was said to be before.
-        if (alone.report && this.#state.next?.kind !== "project") this.#become({ next: null });
       }
       failed = said.failed ?? failed;
     }
@@ -226,7 +228,8 @@ export class Project {
       ...(next && { next }),
     };
     const dated = { ...(report && { check: old }), ...(next && { next: old }) };
-    this.#become({ ...found, old: { ...this.#state.old, ...dated } });
+    const isProject = next ? next.kind === "project" : true;
+    this.#become({ ...found, isProject, old: { ...this.#state.old, ...dated } });
     return found;
   }
 

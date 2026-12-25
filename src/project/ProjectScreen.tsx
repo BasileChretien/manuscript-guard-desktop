@@ -157,10 +157,12 @@ interface OpenedGiven {
 
 function Opened({ state, capabilities, build, look, leave, open, focused }: OpenedGiven) {
   const { t } = useTranslation();
-  const { next, report, before, old, failed } = state;
+  const { next, isProject, report, before, old, failed } = state;
   const root = next?.root ?? state.folder ?? "";
   const openHere = (command: Command) => open(command, root);
   const whole = next?.kind === "project";
+  // What was said of a folder that was no project then is not said of the project it is now.
+  const said = whole || !isProject ? next : null;
   return (
     <Card title={t("project.title")} focused={focused}>
       <p>
@@ -181,16 +183,16 @@ function Opened({ state, capabilities, build, look, leave, open, focused }: Open
         </Button>
       </div>
       {failed && <Failed failed={failed} />}
-      {next && <What next={next} />}
-      {next && (
+      {said && <What next={said} />}
+      {said && (
         <ToDo
-          next={next}
+          next={said}
           commands={capabilities.commands}
           open={openHere}
           old={old.next ? <Old /> : null}
         />
       )}
-      {(whole || !next) && report && (
+      {isProject && report && (
         <Findings
           report={report}
           before={before}
