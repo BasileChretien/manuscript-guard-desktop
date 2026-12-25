@@ -224,7 +224,7 @@ Zotero on the same computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.573 that is 55 commands, 17 gates, 103 features,
+app shows it: `screen` or `generic`. At engine 0.2.574 that is 55 commands, 17 gates, 103 features,
 779 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
@@ -419,8 +419,8 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
 - **Another program of the same person can ask Windows for a key**, as for any other in the Credential
   Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
   it: it is given no key, and can ask for one. The app does not claim to prevent it.
-- **The window may use the key commands only with an engine that has all of this.** The app's pinned
-  engine, 0.2.573, takes no keys. The commands are allowed when the pin is raised.
+- **The window may use the key commands only with an engine that has all of this.** The pinned
+  engine has it since 0.2.574. The commands are allowed with the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
@@ -461,14 +461,17 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-| Needed by | What is missing at 0.2.573                                                                                                                                                                        |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                             |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                  |
-| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.      |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind. |
-| Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                               |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                        |
+Since 0.2.574 `check --next` gives the findings and what to do now from one run, and `run` gives a
+key to one job alone. No screen uses these yet. `verify` runs a Python analysis with the project's
+own `.venv` where it has one, which asks nothing of the app.
+
+| Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
+| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
+| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
+| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
+| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
 
 ## How it is tested
 
