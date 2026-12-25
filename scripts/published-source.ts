@@ -1,7 +1,7 @@
 // The exact source of the programs under the GPL is published on a page of its own: a release of this
-// repository that holds nothing else, and is named for their versions. Each package that carries those
-// versions says that it is there.
+// repository that is no version of the app. Each package that carries them says that it is there.
 
+import { createHash } from "node:crypto";
 import type { Pins } from "./programs.ts";
 
 const REPOSITORY = "BasileChretien/manuscript-guard-desktop";
@@ -12,8 +12,12 @@ export function sourcesOf({ pandoc, poppler }: Pins) {
   return [pandoc, poppler].flatMap(({ source = [] }) => source);
 }
 
-export function tagOf({ pandoc, poppler }: Pins): string {
-  return `source-pandoc-${pandoc.version}-poppler-${poppler.version}`;
+/** Named for the versions, and for the files: poppler can be built again without another version, and
+ * the page of the build before has to stay, for the packages that carry it. */
+export function tagOf(pins: Pins): string {
+  const files = sourcesOf(pins).map(({ sha256 }) => sha256);
+  const short = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 8);
+  return `source-pandoc-${pins.pandoc.version}-poppler-${pins.poppler.version}-${short}`;
 }
 
 export function pageOf(pins: Pins): string {
@@ -33,8 +37,20 @@ export function notesOf(pins: Pins): string {
   );
   const others =
     "`licences.txt`, in the package, says where the source of the Haskell libraries inside pandoc is.";
+  const added =
+    "GitHub adds two archives by itself, Source code (zip) and Source code (tar.gz): they hold the app's own code, and nothing of pandoc or poppler.";
   const table = ["| File | From | SHA-256 |", "| --- | --- | --- |", ...files].join("\n");
-  return `${[what, table, others].join("\n\n")}\n`;
+  return `${[what, table, added, others].join("\n\n")}\n`;
+}
+
+/** What makes the page as a draft, which only the owner sees, and what then opens it to everyone. */
+export function commandsOf(pins: Pins): [draft: string, open: string] {
+  const title = `Source of pandoc ${pins.pandoc.version} and poppler ${pins.poppler.version}`;
+  const files = sourcesOf(pins).map(({ name }) => `release/source/${name}`);
+  return [
+    `gh release create ${tagOf(pins)} --draft --latest=false --title "${title}" --notes-file release/source.md ${files.join(" ")}`,
+    `gh release edit ${tagOf(pins)} --draft=false --latest=false`,
+  ];
 }
 
 /** The names of the files that are not published, or not whole. Throws when GitHub does not say. */

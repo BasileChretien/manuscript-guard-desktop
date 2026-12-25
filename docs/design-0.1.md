@@ -269,9 +269,9 @@ described to do, or to add what breaks a policy, "through any form of dynamic in
 engine that never changes between releases raises no question under it. The installer's pull request
 holds the filter and `doctor`'s installs to that policy and to 10.2.3, on offering other software.
 
-**Licences.** pandoc and poppler are under the GPL and run as programs of their own. Each release
-publishes the exact source of both, and `licences.txt` in the package has every licence it carries
-([licences](licences.md)). The app is to show that file.
+**Licences.** pandoc and poppler are under the GPL and run as programs of their own. The exact source of
+both is published on a page of its own, whose address is in the package's `licences.txt`, beside every
+licence it carries ([licences](licences.md)). The app is to show that file.
 
 Rejected: a PyInstaller executable. It would hide the engine's Python in a program of its own, and
 `serve` starts each job with that Python.

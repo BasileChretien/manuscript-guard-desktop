@@ -3,15 +3,43 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { pinsOf } from "../../scripts/programs.ts";
-import { notesOf, pageOf, sourcesOf, tagOf, unpublished } from "../../scripts/published-source.ts";
+import {
+  commandsOf,
+  notesOf,
+  pageOf,
+  sourcesOf,
+  tagOf,
+  unpublished,
+} from "../../scripts/published-source.ts";
 
 const pins = pinsOf(readFileSync("engine/programs.json", "utf-8"));
 
-test("the release is named for what is carried, so another version has another one", () => {
-  expect(tagOf(pins)).toBe(`source-pandoc-${pins.pandoc.version}-poppler-${pins.poppler.version}`);
+test("the release is named for the versions carried", () => {
+  const { pandoc, poppler } = pins;
+  expect(tagOf(pins)).toMatch(/-[0-9a-f]{8}$/);
+  expect(tagOf(pins)).toContain(`source-pandoc-${pandoc.version}-poppler-${poppler.version}-`);
   expect(pageOf(pins)).toMatch(/^https:\/\/github\.com\/.*\/releases\/tag\/source-pandoc-/);
-  const next = { ...pins, poppler: { ...pins.poppler, version: "99.1" } };
-  expect(tagOf(next)).not.toBe(tagOf(pins));
+});
+
+// poppler can be built again without another version. The page of the build before has to stay.
+test("other files under the same versions have another page", () => {
+  const { source = [] } = pins.poppler;
+  expect(source).toHaveLength(3);
+  for (const changed of source) {
+    const others = source.map((one) =>
+      one === changed ? { ...one, sha256: "0".repeat(64) } : one,
+    );
+    const next = { ...pins, poppler: { ...pins.poppler, source: others } };
+    expect(tagOf(next), changed.name).not.toBe(tagOf(pins));
+  }
+});
+
+test("the commands to publish it name the page, its notes and each file", () => {
+  const [draft, open] = commandsOf(pins);
+  expect(draft).toContain(`gh release create ${tagOf(pins)} --draft --latest=false `);
+  expect(draft).toContain("--notes-file release/source.md");
+  for (const { name } of sourcesOf(pins)) expect(draft).toContain(`release/source/${name}`);
+  expect(open).toBe(`gh release edit ${tagOf(pins)} --draft=false --latest=false`);
 });
 
 test("its notes name each file, its SHA-256 and where it is from", () => {
@@ -19,6 +47,8 @@ test("its notes name each file, its SHA-256 and where it is from", () => {
   for (const { name, url, sha256 } of sourcesOf(pins)) {
     for (const said of [name, url, sha256]) expect(notesOf(pins)).toContain(said);
   }
+  // GitHub puts beside them two archives of the app's own code, under a name that misleads.
+  expect(notesOf(pins)).toContain("Source code (zip)");
   // GitHub would show a sentence cut where its line ends.
   const lines = notesOf(pins)
     .split("\n")

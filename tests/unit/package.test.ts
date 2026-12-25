@@ -218,6 +218,14 @@ describe("in a folder", () => {
     },
   );
 
+  test("an engine laid out again after a change is whole", () => {
+    const { engine, scripts } = laidOut();
+    markWhole(engine, scripts);
+    changed("engine", "uv.lock");
+    markWhole(engine, scripts);
+    expect(isWhole(engine, scripts)).toBe(true);
+  });
+
   test("an engine whose laying out is begun again is not whole", () => {
     const engine = join(folder, "engine");
     for (const pin of ["uv.lock", "programs.json", "pyproject.toml"]) put("engine", pin);
