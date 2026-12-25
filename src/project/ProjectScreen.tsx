@@ -190,7 +190,7 @@ function Opened({ state, capabilities, build, look, leave, open, focused }: Open
           old={old.next ? <Old /> : null}
         />
       )}
-      {whole && report && (
+      {(whole || !next) && report && (
         <Findings
           report={report}
           before={before}

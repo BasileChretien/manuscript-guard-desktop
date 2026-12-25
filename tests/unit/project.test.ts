@@ -488,10 +488,28 @@ describe("with an engine whose check also says what to do now", () => {
     // It is not said to be checked.
     expect(one.project.state.doing).toBe("next");
     await one.end("next", done(next()));
+    // All of it is watched now, and so it is read again.
     await one.end("check", done(both()));
-    expect(one.project.state.next?.kind).toBe("project");
-    expect(one.project.state.report).not.toBeNull();
+    expect(one.ran().slice(3)).toEqual(["next", "check"]);
+    expect(one.project.state).toMatchObject({
+      ...{ doing: null, old: FRESH, failed: null },
+      ...{ next: { kind: "project" }, report: { ok: true } },
+    });
   });
+
+  test.each(["authors-only", "unreadable"])(
+    "one that may be a project soon, %s, is checked first at each look",
+    async (kind) => {
+      const one = await joined();
+      await one.end("check", done(null, 2));
+      await one.end("next", done(next(kind)));
+      expect(one.project.state.doing).toBeNull();
+      await one.changed();
+      await one.end("check", done(both()));
+      expect(one.ran()).toEqual(["check", "next", "check"]);
+      expect(one.project.state).toMatchObject({ doing: null, next: { kind: "project" } });
+    },
+  );
 
   test("a project that can no longer be checked says why at once", async () => {
     const one = await joined();
@@ -499,12 +517,56 @@ describe("with an engine whose check also says what to do now", () => {
     await one.changed();
     one.jobs.at(-1)?.say({ kind: "output", stream: "stderr", text: "out of memory" });
     await one.end("check", done(null, 1));
-    expect(one.project.state).toMatchObject({ doing: "next", failed: { command: "check" } });
+    expect(one.project.state).toMatchObject({
+      doing: "next",
+      failed: { command: "check", printed: "out of memory" },
+    });
     await one.end("next", done(next()));
+    one.jobs.at(-1)?.say({ kind: "output", stream: "stderr", text: "still out of memory" });
+    await one.end("check", done(null, 1));
     expect(one.project.state).toMatchObject({
       doing: null,
-      failed: { command: "check", printed: "out of memory", outcome: { exit: 1 } },
+      failed: { command: "check", printed: "still out of memory", outcome: { exit: 1 } },
       old: { next: false, check: true },
+    });
+  });
+
+  test("a project whose one run fails is checked by itself, and its findings are shown", async () => {
+    const one = await joined();
+    await one.end("check", done(null, 1));
+    await one.end("next", done(next()));
+    expect(one.jobs.map((each) => each.job.values)).toEqual([
+      { json: true, next: true },
+      { json: true },
+      { json: true },
+    ]);
+    await one.end("check", done(found("a"), 1));
+    expect(one.project.state).toMatchObject({ doing: null, failed: null, old: FRESH });
+    expect(one.project.state.report?.findings).toHaveLength(1);
+  });
+
+  test("where what to do now cannot be said, the findings are shown, and that fault", async () => {
+    const one = await joined();
+    await one.end("check", done(null, 1));
+    one.jobs.at(-1)?.say({ kind: "output", stream: "stderr", text: "a fault" });
+    await one.end("next", done(null, 1));
+    await one.end("check", done(found("a"), 1));
+    expect(one.ran()).toEqual(["check", "next", "check"]);
+    expect(one.project.state).toMatchObject({
+      ...{ doing: null, next: null },
+      failed: { command: "next", printed: "a fault" },
+    });
+    expect(one.project.state.report?.findings).toHaveLength(1);
+  });
+
+  test("a run the engine did not make, or did not end, is not made again by itself", async () => {
+    const one = await joined();
+    await one.end("check", { kind: "late" });
+    await one.end("next", done(next()));
+    expect(one.ran()).toEqual(["check", "next"]);
+    expect(one.project.state).toMatchObject({
+      doing: null,
+      failed: { command: "check", outcome: { kind: "late" } },
     });
   });
 

@@ -53,6 +53,9 @@ export interface ProjectState {
 /** What one run of the engine said, or why it could not be read. */
 type Found = Partial<Pick<ProjectState, "next" | "report" | "failed">>;
 
+/** Whether a run came to its end and gave nothing that can be read. */
+const gaveNothing = ({ failed }: Found): boolean => failed?.outcome.kind === "done";
+
 const CLOSED: ProjectState = {
   folder: null,
   doing: null,
@@ -149,7 +152,7 @@ export class Project {
   }
 
   /** What a change did comes first. In a folder not known to be a project, what it is does, unless one
-   * run can say both. One known to be no project is not checked. */
+   * run can say both. One with no project in it is not checked. */
   async #round(visit: number): Promise<void> {
     const kind = this.#state.next?.kind;
     const known = kind === "project";
@@ -168,7 +171,14 @@ export class Project {
       const said = await this.#run("next", visit);
       if (!said) return;
       // Of what is no project, or cannot be read, that says why it could not be checked.
-      failed = said.failed ?? (said.next?.kind === "project" ? failed : null);
+      if (said.next && said.next.kind !== "project") failed = null;
+      // What failed may be what to do now, and not the check, which can still be made by itself.
+      else if (this.#joins() && gaveNothing(found) && (said.next || gaveNothing(said))) {
+        const alone = await this.#run("check", visit, false);
+        if (!alone) return;
+        failed = alone.failed ?? null;
+      }
+      failed = said.failed ?? failed;
     }
     this.#become({ failed });
     await soon(this.#watch());
@@ -180,7 +190,7 @@ export class Project {
 
   /** What the engine said, or why it could not be read. It is `null` where the look cannot go on: the
    * project was left, or the app gave way to a command of the person's, which may have changed it. */
-  async #run(command: Look, visit: number): Promise<Found | null> {
+  async #run(command: Look, visit: number, joins = this.#joins()): Promise<Found | null> {
     let changes = this.#changes;
     let printed = "";
     const hear = (event: JobEvent) => {
@@ -195,7 +205,7 @@ export class Project {
       this.#become({ waiting: false });
     };
     this.#become({ doing: command, waiting: true });
-    const values = { json: true, ...(command === "check" && this.#joins() && { next: true }) };
+    const values = { json: true, ...(command === "check" && joins && { next: true }) };
     const job = { command, values, folder: this.#state.folder ?? "" };
     this.#job = this.#engine.own(job, hear, begun);
     const outcome = await this.#job.ended;

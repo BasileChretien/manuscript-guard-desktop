@@ -70,8 +70,9 @@ const found = (...said: string[]) => ({
   })),
 });
 
-/** The app with its engine ready, at the page for a project. */
-async function ready(document: unknown = CAPABLE) {
+/** The app with its engine ready, at the page for a project. `joins` says whether that engine's check
+ * also says what to do now. */
+async function ready(document: unknown = CAPABLE, joins = false) {
   const shell = new StandInShell();
   shell.document = document;
   const session = new Session(shell);
@@ -94,7 +95,7 @@ async function ready(document: unknown = CAPABLE) {
       session={session}
       desk={desk}
       audit={new Audit(new Desk(turns), FILES)}
-      project={new Project(turns, watcher)}
+      project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       recent={new Recent(KEPT)}
       drops={() => {}}
@@ -236,6 +237,20 @@ test("what went wrong is said with what the engine printed, and can be tried aga
   await app.ends("next", next());
   await app.ends("check", found());
   expect(screen.queryByText("an odd end")).toBeNull();
+});
+
+test("what was found is shown also where what to do now cannot be said", async () => {
+  const app = await ready(CAPABLE, true);
+  await app.press("Open a project");
+  await app.press(/^Choose a folder/);
+  await app.press("Open the project");
+  await app.ends("check", null, 1);
+  await app.ends("next", null, 1);
+  await app.ends("check", found("no review is recorded"), 1);
+  expect(screen.getByText("The app could not find out what to do now.")).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "What it found" })).toHaveTextContent(
+    "no review is recorded",
+  );
 });
 
 test("a folder that cannot be followed is said to be, with the reason", async () => {
