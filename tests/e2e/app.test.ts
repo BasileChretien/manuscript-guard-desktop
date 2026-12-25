@@ -195,7 +195,9 @@ describe("the app", () => {
     await press("Open the project");
     const found = app.page.getByRole("list", { name: "What it found" });
     const still = app.page.getByText(/^This is how the project is now/);
-    await still.waitFor(LONG);
+    // One run of the engine says both what was found and what to do now.
+    const second = app.page.getByText(/^Working out what to do now/).waitFor(LONG);
+    await Promise.race([still.waitFor(LONG), second.then(() => assert.fail("It ran `next` too."))]);
     assert.match(await found.innerText(), /45/);
     await app.page.getByRole("region", { name: "What to do now" }).waitFor();
     await readable("a project");

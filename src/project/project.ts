@@ -50,6 +50,9 @@ export interface ProjectState {
   unwatched: string | null;
 }
 
+/** What one run of the engine said, or why it could not be read. */
+type Found = Partial<Pick<ProjectState, "next" | "report" | "failed">>;
+
 const CLOSED: ProjectState = {
   folder: null,
   doing: null,
@@ -67,6 +70,8 @@ export class Project {
   /** The app's own turn with the engine, which gives way to the person's. */
   readonly #engine: Pick<Turns, "own">;
   readonly #watcher: Watcher;
+  /** Whether the engine's `check` can also say what to do now, from the same run. */
+  readonly #joins: () => boolean;
   readonly #told = new Set<() => void>();
   #state = CLOSED;
   #job: RunningJob | null = null;
@@ -84,9 +89,10 @@ export class Project {
   /** Watches again a folder that could not be. */
   #later: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(engine: Pick<Turns, "own">, watcher: Watcher) {
+  constructor(engine: Pick<Turns, "own">, watcher: Watcher, joins = () => false) {
     this.#engine = engine;
     this.#watcher = watcher;
+    this.#joins = joins;
   }
 
   get state(): ProjectState {
@@ -142,24 +148,37 @@ export class Project {
     this.#become({ doing: null });
   }
 
-  /** What a change did comes first. In a folder not known to be a project, what it is does. */
+  /** What a change did comes first. In a folder not known to be a project, what it is does, unless one
+   * run says both. */
   async #round(visit: number): Promise<void> {
-    const known = this.#state.next?.kind === "project";
+    const kind = this.#state.next?.kind;
+    const checks = kind === "project" || (this.#joins() && kind !== "none");
+    const first = checks ? "check" : "next";
     this.#read = false;
-    this.#become({ doing: known ? "check" : "next" });
+    this.#become({ doing: first });
     // Before anything is read, or a change made meanwhile would be missed.
     await soon(this.#watch());
     if (visit !== this.#visit) return;
-    if (known && !(await this.#run("check", visit))) return;
-    if (!(await this.#run("next", visit))) return;
+    const found = await this.#run(first, visit);
+    if (!found) return;
+    let { failed = null } = found;
+    if (checks && !found.next) {
+      const said = await this.#run("next", visit);
+      if (!said) return;
+      // Of what is no project, or cannot be read, that says why it could not be checked.
+      failed = said.failed ?? (said.next?.kind === "project" ? failed : null);
+    }
+    this.#become({ failed });
     await soon(this.#watch());
-    if (visit !== this.#visit || known || this.#again) return;
-    if (this.#state.next?.kind === "project") await this.#run("check", visit);
+    if (visit !== this.#visit || checks || this.#again) return;
+    if (this.#state.next?.kind !== "project") return;
+    const last = await this.#run("check", visit);
+    if (last?.failed) this.#become({ failed: last.failed });
   }
 
-  /** Whether the look can go on: not where the project was left, nor where the app gave way to a
-   * command of the person's, which may have changed the project. */
-  async #run(command: Look, visit: number): Promise<boolean> {
+  /** What the engine said, or why it could not be read. It is `null` where the look cannot go on: the
+   * project was left, or the app gave way to a command of the person's, which may have changed it. */
+  async #run(command: Look, visit: number): Promise<Found | null> {
     let changes = this.#changes;
     let printed = "";
     const hear = (event: JobEvent) => {
@@ -174,35 +193,27 @@ export class Project {
       this.#become({ waiting: false });
     };
     this.#become({ doing: command, waiting: true });
-    const job = { command, values: { json: true }, folder: this.#state.folder ?? "" };
+    const values = { json: true, ...(command === "check" && this.#joins() && { next: true }) };
+    const job = { command, values, folder: this.#state.folder ?? "" };
     this.#job = this.#engine.own(job, hear, begun);
     const outcome = await this.#job.ended;
-    if (visit !== this.#visit) return false;
+    if (visit !== this.#visit) return null;
     if (outcome.kind === "stopped") {
       this.#again = true;
-      return false;
+      return null;
     }
     const json = outcome.kind === "done" ? outcome.json : null;
-    const read = command === "next" ? this.#readNext(json) : this.#readCheck(json);
-    if (!read) {
-      this.#become({ failed: { command, outcome, printed } });
-      return true;
-    }
+    const report = command === "check" ? readReport(json) : null;
+    const next = readNext(command === "next" ? json : report && (json as { next?: unknown }).next);
+    if (!report && !next) return { failed: { command, outcome, printed } };
     const old = this.#state.changing || changes !== this.#changes;
-    this.#become({ ...read, old: { ...this.#state.old, [command]: old } });
-    return true;
-  }
-
-  #readNext(json: unknown): Partial<ProjectState> | null {
-    const next = readNext(json);
-    if (!next) return null;
-    // Why the project could not be checked is then in what the engine says of it.
-    return next.kind === "project" ? { next } : { next, failed: null };
-  }
-
-  #readCheck(json: unknown): Partial<ProjectState> | null {
-    const report = readReport(json);
-    return report && { report, before: this.#state.report };
+    const found = {
+      ...(report && { report, before: this.#state.report }),
+      ...(next && { next }),
+    };
+    const dated = { ...(report && { check: old }), ...(next && { next: old }) };
+    this.#become({ ...found, old: { ...this.#state.old, ...dated } });
+    return found;
   }
 
   /** Watches the project's own folder, which can be above the one the person named, unless it is

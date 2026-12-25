@@ -18,8 +18,9 @@ import { join, sep } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
-import type { Outcome } from "../../src/engine/client.ts";
-import { KINDS, WHO } from "../../src/project/next.ts";
+import type { Capabilities } from "../../src/engine/capabilities.ts";
+import type { Job, Outcome } from "../../src/engine/client.ts";
+import { joinsNext, KINDS, WHO } from "../../src/project/next.ts";
 import { Project, type ProjectState } from "../../src/project/project.ts";
 import { Turns } from "../../src/project/turns.ts";
 
@@ -49,12 +50,14 @@ print(json.dumps({"schema": SCHEMA, "kind": found["kind"], "who": found["who"]})
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
 const paper = join(home, "論文 1");
 let engine: PinnedEngine;
+let capabilities: Capabilities;
 
 beforeAll(async () => {
   // Where a runner of CI says that it is one, the engine keeps nothing between two checks, and would
   // write nothing in any case.
   vi.stubEnv("CI", undefined);
   engine = startPinnedEngine();
+  capabilities = (await engine.client.capabilities()) as Capabilities;
   mkdirSync(paper);
   const { ended } = engine.client.run(
     { command: "init", values: { title: "An invented paper" }, folder: paper },
@@ -71,14 +74,15 @@ afterAll(async () => {
 });
 
 /** A project the test looks at, and changes when it says so. */
-function project(turns = new Turns(engine.client)) {
+function project(turns = new Turns(engine.client), joins = joinsNext(capabilities)) {
   const watched: string[] = [];
-  const one = new Project(turns, {
-    watch: async (folder) => {
+  const watcher = {
+    watch: async (folder: string) => {
       watched.push(folder);
     },
     leave: async () => {},
-  });
+  };
+  const one = new Project(turns, watcher, () => joins);
   const until = (is: (state: ProjectState) => boolean) =>
     new Promise<ProjectState>((resolve) => {
       const look = () => {
@@ -106,6 +110,37 @@ test("the app knows each kind of folder and each who the engine can say", async 
   const words = JSON.parse(said);
   expect([...words.kind].sort()).toEqual([...KINDS].sort());
   expect([...words.who].sort()).toEqual([...WHO].sort());
+});
+
+/** The turns of an engine that notes what it is asked to run. */
+function noting() {
+  const ran: Pick<Job, "command" | "values">[] = [];
+  const turns = new Turns({
+    run: (job, on) => {
+      ran.push({ command: job.command, values: job.values });
+      return engine.client.run(job, on);
+    },
+  });
+  return { ran, turns };
+}
+
+test("what one run says of a project is what the two commands say of it", async () => {
+  const together = noting();
+  const apart = noting();
+  const looks = [project(together.turns), project(apart.turns, false)];
+  const said: ProjectState[] = [];
+  // One after the other: the engine runs one job at a time in a folder.
+  for (const { one, looked } of looks) {
+    one.open(paper);
+    said.push(await looked());
+  }
+  expect(together.ran).toEqual([{ command: "check", values: { json: true, next: true } }]);
+  expect(apart.ran.map((one) => one.command)).toEqual(["next", "check"]);
+  const [joined, separate] = said;
+  expect(joined?.next?.actions.length).toBeGreaterThan(1);
+  expect(joined?.next).toEqual(separate?.next);
+  expect(joined?.report).toEqual(separate?.report);
+  expect([joined?.failed, separate?.failed]).toEqual([null, null]);
 });
 
 test("a new project says what to do and what was found, and nothing that is watched is written", async () => {

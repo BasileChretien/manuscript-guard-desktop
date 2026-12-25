@@ -104,17 +104,22 @@ while the person is on another page, and a tool opened from it works in its fold
 The app watches the project's own folder. The one the person named is watched before the engine
 first reads it. Where the project turns out to be above that one, or a large folder takes more than
 a second to watch, what was read before is read again. When something in the folder changes, the
-screen says so. Once all has stayed still for two seconds, the app runs `check` again, then `next`,
-so that a person who works in another editor, or an agent that does, sees what the change did. Where
-files go on changing, as while an analysis writes its log, it waits, and a button checks at once. It
-leaves out `build`, `.git` and each folder named `.cache`: a check writes in the one that is where
-the paper is built, and a project can call that place something other than `build`. A test holds the
-pinned engine to writing nowhere else. The first check in such a project makes that folder, which is
-heard as a change, so one more follows it. A check takes about 25 seconds on the engine's own small
-example, and `next`, which reads every gate again, about as long. So the last findings and the last
-next step stay on the screen, each marked as from before the change until the new one comes. A
-change during a check does not stop it, or it would never end for a person who saves often: another
-follows it.
+screen says so. Once all has stayed still for two seconds, the app looks again, so that a person who
+works in another editor, or an agent that does, sees what the change did. Where files go on
+changing, as while an analysis writes its log, it waits, and a button checks at once. It leaves out
+`build`, `.git` and each folder named `.cache`: a check writes in the one that is where the paper is
+built, and a project can call that place something other than `build`. A test holds the pinned
+engine to writing nowhere else. The first check in such a project makes that folder, which is heard
+as a change, so one more follows it. A check takes about 25 seconds on the engine's own small
+example. So the last findings and the last next step stay on the screen, each marked as from before
+the change until the new one comes. A change during a check does not stop it, or it would never end
+for a person who saves often: another follows it.
+
+One run gives both the findings and what to do now: `check --next --json`. The app asks for it where
+the engine's own description of `check` has `next`. An engine without it is asked twice, `next`
+first when a folder is opened and `check` first after a change, and each takes about as long. A
+folder that `check` cannot read gives no findings, and there `next` says why: that it is no project,
+or what is wrong in it. One known to be no project is asked for that alone.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
@@ -451,7 +456,6 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 | All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
 | All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
 | All tools | The most a number of seconds may be, as a value of its own: `verify --timeout` gives it in its description's text.                                                                                                                  |
-| Project   | One run that gives both `check`'s findings and `next`'s answer, which today take two.                                                                                                                                               |
 | Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
 | Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                        |
 | Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
