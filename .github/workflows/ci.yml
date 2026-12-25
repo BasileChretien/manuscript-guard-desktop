@@ -68,6 +68,11 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
       - run: npm run engine
+      # The pinned pandoc, as the package has it: this computer has none, and the tests that make a Word
+      # file are skipped without one.
+      - run: npm run engine:bundle
+      - run: Add-Content $env:GITHUB_PATH "$PWD\engine\runtime\pandoc"
+      - run: pandoc --version
       - run: cargo fmt --all --check
       - run: npm run build
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
