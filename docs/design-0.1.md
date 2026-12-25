@@ -121,8 +121,9 @@ first when a folder is opened and `check` first after a change, and each takes a
 folder that `check` cannot read gives no findings, and there `next` says why: that it is no project,
 or what is wrong in it. A folder with no project in it is asked for that alone, and checked once it
 has one. Any other that is no project yet, as one that names only the authors, is checked first at
-each look: it may be one by then. Where the one run fails in a project, the app asks for `check`
-alone, so that the findings are shown even where what to do now cannot be said.
+each look: it may be one by then. Where the one run comes to its end in a project with nothing to
+read, the app asks for `check` alone, so that the findings are shown even where what to do now
+cannot be said.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing

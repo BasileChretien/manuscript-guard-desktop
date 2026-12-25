@@ -177,6 +177,8 @@ export class Project {
         const alone = await this.#run("check", visit, false);
         if (!alone) return;
         failed = alone.failed ?? null;
+        // It is a project, whatever the folder was said to be before.
+        if (alone.report && this.#state.next?.kind !== "project") this.#become({ next: null });
       }
       failed = said.failed ?? failed;
     }

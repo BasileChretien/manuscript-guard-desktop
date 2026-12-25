@@ -239,6 +239,24 @@ test("what went wrong is said with what the engine printed, and can be tried aga
   expect(screen.queryByText("an odd end")).toBeNull();
 });
 
+test("what was found is shown also where the project could not be read before", async () => {
+  const app = await ready(CAPABLE, true);
+  await app.press("Open a project");
+  await app.press(/^Choose a folder/);
+  await app.press("Open the project");
+  await app.ends("check", null, 2);
+  await app.ends("next", next("unreadable"));
+  expect(screen.getByText(/nothing in it was checked/)).toBeInTheDocument();
+  await app.changes();
+  await app.ends("check", null, 1);
+  await app.ends("next", null, 1);
+  await app.ends("check", found("no review is recorded"), 1);
+  expect(screen.queryByText(/nothing in it was checked/)).toBeNull();
+  expect(screen.getByRole("list", { name: "What it found" })).toHaveTextContent(
+    "no review is recorded",
+  );
+});
+
 test("what was found is shown also where what to do now cannot be said", async () => {
   const app = await ready(CAPABLE, true);
   await app.press("Open a project");
