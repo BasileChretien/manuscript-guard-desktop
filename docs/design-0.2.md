@@ -203,9 +203,9 @@ The copy keeps the digest of the file it was typed on. When the project is next 
 that there is unsaved text, from which day and hour, and shows how it differs from the file. The person
 takes it back or drops it. If the file is no longer the one it was typed on, the table's second line
 applies, so a co-author's version is neither saved over nor lost. The copy goes when the text is saved
-or dropped. The shell writes it, not the engine, since the engine may be what died. It is the one thing
-of a paper that the app keeps outside the paper's folder, and the privacy page says so from the same
-pull request.
+or dropped. The shell writes it, not the engine, since the engine may be what died. With the folder's
+path, which 0.1 keeps, it is all that the app has of a paper outside the paper's folder, and the privacy
+page says so from the same pull request.
 
 ## The assistant
 
@@ -233,7 +233,8 @@ the model, the terms, and the kinds of things that may go. The engine refuses a 
 is another.
 
 What the model is told about the work comes from the engine's own skills, which an agent at a terminal
-reads already. The conversation is held in memory, and goes when the project is closed.
+reads already. The conversation is held in memory, and goes when the project is closed. Another
+provider, or another address, starts a new one: nothing said or read in the old one is sent to it.
 
 ### Is the engine's MCP server enough?
 
@@ -370,8 +371,10 @@ number that the whole kept. If it refuses, nothing is written, and the page says
 The text and the record are two files, and the app can die between them. So the record is written first,
 marked unfinished, with the digest of the text before and after; then the text; then the mark is taken
 off. When the project is next opened, the engine settles what is still marked. If the text is as after,
-the mark goes. If it is as before, the page offers the change again. If it is neither, the page asks. So
-no accepted change is without its record.
+the mark goes. If it is as before, the page offers the change again. If it is neither, the page asks.
+Where the text cannot be written, as when Word holds it, the mark is settled at once. A mark made on
+another computer is left to that one, since a synced folder can bring the record before the text. So no
+accepted change is without its record.
 
 Undo then gives the old words back, as unsaved text. The record stays, since the change was made.
 
@@ -411,6 +414,13 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
    paper in LaTeX. If the project still has the pack it made for the journal, that is offered. Every
    claim is held to what that file says, not to the text as it is that day, which may have moved on: the
    page shows how the two differ. This comes first, before anything is changed.
+
+   The two are compared as they are printed: values in place, and quotation marks and superscripts
+   alike. The number of a citation can move when a reference is added. So where only a citation differs,
+   or no sentence can be matched for sure, the engine does not accept the claim by itself. The page
+   shows the nearest sentence of the file that was sent, the person says whether theirs is new, and the
+   claim says that it rests on their word. The assistant cannot say it for them.
+
 2. **The letter.** Pasted, or opened from Word, PDF or a text file. `screen` reads it. The engine
    divides it into points, by reviewer and number. The person sees the letter with its divisions, and
    joins, splits or renames them. Every line is in a point, or in a list of what was left out. Nothing
@@ -419,8 +429,8 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
    the right, the comment, the answer, and the changes it claims. The text is one press away, with a
    switch that shows all that changed since it was sent.
 4. **A change.** The person makes it in the text, or accepts a proposal. They select the new words and
-   press "This answers point 2.3". The engine writes the claim: the whole sentences they stand in, in
-   this section.
+   press "This answers point 2.3". The engine writes the claim: the whole sentences they stand in, or
+   the whole title, heading or table cell, in this section.
 5. **No change.** "We did not do this, and why" is an answer too, and asks for the reason.
 6. **The end.** When every point is answered and no claim is refused, the page makes the response letter
    and the copy of the paper with its changes marked.
@@ -482,11 +492,11 @@ Sent to the engine's coordinator with this page. The number is used in the order
 | E18 | Reviewers | Commands that add or change one point and leave the rest of the file as it is.                                                                                                                                                                                                                                                                                                                 |
 | E19 | Reviewers | A letter divided into points, with every line in a point or in the list of what was left out.                                                                                                                                                                                                                                                                                                  |
 | E20 | Reviewers | The copy of what was sent, held to a digest in a record apart from the round's file: a change to the copy is a finding, the guard refuses both, and a missing copy lets no claim pass.                                                                                                                                                                                                         |
-| E21 | Reviewers | A claim that a file changed is not met by a blank line, nor a claim of new words by less than a sentence.                                                                                                                                                                                                                                                                                      |
+| E21 | Reviewers | A claim that a file changed is not met by a blank line, nor a claim of new words by less than a whole sentence, title, heading or table cell.                                                                                                                                                                                                                                                  |
 | E22 | Reviewers | The response letter as a Word document.                                                                                                                                                                                                                                                                                                                                                        |
-| E23 | Editor    | A job that writes the text (`import --apply`, `bind --apply`) keeps the digest of each file it read, and writes nothing if the file changed since.                                                                                                                                                                                                                                             |
-| E24 | Reviewers | `respond --open` takes the file that was sent, in Word or in LaTeX, and holds the claims to what it says, not to the text on the disk that day.                                                                                                                                                                                                                                                |
-| E25 | Assistant | No tool gives any of the journal's letter, or of what is made from it, before its yes: `check` quotes a comment with no answer, and `compare_versions` takes the response letter.                                                                                                                                                                                                              |
+| E23 | Editor    | A job that writes the text (`import --apply`, `bind --apply`) keeps the digest of each file it read, writes nothing if the file changed since, and writes beside the file as a save does.                                                                                                                                                                                                      |
+| E24 | Reviewers | `respond --open` takes the file that was sent, in Word or in LaTeX, and holds the claims to what it says, not to the text on the disk that day. Both are compared as printed. A sentence that differs by a citation alone, or that cannot be matched for sure, is not accepted by itself.                                                                                                      |
+| E25 | Assistant | No tool gives any of the journal's letter, or of what is made from it, before its yes: `check` quotes a comment with no answer, and `compare_versions` takes the response letter. Another provider starts a new conversation.                                                                                                                                                                  |
 
 ## How it is tested
 
@@ -505,12 +515,12 @@ No test calls a real provider.
 | **The assistant cannot write a machine-written file**       | The stand-in model proposes a change to each file the guard names, to a table the analysis wrote, and to each kind of file outside the short list. Each is refused, and each file is the same after       | The same change to the text is proposed; and with the short list taken out, the test fails |
 | If the guard fails, the answer is no                        | The guard is made to fail                                                                                                                                                                                 | The hook, with the same fault, lets it through                                             |
 | Nothing is written without a yes                            | The stand-in model proposes, and says it has accepted. The file is the same                                                                                                                               | The person's yes writes it                                                                 |
-| **The assistant cannot claim a change it did not make**     | It proposes answers that claim words not in the text, words the journal had already though the text had since lost them, one word alone, a change only proposed, and a change refused                     | A change that was accepted can be claimed                                                  |
+| **The assistant cannot claim a change it did not make**     | It claims words not in the text, words the journal had though the text had lost them, a sentence whose citation alone is printed anew, one word, a change only proposed, and a change refused             | A change that was accepted can be claimed                                                  |
 | A part accepted is checked as it will be                    | A proposal keeps its numbers as a whole, and loses one in part                                                                                                                                            | The whole is accepted                                                                      |
 | Every accepted change is in the record                      | Changes taken whole, in part and refused; and the engine killed after each of the three writings, then started again                                                                                      | With the record written last, a change is left without one                                 |
 | Nothing is sent without a yes                               | The stand-in model counts what reaches it: nothing before the yes                                                                                                                                         | One request after it                                                                       |
 | No data file is sent, and no key in a script                | The stand-in model asks for a data file in the analysis folder, a script that holds an invented key, and a notebook that printed a table                                                                  | The script and the notebook's code arrive, without the key and the table                   |
-| The journal's letter is not sent without its own yes        | With a comment that has no answer, the stand-in model calls every tool after the yes for the conversation alone: no word of the letter reaches it. A yes given for one provider does not hold for another | After the second yes it arrives                                                            |
+| The journal's letter is not sent without its own yes        | With a comment that has no answer, the stand-in model calls every tool after the yes for the conversation alone: no word of the letter reaches it. After the letter's yes, none reaches another provider  | After the second yes it arrives                                                            |
 | A key of the person's is in no file, log, record or message | They are searched for it after a turn                                                                                                                                                                     | It is in the one request to the provider                                                   |
 | No line of a letter is lost                                 | The points and what was left out, joined again, are the letter                                                                                                                                            | One line removed                                                                           |
 
