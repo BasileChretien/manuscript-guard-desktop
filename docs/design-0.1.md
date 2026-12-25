@@ -119,7 +119,7 @@ One run gives both the findings and what to do now: `check --next --json`. The a
 the engine's own description of `check` has `next`. An engine without it is asked twice, `next`
 first when a folder is opened and `check` first after a change, and each takes about as long. A
 folder that `check` cannot read gives no findings, and there `next` says why: that it is no project,
-or what is wrong in it. One known to be no project is asked for that alone.
+or what is wrong in it.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing

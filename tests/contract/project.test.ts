@@ -180,10 +180,10 @@ test("a folder that is no project, one that is not there and one that cannot be 
 });
 
 test("what the person runs in the folder goes before the app's own check, which is made after", async () => {
-  const turns = new Turns(engine.client);
-  const { one, until, looked } = project(turns);
+  const { ran, turns } = noting();
+  const { one, looked } = project(turns);
   one.open(paper);
-  await until((state) => state.doing === "check");
+  await vi.waitFor(() => expect(ran.at(-1)?.command).toBe("check"), 60_000);
   const theirs: Outcome = await turns.run(
     { command: "stages", values: {}, folder: paper },
     () => {},
