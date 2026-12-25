@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
+import type { Call } from "../../src/engine/client.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
@@ -55,6 +56,8 @@ export class StandInShell implements Shell {
   readonly asked: ("start" | "stop")[] = [];
   /** The answer to `capabilities`; left undefined, none comes. */
   document: unknown = DOCUMENT;
+  /** The answer to `line`, the command alone unless a test says more; left undefined, none comes. */
+  line: (call: Call) => object | undefined = ({ command }) => ({ result: { line: [command] } });
   /** Why the engine cannot be started, where it cannot. */
   failure: unknown;
   /** Why no message can be sent, where none can. */
@@ -72,9 +75,13 @@ export class StandInShell implements Shell {
     const engine = this.latest;
     engine.sent.push(message);
     if (this.unsent !== undefined) return Promise.reject(this.unsent);
-    const { id, method } = JSON.parse(message);
-    if (method === "capabilities" && this.document !== undefined) {
-      const text = JSON.stringify({ jsonrpc: "2.0", id, result: this.document });
+    const { id, method, params } = JSON.parse(message);
+    const answer =
+      method === "capabilities" && this.document !== undefined
+        ? { result: this.document }
+        : method === "line" && this.line(params);
+    if (answer) {
+      const text = JSON.stringify({ jsonrpc: "2.0", id, ...answer });
       queueMicrotask(() => engine.say({ kind: "message", text }));
     }
     return Promise.resolve();

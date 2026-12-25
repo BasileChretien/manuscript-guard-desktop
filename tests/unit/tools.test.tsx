@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
+import type { Call } from "../../src/engine/client.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
@@ -15,10 +16,52 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
+
+const flag = (option: string) => ({
+  type: "boolean" as const,
+  default: false,
+  "x-argv": { option, sets: true },
+});
+const effect = (kind: string, says: string, argument: string, yes: string | null = null) => ({
+  kind,
+  says,
+  when: [{ argument }],
+  unless: [{ argument: "dry_run" }],
+  yes,
+});
+const PLAIN = command("review", "have it read");
+/** A command the engine says the effects of, but for one argument. */
+const REVIEW = {
+  ...PLAIN,
+  arguments: {
+    ...PLAIN.arguments,
+    properties: {
+      paper: { type: "string" as const, "x-kind": "path", "x-argv": { position: 0 } },
+      run: flag("--run"),
+      dry_run: flag("--dry-run"),
+      yes: flag("--yes"),
+      odd: flag("--odd"),
+      unsaid: flag("--unsaid"),
+      confirm: flag("--confirm"),
+    },
+  },
+  effects: [
+    effect("sends", "Sends the paper to the readers.", "run", "yes"),
+    effect("sends", "Asks the registries about its references.", "run"),
+    effect("installs", "Installs a reader.", "run"),
+    effect("act", "Speaks for the author.", "run"),
+    effect("runs", "Runs the analysis.", "run"),
+    effect("terminal", "Asks at a terminal which reader.", "run"),
+    effect("terminal", "Asks whether to write it down.", "confirm", "yes"),
+    effect("teleports", "Teleports the paper.", "odd"),
+  ],
+  undeclared: ["unsaid"],
+};
+
 const WITH_SERVE = {
   ...DOCUMENT,
-  commands: [...DOCUMENT.commands, SERVE],
-  features: [{ id: "checks", stage: "check", commands: ["check", "audit", "serve"] }],
+  commands: [...DOCUMENT.commands, SERVE, REVIEW],
+  features: [{ id: "checks", stage: "check", commands: ["check", "audit", "serve", "review"] }],
 };
 
 /** The app with its engine ready, and what the tests ask of it. */
@@ -60,6 +103,12 @@ const words = (key: string, given = {}) => i18n.t(key as "name", given);
 
 type Ready = Awaited<ReturnType<typeof ready>>;
 
+/** Names the folder and the paper. */
+async function fillIn({ user }: Ready) {
+  await user.type(screen.getByLabelText(new RegExp(`^${words("form.folder")}`)), "C:/papers");
+  await user.type(screen.getByLabelText(/^paper/), "p.docx");
+}
+
 const FOUND = {
   ok: false,
   findings: [
@@ -98,8 +147,23 @@ const SCREENS: Record<string, (app: Ready) => Promise<void>> = {
   },
   "the question before a run": async (app) => {
     await SCREENS["a form"]?.(app);
-    await app.user.type(screen.getByLabelText(new RegExp(`^${words("form.folder")}`)), "C:/papers");
-    await app.user.type(screen.getByLabelText(/^paper/), "p.docx");
+    await fillIn(app);
+    await app.press(words("form.run"));
+    await screen.findByRole("alertdialog");
+  },
+  "a form whose line the engine does not write": async (app) => {
+    app.shell.line = () => ({ error: { code: -32602, message: "not a folder" } });
+    await SCREENS["a form"]?.(app);
+    await fillIn(app);
+    await screen.findByText("not a folder");
+  },
+  "a question about all that the engine says and does not say": async (app) => {
+    await SCREENS["the list of tools"]?.(app);
+    await app.press(/^review/);
+    await fillIn(app);
+    for (const one of [/^--run/, /^--odd/, /^--unsaid/]) {
+      await app.user.click(screen.getByLabelText(one));
+    }
     await app.press(words("form.run"));
     await screen.findByRole("alertdialog");
   },
@@ -152,7 +216,12 @@ test("every tool is listed under its stage of the work, with the engine's own wo
     within(stage)
       .getAllByRole("button")
       .map((one) => one.textContent),
-  ).toEqual(["check run every gate", "audit read a paper", "serve wait for an editor"]);
+  ).toEqual([
+    "check run every gate",
+    "audit read a paper",
+    "serve wait for an editor",
+    "review have it read",
+  ]);
 });
 
 test("the list is narrowed by what the person looks for, and says when nothing is left", async () => {
@@ -193,11 +262,12 @@ test("a form nobody has tried to run says nothing is wrong", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("before a run the app asks, says what it does not know, and shows what was filled in", async () => {
+test("of a tool the engine says nothing of, the app says so, and shows what was filled in", async () => {
   const app = await ready();
   await SCREENS["the question before a run"]?.(app);
   const question = screen.getByRole("alertdialog", { name: /run check/i });
   expect(question).toHaveTextContent(/send something/);
+  expect(question).toHaveTextContent(/The engine does not say which of these this one does/);
   expect(within(question).getByText("p.docx")).toBeInTheDocument();
   expect(within(question).getByText("C:/papers")).toBeInTheDocument();
   expect(app.runs()).toEqual([]);
@@ -297,21 +367,143 @@ test.each([
   expect(screen.getByRole("button", { name: "Run" })).toBeEnabled();
 });
 
-test("once it has run, the same command is shown as it is typed at a terminal", async () => {
+/** The engine writes a line of what is filled in, as its own does. */
+const written = ({ command, values }: Call) => ({
+  result: { line: [command, ...(values.json ? ["--json"] : []), "--", String(values.paper)] },
+});
+
+test("beside the form is the same command as it is typed at a terminal, before anything runs", async () => {
   const app = await ready();
-  await SCREENS["a run that has ended"]?.(app);
-  expect(screen.getByText("manuscript-guard check -- 'my paper.docx'")).toBeInTheDocument();
-  // The folder is the one it ran in, whatever is filled in since.
-  await app.user.type(screen.getByLabelText(/^Folder/), "/other");
+  app.shell.line = written;
+  await SCREENS["a form"]?.(app);
+  expect(screen.getByText(/once nothing above is missing/)).toBeInTheDocument();
+  await fillIn(app);
+  expect(await screen.findByText("manuscript-guard check -- p.docx")).toBeInTheDocument();
   expect(screen.getByText(/^In PowerShell/)).toHaveTextContent(/in this folder: C:\/papers$/);
+  await app.user.click(screen.getByLabelText(/^--json/));
+  // Until the engine has written the new one, there is none: the old one is no longer the form's.
+  expect(screen.queryByText("manuscript-guard check -- p.docx")).not.toBeInTheDocument();
+  expect(await screen.findByText("manuscript-guard check --json -- p.docx")).toBeInTheDocument();
+  await app.user.clear(screen.getByLabelText(/^paper/));
+  expect(screen.queryByText(/^manuscript-guard check/)).not.toBeInTheDocument();
+  expect(app.runs()).toEqual([]);
+});
+
+test("the line is the last one asked for, whichever answer comes last", async () => {
+  const app = await ready();
+  app.shell.line = () => undefined;
+  await SCREENS["a form"]?.(app);
+  await fillIn(app);
+  const asked = () =>
+    app.shell.latest.sent.map((one) => JSON.parse(one)).filter((one) => one.method === "line");
+  await waitFor(() => expect(asked().at(-1)?.params.values.paper).toBe("p.docx"));
+  // One on a computer that is away would keep the engine waiting at each pause in its name.
+  expect(asked().at(-1)?.params).not.toHaveProperty("folder");
+  await app.user.type(screen.getByLabelText(/^paper/), "x");
+  await waitFor(() => expect(asked().at(-1)?.params.values.paper).toBe("p.docxx"));
+  const [first, last] = asked().slice(-2);
+  await app.says({ id: last.id, result: { line: ["last"] } });
+  await app.says({ id: first.id, result: { line: ["first"] } });
+  expect(screen.getByText("manuscript-guard last")).toBeInTheDocument();
+  expect(screen.queryByText("manuscript-guard first")).not.toBeInTheDocument();
+});
+
+test("a line the engine does not write is said, with its reason", async () => {
+  const app = await ready();
+  await SCREENS["a form whose line the engine does not write"]?.(app);
+  expect(screen.getByText(/The engine would not run this/)).toHaveTextContent("not a folder");
 });
 
 test("a line that Windows' own PowerShell would change says which one it needs", async () => {
   const app = await ready();
-  await SCREENS["a run"]?.(app);
-  const line = ["check", "--", 'the "final" one.docx'];
-  await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line, json: null } });
-  expect(screen.getByText(/^In PowerShell 7\.3 or later/)).toBeInTheDocument();
+  app.shell.line = () => ({ result: { line: ["check", "--", 'the "final" one.docx'] } });
+  await SCREENS["a form"]?.(app);
+  await fillIn(app);
+  expect(await screen.findByText(/^In PowerShell 7\.3 or later/)).toBeInTheDocument();
+});
+
+/** The form of the tool the engine says the effects of, with these flags on, and Run pressed. */
+async function reviewed(...flags: RegExp[]) {
+  const app = await ready();
+  await app.press("All tools");
+  await app.press(/^review/);
+  await fillIn(app);
+  for (const one of flags) await app.user.click(screen.getByLabelText(one));
+  await app.press("Run");
+  return app;
+}
+const sent = (app: Ready) => app.runs().map((one) => one.params.values);
+
+test("a tool that does nothing beyond the folder runs at once", async () => {
+  const app = await reviewed(/^--run/, /^--dry-run/);
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(sent(app)).toEqual([{ paper: "p.docx", run: true, dry_run: true }]);
+});
+
+test("what a tool may do is asked in the engine's words, under the app's for each kind", async () => {
+  const app = await reviewed(/^--run/);
+  const question = await screen.findByRole("alertdialog", { name: "Run review?" });
+  const items = within(question)
+    .getAllByRole("listitem")
+    .map((one) => one.textContent);
+  expect(items).toEqual([
+    "It may send something off this computer. Sends the paper to the readers. Asks the registries about its references.",
+    "It may install or update something on this computer. Installs a reader.",
+    "This is for a person to do, in their own name. Speaks for the author.",
+    "It asks something at a terminal, which the app does not have, so it may refuse or leave that part undone. Asks at a terminal which reader.",
+    "It runs code that is not the engine’s, such as the scripts of an analysis. Runs the analysis.",
+  ]);
+  expect(within(question).getByText("Speaks for the author.")).toHaveAttribute("lang", "en");
+  expect(question).not.toHaveTextContent(/The engine does not say/);
+  expect(app.runs()).toEqual([]);
+});
+
+test("the engine gets the person's yes only once they have said it", async () => {
+  const app = await reviewed(/^--run/);
+  expect(screen.queryByLabelText(/^--yes/)).not.toBeInTheDocument();
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    /Sends the paper to the readers\./,
+  );
+  await app.press("Not now");
+  expect(app.runs()).toEqual([]);
+  await app.press("Run");
+  await app.press("Run it");
+  expect(sent(app)).toEqual([{ paper: "p.docx", run: true, yes: true }]);
+});
+
+test("what a tool asks as it runs is answered beside the question, and is no unless it is said", async () => {
+  const app = await reviewed(/^--confirm/);
+  const question = await screen.findByRole("alertdialog");
+  expect(question).toHaveTextContent(
+    /It asks something as it runs\. Asks whether to write it down\./,
+  );
+  expect(question).not.toHaveTextContent(/which the app does not have/);
+  await app.press("Run it");
+  expect(sent(app)).toEqual([{ paper: "p.docx", confirm: true }]);
+  await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line: [], json: null } });
+  await app.press("Run");
+  await app.user.click(await screen.findByRole("switch", { name: "Answer yes" }));
+  await app.press("Run it");
+  expect(sent(app).at(-1)).toEqual({ paper: "p.docx", confirm: true, yes: true });
+  await app.says({ id: app.runs()[1]?.id, result: { exit: 0, line: [], json: null } });
+  // The yes was to that run alone.
+  await app.press("Run");
+  expect(await screen.findByRole("switch", { name: "Answer yes" })).not.toBeChecked();
+});
+
+test("an effect of a kind the app does not know is asked about as one it does not know", async () => {
+  const app = await reviewed(/^--odd/);
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    /It may do something this version of the app has no words for\. Teleports the paper\./,
+  );
+  await app.press("Run it");
+  expect(sent(app)).toEqual([{ paper: "p.docx", odd: true }]);
+});
+
+test("an argument the engine says nothing of is named, and asked about", async () => {
+  await reviewed(/^--unsaid/);
+  const question = await screen.findByRole("alertdialog");
+  expect(question).toHaveTextContent(/The engine does not say what --unsaid may do/);
 });
 
 test("what a run found is shown as findings, and the tool that answers one opens from it", async () => {
@@ -406,6 +598,37 @@ test("a path can be chosen, and choosing nothing leaves what was there", async (
   expect(screen.getByLabelText(/^paper/)).toHaveValue("C:/papers/report.pdf");
 });
 
+test("a path is chosen in the window for what the engine says it is", async () => {
+  const path = (option: string, ...roles: string[]) => ({
+    type: "string" as const,
+    "x-kind": "path",
+    "x-path": roles,
+    "x-argv": { option },
+  });
+  const properties = {
+    read: path("--read", "read"),
+    folder: path("--folder", "folder"),
+    write: path("--write", "write"),
+    either: path("--either", "write", "folder"),
+    odd: path("--odd", "read", "hologram"),
+  };
+  const one = { ...PLAIN, name: "paths", arguments: { ...PLAIN.arguments, properties } };
+  const features = [{ id: "checks", stage: "check", commands: ["paths"] }];
+  const app = await ready({ ...DOCUMENT, commands: [one], features });
+  await app.press("All tools");
+  await app.press(/^paths/);
+  const choices = (option: string) =>
+    screen
+      .getAllByRole("button", { name: new RegExp(`: ${option}$`) })
+      .map((button) => button.textContent);
+  expect(choices("--read")).toEqual(["Choose a file"]);
+  expect(choices("--folder")).toEqual(["Choose a folder"]);
+  expect(choices("--write")).toEqual(["Name a new file"]);
+  expect(choices("--either")).toEqual(["Name a new file", "Choose a folder"]);
+  // What the app cannot tell, the person picks.
+  expect(choices("--odd")).toEqual(["Choose a file", "Choose a folder", "Name a new file"]);
+});
+
 test("a command that waits for another program is explained, and cannot be started", async () => {
   const app = await ready();
   await SCREENS["a command that another program waits for"]?.(app);
@@ -455,7 +678,15 @@ const WIDE = {
         maxItems: 2,
         "x-argv": { option: "--mark" },
       },
-      limit: { type: "integer" as const, default: 10, "x-argv": { option: "--limit" } },
+      limit: {
+        type: "integer" as const,
+        default: 10,
+        minimum: 1,
+        maximum: 1200,
+        "x-argv": { option: "--limit" },
+      },
+      least: { type: "integer" as const, minimum: 1, "x-argv": { option: "--least" } },
+      most: { type: "integer" as const, maximum: 9, "x-argv": { option: "--most" } },
       flagged: {
         type: "string" as const,
         "x-kind": "text",
@@ -504,6 +735,19 @@ test("lists, numbers and options given bare are filled in, asked about and sent"
     limit: 25,
     take: [],
   });
+});
+
+test("a number past its limits is refused before anything is asked, and the limits are said", async () => {
+  const app = await wide();
+  await app.user.type(screen.getByLabelText(/^Folder/), "C:/papers");
+  await app.user.type(screen.getByLabelText(/^--limit/), "1201");
+  await app.user.type(screen.getByLabelText(/^--least/), "0");
+  await app.user.type(screen.getByLabelText(/^--most/), "10");
+  await app.press("Run");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByText("This takes a whole number from 1 to 1200.")).toBeInTheDocument();
+  expect(screen.getByText("This takes a whole number, 1 or more.")).toBeInTheDocument();
+  expect(screen.getByText("This takes a whole number, 9 or less.")).toBeInTheDocument();
 });
 
 test("what is wrong with a list, a number or two options together is said beside each", async () => {
