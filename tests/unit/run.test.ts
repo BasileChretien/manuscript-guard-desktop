@@ -102,8 +102,9 @@ test("a job whose engine stops is lost, and not left waiting", async () => {
 
 test("the command line of a job is asked for, and nothing is run", async () => {
   const { client, sent, says } = await connected();
-  const line = client.line(JOB);
-  expect(sent()).toMatchObject([{ method: "line", params: JOB }]);
+  const { command, values } = JOB;
+  const line = client.line({ command, values });
+  expect(sent()).toMatchObject([{ method: "line", params: { command, values } }]);
   says({ id: sent()[0].id, result: { line: ["check", "--json"] } });
   expect(await line).toEqual({ line: ["check", "--json"] });
 });

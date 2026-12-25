@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
-import type { Job } from "../../src/engine/client.ts";
+import type { Call } from "../../src/engine/client.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
@@ -57,7 +57,7 @@ export class StandInShell implements Shell {
   /** The answer to `capabilities`; left undefined, none comes. */
   document: unknown = DOCUMENT;
   /** The answer to `line`, the command alone unless a test says more; left undefined, none comes. */
-  line: (job: Job) => object | undefined = ({ command }) => ({ result: { line: [command] } });
+  line: (call: Call) => object | undefined = ({ command }) => ({ result: { line: [command] } });
   /** Why the engine cannot be started, where it cannot. */
   failure: unknown;
   /** Why no message can be sent, where none can. */

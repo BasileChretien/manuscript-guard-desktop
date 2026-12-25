@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
-import type { EngineClient, Job, Written } from "../engine/client.ts";
+import type { Call, EngineClient, Written } from "../engine/client.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { losesQuotes, typed } from "./typed.ts";
 
@@ -14,28 +14,29 @@ const SETTLED = 200;
 
 interface Given {
   /** What the form would run, or `null` while something is missing or wrong in it. */
-  job: Job | null;
+  call: Call | null;
+  folder: string;
   write: Write;
 }
 
-export function Line({ job, write }: Given) {
+export function Line({ call, folder, write }: Given) {
   const { t } = useTranslation();
-  const written = useWritten(job, write);
+  const written = useWritten(call, write);
   const line = written && "line" in written ? written.line : null;
   return (
     <>
       <h2>{t("line.title")}</h2>
-      {!job && <p>{t("line.none")}</p>}
+      {!call && <p>{t("line.none")}</p>}
       {written && "said" in written && (
         <p>
           {t("line.refused")} <EngineText>{written.said}</EngineText>
         </p>
       )}
-      {job && !(written && "said" in written) && (
+      {call && !(written && "said" in written) && (
         <>
           <p>
             {t(line && losesQuotes(line) ? "line.newer" : "line.in")}{" "}
-            <PersonText>{job.folder}</PersonText>
+            <PersonText>{folder}</PersonText>
           </p>
           <Box label={t("line.title")}>
             <EngineText>{line && typed(line)}</EngineText>
@@ -46,10 +47,10 @@ export function Line({ job, write }: Given) {
   );
 }
 
-/** What the engine wrote for this job, and never for the one before: that is no longer the form's. */
-function useWritten(job: Job | null, write: Write): Written | null {
+/** What the engine wrote for this call, and never for the one before: that is no longer the form's. */
+function useWritten(call: Call | null, write: Write): Written | null {
   const [last, setLast] = useState<{ asked: string; written: Written | null } | null>(null);
-  const asked = job && JSON.stringify(job);
+  const asked = call && JSON.stringify(call);
   useEffect(() => {
     if (asked === null) return;
     let wanted = true;

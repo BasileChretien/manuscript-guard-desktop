@@ -36,6 +36,10 @@ h2 {
   background: var(--paper);
 }
 
+form > .box {
+  margin-bottom: 1.25rem;
+}
+
 pre {
   min-height: 1lh;
   margin: 0;
@@ -464,6 +468,10 @@ dd {
 
 .effects li {
   margin-bottom: 0.6rem;
+}
+
+.effects .field {
+  margin-top: 0.6rem;
 }
 
 .veil {

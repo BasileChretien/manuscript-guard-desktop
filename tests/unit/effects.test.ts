@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { askedOf, givenByYes, yesTo } from "../../src/commands/effects.ts";
+import { askedOf, atTerminal, givenByYes, yesTo } from "../../src/commands/effects.ts";
 import type { Command, Effect } from "../../src/engine/capabilities.ts";
 
 const flag = (option: string, sets = true) => ({
@@ -94,6 +94,10 @@ describe("what the engine does not say is never taken for nothing", () => {
       "a condition the app cannot read",
       { effects: [effect({ when: [{ argument: "run", not: ["x"] } as never] })] },
     ],
+    ["a condition on no argument of its own", { effects: [effect({ when: [{ argument: "x" }] })] }],
+    ["a value among none", { effects: [effect({ when: [{ argument: "verb", among: [] }] })] }],
+    ["an effect that is nothing", { effects: [null] }],
+    ["a condition that is nothing", { effects: [effect({ unless: [null as never] })] }],
   ])("%s", (_, given) => {
     expect(askedOf(command(given), {})).toEqual({ effects: [], unsaid: "command" });
     // Such a flag is then one like any other, as the person has to be able to give it.
@@ -117,6 +121,20 @@ describe("the argument that gives the person's yes", () => {
   test("is given for the effects that were asked about, and for no other", () => {
     expect(yesTo(review, [REVIEW])).toEqual({ yes: true });
     expect(yesTo(review, [LOOKUP])).toEqual({});
+  });
+
+  test("is not given where the person left a question open that it would answer too", () => {
+    const noted = effect({ kind: "terminal", yes: "yes" });
+    expect(yesTo(review, [REVIEW, noted], [noted])).toEqual({});
+    expect(yesTo(review, [REVIEW, noted], [])).toEqual({ yes: true });
+  });
+
+  test("is not in the line for a terminal, where the engine asks by itself", () => {
+    const values = { install: true, agreed: "x", yes: true };
+    const doctor = command({ effects: [effect({ kind: "installs", yes: "agreed" })] });
+    expect(atTerminal(doctor, values)).toEqual({ install: true, yes: true });
+    expect(atTerminal(review, values)).toEqual({ install: true, agreed: "x" });
+    expect(atTerminal(command({ effects: null }), values)).toEqual(values);
   });
 
   test("is not the person's to turn on in the form", () => {

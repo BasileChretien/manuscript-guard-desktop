@@ -35,13 +35,30 @@ export function askedOf(command: Command, values: Values): Asking | null {
   return effects.length + unsaid.length > 0 ? { effects, unsaid } : null;
 }
 
-/** The flags that give the person's yes to these effects. */
-export function yesTo(command: Command, effects: readonly Effect[]): Record<string, unknown> {
+/** The flags that give the person's yes to these effects, but for one that would also give it to an
+ * effect they `left` unanswered. */
+export function yesTo(
+  command: Command,
+  effects: readonly Effect[],
+  left: readonly Effect[] = [],
+): Record<string, unknown> {
   const given = effects.flatMap(({ yes }): [string, unknown][] => {
-    const how = yes === null ? undefined : command.arguments.properties[yes]?.["x-argv"];
-    return yes !== null && how && "sets" in how ? [[yes, how.sets]] : [];
+    if (yes === null || left.some((one) => one.yes === yes)) return [];
+    const how = command.arguments.properties[yes]?.["x-argv"];
+    return how && "sets" in how ? [[yes, how.sets]] : [];
   });
   return Object.fromEntries(given);
+}
+
+/** Whether the command asks this as it runs, does the rest where nobody answers, and takes a flag for
+ * the person's yes. */
+export const isQuestion = (command: Command, effect: Effect): boolean =>
+  effect.kind === "terminal" && Object.keys(yesTo(command, [effect])).length > 0;
+
+/** The values of the same command at a terminal, where the engine asks the person by itself. */
+export function atTerminal(command: Command, values: Values): Record<string, unknown> {
+  const yes = new Set(saidOf(command)?.effects.map((one) => one.yes));
+  return Object.fromEntries(Object.entries(values).filter(([name]) => !yes.has(name)));
 }
 
 /** The flags that are not in the form, since the app gives them once the person has said yes. One
@@ -57,20 +74,27 @@ function holds({ argument, among }: Condition, values: Values): boolean {
 }
 
 /** What the engine says of the command, where the app can read all of it. */
-function saidOf({ effects, undeclared }: Command) {
+function saidOf({ effects, undeclared, arguments: { properties } }: Command) {
   if (!Array.isArray(effects) || !Array.isArray(undeclared)) return null;
-  return effects.every(isEffect) ? { effects, undeclared } : null;
+  return effects.every((one) => isEffect(one, properties)) ? { effects, undeclared } : null;
 }
 
-function isEffect(one: Partial<Effect>): one is Effect {
-  const { kind, says, when, unless, yes } = one;
+type Properties = Command["arguments"]["properties"];
+
+function isEffect(one: Partial<Effect> | null, properties: Properties): boolean {
+  const { kind, says, when, unless, yes } = one ?? {};
   if (typeof kind !== "string" || typeof says !== "string") return false;
   if (yes !== null && typeof yes !== "string") return false;
-  return [when, unless].every((all) => Array.isArray(all) && all.every(isCondition));
+  return [when, unless].every(
+    (all) => Array.isArray(all) && all.every((each) => isCondition(each, properties)),
+  );
 }
 
-/** One with more to it than the app reads could hold where the app thinks that it does not. */
-const isCondition = ({ argument, among, ...more }: Condition): boolean =>
-  typeof argument === "string" &&
-  (among === undefined || Array.isArray(among)) &&
-  Object.keys(more).length === 0;
+/** Whether the app can tell where it holds: not of an argument the command does not have, nor of one
+ * with more to it than the app reads. */
+function isCondition(one: Partial<Condition> | null, properties: Properties): boolean {
+  const { argument, among, ...more } = one ?? {};
+  if (argument === undefined || !(argument in properties)) return false;
+  if (among !== undefined && !(Array.isArray(among) && among.length > 0)) return false;
+  return Object.keys(more).length === 0;
+}

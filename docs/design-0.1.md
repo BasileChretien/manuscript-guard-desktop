@@ -167,12 +167,14 @@ a list for a fixed choice, and a field for a path with a button for the window t
 it calls for: a file to read, a folder, or a file to be written. A number past the limits the engine
 gives is refused in the form. Beside the form stands the same command as it is typed at a terminal,
 in PowerShell, with the folder it runs in. The engine writes it as the form is filled in, and runs
-nothing for it. A flag that gives the person's yes is not in it, since at a terminal the engine asks
-by itself. After a run the screen shows what the command printed and whether it succeeded. A command
-that needs an answer typed at a terminal, as `deposit --publish` does, refuses in a job. The app
-says so before it runs, and shows what the engine says then. A command added to the engine is here
-the day the app pins that engine. Three commands are shown and explained but not started, since each
-waits for a program at the other end: `serve`, `lsp` and `mcp`.
+nothing for it. What gives the person's yes is not in it, since at a terminal the engine asks by
+itself. The engine is not told the folder for it: it would look there at each letter typed, and a
+folder on a computer that is away holds it for up to 43 seconds (measured on 2026-12-25). After a
+run the screen shows what the command printed and whether it succeeded. A command that needs an
+answer typed at a terminal, as `deposit --publish` does, refuses in a job. The app says so before it
+runs, and shows what the engine says then. A command added to the engine is here the day the app
+pins that engine. Three commands are shown and explained but not started, since each waits for a
+program at the other end: `serve`, `lsp` and `mcp`.
 
 **Settings.** The AI providers and their keys; the programs on this computer, through `doctor`, with
 looked at when the person asks, since `doctor` may ask a package manager over the network, and with
@@ -188,7 +190,7 @@ an invented language and fails on a word that is neither from the catalogue nor 
 
 A job has nobody at its prompt, so the app asks on its own screen, and starts the job, with the
 engine's flag for a yes where it has one, only after the person's click. Three kinds of thing are
-asked every time:
+asked about on every page, and All tools asks about two more (below):
 
 - **Something would leave the computer**: a manuscript sent to a provider, references sent to a
   registry. The question names what is sent, to whom, and what the engine records of the provider's
@@ -210,11 +212,14 @@ know, before a command or an argument the engine says nothing of, before a kind 
 words for, and where it cannot read what an effect depends on.
 
 A flag that gives the engine the person's yes is not in the form. The app gives it once the person
-has said yes to what it is for, and never otherwise. `doctor`'s is no flag but the fingerprint of a
-plan the person has seen, and stays a field of the form. The screens the app makes for a command
-(`check`, `next`, `audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask
-where it does one of the three. The app starts nothing by itself but `check` and `next`. On the
-engine's example each opened one connection, to Zotero on the same computer (watched on 2026-12-23).
+has said yes to what it is for, and never otherwise. Where the flag answers something the command
+asks as it runs, as `deposit --reserve-doi` asks whether to write the DOI into `paper.yaml`, the
+person answers that by a switch in the same question. It starts off, and the rest runs without it.
+`doctor`'s is no flag but the fingerprint of a plan the person has seen, and stays a field of the
+form. The screens the app makes for a command (`check`, `next`, `audit`, `build`, `doctor`,
+`review`) are written knowing what it does, and ask where it does one of the three. The app starts
+nothing by itself but `check` and `next`. On the engine's example each opened one connection, to
+Zotero on the same computer (watched on 2026-12-23).
 
 ## The map and the parity test
 

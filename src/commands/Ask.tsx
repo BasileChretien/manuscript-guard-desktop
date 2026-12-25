@@ -1,12 +1,13 @@
 // The question before a command that may do more than read and write in the paper's folder: what the
 // engine says it may do, and what the engine does not say.
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Command, Effect } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
-import { type Asking, KINDS, yesTo } from "./effects.ts";
+import { type Asking, isQuestion, KINDS } from "./effects.ts";
+import { OnOff } from "./FieldInput.tsx";
 import { type Field, fieldsOf } from "./form.ts";
 
 interface Given {
@@ -15,20 +16,26 @@ interface Given {
   values: Record<string, unknown>;
   /** What is asked, or `null` where nothing is now. */
   asking: Asking | null;
-  answer: (yes: boolean) => void;
+  /** What the person says, and what the command asks as it runs that they `left` unanswered. */
+  answer: (yes: boolean, left: readonly Effect[]) => void;
 }
 
 export function Ask({ command, folder, values, asking, answer }: Given) {
   const { t } = useTranslation();
+  const [agreed, setAgreed] = useState<readonly Effect[]>([]);
+  const left = asking?.effects.filter((one) => isQuestion(command, one) && !agreed.includes(one));
   return (
     <Question
       title={t("ask.title", { command: command.name })}
       open={asking !== null}
-      answer={answer}
+      answer={(yes) => {
+        setAgreed([]);
+        answer(yes, left ?? []);
+      }}
       yes={t("ask.yes")}
       no={t("ask.no")}
     >
-      {asking && <Effects command={command} asking={asking} />}
+      {asking && <Effects {...{ command, asking, agreed }} agree={setAgreed} />}
       <dl>
         <dt>{t("form.folder")}</dt>
         <dd>
@@ -40,16 +47,22 @@ export function Ask({ command, folder, values, asking, answer }: Given) {
   );
 }
 
-/** What the app says of an effect: by its kind, unless the yes answers the question it is, or the app
- * does not know the kind. */
-const SAID = [...KINDS, "answered", "other"] as const;
+/** What the app says of an effect: by its kind, unless it is a question that can be answered here, or
+ * the app does not know the kind. */
+const SAID = [...KINDS, "question", "other"] as const;
 
-function Effects({ command, asking: { effects, unsaid } }: { command: Command; asking: Asking }) {
+interface EffectsGiven {
+  command: Command;
+  asking: Asking;
+  /** The questions the person says yes to. */
+  agreed: readonly Effect[];
+  agree: (to: readonly Effect[]) => void;
+}
+
+function Effects({ command, asking: { effects, unsaid }, agreed, agree }: EffectsGiven) {
   const { t } = useTranslation();
-  const saidOf = (one: Effect): (typeof SAID)[number] => {
-    const answered = one.kind === "terminal" && Object.keys(yesTo(command, [one])).length > 0;
-    return answered ? "answered" : (KINDS.find((kind) => kind === one.kind) ?? "other");
-  };
+  const saidOf = (one: Effect): (typeof SAID)[number] =>
+    isQuestion(command, one) ? "question" : (KINDS.find((kind) => kind === one.kind) ?? "other");
   const groups = SAID.map((said) => ({ said, all: effects.filter((one) => saidOf(one) === said) }));
   return (
     <>
@@ -60,10 +73,21 @@ function Effects({ command, asking: { effects, unsaid } }: { command: Command; a
             .map(({ said, all }) => (
               <li key={said}>
                 <strong>{t(`ask.kinds.${said}`)}</strong>
-                {all.map(({ says }) => (
-                  <Fragment key={says}>
+                {all.map((one) => (
+                  <Fragment key={one.says}>
                     {" "}
-                    <EngineText>{says}</EngineText>
+                    <EngineText>{one.says}</EngineText>
+                    {said === "question" && (
+                      <OnOff
+                        label={t("ask.agree")}
+                        help={t("ask.agree_help")}
+                        wrong={null}
+                        on={agreed.includes(one)}
+                        turn={(on) =>
+                          agree(on ? [...agreed, one] : agreed.filter((other) => other !== one))
+                        }
+                      />
+                    )}
                   </Fragment>
                 ))}
               </li>

@@ -9,7 +9,7 @@ import { EngineText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { Ask } from "./Ask.tsx";
 import type { Desk } from "./desk.ts";
-import { type Asking, askedOf, givenByYes, yesTo } from "./effects.ts";
+import { type Asking, askedOf, atTerminal, givenByYes, yesTo } from "./effects.ts";
 import { FieldInput, PathInput } from "./FieldInput.tsx";
 import { fieldsOf, filled } from "./form.ts";
 import { Line, type Write } from "./Line.tsx";
@@ -67,8 +67,8 @@ function Form({ command, desk, choose, write, capabilities, open }: Omit<Given, 
   const homeless = home === "";
   const count = Object.keys(wrong).length + (homeless ? 1 : 0);
   const byYes = givenByYes(command);
-  const start = (asked: Asking | null) =>
-    void desk.run(command, { folder: home, values, more: yesTo(command, asked?.effects ?? []) });
+  const start = (more: Record<string, unknown> = {}) =>
+    void desk.run(command, { folder: home, values, more });
   useEffect(() => {
     if (tries === 0) return;
     const first = form.current?.querySelector("[data-invalid] :is(input, textarea, button)");
@@ -81,7 +81,7 @@ function Form({ command, desk, choose, write, capabilities, open }: Omit<Given, 
     const asked = askedOf(command, values);
     if (count > 0) setTries(tries + 1);
     else if (asked) setAsking(asked);
-    else start(null);
+    else start();
   };
   const tried = tries > 0;
   return (
@@ -110,7 +110,8 @@ function Form({ command, desk, choose, write, capabilities, open }: Omit<Given, 
             />
           ))}
         <Line
-          job={count > 0 ? null : { command: command.name, values, folder: home }}
+          call={count > 0 ? null : { command: command.name, values: atTerminal(command, values) }}
+          folder={home}
           write={write}
         />
         {tried && count > 0 && (
@@ -136,9 +137,9 @@ function Form({ command, desk, choose, write, capabilities, open }: Omit<Given, 
         folder={home}
         values={values}
         asking={asking}
-        answer={(yes) => {
+        answer={(yes, left) => {
           setAsking(null);
-          if (yes) start(asking);
+          if (yes && asking) start(yesTo(command, asking.effects, left));
         }}
       />
     </>

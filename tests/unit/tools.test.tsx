@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
-import type { Job } from "../../src/engine/client.ts";
+import type { Call } from "../../src/engine/client.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
@@ -368,7 +368,7 @@ test.each([
 });
 
 /** The engine writes a line of what is filled in, as its own does. */
-const written = ({ command, values }: Job) => ({
+const written = ({ command, values }: Call) => ({
   result: { line: [command, ...(values.json ? ["--json"] : []), "--", String(values.paper)] },
 });
 
@@ -397,6 +397,8 @@ test("the line is the last one asked for, whichever answer comes last", async ()
   const asked = () =>
     app.shell.latest.sent.map((one) => JSON.parse(one)).filter((one) => one.method === "line");
   await waitFor(() => expect(asked().at(-1)?.params.values.paper).toBe("p.docx"));
+  // One on a computer that is away would keep the engine waiting at each letter of its name.
+  expect(asked().at(-1)?.params).not.toHaveProperty("folder");
   await app.user.type(screen.getByLabelText(/^paper/), "x");
   await waitFor(() => expect(asked().at(-1)?.params.values.paper).toBe("p.docxx"));
   const [first, last] = asked().slice(-2);
@@ -469,13 +471,24 @@ test("the engine gets the person's yes only once they have said it", async () =>
   expect(sent(app)).toEqual([{ paper: "p.docx", run: true, yes: true }]);
 });
 
-test("a question the yes answers is not said to need a terminal", async () => {
+test("what a tool asks as it runs is answered beside the question, and is no unless it is said", async () => {
   const app = await reviewed(/^--confirm/);
   const question = await screen.findByRole("alertdialog");
-  expect(question).toHaveTextContent(/“Run it” answers yes\. Asks whether to write it down\./);
+  expect(question).toHaveTextContent(
+    /It asks something as it runs\. Asks whether to write it down\./,
+  );
   expect(question).not.toHaveTextContent(/which the app does not have/);
   await app.press("Run it");
-  expect(sent(app)).toEqual([{ paper: "p.docx", confirm: true, yes: true }]);
+  expect(sent(app)).toEqual([{ paper: "p.docx", confirm: true }]);
+  await app.says({ id: app.runs()[0]?.id, result: { exit: 0, line: [], json: null } });
+  await app.press("Run");
+  await app.user.click(await screen.findByRole("switch", { name: "Answer yes" }));
+  await app.press("Run it");
+  expect(sent(app).at(-1)).toEqual({ paper: "p.docx", confirm: true, yes: true });
+  await app.says({ id: app.runs()[1]?.id, result: { exit: 0, line: [], json: null } });
+  // The yes was to that run alone.
+  await app.press("Run");
+  expect(await screen.findByRole("switch", { name: "Answer yes" })).not.toBeChecked();
 });
 
 test("an effect of a kind the app does not know is asked about as one it does not know", async () => {

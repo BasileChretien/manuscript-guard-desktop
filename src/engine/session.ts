@@ -2,6 +2,7 @@
 
 import { accept, type Capabilities } from "./capabilities.ts";
 import {
+  type Call,
   connect,
   type EngineClient,
   type Job,
@@ -117,9 +118,9 @@ export class Session {
     return { ended: Promise.resolve<Outcome>({ kind: "lost" }), stop: () => {} };
   };
 
-  /** The command line of a job, from the engine that is ready, or `null` with none. */
-  readonly line = async (job: Job): Promise<Written | null> =>
-    this.#client && this.#state.kind === "ready" ? this.#client.line(job) : null;
+  /** The line of a command, from the engine that is ready, or `null` with none. */
+  readonly line = async (call: Call): Promise<Written | null> =>
+    this.#client && this.#state.kind === "ready" ? this.#client.line(call) : null;
 
   /** Asks what the engine can do, and takes the answer only if the app knows its number. */
   async #ask(client: EngineClient, writer: ShellWriter, run: number, stop: Stop) {
