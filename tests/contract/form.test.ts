@@ -69,7 +69,11 @@ async function judged(cases: Case[]): Promise<string[][]> {
 function example({ kind, argument }: Field): Entry {
   if (kind === "switch") return true;
   if (kind === "choice") return argument.enum?.at(-1) ?? "";
-  if (kind === "number" || argument["x-kind"] === "seconds") return "3";
+  if (kind === "number") {
+    // The app's own type of an argument has no limits yet.
+    const { minimum = 3 }: typeof argument & { minimum?: number } = argument;
+    return String(Math.max(3, minimum));
+  }
   if (kind === "list") return Array(argument.minItems ?? 2).fill("論文 one");
   if (kind === "optional-text" || kind === "optional-list") return { on: true, text: "論文 one" };
   return "論文 one";
@@ -107,10 +111,12 @@ test("the engine takes each field of each command, alone and with the others", a
 });
 
 test("a line the engine's own parser refuses is no line the engine takes", async () => {
-  const verify = commands.find((one) => one.name === "verify");
-  const values = { timeout: "ten" };
-  const asked = { title: "", name: "verify", schema: verify?.arguments, values };
-  expect((await judged([asked]))[0]?.[0]).toMatch(/refused:.*--timeout/s);
+  const schema = {
+    type: "object",
+    properties: { odd: { type: "string", "x-argv": { option: "--odd" } } },
+  };
+  const asked = { title: "", name: "verify", schema, values: { odd: "one" } };
+  expect((await judged([asked]))[0]?.[0]).toMatch(/refused:.*--odd/s);
 });
 
 test("the commands that wait for another program are commands of the engine", () => {
