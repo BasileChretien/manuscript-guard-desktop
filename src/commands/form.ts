@@ -36,6 +36,7 @@ export type Wrong =
   | { kind: "not-whole" }
   | { kind: "not-a-number" }
   | { kind: "not-seconds" }
+  | { kind: "limits"; least: number | null; most: number | null }
   | { kind: "count"; least: number; most: number | null }
   | { kind: "together"; others: string[] };
 
@@ -144,10 +145,14 @@ function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
 function refused(field: Field, value: unknown): Wrong | undefined {
   const { kind, argument, required } = field;
   if (value === undefined) return required ? { kind: "missing" } : undefined;
-  if (kind === "number" && typeof value !== "number") return { kind: "not-a-number" };
+  const { minimum: low = null, maximum: high = null } = argument;
+  if (typeof value === "number" && (value < (low ?? value) || value > (high ?? value))) {
+    return { kind: "limits", least: low, most: high };
+  }
   if (argument["x-kind"] === "seconds" && !/^[1-9]\d*$/.test(String(value))) {
     return { kind: "not-seconds" };
   }
+  if (kind === "number" && typeof value !== "number") return { kind: "not-a-number" };
   if (kind === "optional-text" && value === argument["x-const"] && !canBeBare(field)) {
     return { kind: "missing" };
   }

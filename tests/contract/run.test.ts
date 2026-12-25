@@ -21,6 +21,20 @@ test("a command runs, and what it prints comes with its end", async () => {
   expect(printed).toContain("submission");
 });
 
+test("the line of a job is the one it then runs, and is written while a job runs there", async () => {
+  const call = { command: "palettes", values: { kind: "sequential", json: true } };
+  const { ended } = engine.client.run({ ...call, folder }, () => {});
+  const line = expect.arrayContaining(["palettes", "--kind=sequential", "--json"]);
+  const written = await engine.client.line(call);
+  expect(written).toEqual({ line });
+  expect(await ended).toMatchObject({ kind: "done", ...written });
+});
+
+test("a line the engine would not run is refused, with its words", async () => {
+  const wrong = { command: "palettes", values: { kind: "論文" } };
+  expect(await engine.client.line(wrong)).toEqual({ said: expect.stringContaining("論文") });
+});
+
 test("a second job in the folder is refused, and a job that is stopped ends", async () => {
   const first = engine.client.run({ command: "stages", values: {}, folder }, () => {});
   const second = engine.client.run({ command: "palettes", values: {}, folder }, () => {});

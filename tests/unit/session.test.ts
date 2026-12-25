@@ -245,3 +245,15 @@ test("a command runs on an engine that is ready, and on no other", async () => {
   other.session.run(job, () => {});
   expect(other.shell.latest.sent.map((one) => JSON.parse(one).method)).toContain("run");
 });
+
+test("the line of a job comes from the engine that is ready, and from no other", async () => {
+  const job = { command: "check", values: {}, folder: "C:/papers/one" };
+  const shell = new StandInShell();
+  const session = new Session(shell);
+  expect(await session.line(job)).toBeNull();
+  session.start();
+  await reaches(session, "ready");
+  expect(await session.line(job)).toEqual({ line: ["check"] });
+  shell.latest.say(ENDED);
+  expect(await session.line(job)).toBeNull();
+});

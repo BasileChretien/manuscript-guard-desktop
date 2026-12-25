@@ -169,14 +169,18 @@ for, and how much was read, compared and set aside.
 **All tools.** Every command of the engine, under the nine stages of the work the engine names. The
 stages are those of the features that name the command, and a command with features in two stages,
 as nine have, is listed under both. Each opens a form drawn from its arguments: a switch for a flag,
-a list for a fixed choice, a field for a path with buttons to choose a file, choose a folder or name
-a new file. After a run the screen shows what the command printed, whether it succeeded, and the
-same command as it is typed at a terminal, in PowerShell, with the folder it ran in. The line
-belongs beside the form, before the run, and moves there when the engine can give it without running
-it (below). A command that needs an answer typed at a terminal, as `deposit --publish` does, refuses
-in a job, and the app shows what it says. A command added to the engine is here the day the app pins
-that engine. Three commands are shown and explained but not started, since each waits for a program
-at the other end: `serve`, `lsp` and `mcp`.
+a list for a fixed choice, and a field for a path with a button for the window the engine's word for
+it calls for: a file to read, a folder, or a file to be written. A number past the limits the engine
+gives is refused in the form. Beside the form stands the same command as it is typed at a terminal,
+in PowerShell, with the folder it runs in. The engine writes it as the form is filled in, and runs
+nothing for it. What gives the person's yes is not in it, since at a terminal the engine asks by
+itself. The engine is not told the folder for it: it would look there at each pause in typing, and a
+folder on a computer that is away holds it for up to 43 seconds (measured on 2026-12-25). After a
+run the screen shows what the command printed and whether it succeeded. A command that needs an
+answer typed at a terminal, as `deposit --publish` does, refuses in a job. The app says so before it
+runs, and shows what the engine says then. A command added to the engine is here the day the app
+pins that engine. Three commands are shown and explained but not started, since each waits for a
+program at the other end: `serve`, `lsp` and `mcp`.
 
 **Settings.** The AI providers and their keys; the programs on this computer, through `doctor`, with
 looked at when the person asks, since `doctor` may ask a package manager over the network, and with
@@ -192,7 +196,7 @@ an invented language and fails on a word that is neither from the catalogue nor 
 
 A job has nobody at its prompt, so the app asks on its own screen, and starts the job, with the
 engine's flag for a yes where it has one, only after the person's click. Three kinds of thing are
-asked every time:
+asked about, and All tools asks about two more (below):
 
 - **Something would leave the computer**: a manuscript sent to a provider, references sent to a
   registry. The question names what is sent, to whom, and what the engine records of the provider's
@@ -201,15 +205,29 @@ asked every time:
 - **Something only an author may do**: approve, sign. No assistant or automatic run reaches these
   buttons.
 
-The engine says since 0.2.574 which commands and options do one of these, and All tools does not read
-it yet. The app keeps no list of its own: that would be a rule of the app's, and wrong the day the
-engine adds a command. Until All tools reads what the engine says, it asks before every command. It
-shows what was filled in, and says that the command may send something, install something or be an
-act for an author alone, and not which. A form whose command has a flag for the person's yes shows
-that flag as any other. The screens the app makes for a command (`check`, `next`,
-`audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of
-the three. The app starts nothing by itself but `check` and `next`. On the engine's example each
-opened one connection, to Zotero on the same computer (watched on 2026-12-23).
+The engine says of each command what it may do beyond the paper's folder: send something, install
+something, do what only a person may, ask at a terminal, or run code that is not the engine's. It
+says each in a sentence, with the arguments it depends on. The app keeps no list of its own: that
+would be a rule of the app's, and wrong the day the engine adds a command. All tools works out what
+applies to the values filled in, by the engine's own rule, which a test holds it to. Where nothing
+does, the tool runs at once. Where something does, the app asks first, with the engine's sentence
+under the app's words for its kind, and shows what was filled in.
+
+What the engine does not say is never taken for nothing. The app asks, and says what it does not
+know, before a command or an argument the engine says nothing of, before a kind of effect it has no
+words for, and where it cannot read what an effect depends on.
+
+A flag that gives the engine the person's yes is not in the form. The app gives it once the person
+has said yes to what it is for, and never otherwise. Where the flag answers something the command
+asks as it runs, as `deposit --reserve-doi` asks whether to write the DOI into `paper.yaml`, the
+person answers that by a switch in the same question. It starts off, and the rest runs without it.
+`doctor`'s is no flag but the fingerprint of a plan the person has seen, and stays a field of the
+form. The screens the app makes for a command (`check`, `next`, `audit`, `build`, `doctor`,
+`review`) are written knowing what it does, and ask where it does one of the three. One thing is not
+asked there yet: the engine says of every build that pandoc fetches an image the paper names by a
+web address, and the page that builds a paper does not say so. The app starts nothing by itself but
+`check` and `next`. On the engine's example each opened one connection, to Zotero on the same
+computer (watched on 2026-12-23).
 
 ## The map and the parity test
 
@@ -451,10 +469,8 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-Since 0.2.574 the engine says what each command may do beyond the paper's folder, what each path is
-and the limits of each number, and `run` gives a key to one job alone. No screen uses these yet.
-`verify` runs a Python analysis with the project's own `.venv` where it has one, which asks nothing
-of the app.
+Since 0.2.574 `run` gives a key to one job alone, which no screen uses yet, and `verify` runs a
+Python analysis with the project's own `.venv` where it has one, which asks nothing of the app.
 
 | Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

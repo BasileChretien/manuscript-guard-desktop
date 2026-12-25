@@ -101,6 +101,7 @@ export function App({ session, desk, audit, project, builds, recent, drops, choo
               capabilities={state.capabilities}
               desk={desk}
               choose={choose}
+              write={session.line}
               visit={visit}
               back={lost}
               first={from?.tool ?? null}

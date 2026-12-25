@@ -12,12 +12,15 @@ import { EngineText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { CommandScreen } from "./CommandScreen.tsx";
 import type { Desk } from "./desk.ts";
+import type { Write } from "./Line.tsx";
 import { byStage, matching, type Staged } from "./stages.ts";
 
 interface Given {
   capabilities: Capabilities;
   desk: Desk;
   choose: Choose;
+  /** Has the engine write the command line of a form. */
+  write: Write;
   /** Another number at each press on the menu, which closes the tool that is open. */
   visit: number;
   /** Whether the tools come back by themselves, to a person whose focus is on nothing. */
@@ -26,7 +29,7 @@ interface Given {
   first: Command | null;
 }
 
-export function Tools({ capabilities, desk, choose, visit, back, first }: Given) {
+export function Tools({ capabilities, desk, choose, write, visit, back, first }: Given) {
   const [open, setOpen] = useState(first && { command: first, visit });
   const [came, setCame] = useState(back);
   const [looked, setLooked] = useState("");
@@ -40,7 +43,7 @@ export function Tools({ capabilities, desk, choose, visit, back, first }: Given)
       setOpen(null);
     };
     const { command } = open;
-    const given = { command, capabilities, desk, choose, back: close };
+    const given = { command, capabilities, desk, choose, write, back: close };
     // Another tool is another screen, also where one opens from the other.
     return <CommandScreen key={command.name} {...given} open={openTool} />;
   }

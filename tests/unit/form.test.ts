@@ -193,3 +193,40 @@ test("a kind of argument the app does not know is shown as text, and not left ou
   odd.arguments.required = [];
   expect(fieldsOf(odd)).toMatchObject([{ name: "size", kind: "text" }]);
 });
+
+/** A number the engine gives the limits of. */
+function limited(limits: object, text: string) {
+  const properties = { count: { type: "integer", "x-argv": { option: "--count" }, ...limits } };
+  const command = { ...COMMAND, arguments: { type: "object", properties } } as unknown as Command;
+  return filled(command, { count: text });
+}
+
+test.each([
+  [{ minimum: 1, maximum: 50 }, "51", { least: 1, most: 50 }],
+  [{ minimum: 1, maximum: 50 }, "0", { least: 1, most: 50 }],
+  [{ minimum: 1 }, "-3", { least: 1, most: null }],
+  [{ maximum: 12 }, "13", { least: null, most: 12 }],
+  [{ minimum: 1, maximum: 604800, "x-kind": "seconds" }, "604801", { least: 1, most: 604800 }],
+  // Written out, a number as long as this one is no row of digits.
+  [
+    { minimum: 1, maximum: 604800, "x-kind": "seconds" },
+    "9".repeat(30),
+    { least: 1, most: 604800 },
+  ],
+])("a number past %o is refused: %s", (limits, text, said) => {
+  expect(limited(limits, text).wrong).toEqual({ count: { kind: "limits", ...said } });
+});
+
+test("a number at one of its limits, or one with no limits, is taken", () => {
+  const limits = { minimum: 1, maximum: 50 };
+  expect(limited(limits, "1")).toEqual({ values: { count: 1 }, wrong: {} });
+  expect(limited(limits, "50")).toEqual({ values: { count: 50 }, wrong: {} });
+  expect(limited({}, "-3")).toEqual({ values: { count: -3 }, wrong: {} });
+  expect(limited({ minimum: 0 }, "0")).toEqual({ values: { count: 0 }, wrong: {} });
+});
+
+test("seconds that are no number are said to be seconds, however the engine describes them", () => {
+  expect(limited({ minimum: 1, "x-kind": "seconds" }, "ten").wrong).toEqual({
+    count: { kind: "not-seconds" },
+  });
+});
