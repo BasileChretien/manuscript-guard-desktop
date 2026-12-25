@@ -29,9 +29,11 @@ pandoc and poppler run as programs of their own. The app starts them, and is not
 
 ## The source of pandoc and poppler
 
-Whoever gives away a program under the GPL has to give its exact source too. For each release,
-`npm run sources` gathers it in `release/source`, from the addresses and SHA-256 in
-`engine/programs.json`, and all of it is published with the release:
+Whoever gives away a program under the GPL has to give its exact source too. It is published on a page
+of its own: a release of this repository that is no version of the app, named for the versions carried
+and for the files, since poppler can be built again without another version. `licences.txt` gives its
+address. So it is published once, for every package that carries these programs, and **it is never taken
+down, nor one of its files replaced, while one of these packages is in use**. On it are:
 
 - pandoc: its own source at the version carried. The source of each Haskell library inside it is on
   [Hackage](https://hackage.haskell.org), and that of GHC's own libraries and of GMP is in the source of
@@ -41,9 +43,23 @@ Whoever gives away a program under the GPL has to give its exact source too. For
   of its language data. The programs come from
   [poppler-windows](https://github.com/oschwartz10612/poppler-windows), which repacks conda-forge's build.
 
-**When a pin changes**, its sources change with it in `engine/programs.json`. For poppler, look up which
-build of conda-forge the new release repacks, and pin that build's source and recipe. Then look up again
-what is inside the new release, each text at its own project, and correct `packaging/licences`:
+**To publish it**, which is the owner's to decide, since anyone can see it from then on:
+
+1. `npm run sources` says whether it is published. Where it is not, it gathers the files in
+   `release/source`, about 15 MB, from the addresses in `engine/programs.json`, each held to its SHA-256.
+   It writes in `release/source.md` what the page is to say, and prints two commands,
+   or one that adds what is missing where the page is open and lacks a file.
+2. The first command makes the page as a draft, which only the owner sees. Look at it on GitHub.
+3. The second opens it to everyone, and makes the tag of that name on `main`.
+4. `npm run sources` again: it has to say "All published, to the byte".
+
+`npm run package -- --store` makes no package before that. The testers' package is made without it, for
+the workflow that tries it, and is given to nobody before that.
+
+**When a pin changes**, its sources change with it in `engine/programs.json`, and they need a new page: the
+one before stays. For poppler, look up which build of conda-forge the new release repacks, and pin that
+build's source and recipe. Then look up again what is inside the new release, each text at its own project,
+and correct `packaging/licences`:
 
 - `carried.json`: the libraries inside the programs and the compiled Python packages. `readFor` has what
   they were read for: the SHA-256 of each program's pin, and the version of each package.

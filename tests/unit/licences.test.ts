@@ -20,6 +20,7 @@ import {
   withoutManager,
 } from "../../scripts/licences.ts";
 import { pinsOf } from "../../scripts/programs.ts";
+import { pageOf, sourcesOf } from "../../scripts/published-source.ts";
 
 const one = (name: string, text: string) => ({
   name,
@@ -48,10 +49,9 @@ describe("the page of licences", () => {
 test("the notice says where the source of each GPL program is, and names each file", () => {
   const pins = pinsOf(readFileSync("engine/programs.json", "utf-8"));
   const notice = sourceNotice(pins);
-  expect(notice).toContain("https://github.com/BasileChretien/manuscript-guard-desktop/releases");
-  const sources = [pins.pandoc, pins.poppler].flatMap(({ source = [] }) => source);
-  expect(sources).toHaveLength(4);
-  for (const { name, url } of sources) {
+  expect(notice).toContain(pageOf(pins));
+  expect(sourcesOf(pins)).toHaveLength(4);
+  for (const { name, url } of sourcesOf(pins)) {
     expect(notice).toContain(name);
     expect(notice).toContain(url);
   }

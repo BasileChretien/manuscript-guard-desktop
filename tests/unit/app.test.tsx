@@ -9,10 +9,13 @@ import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
+import { Project } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
+import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -35,6 +38,10 @@ const STATES = {
     heading: /stopped/i,
     shell: { document: { ...DOCUMENT, gates: 5 } },
   },
+  "an engine that asks no model": {
+    heading: /ready/i,
+    shell: { document: { ...DOCUMENT, commands: [command("check", "run every gate")] } },
+  },
   "ended by itself": { heading: /stopped/i, shell: { document: undefined }, end: true },
 };
 
@@ -47,9 +54,13 @@ async function drawn(name: keyof typeof STATES) {
     <App
       session={session}
       desk={new Desk(session)}
-      audit={new Audit(new Desk(session), FILES)}
       providers={providers}
       panel={new Panel(session, providers)}
+      audit={new Audit(new Desk(session), FILES)}
+      project={new Project(new Turns(session), WATCHER)}
+      builds={BUILDS}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
       choose={NO_CHOICE}
     />,
   );
@@ -97,7 +108,17 @@ test("the test of the catalogue finds a word written in a screen", () => {
 test("ready, it says which engine runs and what it can do", async () => {
   await drawn("ready");
   expect(screen.getByText(/9\.9\.9/)).toBeInTheDocument();
-  expect(screen.getByText(/2 commands/)).toBeInTheDocument();
+  expect(screen.getByText(/3 commands/)).toBeInTheDocument();
+});
+
+test("an engine that asks no model has no page for a panel, nor for the services that run one", async () => {
+  const { view } = await drawn("ready");
+  const names = [i18n.t("menu.panel"), i18n.t("menu.settings")];
+  for (const name of names) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  view.unmount();
+  await drawn("an engine that asks no model");
+  expect(screen.getByRole("button", { name: i18n.t("menu.tools") })).toBeInTheDocument();
+  for (const name of names) expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
 test("refused, it says both numbers and shows nothing of the document", async () => {

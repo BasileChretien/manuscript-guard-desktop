@@ -1,9 +1,13 @@
-// The shell of the app: its own commands (src-tauri/src), and a channel on which it says what the
-// engine does.
+// The shell of the app: its own commands (src-tauri/src), and channels on which it says what the engine
+// does, and that something changed in the project's folder.
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import type { Documents } from "../build/build.ts";
+import type { Drag, Drops } from "../dropped/landing.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
+import type { Said, Watcher } from "../project/project.ts";
+import type { Kept } from "../project/recent.ts";
 import type { KeyShell } from "../settings/providers.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
@@ -39,4 +43,29 @@ export const tauriChoose: Choose = {
 export const tauriAuditFiles: AuditFiles = {
   make: () => invoke("audit_files_new"),
   save: (which, name) => invoke("audit_file_save", { which, name }),
+};
+
+export const tauriDocuments: Documents = {
+  open: (path) => invoke("document_open", { path }),
+  show: (path) => invoke("document_show", { path }),
+};
+
+export const tauriWatcher: Watcher = {
+  watch: (folder, whole, says) => {
+    const said = new Channel<Said>();
+    said.onmessage = says;
+    return invoke("project_watch", { folder, whole, said });
+  },
+  leave: () => invoke("project_leave"),
+};
+
+export const tauriRecent: Kept = {
+  read: () => invoke("projects_recent"),
+  write: (projects) => invoke("projects_keep", { projects }),
+};
+
+export const tauriDrops: Drops = (tell) => {
+  const drags = new Channel<Drag>();
+  drags.onmessage = tell;
+  void invoke("drops_tell", { drags });
 };

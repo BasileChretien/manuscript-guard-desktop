@@ -15,6 +15,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         "openrouter_stop",
         "audit_files_new",
         "audit_file_save",
+        "project_watch",
+        "project_leave",
+        "projects_recent",
+        "projects_keep",
+        "drops_tell",
+        "document_open",
+        "document_show",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())

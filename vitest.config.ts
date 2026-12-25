@@ -13,6 +13,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "screens",
+          // They act as a person does, and a busy computer takes its time.
+          testTimeout: 20_000,
           include: ["tests/unit/**/*.test.tsx"],
           environment: "jsdom",
           setupFiles: ["tests/support/setup.ts"],

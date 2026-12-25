@@ -9,7 +9,7 @@ may have changed since.
 Do not reserve the name yet if one of these is missing: a name that is reserved and not used within
 three months is lost.
 
-- [ ] The installed app ends R when you press Stop ([design](design-0.1.md), "Inside the package").
+- [x] The installed app ends R when you press Stop ([design](design-0.1.md), "Inside the package").
 - [ ] The app does what release 0.1 promises, and testers have used it.
 - [ ] The [privacy page](privacy.md) says what the app does now. Submitting it needs its web address.
 - [ ] It is decided whether the Store's package is for Windows 11 alone or for Windows 10 too.
@@ -38,25 +38,23 @@ If the name is taken, stop and choose another first: the app shows its name in m
 
 They are no secret: every package the Store hands out has them. Commit the file.
 
-## 3. Make the package
+## 3. See that the source of pandoc and poppler is published
 
-```powershell
-npm run package -- --store
-```
-
-It makes `release/ManuscriptGuard-<version>-store-x64.msix`. It is not signed, and need not be: the Store
-signs it. Windows does not install it before that, so try the testers' package of the same commit.
-
-Then gather the source of pandoc and poppler:
+The package tells people where it is, and the GPL asks for it. [The licences page](licences.md) says how
+it is published. Nothing else goes on GitHub for the Store. This says whether it is there:
 
 ```powershell
 npm run sources
 ```
 
-## 4. Publish the release on GitHub first
+## 4. Make the package
 
-Make a release of this repository with the version as its tag, and add to it every file of
-`release/source`. The package tells people that the source is there, and the GPL asks for it.
+```powershell
+npm run package -- --store
+```
+
+It stops where that source is not published. It makes `release/ManuscriptGuard-<version>-store-x64.msix`. It is not signed, and need not be: the Store
+signs it. Windows does not install it before that, so try the testers' package of the same commit.
 
 ## 5. Fill in the submission
 
@@ -67,7 +65,7 @@ In the app's page, start a submission. Its parts, in order:
 | Pricing and availability | Free. **For the alpha, choose "Private audience"**: see below                                           |
 | Properties               | A category (Productivity, or Education). The address of the privacy page, which a desktop app must have |
 | Age ratings              | The questionnaire. Answer it for the app as it is                                                       |
-| Packages                 | The `.msix` file of step 3                                                                              |
+| Packages                 | The `.msix` file of step 4                                                                              |
 | Store listings           | A description, and at least one screenshot, better four: PNG, 1366 × 768 or larger, 50 MB at most       |
 | Submission options       | Why the app has the restricted capability `runFullTrust`: the text below                                |
 

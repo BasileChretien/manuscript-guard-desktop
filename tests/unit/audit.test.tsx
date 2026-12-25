@@ -10,10 +10,13 @@ import type { Command } from "../../src/engine/capabilities.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
+import { Project } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
+import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const LOOKS_UP = "ask Crossref about each DOI of the reference list";
 const paths = { type: "array", items: { type: "string", "x-kind": "path" } } as const;
@@ -76,6 +79,10 @@ async function ready(document: unknown = WITH_AUDIT) {
       session={session}
       desk={new Desk(session)}
       audit={audit}
+      project={new Project(new Turns(session), WATCHER)}
+      builds={BUILDS}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
       choose={choose}
       providers={providers}
       panel={new Panel(session, providers)}
@@ -379,7 +386,9 @@ test("audited again, it asks before a lookup that was turned on since, and keeps
   await waitFor(() => expect(runs()).toHaveLength(2));
   expect(runs()[1].params.values).toMatchObject({ lookup: true });
   expect(runs()[1].params.values).not.toHaveProperty("pdf");
-  expect(screen.getByRole("button", { name: "Audit the paper" })).toHaveFocus();
+  // The question gives it back at the next frame after it has closed.
+  const button = screen.getByRole("button", { name: "Audit the paper" });
+  await waitFor(() => expect(button).toHaveFocus());
 });
 
 test("an audit the engine refused is not said to be lost to a file", async () => {

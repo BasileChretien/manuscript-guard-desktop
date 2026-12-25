@@ -10,10 +10,13 @@ import { RunView } from "../../src/commands/RunView.tsx";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
+import { Project } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { command, DOCUMENT, FILES, StandInShell } from "../support/shell.ts";
+import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
 const WITH_SERVE = {
@@ -38,6 +41,10 @@ async function ready(document: unknown = WITH_SERVE) {
       session={session}
       desk={new Desk(session)}
       audit={new Audit(new Desk(session), FILES)}
+      project={new Project(new Turns(session), WATCHER)}
+      builds={BUILDS}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
       providers={providers}
       panel={new Panel(session, providers)}
       choose={choose}

@@ -1,7 +1,7 @@
 // The app as a person starts it: its window, its shell and the pinned engine together.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -12,14 +12,23 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { promisify } from "node:util";
 import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
 import { Lab, VARIABLE } from "../support/lab.ts";
+import { HAS_PANDOC } from "../support/pandoc.ts";
 
 const LONG = { timeout: 120_000 };
+/** For a test that waits for the engine to read a project four times. */
+const LONGER = { timeout: 300_000 };
+
+/** What the app remembers goes here, and not among what the app of whoever runs the tests does. */
+const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
+process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
+after(() => rmSync(settings, { recursive: true, force: true }));
 
 describe("the app", () => {
   let app: RunningApp;
@@ -168,6 +177,114 @@ describe("the app", () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  test("a project is opened, and checked again when a file in it changes", LONGER, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    const manuscript = join(folder, "manuscript", "main.md");
+    mkdirSync(join(folder, "manuscript"));
+    writeFileSync(
+      join(folder, "paper.yaml"),
+      "schema: manuscript-guard/paper/1\ntitle: An invented paper\nstage: drafting\n",
+    );
+    writeFileSync(manuscript, "# Results\n\nOf 120 patients, 45 improved.\n");
+    // Without a list of references the engine builds nothing, not even a draft.
+    mkdirSync(join(folder, "literature"));
+    writeFileSync(join(folder, "literature", "references.bib"), "");
+    await press("Your project");
+    await heading(/^Open a project$/).waitFor();
+    await readable("the form of a project");
+    await app.page.getByLabel(/^The project’s folder/).fill(folder);
+    await press("Open the project");
+    const found = app.page.getByRole("list", { name: "What it found" });
+    const still = app.page.getByText(/^This is how the project is now/);
+    await still.waitFor(LONG);
+    assert.match(await found.innerText(), /45/);
+    await app.page.getByRole("region", { name: "What to do now" }).waitFor();
+    await readable("a project");
+    // An editor saves the file, and nobody touches the app.
+    writeFileSync(manuscript, "# Results\n\nMost of the patients improved.\n");
+    await app.page
+      .getByText(/^This is from before the last change/)
+      .first()
+      .waitFor(LONG);
+    await still.waitFor(LONG);
+    assert.doesNotMatch(await found.innerText(), /45/);
+    // The app's own check does not start another.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    assert.equal(await still.isVisible(), true);
+
+    await press("Build the paper");
+    await heading(/^Build the paper$/).waitFor();
+    await readable("the page that builds a paper");
+    await press("Build it");
+    // This small project lacks much of what the engine asks of one at its stage.
+    const draft = app.page.getByRole("button", { name: "Build a draft all the same" });
+    await draft.waitFor(LONG);
+    await readable("a paper that was not built");
+    assert.equal(existsSync(join(folder, "build", "manuscript.UNCHECKED.docx")), false);
+    await draft.click();
+    if (process.env.APP_PROGRAM || HAS_PANDOC) {
+      const built = app.page.getByRole("list", { name: "What was built" });
+      await built.waitFor(LONG);
+      await readable("a draft that was built");
+      const word = join(folder, "build", "manuscript.UNCHECKED.docx");
+      assert.equal(readFileSync(word).subarray(0, 2).toString(), "PK");
+      const refused = app.page.getByRole("region", { name: /^Windows could not open it/ });
+      if (process.env.CI) {
+        // This opens a window of the Explorer, so not on the computer of whoever runs the test.
+        await press("Show manuscript.UNCHECKED.docx in its folder");
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        assert.equal(await refused.isVisible(), false);
+      }
+      // Nor is Word opened there: the file is gone, and Windows says so.
+      rmSync(word);
+      await press("Open manuscript.UNCHECKED.docx");
+      await refused.waitFor();
+    } else {
+      await app.page.getByText(/pandoc is not on PATH/).waitFor(LONG);
+      assert.equal(await draft.isVisible(), false);
+    }
+    await press("Back to the project");
+    await still.waitFor(LONG);
+
+    await press("Open another project");
+    const before = app.page.getByRole("list", { name: "Projects you opened" });
+    assert.ok((await before.innerText()).includes(basename(folder)));
+    await readable("the projects opened before");
+    rmSync(folder, { recursive: true, force: true });
+    await press("Audit a paper");
+  });
+
+  // It moves the pointer, so not on a computer somebody works at.
+  const unattended = { ...LONG, skip: !process.env.CI };
+  test("a paper that is dropped on the window is put in the form", unattended, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    // It is named and not opened. A Markdown file would be taken for results beside a paper.
+    const paper = join(folder, "dropped.docx");
+    writeFileSync(paper, "");
+    // The audit before left its own paper in the form, and its results.
+    const field = app.page.getByLabel(/^The paper/);
+    const results = app.page.getByLabel(/^The results of the analysis/);
+    await press("Audit a paper");
+    await field.fill(join(folder, "before.docx"));
+    await results.fill(join(folder, "before.csv"));
+    const script = join(import.meta.dirname, "../support/drag.ps1");
+    const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    const dragged = promisify(execFile)("powershell.exe", [...shell, "-Path", paper], {
+      timeout: 60_000,
+    });
+    await app.page.getByText(/^Drop the paper here/).waitFor({ timeout: 60_000 });
+    await readable("a file held over the window");
+    const { stdout } = await dragged;
+    const named = join(basename(folder), "dropped.docx");
+    await until(`${named} is in the form, and the drag ended with ${stdout.trim()}`, async () =>
+      (await field.inputValue()).endsWith(named) ? true : undefined,
+    );
+    assert.equal(await results.inputValue(), "");
+    assert.equal(await app.page.getByText(/^Drop the paper here/).count(), 0);
+    await field.fill("");
+    rmSync(folder, { recursive: true, force: true });
+  });
+
   test(
     "Settings has the providers the engine knows, and what each says of a text",
     LONG,
@@ -282,7 +399,7 @@ describe("the app", () => {
 });
 
 test(
-  "an app that crashes leaves no engine behind, and the next one removes its files",
+  "an app that crashes leaves no engine behind, and the next one removes its files and knows the projects",
   LONG,
   async () => {
     // What an app that crashed after an audit leaves. No process has the number 0 but Windows' own.
@@ -295,6 +412,9 @@ test(
       const running = app.engine();
       return running.length > 0 ? running : undefined;
     });
+    const projects = app.page.getByRole("list", { name: "Projects you opened" });
+    await projects.waitFor(LONG);
+    assert.match(await projects.innerText(), /manuscript-guard-desktop-論文-/);
     await app.crash();
     await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
   },
