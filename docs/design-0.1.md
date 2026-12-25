@@ -417,6 +417,21 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   pages the engine gives, and no other page of the same sites, since a link that a paper's author
   chose could open OpenRouter's own question whether to make a key. A test holds the list in
   `src-tauri/capabilities/main.json` to them.
+- **A panel sends what the person was shown, on their yes, and once.** The engine makes the requests
+  and sends none (`review --run --dry-run --json`, manuscript-guard #1253). The page shows what each
+  holds, whom it goes to and which models read, how much, and what each provider says of a text.
+  Nothing can be sent while the engine says why not, or while a key is missing. The question says the
+  paper's folder, the files, the providers, their models and their terms again, and its first button
+  is Not now. A yes carries the engine's fingerprint of what was shown, so
+  a paper changed since is not sent. What was agreed to is then used up: the next run is shown and
+  asked about anew. A run goes on while the person is on another page. Stopping it calls nothing back,
+  and the page says so.
+- **A paper can come from somebody else, and its settings with it.** A provider the paper adds is at an
+  address its author chose. The page and the question say so and give the address, and the question
+  has it last, beside its buttons. The author chose the name of its key's variable too, which could be
+  that of any secret in the person's environment, so what the engine finds there counts only for the
+  providers it knows: for another, the person gives the app the key. The engine refuses a paper whose
+  settings would read or write outside its folder.
 - **The window may use the key commands only with an engine that has all of this.** The pinned
   engine has it since 0.2.574. The commands are allowed with Settings, the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.

@@ -8,6 +8,7 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -91,6 +92,7 @@ async function ready(document: unknown = CAPABLE) {
     newFile: async () => null,
   };
   const desk = new Desk(turns);
+  const providers = new Providers(session, new StandInKeys());
   const view = render(
     <App
       session={session}
@@ -101,7 +103,8 @@ async function ready(document: unknown = CAPABLE) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={choose}
-      providers={new Providers(session, new StandInKeys())}
+      providers={providers}
+      panel={new Panel(session, providers)}
     />,
   );
   const user = userEvent.setup();

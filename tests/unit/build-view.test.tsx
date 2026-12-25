@@ -9,6 +9,7 @@ import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Panel } from "../../src/panel/panel.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -50,6 +51,7 @@ async function ready(document: unknown = CAPABLE) {
     open: vi.fn(async (_: string) => {}),
     show: vi.fn(async (_: string) => {}),
   };
+  const providers = new Providers(session, new StandInKeys());
   const view = render(
     <App
       session={session}
@@ -60,7 +62,8 @@ async function ready(document: unknown = CAPABLE) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
-      providers={new Providers(session, new StandInKeys())}
+      providers={providers}
+      panel={new Panel(session, providers)}
     />,
   );
   const user = userEvent.setup();

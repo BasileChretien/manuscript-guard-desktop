@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
+import { Lab, VARIABLE } from "../support/lab.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
 
 const LONG = { timeout: 120_000 };
@@ -311,6 +312,41 @@ describe("the app", () => {
       await app.page.getByRole("button", { name: "Audit a paper" }).click();
     },
   );
+
+  test("a paper is sent to its panel on a yes, with the key its author typed", LONG, async () => {
+    const lab = await Lab.open();
+    const listed = `manuscript-guard ${VARIABLE} ${lab.address}`;
+    try {
+      await press("Review panel");
+      await app.page.getByLabel(/^Folder of the paper/).fill(lab.folder);
+      await press("See what would be sent");
+      const to = app.page.getByRole("region", { name: "lab" });
+      await to.waitFor(LONG);
+      await readable("what would be sent");
+      await press("Add a key for lab");
+      await app.page.getByLabel("Your key for lab").fill("invented-key-of-nobody");
+      await press("Keep this key");
+      await to.getByText("Windows keeps your key.").waitFor(LONG);
+      assert.equal(lab.calls.length, 0);
+      await press("Send it to be read");
+      await app.page.getByRole("alertdialog").waitFor();
+      await readable("the question before a paper is sent");
+      await press("Not now");
+      assert.equal(lab.calls.length, 0);
+      await press("Send it to be read");
+      await app.page.getByRole("button", { name: "Send it", exact: true }).click();
+      await app.page.getByText(/^It has finished\./).waitFor(LONG);
+      const keys = new Set(lab.calls.map((call) => call.key));
+      assert.deepEqual([...keys], ["Bearer invented-key-of-nobody"]);
+      assert.doesNotMatch(await app.page.content(), /invented-key/);
+      await readable("a panel that has read");
+      await press("Audit a paper");
+    } finally {
+      // The key is of this test alone, and does not stay in Windows.
+      execFileSync("cmdkey.exe", [`/delete:${listed}`]);
+      lab.close();
+    }
+  });
 
   test("the window can ask the shell for nothing but what the app does", LONG, async () => {
     for (const command of [

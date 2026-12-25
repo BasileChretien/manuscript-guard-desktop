@@ -8,6 +8,7 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session, SLOW } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Panel } from "../../src/panel/panel.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -48,11 +49,13 @@ async function drawn(name: keyof typeof STATES) {
   const state: { heading: RegExp; shell: Partial<StandInShell>; end?: boolean } = STATES[name];
   const shell = Object.assign(new StandInShell(), state.shell);
   const session = new Session(shell);
+  const providers = new Providers(session, new StandInKeys());
   const view = render(
     <App
       session={session}
       desk={new Desk(session)}
-      providers={new Providers(session, new StandInKeys())}
+      providers={providers}
+      panel={new Panel(session, providers)}
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
@@ -108,14 +111,14 @@ test("ready, it says which engine runs and what it can do", async () => {
   expect(screen.getByText(/3 commands/)).toBeInTheDocument();
 });
 
-test("an engine that asks no model has no page for the services that run one", async () => {
+test("an engine that asks no model has no page for a panel, nor for the services that run one", async () => {
   const { view } = await drawn("ready");
-  const name = i18n.t("menu.settings");
-  expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  const names = [i18n.t("menu.panel"), i18n.t("menu.settings")];
+  for (const name of names) expect(screen.getByRole("button", { name })).toBeInTheDocument();
   view.unmount();
   await drawn("an engine that asks no model");
   expect(screen.getByRole("button", { name: i18n.t("menu.tools") })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name })).toBeNull();
+  for (const name of names) expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
 test("refused, it says both numbers and shows nothing of the document", async () => {

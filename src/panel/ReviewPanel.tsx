@@ -1,0 +1,235 @@
+// The review panel's page: which paper, what would be sent and to whom, the question, and the run.
+
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Button } from "react-aria-components/Button";
+import { SwitchButton, SwitchField } from "react-aria-components/Switch";
+import { Text } from "react-aria-components/Text";
+import { useTranslation } from "react-i18next";
+import { Box } from "../box.tsx";
+import { Card } from "../card.tsx";
+import type { Desk } from "../commands/desk.ts";
+import { PathInput } from "../commands/FieldInput.tsx";
+import { At, Printed, Progress } from "../commands/RunView.tsx";
+import type { Outcome } from "../engine/client.ts";
+import { EngineText, PersonText } from "../quoted.tsx";
+import { FaultWords } from "../settings/KeyAt.tsx";
+import type { Providers } from "../settings/providers.ts";
+import type { Choose } from "../shell/choose.ts";
+import { AskToSend } from "./AskToSend.tsx";
+import type { Panel, Phase } from "./panel.ts";
+import { Statement } from "./Statement.tsx";
+
+interface Given {
+  panel: Panel;
+  providers: Providers;
+  desk: Desk;
+  choose: Choose;
+}
+
+export function ReviewPanel({ panel, providers, desk, choose }: Given) {
+  const { t } = useTranslation();
+  const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
+  const { design, oneEach, phase } = useSyncExternalStore(panel.subscribe, () => panel.state);
+  const [tried, setTried] = useState(false);
+  const homeless = folder.trim() === "";
+  const look = (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (!homeless) void panel.look(folder.trim());
+  };
+  // What was shown for another paper is not shown for this one.
+  const other =
+    (phase.kind === "shown" || phase.kind === "unshown") && phase.folder !== folder.trim();
+  return (
+    <Card title={t("menu.panel")} focused>
+      <p>{t("panel.says")}</p>
+      <form onSubmit={look} noValidate>
+        <PathInput
+          label={t("panel.folder")}
+          name={t("panel.folder")}
+          help={t("panel.folder_help")}
+          value={folder}
+          change={(text) => desk.setFolder(text)}
+          choices={["folder"]}
+          choose={choose}
+          wrong={tried && homeless ? t("wrong.missing") : null}
+        />
+        <Choice
+          label={t("panel.design")}
+          help={t("panel.design_help")}
+          on={design}
+          turn={(on) => panel.choose({ design: on })}
+          fixed={panel.busy}
+        />
+        <Choice
+          label={t("panel.one_each")}
+          help={t("panel.one_each_help")}
+          on={oneEach}
+          turn={(on) => panel.choose({ oneEach: on })}
+          fixed={panel.busy}
+        />
+        <Button className="main-button" type="submit" aria-disabled={panel.busy}>
+          {t("panel.look")}
+        </Button>
+        <p className="after">{t("panel.look_says")}</p>
+      </form>
+      <Now phase={other ? { kind: "none" } : phase} panel={panel} providers={providers} />
+    </Card>
+  );
+}
+
+interface ChoiceGiven {
+  label: string;
+  help: string;
+  on: boolean;
+  turn: (on: boolean) => void;
+  fixed: boolean;
+}
+
+function Choice({ label, help, on, turn, fixed }: ChoiceGiven) {
+  return (
+    <SwitchField className="field" isSelected={on} onChange={turn} isDisabled={fixed}>
+      <SwitchButton className="switch">
+        <span className="switch-track" />
+        <span>{label}</span>
+      </SwitchButton>
+      <Text slot="description">{help}</Text>
+    </SwitchField>
+  );
+}
+
+/** What there is to see now. The focus follows it, since it comes after what the person pressed. */
+function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; providers: Providers }) {
+  const { t } = useTranslation();
+  // What can be sent changes with the keys there are.
+  useSyncExternalStore(providers.subscribe, () => providers.state);
+  const [asking, setAsking] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const was = useRef(phase.kind);
+  useEffect(() => {
+    if (was.current !== phase.kind && phase.kind !== "none" && phase.kind !== "looking") {
+      section.current?.focus({ preventScroll: phase.kind === "ended" });
+    }
+    was.current = phase.kind;
+  }, [phase.kind]);
+  return (
+    <section ref={section} className="run" aria-label={t(titles[phase.kind])} tabIndex={-1}>
+      <p role="status" className="status">
+        {phase.kind === "looking" && t("panel.looking")}
+        {phase.kind === "sending" && t(phase.stopping ? "run.ending" : "panel.sending")}
+        {phase.kind === "ended" && <Ended outcome={phase.outcome} />}
+      </p>
+      {(phase.kind === "sending" || phase.kind === "ended") && (
+        <p>
+          {t("panel.of")} <PersonText>{phase.folder}</PersonText>
+        </p>
+      )}
+      {phase.kind === "unshown" && <Unshown {...phase} />}
+      {phase.kind === "shown" && (
+        <>
+          <Statement sending={phase.sending} panel={panel} providers={providers} />
+          <Button
+            className="main-button"
+            aria-disabled={!panel.sendable(phase.sending)}
+            onPress={() => panel.sendable(phase.sending) && setAsking(true)}
+          >
+            {t("panel.send")}
+          </Button>
+          <AskToSend
+            sending={phase.sending}
+            open={asking}
+            answer={(yes) => {
+              setAsking(false);
+              if (yes) void panel.send();
+            }}
+          />
+        </>
+      )}
+      {phase.kind === "sending" && (
+        <>
+          <Progress step={phase.step} />
+          {phase.step && <At step={phase.step} word={null} />}
+          <Button className="quiet-button" onPress={panel.stop} aria-disabled={phase.stopping}>
+            {t(phase.stopping ? "run.stopping" : "run.stop")}
+          </Button>
+        </>
+      )}
+      {(phase.kind === "sending" || phase.kind === "ended") && phase.printed !== "" && (
+        <Printed printed={phase.printed} cut={phase.cut} folded={false} />
+      )}
+    </section>
+  );
+}
+
+const titles = {
+  none: "panel.shown",
+  looking: "panel.shown",
+  shown: "panel.shown",
+  unshown: "panel.shown",
+  sending: "run.title",
+  ended: "run.title",
+} as const;
+
+function Unshown({ outcome, said }: { outcome: Outcome; said: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p role="alert">
+        {outcome.kind === "done" ? t("panel.unshown") : <NotRun outcome={outcome} />}
+      </p>
+      {said !== "" && (
+        <>
+          <p>{t("panel.unshown_why")}</p>
+          <Box label={t("panel.unshown_why")}>
+            <EngineText>{said.trim()}</EngineText>
+          </Box>
+        </>
+      )}
+    </>
+  );
+}
+
+function Ended({ outcome }: { outcome: Outcome }) {
+  const { t } = useTranslation();
+  switch (outcome.kind) {
+    case "done":
+      if (outcome.exit === 1) return t("panel.waits");
+      return outcome.exit === 0 ? t("panel.done") : t("panel.failed", { exit: outcome.exit });
+    case "stopped":
+      return t("panel.stopped");
+    case "lost":
+      return t("panel.lost");
+    default:
+      return <NotRun outcome={outcome} />;
+  }
+}
+
+/** Why the engine did nothing. */
+function NotRun({ outcome }: { outcome: Exclude<Outcome, { kind: "done" }> }): ReactNode {
+  const { t } = useTranslation();
+  switch (outcome.kind) {
+    case "busy":
+      return t("run.busy", { command: outcome.command });
+    case "refused":
+      return (
+        <>
+          {t("run.refused")} <EngineText>{outcome.said}</EngineText>
+        </>
+      );
+    case "unsent":
+      return (
+        <>
+          {t("panel.unsent")} <FaultWords fault={outcome.fault} />
+        </>
+      );
+    default:
+      return t(`run.${outcome.kind}`);
+  }
+}

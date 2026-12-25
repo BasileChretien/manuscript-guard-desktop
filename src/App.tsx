@@ -14,6 +14,8 @@ import { DropHere, useDrops } from "./dropped/dropping.tsx";
 import { type Drops, landing, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Reason, Session, SessionState } from "./engine/session.ts";
+import type { Panel } from "./panel/panel.ts";
+import { ReviewPanel } from "./panel/ReviewPanel.tsx";
 import { ProjectScreen } from "./project/ProjectScreen.tsx";
 import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
@@ -23,7 +25,7 @@ import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
 
-type Page = "start" | "project" | "audit" | "tools" | "settings";
+type Page = "start" | "project" | "audit" | "panel" | "tools" | "settings";
 
 interface Given {
   session: Session;
@@ -35,6 +37,7 @@ interface Given {
   drops: Drops;
   choose: Choose;
   providers: Providers;
+  panel: Panel;
 }
 
 export function App({
@@ -47,6 +50,7 @@ export function App({
   drops,
   choose,
   providers,
+  panel,
 }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(session.subscribe, () => session.state);
@@ -129,6 +133,15 @@ export function App({
               focused={lost || from !== null}
             />
           )}
+          {ready && at === "panel" && (
+            <ReviewPanel
+              key={visit}
+              panel={panel}
+              providers={providers}
+              desk={desk}
+              choose={choose}
+            />
+          )}
           {ready && at === "project" && (
             <ProjectScreen
               key={visit}
@@ -161,12 +174,13 @@ export function App({
   );
 }
 
-const PAGES: readonly Page[] = ["start", "project", "audit", "tools", "settings"];
+const PAGES: readonly Page[] = ["start", "project", "audit", "panel", "tools", "settings"];
 /** The engine's commands each page is made of. */
 const WITH: Record<Page, readonly string[]> = {
   start: [],
   project: ["check", "next"],
   audit: ["audit"],
+  panel: ["review"],
   tools: [],
   settings: ["review"],
 };

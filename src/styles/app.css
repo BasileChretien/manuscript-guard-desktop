@@ -213,6 +213,11 @@ h1:focus {
   font-weight: 600;
 }
 
+/* A name in another script turns round no word beside it. */
+[data-from] {
+  unicode-bidi: isolate;
+}
+
 :is(.field > .react-aria-Label, .switch, dt) [data-from="engine"],
 .tool-name {
   font-family: var(--mono);
@@ -449,7 +454,7 @@ blockquote {
   margin-bottom: 0.75rem;
 }
 
-.provider h3 {
+:is(.provider, .statement) h3 {
   margin: 0 0 0.35rem;
   font: 600 1.05rem / 1.3 var(--sans);
 }

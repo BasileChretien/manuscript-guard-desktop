@@ -8,6 +8,7 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Panel } from "../../src/panel/panel.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -40,6 +41,7 @@ async function opened(keys = new StandInKeys()) {
       drops={() => {}}
       choose={NO_CHOICE}
       providers={providers}
+      panel={new Panel(session, providers)}
     />,
   );
   const user = userEvent.setup();
