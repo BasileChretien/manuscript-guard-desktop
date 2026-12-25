@@ -14,7 +14,7 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { BUILDS, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
+import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -36,6 +36,10 @@ const STATES = {
   "an answer of another shape": {
     heading: /stopped/i,
     shell: { document: { ...DOCUMENT, gates: 5 } },
+  },
+  "an engine that asks no model": {
+    heading: /ready/i,
+    shell: { document: { ...DOCUMENT, commands: [command("check", "run every gate")] } },
   },
   "ended by itself": { heading: /stopped/i, shell: { document: undefined }, end: true },
 };
@@ -101,7 +105,17 @@ test("the test of the catalogue finds a word written in a screen", () => {
 test("ready, it says which engine runs and what it can do", async () => {
   await drawn("ready");
   expect(screen.getByText(/9\.9\.9/)).toBeInTheDocument();
-  expect(screen.getByText(/2 commands/)).toBeInTheDocument();
+  expect(screen.getByText(/3 commands/)).toBeInTheDocument();
+});
+
+test("an engine that asks no model has no page for the services that run one", async () => {
+  const { view } = await drawn("ready");
+  const name = i18n.t("menu.settings");
+  expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  view.unmount();
+  await drawn("an engine that asks no model");
+  expect(screen.getByRole("button", { name: i18n.t("menu.tools") })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
 test("refused, it says both numbers and shows nothing of the document", async () => {

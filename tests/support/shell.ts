@@ -35,7 +35,11 @@ export function command(name: string, help: string): Command {
 export const DOCUMENT = {
   version: 1,
   engine: "9.9.9",
-  commands: [command("check", "run every gate"), command("audit", "read a paper")],
+  commands: [
+    command("check", "run every gate"),
+    command("audit", "read a paper"),
+    command("review", "ask a panel"),
+  ],
   gates: [{ id: "G1" }],
   features: [{ id: "checks", stage: "check", commands: ["check", "audit"] }],
   work_stages: [{ id: "check", title: "Check", says: "Check the paper." }],

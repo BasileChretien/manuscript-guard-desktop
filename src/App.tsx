@@ -168,7 +168,7 @@ const WITH: Record<Page, readonly string[]> = {
   project: ["check", "next"],
   audit: ["audit"],
   tools: [],
-  settings: [],
+  settings: ["review"],
 };
 /** The pages a person can begin with. */
 type Way = "project" | "audit";
