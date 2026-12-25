@@ -2,15 +2,23 @@
 // audited as the screen has it audited, and the files it can save are written.
 
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
 import { Audit, asked, KNOWN, lostToFiles, parted, STEPS } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
-import { fieldsOf } from "../../src/commands/form.ts";
+import { type Entry, fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 
 /** Says the engine's steps, and writes a Word file with one number that is in no result. */
@@ -59,7 +67,7 @@ afterAll(async () => {
 /** The audit of the paper, as the screen makes it, and how it went. */
 async function audited(
   during: (folder: string) => void = () => {},
-  also: Record<string, string> = {},
+  also: Record<string, Entry> = {},
 ) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(home, "files-"));
@@ -112,6 +120,33 @@ test("a Word file is audited, and its report and its copy with comments are writ
   expect(steps).toEqual(expect.arrayContaining(seen));
   expect(seen).toContain("numbers");
 });
+
+// The engine 0.2.573 read a paper in the folder of its results as one of them, found each number of the
+// paper in the paper, and said that all was well.
+test.each([
+  ["Markdown", "paper.md"],
+  ["Word", basename(paper)],
+])(
+  "a number of a %s paper that its results lack is named, with both in one folder",
+  async (_, name) => {
+    const folder = mkdtempSync(join(home, "one-folder-"));
+    const itself = join(folder, name);
+    if (name === basename(paper)) copyFileSync(paper, itself);
+    else writeFileSync(itself, "# Results\n\nOf 120 participants, 45 improved.\n");
+    const missing = async (improved: number) => {
+      writeFileSync(join(folder, "results.csv"), `group,n,improved\nall,120,${improved}\n`);
+      const { run } = await audited(undefined, { paper: [itself], against: [folder] });
+      // An audit without a report gives no list, not an empty one.
+      return run.report?.findings
+        .filter((one) => one.code === "not-found")
+        .map((one) => one.message);
+    };
+    expect(await missing(46)).toEqual([expect.stringMatching(/45/)]);
+    expect(await missing(45)).toEqual([]);
+    // A report the app left here would be read as a result by the next audit.
+    expect(readdirSync(folder).sort()).toEqual([name, "results.csv"].sort());
+  },
+);
 
 // If this fails, the engine gives its findings though a file could not be written, and the screen
 // needs to audit nothing again.
