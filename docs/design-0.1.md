@@ -200,13 +200,12 @@ asked every time:
 - **Something only an author may do**: approve, sign. No assistant or automatic run reaches these
   buttons.
 
-The engine does not say yet which commands and options do one of these. `search` sends its words as
-soon as it runs, and nothing in its description marks it. The app could keep a list of its own, but
-that would be a rule of the app's, and wrong the day the engine adds a command. So the engine is
-asked to say it (below). Until it does, All tools asks before every command. It shows what was
-filled in, and says that the command may send something, install something or be an act for an
-author alone, and that the engine does not say which. A form whose command has a flag for the
-person's yes shows that flag as any other. The screens the app makes for a command (`check`, `next`,
+The engine says since 0.2.574 which commands and options do one of these, and All tools does not read
+it yet. The app keeps no list of its own: that would be a rule of the app's, and wrong the day the
+engine adds a command. Until All tools reads what the engine says, it asks before every command. It
+shows what was filled in, and says that the command may send something, install something or be an
+act for an author alone, and not which. A form whose command has a flag for the person's yes shows
+that flag as any other. The screens the app makes for a command (`check`, `next`,
 `audit`, `build`, `doctor`, `review`) are written knowing what it does, and ask where it does one of
 the three. The app starts nothing by itself but `check` and `next`. On the engine's example each
 opened one connection, to Zotero on the same computer (watched on 2026-12-23).
@@ -214,7 +213,7 @@ opened one connection, to Zotero on the same computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.573 that is 55 commands, 17 gates, 103 features,
+app shows it: `screen` or `generic`. At engine 0.2.574 that is 55 commands, 17 gates, 103 features,
 779 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
@@ -409,8 +408,8 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
 - **Another program of the same person can ask Windows for a key**, as for any other in the Credential
   Manager. That includes an analysis script of a paper, which runs as the person when `verify` runs
   it: it is given no key, and can ask for one. The app does not claim to prevent it.
-- **The window may use the key commands only with an engine that has all of this.** The app's pinned
-  engine, 0.2.573, takes no keys. The commands are allowed when the pin is raised.
+- **The window may use the key commands only with an engine that has all of this.** The pinned
+  engine has it since 0.2.574. The commands are allowed with the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
@@ -451,17 +450,18 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-| Needed by | What is missing at 0.2.573                                                                                                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All tools | Which commands and options send something off the computer, install something, are an author's own act, or need a terminal, and which option gives the person's yes. Until the engine says it, All tools asks before every command. |
-| All tools | Whether a path is a file to read, a folder, or a file to be written, which picks the right dialog.                                                                                                                                  |
-| All tools | The most a number of seconds may be, as a value of its own: `verify --timeout` gives it in its description's text.                                                                                                                  |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                    |
-| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                        |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                   |
-| Providers | A way for `run` to give one job a key, so that no other job has it.                                                                                                                                                                 |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                          |
-| All tools | `verify` runs a Python analysis with the engine's own Python. In the app that is the bundled one, which has none of the packages an analysis uses.                                                                                  |
+Since 0.2.574 the engine says what each command may do beyond the paper's folder, what each path is
+and the limits of each number, and `run` gives a key to one job alone. No screen uses these yet.
+`verify` runs a Python analysis with the project's own `.venv` where it has one, which asks nothing
+of the app.
+
+| Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
+| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
+| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
+| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
+| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
 
 ## How it is tested
 
