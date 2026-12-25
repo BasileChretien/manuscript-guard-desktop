@@ -179,37 +179,51 @@ describe("in a folder", () => {
     expect(naming([file], `C:\\Users\\${name}`)).toEqual([file]);
   });
 
-  test("an engine is packed only as it was laid out, and from the present pins", () => {
-    const engine = join(folder, "engine");
-    const scripts = join(folder, "scripts");
-    const [lock, programs, project] = ["uv.lock", "programs.json", "pyproject.toml"].map((name) =>
-      put("engine", name),
-    );
-    const [layout, bundle] = ["engine-layout.ts", "engine-bundle.ts"].map((name) =>
-      put("scripts", name),
-    );
-    const python = put("engine", "runtime", "python", "python.exe");
-    const pandoc = put("engine", "runtime", "pandoc", "pandoc.exe");
-    expect(isWhole(engine, scripts)).toBe(false);
+  /** An engine laid out in the folder, and what lays it out. */
+  function laidOut() {
+    for (const name of ["uv.lock", "programs.json", "pyproject.toml"]) put("engine", name);
+    for (const name of ["engine-layout.ts", "engine-bundle.ts"]) put("scripts", name);
+    put("engine", "runtime", "python", "python.exe");
+    put("engine", "runtime", "pandoc", "pandoc.exe");
+    return { engine: join(folder, "engine"), scripts: join(folder, "scripts") };
+  }
+  const changed = (...at: string[]) => writeFileSync(join(folder, ...at), "another");
+  const python = ["engine", "runtime", "python"];
+  const pandoc = ["engine", "runtime", "pandoc", "pandoc.exe"];
 
-    const changes: [string, () => void][] = [
-      ["a changed byte", () => writeFileSync(pandoc, "runtime/pandoc/Pandoc.exe")],
-      ["a lost file", () => rmSync(pandoc)],
-      ["a file more", () => put("engine", "runtime", "Lib", "other.py")],
-      ["another name", () => renameSync(python, join(python, "..", "other.exe"))],
-      ["another engine", () => writeFileSync(lock ?? "", "another")],
-      ["another program", () => writeFileSync(programs ?? "", "another")],
-      ["another Python asked for", () => writeFileSync(project ?? "", "another")],
-      ["another list of files to carry", () => writeFileSync(layout ?? "", "another")],
-      ["another way to install", () => writeFileSync(bundle ?? "", "another")],
-      ["no engine at all", () => rmSync(join(engine, "runtime"), { recursive: true })],
-    ];
-    for (const [what, change] of changes) {
+  // One test each: together they were too much for one on a busy computer.
+  test.each<[string, () => void]>([
+    ["a changed byte", () => writeFileSync(join(folder, ...pandoc), "runtime/pandoc/Pandoc.exe")],
+    ["a lost file", () => rmSync(join(folder, ...pandoc))],
+    ["a file more", () => put("engine", "runtime", "Lib", "other.py")],
+    [
+      "another name",
+      () => renameSync(join(folder, ...python, "python.exe"), join(folder, ...python, "other.exe")),
+    ],
+    ["another engine", () => changed("engine", "uv.lock")],
+    ["another program", () => changed("engine", "programs.json")],
+    ["another Python asked for", () => changed("engine", "pyproject.toml")],
+    ["another list of files to carry", () => changed("scripts", "engine-layout.ts")],
+    ["another way to install", () => changed("scripts", "engine-bundle.ts")],
+    ["no engine at all", () => rmSync(join(folder, "engine", "runtime"), { recursive: true })],
+  ])(
+    "an engine is packed only as it was laid out, and from the present pins: not with %s",
+    (_, change) => {
+      const { engine, scripts } = laidOut();
+      expect(isWhole(engine, scripts)).toBe(false);
       markWhole(engine, scripts);
-      expect(isWhole(engine, scripts), what).toBe(true);
+      expect(isWhole(engine, scripts)).toBe(true);
       change();
-      expect(isWhole(engine, scripts), what).toBe(false);
-    }
+      expect(isWhole(engine, scripts)).toBe(false);
+    },
+  );
+
+  test("an engine laid out again after a change is whole", () => {
+    const { engine, scripts } = laidOut();
+    markWhole(engine, scripts);
+    changed("engine", "uv.lock");
+    markWhole(engine, scripts);
+    expect(isWhole(engine, scripts)).toBe(true);
   });
 
   test("an engine whose laying out is begun again is not whole", () => {
