@@ -220,6 +220,22 @@ test("a key that is refused says why at the field, and what was typed stays to b
   expect(screen.getByLabelText("Your key for Mistral")).toBeValid();
 });
 
+test("a key that was refused is not said to be the one Windows has, to who comes back", async () => {
+  const keys = HELD();
+  keys.failures.keep = { code: "not-a-key", quoted: null };
+  const { user, press, lists, of } = await opened(keys);
+  await lists();
+  await press(words("keys.replace_for", { who: "Mistral" }));
+  await user.keyboard("two words");
+  await press(words("keys.keep"));
+  await of("Mistral").findByText(words("keys.faults.not-a-key"));
+  await press(words("menu.tools"));
+  await press(words("menu.settings"));
+  await lists();
+  expect(of("Mistral").getByRole("status").textContent).toBe(words("keys.held"));
+  expect(of("Mistral").queryByRole("alert")).toBeNull();
+});
+
 test("a key is removed only on a yes", async () => {
   const { keys, press, lists, of } = await opened(HELD());
   await lists();

@@ -477,7 +477,7 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   providers it knows: for another, the person gives the app the key. The engine refuses a paper whose
   settings would read or write outside its folder.
 - **The window may use the key commands only with an engine that has all of this.** The pinned
-  engine has it since 0.2.574. The commands are allowed with Settings, the first page that uses them.
+  engine has it since 0.2.575. The commands are allowed with Settings, the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
