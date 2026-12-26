@@ -85,9 +85,11 @@
     "name_report": "{{paper}} - audit",
     "name_commented": "{{paper}} - with comments",
     "saved": "It is saved.",
-    "no_files": "The report and the copy with comments were not written this time, so there is nothing to save.",
-    "lost": "The audit stopped before its end, and gave no findings. What it printed, below, says why. If it could not write the report or the copy with comments, audit the paper again without them.",
-    "again": "Audit again without these files",
+    "partly": "The audit has finished, but not every file it was asked for was written. What it found is below.",
+    "not_written": "Files that were not written",
+    "missing_report": "The report as a PDF:",
+    "missing_commented": "The copy of the paper with comments:",
+    "unread_files": "The app cannot read which files were written, so it offers none to save. What the audit printed, below, says it.",
     "faults": {
       "no-folder": "Windows made no folder for the report and the copy with comments, so there is nothing to save. This is what it said:",
       "not-saved": "Windows could not save it. This is what it said:"

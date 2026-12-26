@@ -21,7 +21,7 @@ import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
 import { EngineText, OutsideText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import { type Asked, type Audit, asked, filesOf, lostToFiles, parted, STEPS } from "./audit.ts";
+import { type Asked, type Audit, asked, filesOf, type Missing, parted, STEPS } from "./audit.ts";
 import { Save } from "./Save.tsx";
 
 interface Given {
@@ -51,7 +51,6 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
   const [asking, setAsking] = useState<Asked | null>(null);
   const [more, setMore] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const count = Object.keys(wrong).length;
   useEffect(() => {
     if (tries === 0) return;
@@ -59,22 +58,14 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
     if (one instanceof HTMLElement) one.focus();
   }, [tries]);
 
-  const begin = (withFiles: boolean) => {
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     if (run?.kind === "running") return;
     if (wanted === null) {
       if (others.some((field) => field.name in wrong)) setMore(true);
       setTries(tries + 1);
-    } else if (wanted.sends) setAsking({ ...wanted, withFiles });
-    else void audit.start(command, { ...wanted, withFiles });
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    begin(true);
-  };
-  const again = () => {
-    // The button that was pressed goes when the audit starts. This one stays.
-    button.current?.focus();
-    begin(false);
+    } else if (wanted.sends) setAsking(wanted);
+    else void audit.start(command, wanted);
   };
   const input = (field: Field, own?: { name: string; help: ReactNode; choices?: Choices }) => (
     <FieldInput
@@ -116,12 +107,7 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
             {t("form.wrong", { count })}
           </p>
         )}
-        <Button
-          ref={button}
-          className="main-button"
-          type="submit"
-          aria-disabled={run?.kind === "running"}
-        >
+        <Button className="main-button" type="submit" aria-disabled={run?.kind === "running"}>
           {t("audit.run")}
         </Button>
       </form>
@@ -133,7 +119,8 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
         open={open}
         own={{
           step,
-          after: run && <After run={run} audit={audit} again={again} />,
+          ended: run?.kind === "ended" && run.report && isPartly(run) ? t("audit.partly") : null,
+          after: run && <After run={run} audit={audit} />,
         }}
       />
       <Question
@@ -155,30 +142,45 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
 
 const isLookup = (field: Field) => field.name === "lookup";
 
-/** What can be done once the audit has ended: save its files, or make it again without them. */
-function After({ run, audit, again }: { run: Run; audit: Audit; again: () => void }) {
+const isPartly = (run: Run) => (filesOf(run)?.missing.length ?? 0) > 0;
+
+/** What there is beside the findings once the audit has ended: the files to save, and those that are
+ * missing. */
+function After({ run, audit }: { run: Run; audit: Audit }) {
   const { t } = useTranslation();
-  if (run.kind !== "ended") return null;
-  if (lostToFiles(run)) {
-    return (
-      <>
-        <p>{t("audit.lost")}</p>
-        <Button className="quiet-button" onPress={again}>
-          {t("audit.again")}
-        </Button>
-      </>
-    );
-  }
-  if (!run.report) return null;
+  if (run.kind !== "ended" || !run.report) return null;
   const files = filesOf(run);
-  if (files.length === 0) {
-    const { refused } = audit;
-    if (refused === null) return <p>{t("audit.no_files")}</p>;
-    return (
-      <p>
-        {t("audit.faults.no-folder")} <OutsideText>{refused}</OutsideText>
-      </p>
-    );
-  }
-  return <Save files={files} paper={nameOf(audit.paper)} save={audit.files.save} />;
+  if (!files) return <p>{t("audit.unread_files")}</p>;
+  const { written, missing } = files;
+  const { refused } = audit;
+  return (
+    <>
+      {refused !== null && (
+        <p>
+          {t("audit.faults.no-folder")} <OutsideText>{refused}</OutsideText>
+        </p>
+      )}
+      {missing.length > 0 && <NotWritten missing={missing} />}
+      {written.length > 0 && (
+        <Save files={written} paper={nameOf(audit.paper)} save={audit.files.save} />
+      )}
+    </>
+  );
+}
+
+function NotWritten({ missing }: { missing: readonly Missing[] }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h2>{t("audit.not_written")}</h2>
+      <ul aria-label={t("audit.not_written")}>
+        {missing.map(({ file, why }) => (
+          <li key={why}>
+            {file && <>{t(`audit.missing_${file}`)} </>}
+            <EngineText>{why}</EngineText>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }

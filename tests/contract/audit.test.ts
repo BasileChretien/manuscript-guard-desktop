@@ -88,7 +88,7 @@ async function audited(
   });
   const { audit: wanted } = asked(command, desk);
   if (!wanted) throw new Error("the form does not stand");
-  await audit.start(command, { ...wanted, withFiles: true });
+  await audit.start(command, wanted);
   await promise;
   const { run } = desk.of(command);
   if (run?.kind !== "ended") throw new Error("it has not ended");

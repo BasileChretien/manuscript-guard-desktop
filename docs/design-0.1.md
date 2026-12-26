@@ -92,7 +92,10 @@ starts again, and one that another running app uses is not touched. An empty one
 audit or start once it is a minute old, since another running app may be making it. To save, the
 window says which of the two files. The shell has Windows ask where, and copies it: the window can
 propose a name, and never a place. When Windows gives no folder, the paper is audited without the
-files, and the screen says so, with what Windows said.
+files, and the screen says so, with what Windows said. Where the engine cannot write a file it was
+asked for, one of these or another the person named, it gives the findings all the same and says
+which (`not_written`, 0.2.575). The screen shows the findings, names each file that is missing with
+the engine's reason, and offers to save those that are there.
 
 **A project.** It is opened by its folder, or by one inside it. The screen shows what to do now
 (`next --json`): the first thing at length, what comes after it folded, the questions only the
@@ -480,7 +483,7 @@ Since 0.2.575 the audit reads no report it wrote itself as an output of the pape
 gives its findings where a file it was asked for could not be written, and names that file
 (`not_written`). The document lists every code `audit` and `compare` print, and each finding says what
 answers it (`route`), which for a paper outside a project, or one sent in confidence, is not what
-answers its code. The screens do not read `not_written` and `route` yet.
+answers its code.
 
 The same release gives `review --providers` and `review --run --dry-run` a `--json`, with what the
 question put to the person needs: what is sent, to whom, and on what terms. Nothing found while
