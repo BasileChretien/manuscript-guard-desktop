@@ -3,18 +3,13 @@
 // Clippy lets a test stop at once, and does not count the functions the tests share as tests.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use std::fs::OpenOptions;
-use std::path::PathBuf;
+mod common;
+
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
+use common::{Held, SOON, ended, message, stand_in};
 use engine_host::{Ended, Engine, EngineError, Event, Fault, Launch};
-
-const SOON: Duration = Duration::from_secs(20);
-
-fn stand_in(args: &[&str]) -> Launch {
-    Launch::new(env!("CARGO_BIN_EXE_stand-in")).args(args)
-}
 
 fn start(launch: &Launch) -> (Engine, Receiver<Event>) {
     let (to, from) = channel();
@@ -22,67 +17,6 @@ fn start(launch: &Launch) -> (Engine, Receiver<Event>) {
         let _ = to.send(event);
     });
     (engine.unwrap(), from)
-}
-
-fn message(from: &Receiver<Event>) -> String {
-    loop {
-        match from.recv_timeout(SOON).unwrap() {
-            Event::Message(body) => return body,
-            Event::Log(_) => {}
-            Event::Ended(how) => panic!("it ended: {how:?}"),
-        }
-    }
-}
-
-fn ended(from: &Receiver<Event>) -> Ended {
-    loop {
-        if let Event::Ended(how) = from.recv_timeout(SOON).unwrap() {
-            return how;
-        }
-    }
-}
-
-/// A program the stand-in started, known by the file it holds open.
-struct Held(PathBuf);
-
-impl Held {
-    fn new(name: &str) -> Self {
-        let file = std::env::temp_dir().join(format!("engine-host-{name}-{}", std::process::id()));
-        let held = Self(file);
-        held.clear();
-        held
-    }
-    fn arg(&self) -> &str {
-        self.0.to_str().unwrap()
-    }
-    fn stop_file(&self) -> PathBuf {
-        PathBuf::from(format!("{}.stop", self.arg()))
-    }
-    fn clear(&self) {
-        let _ = std::fs::remove_file(&self.0);
-        let _ = std::fs::remove_file(self.stop_file());
-    }
-    fn runs(&self) -> bool {
-        OpenOptions::new().write(true).open(&self.0).is_err()
-    }
-    fn ends_soon(&self) -> bool {
-        let until = Instant::now() + SOON;
-        while self.runs() {
-            if Instant::now() > until {
-                return false;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        true
-    }
-}
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        let _ = std::fs::write(self.stop_file(), "");
-        self.ends_soon();
-        self.clear();
-    }
 }
 
 #[test]

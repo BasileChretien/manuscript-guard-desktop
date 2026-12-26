@@ -166,6 +166,29 @@ test("a code the engine knows by its first words has the tool they lead to", () 
   expect(answer("design-asks-nothing")).not.toMatch(/review-panel|Open the tool/);
 });
 
+test("what the engine says answers this finding goes before what it says of its code", () => {
+  const route = { skill: "paper-audit", command: null, who: "author" };
+  shown(report({ ...RAW, route }));
+  expect(items()[0]).toHaveTextContent("paper-audit");
+  expect(items()[0]).toHaveTextContent("for a person to settle");
+  expect(items()[0]).not.toHaveTextContent(/results-binding|Open the tool|AI agent/);
+});
+
+// The engine gives a script run where the data is held the author, and one run here an agent.
+test("two findings of one code with two answers are each told their own", () => {
+  const route = { skill: "results-binding", command: null, who: "agent" };
+  shown(report({ ...RAW, route }, { ...RAW, key: "b", route: { ...route, who: "author" } }));
+  expect(items()[0]).toHaveTextContent("For this finding, an AI agent has the skill: results-bind");
+  expect(items()[1]).toHaveTextContent("This finding is for a person to settle.");
+  for (const one of items()) expect(one).not.toHaveTextContent("this kind");
+});
+
+test("a finding that the engine says nothing answers, as in a paper sent in confidence, names nobody", () => {
+  shown(report({ ...RAW, route: null }));
+  expect(items()[0]).toHaveTextContent(RAW.message);
+  expect(items()[0]).not.toHaveTextContent(/AI agent|skill|Open the tool/);
+});
+
 test("it says for which stage a paper was checked, and how much was read", async () => {
   const json = { ok: true, findings: [], stage: "drafting", counts: { numbers: 41200 } };
   const { user } = shown(readReport(json) ?? undefined);

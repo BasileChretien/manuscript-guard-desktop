@@ -1,5 +1,7 @@
 {
-  "args": ["-E", "-X", "utf8", "-P", "-m", "manuscript_guard", "serve"],
+  "args": ["-E", "-X", "utf8", "-P", "-m", "manuscript_guard"],
+  "serve": ["serve"],
+  "language": ["lsp", "--stdio"],
   "remove": ["PYTHONHOME", "PYTHONPATH"],
   "set": { "MANUSCRIPT_GUARD_NO_UPDATES": "1" }
 }

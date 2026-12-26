@@ -118,6 +118,7 @@ export function App({
               capabilities={state.capabilities}
               desk={desk}
               choose={choose}
+              write={session.line}
               visit={visit}
               back={lost}
               first={from?.tool ?? null}
@@ -151,8 +152,9 @@ export function App({
               capabilities={state.capabilities}
               builds={builds}
               choose={choose}
-              open={(tool, folder) => {
+              open={(tool, folder, filled) => {
                 desk.setFolder(folder);
+                if (filled) desk.refill(tool, filled);
                 go("tools", { tool });
               }}
               focused={lost || from !== null}

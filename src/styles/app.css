@@ -36,7 +36,12 @@ h2 {
   background: var(--paper);
 }
 
+form > .box {
+  margin-bottom: 1.25rem;
+}
+
 pre {
+  min-height: 1lh;
   margin: 0;
   font: 0.875rem / 1.5 var(--mono);
   white-space: pre-wrap;
@@ -496,6 +501,18 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.effects {
+  padding-left: 1.2rem;
+}
+
+.effects li {
+  margin-bottom: 0.6rem;
+}
+
+.effects .field {
+  margin-top: 0.6rem;
+}
+
 .veil {
   display: grid;
   position: fixed;
@@ -617,7 +634,11 @@ dd {
 }
 
 .built li + li {
-  margin-top: 0.5rem;
+  margin-top: 1rem;
+}
+
+.built-what {
+  margin: 0 0 0.35rem;
 }
 
 /* In view however far down the page is. */

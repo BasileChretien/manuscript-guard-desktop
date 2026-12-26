@@ -55,7 +55,39 @@ describe("the app", () => {
     assert.match(said, new RegExp(`${map.commands.length} commands`));
   });
 
-  test("a page loaded again has one engine", LONG, async () => {
+  /** Starts the engine's language server from the window, as a page of the app will, and gives what it
+   * first answers: what it can do. */
+  const startLanguageServer = async () => {
+    const answer = await app.page.evaluate(`new Promise((resolve, reject) => {
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      const heard = ({ message }) => {
+        if (message?.kind === "message") resolve(message.text);
+        if (message?.kind === "ended") reject(new Error(JSON.stringify(message)));
+      };
+      const events = "__CHANNEL__:" + transformCallback(heard);
+      const params = { processId: null, rootUri: null, capabilities: {} };
+      const message = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params });
+      invoke("language_start", { events })
+        .then(() => invoke("language_send", { message }))
+        .catch(reject);
+    })`);
+    return JSON.parse(String(answer));
+  };
+
+  test("the language server runs beside the engine, and ends without it", LONG, async () => {
+    const engine = app.engine();
+    const { result } = await startLanguageServer();
+    assert.equal(result.serverInfo.name, "manuscript-guard");
+    const language = app.engine().filter((id) => !engine.includes(id));
+    assert.notEqual(language.length, 0);
+    assert.deepEqual(alive(engine), engine);
+    await app.page.evaluate("window.__TAURI_INTERNALS__.invoke('language_stop')");
+    assert.deepEqual(alive(language), []);
+    assert.deepEqual(alive(engine), engine);
+  });
+
+  test("a page loaded again has one engine, and no language server", LONG, async () => {
+    await startLanguageServer();
     const first = app.engine();
     assert.notEqual(first.length, 0);
     await app.page.reload();
@@ -92,10 +124,8 @@ describe("the app", () => {
     await app.page.getByRole("searchbox").fill("each stage means");
     await press(/^stages /);
     await app.page.getByLabel(/^Folder to work in/).fill(tmpdir());
+    await app.page.getByText("manuscript-guard stages", { exact: true }).waitFor();
     await press("Run");
-    await app.page.getByRole("alertdialog").waitFor();
-    await readable("the question");
-    await press("Run it");
     await app.page.getByText("It finished without an error.").waitFor(LONG);
     assert.equal(await app.page.evaluate("document.activeElement.textContent"), "Run");
     assert.match(
@@ -104,6 +134,24 @@ describe("the app", () => {
     );
     await readable("a run that has ended");
   });
+
+  test(
+    "a tool that sends something says what before it runs, and a no runs nothing",
+    LONG,
+    async () => {
+      await press("All tools");
+      await app.page.getByRole("searchbox").fill("");
+      await press(/^search /);
+      await app.page.getByLabel(/^query/).fill("an invented topic");
+      await press("Run");
+      const question = app.page.getByRole("alertdialog");
+      await question.getByText("It may send something off this computer.").waitFor();
+      await readable("the question");
+      await press("Not now");
+      await question.waitFor({ state: "hidden" });
+      assert.equal(await app.page.getByText("Running.").count(), 0);
+    },
+  );
 
   test("a paper is audited, and what was found is shown to everyone", LONG, async () => {
     const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
@@ -117,7 +165,6 @@ describe("the app", () => {
     await app.page.getByLabel(/^--against/).fill("results.csv");
     await app.page.getByText("--json", { exact: true }).click();
     await press("Run");
-    await press("Run it");
     const found = app.page.getByRole("list", { name: "What it found" });
     await found.waitFor(LONG);
     assert.match(
@@ -196,7 +243,9 @@ describe("the app", () => {
     await press("Open the project");
     const found = app.page.getByRole("list", { name: "What it found" });
     const still = app.page.getByText(/^This is how the project is now/);
-    await still.waitFor(LONG);
+    // One run of the engine says both what was found and what to do now.
+    const second = app.page.getByText(/^Working out what to do now/).waitFor(LONG);
+    await Promise.race([still.waitFor(LONG), second.then(() => assert.fail("It ran `next` too."))]);
     assert.match(await found.innerText(), /45/);
     await app.page.getByRole("region", { name: "What to do now" }).waitFor();
     await readable("a project");
@@ -240,7 +289,8 @@ describe("the app", () => {
       await press("Open manuscript.UNCHECKED.docx");
       await refused.waitFor();
     } else {
-      await app.page.getByText(/pandoc is not on PATH/).waitFor(LONG);
+      const why = app.page.getByRole("list", { name: "Why there is none" });
+      await why.getByText(/pandoc is not on PATH/).waitFor(LONG);
       assert.equal(await draft.isVisible(), false);
     }
     await press("Back to the project");
@@ -389,6 +439,7 @@ describe("the app", () => {
   });
 
   test("closed, it leaves no engine and no file of an audit behind", LONG, async () => {
+    await startLanguageServer();
     const engine = app.engine();
     assert.notEqual(engine.length, 0);
     await app.close();

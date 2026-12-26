@@ -1,13 +1,13 @@
-//! The window's commands for the engine, and which engine they are for.
+//! The window's commands for the engine, and which engine they are for. `language.rs` has those for
+//! its language server.
 
 use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use engine_host::{Ended, Engine, Event, Fault, Launch};
+use engine_host::{Ended, Event, Fault, Launch, Seat};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -23,30 +23,27 @@ const GRACE: Duration = Duration::from_secs(3);
 /// is offered.
 const LAUNCH: &str = include_str!("../../engine/launch.json");
 
-/// The engine that runs, where one does.
+/// What the engine is started to do, each in a process of its own.
+#[derive(Clone, Copy)]
+pub enum Role {
+    /// To run commands (`serve`).
+    Commands,
+    /// To read the text as it is typed (`lsp`).
+    Language,
+}
+
+/// The engine that runs the commands, where one does.
 #[derive(Default)]
-pub struct Running(Mutex<Option<Engine>>);
+pub struct Running(Seat);
 
 impl Running {
-    fn held(&self) -> MutexGuard<'_, Option<Engine>> {
-        // The lock guards a handle, which is whole even where a thread that held it panicked.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     pub fn send(&self, message: String) -> Result<(), Fault> {
-        match self.held().as_ref() {
-            Some(engine) => engine.send(message).map_err(|error| Fault::from(&error)),
-            None => Err(Fault::new("gone", None)),
-        }
+        self.0.send(message).map_err(|error| Fault::from(&error))
     }
 
-    /// The ordinary end of the engine, where one runs. The lock is kept until it has ended, so that
-    /// none starts before.
+    /// The ordinary end of the engine, where one runs.
     pub fn finish(&self) {
-        let mut held = self.held();
-        if let Some(engine) = held.take() {
-            engine.finish(GRACE);
-        }
+        self.0.finish(GRACE);
     }
 }
 
@@ -70,24 +67,23 @@ impl From<Event> for Told {
     }
 }
 
-/// Starts the engine. The one before it is ended first, with everything it started: two would not
-/// know of each other's jobs, and could work in the same folder.
+/// Starts the pinned engine in `seat`, in the place of the one there.
+pub fn begin(seat: &Seat, app: &AppHandle, role: Role, events: Channel<Told>) -> Result<(), Fault> {
+    let started = seat.start(&pinned(app, role)?, move |event| {
+        // It fails once the window is gone, and then there is nobody to tell.
+        let _ = events.send(event.into());
+    });
+    started.map_err(|error| Fault::from(&error))
+}
+
+/// Starts the engine, once the one before it has ended.
 #[tauri::command(async)]
 pub fn engine_start(
     app: AppHandle,
     running: State<'_, Running>,
     events: Channel<Told>,
 ) -> Result<(), Fault> {
-    let mut held = running.held();
-    if let Some(before) = held.take() {
-        before.end();
-    }
-    let engine = Engine::start(&pinned(&app)?, move |event| {
-        // It fails once the window is gone, and then there is nobody to tell.
-        let _ = events.send(event.into());
-    });
-    *held = Some(engine.map_err(|error| Fault::from(&error))?);
-    Ok(())
+    begin(&running.0, &app, Role::Commands, events)
 }
 
 #[tauri::command(async)]
@@ -104,26 +100,33 @@ pub fn engine_stop(running: State<'_, Running>) {
 #[derive(Deserialize)]
 struct Described {
     args: Vec<String>,
+    /// What follows them, for each role.
+    serve: Vec<String>,
+    language: Vec<String>,
     remove: Vec<String>,
     set: BTreeMap<String, String>,
 }
 
-fn launch(python: PathBuf) -> Result<Launch, Fault> {
+fn launch(python: PathBuf, role: Role) -> Result<Launch, Fault> {
     let described: Described = serde_json::from_str(LAUNCH)
         .map_err(|error| Fault::new("not-started", Some(error.to_string())))?;
-    let launch = Launch::new(python).args(described.args);
+    let what = match role {
+        Role::Commands => described.serve,
+        Role::Language => described.language,
+    };
+    let launch = Launch::new(python).args(described.args).args(what);
     let launch = described.remove.iter().fold(launch, |launch, name| launch.remove(name));
     Ok(described.set.iter().fold(launch, |launch, (name, value)| launch.set(name, value)))
 }
 
 /// The engine the app is made for: the one it brings with it, or in a build made to work on the app,
 /// the one `npm run engine` installs, with the programs this computer has.
-fn pinned(app: &AppHandle) -> Result<Launch, Fault> {
+fn pinned(app: &AppHandle, role: Role) -> Result<Launch, Fault> {
     let engine = bundled(app)?;
-    let brought = launch(engine.join("python").join("python.exe"))?;
+    let brought = launch(engine.join("python").join("python.exe"), role)?;
     let brought = with_programs(brought, &engine, env::var_os("PATH"));
     #[cfg(debug_assertions)]
-    let brought = launch(installed_here()).unwrap_or(brought);
+    let brought = launch(installed_here(), role).unwrap_or(brought);
     Ok(brought)
 }
 
@@ -211,9 +214,15 @@ mod tests {
 
     #[test]
     fn the_engine_is_started_as_its_file_says() {
-        let launch = format!("{:?}", launch("python.exe".into()).unwrap());
-        for part in ["utf8", "-P", "manuscript_guard", "serve", "PYTHONPATH", "NO_UPDATES"] {
-            assert!(launch.contains(part), "{part}: {launch}");
+        let said = |role| format!("{:?}", launch("python.exe".into(), role).unwrap());
+        for (role, what) in [
+            (Role::Commands, r#""manuscript_guard", "serve"]"#),
+            (Role::Language, r#""manuscript_guard", "lsp", "--stdio"]"#),
+        ] {
+            let launch = said(role);
+            for part in ["utf8", "-P", what, "PYTHONPATH", "NO_UPDATES"] {
+                assert!(launch.contains(part), "{part}: {launch}");
+            }
         }
     }
 

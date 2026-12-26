@@ -1,39 +1,104 @@
-// The question before a command runs. The engine does not say yet which commands send something,
-// install something or speak for a person, so each is asked about, and what is not known is said.
+// The question before a command that may do more than read and write in the paper's folder: what the
+// engine says it may do, and what the engine does not say.
 
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Command } from "../engine/capabilities.ts";
+import type { Command, Effect } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
+import { type Asking, isQuestion, KINDS } from "./effects.ts";
+import { OnOff } from "./FieldInput.tsx";
 import { type Field, fieldsOf } from "./form.ts";
 
 interface Given {
   command: Command;
   folder: string;
   values: Record<string, unknown>;
-  open: boolean;
-  answer: (yes: boolean) => void;
+  /** What is asked, or `null` where nothing is now. */
+  asking: Asking | null;
+  /** What the person says, and what the command asks as it runs that they `left` unanswered. */
+  answer: (yes: boolean, left: readonly Effect[]) => void;
 }
 
-export function Ask({ command, folder, values, open, answer }: Given) {
+export function Ask({ command, folder, values, asking, answer }: Given) {
   const { t } = useTranslation();
+  const [agreed, setAgreed] = useState<readonly Effect[]>([]);
+  const left = asking?.effects.filter((one) => isQuestion(command, one) && !agreed.includes(one));
   return (
     <Question
       title={t("ask.title", { command: command.name })}
-      open={open}
-      answer={answer}
+      open={asking !== null}
+      answer={(yes) => {
+        setAgreed([]);
+        answer(yes, left ?? []);
+      }}
       yes={t("ask.yes")}
       no={t("ask.no")}
     >
-      <p>{t("ask.unknown")}</p>
+      {asking && <Effects {...{ command, asking, agreed }} agree={setAgreed} />}
       <dl>
         <dt>{t("form.folder")}</dt>
         <dd>
-          <PersonText>{folder.trim()}</PersonText>
+          <PersonText>{folder}</PersonText>
         </dd>
         <Values command={command} values={values} />
       </dl>
     </Question>
+  );
+}
+
+/** What the app says of an effect: by its kind, unless it is a question that can be answered here, or
+ * the app does not know the kind. */
+const SAID = [...KINDS, "question", "other"] as const;
+
+interface EffectsGiven {
+  command: Command;
+  asking: Asking;
+  /** The questions the person says yes to. */
+  agreed: readonly Effect[];
+  agree: (to: readonly Effect[]) => void;
+}
+
+function Effects({ command, asking: { effects, unsaid }, agreed, agree }: EffectsGiven) {
+  const { t } = useTranslation();
+  const saidOf = (one: Effect): (typeof SAID)[number] =>
+    isQuestion(command, one) ? "question" : (KINDS.find((kind) => kind === one.kind) ?? "other");
+  const groups = SAID.map((said) => ({ said, all: effects.filter((one) => saidOf(one) === said) }));
+  return (
+    <>
+      {effects.length > 0 && (
+        <ul className="effects">
+          {groups
+            .filter(({ all }) => all.length > 0)
+            .map(({ said, all }) => (
+              <li key={said}>
+                <strong>{t(`ask.kinds.${said}`)}</strong>
+                {all.map((one) => (
+                  <Fragment key={one.says}>
+                    {" "}
+                    <EngineText>{one.says}</EngineText>
+                    {said === "question" && (
+                      <OnOff
+                        label={t("ask.agree")}
+                        help={t("ask.agree_help")}
+                        wrong={null}
+                        on={agreed.includes(one)}
+                        turn={(on) =>
+                          agree(on ? [...agreed, one] : agreed.filter((other) => other !== one))
+                        }
+                      />
+                    )}
+                  </Fragment>
+                ))}
+              </li>
+            ))}
+        </ul>
+      )}
+      {unsaid === "command" && <p>{t("ask.unknown")}</p>}
+      {unsaid !== "command" && unsaid.length > 0 && (
+        <p>{t("ask.unsaid", { given: unsaid.join(", ") })}</p>
+      )}
+    </>
   );
 }
 

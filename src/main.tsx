@@ -10,6 +10,7 @@ import { Desk } from "./commands/desk.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
 import { Panel } from "./panel/panel.ts";
+import { joinsNext } from "./project/next.ts";
 import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
@@ -34,7 +35,8 @@ const turns = new Turns(session);
 const providers = new Providers(turns, tauriKeys);
 // The audit has a desk of its own: what is filled in there is not what a tool is given.
 const audit = new Audit(new Desk(turns), tauriAuditFiles);
-const project = new Project(turns, tauriWatcher);
+const joins = () => session.state.kind === "ready" && joinsNext(session.state.capabilities);
+const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
 const root = document.getElementById("root");
