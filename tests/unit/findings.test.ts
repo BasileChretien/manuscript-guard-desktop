@@ -66,7 +66,13 @@ test("what answers a finding is read, and that nothing does is kept apart from n
   expect(route({ route: null })).toBeNull();
   expect(route({})).toBeUndefined();
   // Not `undefined`, on which the view would say what answers the code elsewhere.
-  for (const odd of ["paper-audit", {}, { ...own, skill: 1 }, { ...own, command: "bind" }]) {
+  for (const odd of [
+    "paper-audit",
+    {},
+    { ...own, skill: 1 },
+    { ...own, who: 1 },
+    { ...own, command: "bind" },
+  ]) {
     expect(route({ route: odd }), JSON.stringify(odd)).toBeNull();
   }
 });

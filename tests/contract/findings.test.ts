@@ -109,6 +109,11 @@ async function report(command: string, values: Record<string, unknown>, where = 
   const read = readReport(outcome.json);
   expect(read, command).not.toBeNull();
   expect(read?.findings.length, command).toBeGreaterThan(0);
+  // So the view never says of a finding what the engine says of its code.
+  expect(
+    read?.findings.filter((one) => one.route === undefined),
+    command,
+  ).toEqual([]);
   return { read, exit: outcome.exit };
 }
 
