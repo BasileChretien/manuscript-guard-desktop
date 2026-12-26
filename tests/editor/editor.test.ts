@@ -10,10 +10,13 @@ let served: Served;
 let edge: BrowserServer;
 let page: Page;
 let cdp: CDPSession;
+/** What went wrong in the page and was caught by nobody. */
+const broken: string[] = [];
 
 beforeAll(async () => {
   [served, edge] = await Promise.all([serveEditor(), chromium.launchServer({ channel: "msedge" })]);
   page = await (await chromium.connect(edge.wsEndpoint())).newPage();
+  page.on("pageerror", (error) => broken.push(error.message));
   cdp = await page.context().newCDPSession(page);
 });
 afterAll(async () => {
@@ -28,10 +31,19 @@ const load = async (format = "markdown") => {
 };
 beforeEach(() => load());
 // On every screen the tests go through.
-afterEach(async () => expect(await page.evaluate(() => window.trial.refused)).toEqual([]));
+afterEach(async () => {
+  expect(await page.evaluate(() => window.trial.refused)).toEqual([]);
+  expect(broken.splice(0)).toEqual([]);
+});
 
 const box = () => page.getByRole("textbox", { name: "The text of the paper" });
 const text = () => page.evaluate(() => window.trial.editor.text);
+/** What is on the screen of a short text. It is not the text while a change waits to be shown. */
+const shown = () =>
+  box().evaluate((element) =>
+    [...element.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"),
+  );
+const change = (now: string) => page.evaluate((now) => window.trial.editor.replace(now), now);
 const counted = () =>
   page.evaluate(() => ({ typed: window.trial.typed, saved: window.trial.saved }));
 const press = async (...keys: string[]) => {
@@ -177,6 +189,69 @@ describe("an input method", () => {
     await compose("さいで", "歳で");
     await accept("歳で");
     expect(await text()).toBe("The very first.\n\n年齢は歳でであった。\n\nThe end.\n");
+    expect(await shown()).toBe(await text());
+  });
+
+  test("writes its word once when its own line changes from outside, before it or after it", async () => {
+    for (const [was, is] of [
+      ["120", "121"],
+      ["7", "80"],
+    ] as const) {
+      for (const steps of [["さいで", "歳で"], []]) {
+        await open("Of 120, 年齢は|であった。 Of 7.\n");
+        await compose("ｓ", "さい");
+        await change((await text()).replace(was, is));
+        // Saved at this moment, the file keeps what the other person wrote.
+        expect(await text()).toBe("Of 120, 年齢はさいであった。 Of 7.\n".replace(was, is));
+        await compose(...steps);
+        await accept("歳で");
+        const now = "Of 120, 年齢は歳でであった。 Of 7.\n".replace(was, is);
+        expect(await text()).toBe(now);
+        expect(await shown()).toBe(now);
+        expect(await marked()).toContain("年齢は歳で|であった。");
+        // All that was typed is taken back, in however many steps, and nothing else.
+        await press(...Array.from({ length: 10 }, () => "Control+z"));
+        expect(await text()).toBe("Of 120, 年齢はであった。 Of 7.\n".replace(was, is));
+      }
+    }
+  });
+
+  test("shows what changed from outside once its word is given up, however often it changed", async () => {
+    await open("Of 120, 年齢は|であった。\n");
+    await compose("ｓ", "さい");
+    await change((await text()).replace("120", "121"));
+    await change((await text()).replace("121", "125").replace("であった", "でした"));
+    await compose("");
+    await page.waitForTimeout(100);
+    expect(await text()).toBe("Of 125, 年齢はでした。\n");
+    expect(await shown()).toBe("Of 125, 年齢はでした。\n");
+  });
+
+  test("holds a change back from the moment it begins, before it wrote anything", async () => {
+    await open("Of 120, 年齢は|であった。\n");
+    const say = (type: string) =>
+      box().evaluate((element, type) => {
+        element.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+      }, type);
+    await say("compositionstart");
+    await change("Of 121, 年齢はであった。\n");
+    expect(await shown()).toBe("Of 120, 年齢はであった。\n");
+    expect(await text()).toBe("Of 121, 年齢はであった。\n");
+    await say("compositionend");
+    await page.waitForTimeout(100);
+    expect(await shown()).toBe("Of 121, 年齢はであった。\n");
+  });
+
+  test("can end at the moment the editor does", async () => {
+    await open("Of 120, 年齢は|であった。\n");
+    await compose("ｓ", "さい");
+    await change((await text()).replace("120", "121"));
+    await box().evaluate((element) => {
+      element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+      window.trial.editor.end();
+    });
+    await page.waitForTimeout(100);
+    expect(broken).toEqual([]);
   });
 
   test("takes Enter for itself, and no line is added", async () => {
@@ -222,9 +297,25 @@ describe("the keyboard", () => {
     expect(await text()).toBe("one\n");
   });
 
+  test("cuts and copies what is selected, and nothing when nothing is", async () => {
+    await open("one tw|o\n\nthree\n");
+    await press("Shift+ArrowLeft", "Control+c", "ArrowRight");
+    await press("Control+x", "Shift+Delete", "Control+c");
+    expect(await text()).toBe("one two\n\nthree\n");
+    expect((await counted()).typed).toBe(0);
+    // What was copied before is still there to paste.
+    await press("Control+v");
+    expect(await text()).toBe("one twwo\n\nthree\n");
+    await press("Shift+ArrowLeft", "Shift+ArrowLeft", "Control+x");
+    expect(await text()).toBe("one to\n\nthree\n");
+    await press("Control+v");
+    expect(await text()).toBe("one twwo\n\nthree\n");
+  });
+
   test("takes back what was typed, and gives it again", async () => {
     await open("one|\n");
-    await page.keyboard.type(" two");
+    // In one piece: keys that are half a second apart are taken back one by one.
+    await page.keyboard.insertText(" two");
     await press("Control+z");
     expect(await text()).toBe("one\n");
     await press("Control+y");
@@ -233,8 +324,6 @@ describe("the keyboard", () => {
 });
 
 describe("a change from outside", () => {
-  const change = (now: string) => page.evaluate((now) => window.trial.editor.replace(now), now);
-
   test("is shown, and the cursor stays where it was in the words around it", async () => {
     await open("First.\n\nIn the mid|dle.\n\nLast.\n");
     const { typed } = await counted();
@@ -245,6 +334,34 @@ describe("a change from outside", () => {
     // The person typed none of it.
     expect((await counted()).typed).toBe(typed);
     expect(await marked()).toContain("In the mid|dle.");
+  });
+
+  test("leaves the cursor with the words that follow it at the start of a line, and else with those before", async () => {
+    for (const [was, now] of [
+      ["First.\n\n|Second.\n", "First.\n\nNew.\n\n|Second.\n"],
+      ["|First.\n", "New.\n\n|First.\n"],
+      ["First.\n\n|Second.\n", "First.\n\nThe |Second.\n"],
+      ["First.|\n\nSecond.\n", "First.| More.\n\nSecond.\n"],
+      ["First.|\n\nSecond.\n", "First.|\n\nNew.\n\nSecond.\n"],
+      ["First |word.\n", "First |other word.\n"],
+    ] as const) {
+      await open(was);
+      await change(now.replace("|", ""));
+      expect(await marked()).toBe(now);
+    }
+  });
+
+  test("leaves the cursor of an empty line on an empty line", async () => {
+    for (const [was, now] of [
+      ["First.\n\n|", "First.\n\nNew.\n|"],
+      ["First.\n\n|\n\nLast.\n", "First.\n\nNew.\n\n|\n\nLast.\n"],
+      ["|\nLast.\n", "\nNew.\n|\nLast.\n"],
+      ["First.\n\n|", "First.\n\n|\n\nNew."],
+    ] as const) {
+      await open(was);
+      await change(now.replace("|", ""));
+      expect(await marked()).toBe(now);
+    }
   });
 
   /** The first whole line on the screen, and how far down the text's box it is. */
@@ -266,13 +383,14 @@ describe("a change from outside", () => {
         await box().hover();
         await page.mouse.wheel(0, 3000);
       },
+      () => press("Control+End"),
     ];
     for (const go of ways) {
       await open(`|${lines}`);
       await go();
       await page.waitForTimeout(200);
       const before = await first();
-      expect(before?.words).toMatch(/^Line 1\d\d\.$/);
+      expect(before?.words).toMatch(/^Line [12]\d\d\.$/);
       await change(`${"A new line.\n".repeat(40)}${lines}`);
       await page.waitForTimeout(200);
       const after = await first();
@@ -290,7 +408,7 @@ describe("a change from outside", () => {
 
   test("is not undone with what the person typed", async () => {
     await open("First.\n\nSecond|.\n");
-    await page.keyboard.type(" thing");
+    await page.keyboard.insertText(" thing");
     await change("First, by a co-author.\n\nSecond thing.\n");
     await press("Control+z");
     expect(await text()).toBe("First, by a co-author.\n\nSecond.\n");

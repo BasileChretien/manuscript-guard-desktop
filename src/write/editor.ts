@@ -17,7 +17,7 @@ import {
 } from "@codemirror/language";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { diff } from "@codemirror/merge";
-import { EditorState, Transaction } from "@codemirror/state";
+import { type ChangeSet, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
@@ -26,6 +26,8 @@ import { parser } from "@lezer/markdown";
 export type Format = "markdown" | "latex";
 
 export interface Given {
+  /** Its lines end with `\n`, as the engine gives them. Another line end is kept, but what is typed
+   * brings `\n`. */
   text: string;
   format: Format;
   /** What a screen reader calls the text. */
@@ -71,6 +73,8 @@ const LOOK = EditorView.theme({
 export class Editor {
   readonly #box = document.createElement("div");
   readonly #view: EditorView;
+  /** What somebody else changed while a word was being written with an input method. */
+  #waiting: ChangeSet | null = null;
 
   constructor(host: HTMLElement, { text, format, label, typed, save }: Given) {
     this.#box.style.height = "100%";
@@ -101,13 +105,20 @@ export class Editor {
             ...standardKeymap,
             ...historyKeymap,
           ]),
+          // With nothing selected CodeMirror takes the whole line, which here is a paragraph.
+          EditorView.domEventHandlers({ cut: nothingSelected, copy: nothingSelected }),
+          EditorView.domEventObservers({
+            // The last of the word is read from the page after this event.
+            compositionend: () => void setTimeout(() => this.#showWaiting(), 0),
+          }),
           history(),
           LANGUAGES[format],
           syntaxHighlighting(COLOURS),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": label }),
           LOOK,
-          EditorView.updateListener.of(({ transactions }) => {
+          EditorView.updateListener.of(({ transactions, changes }) => {
+            this.#waiting = this.#waiting?.map(changes) ?? null;
             if (transactions.some(isTyped)) typed();
           }),
         ],
@@ -115,27 +126,40 @@ export class Editor {
     });
   }
 
-  /** The text as it would be saved. */
+  /** The text as it would be saved, with what somebody else changed though it is not shown yet. */
   get text(): string {
-    return this.#view.state.doc.toString();
+    const { doc } = this.#view.state;
+    return (this.#waiting?.apply(doc) ?? doc).toString();
   }
 
   /** Shows the text as somebody else left it. The cursor keeps its place in the words around it, the
    * words on the screen stay where they are, and the person cannot undo what they did not do. */
   replace(text: string): void {
-    const pieces = diff(this.text, text, COMPARED).map(({ fromA, toA, fromB, toB }) => ({
+    const { state } = this.#view;
+    const pieces = diff(state.doc.toString(), text, COMPARED).map(({ fromA, toA, fromB, toB }) => ({
       from: fromA,
       to: toA,
       insert: text.slice(fromB, toB),
     }));
-    const changes = this.#view.state.changes(pieces);
-    // By itself, CodeMirror does not hold the words in their place once it has measured every line.
-    const place = this.#view.scrollSnapshot().map(changes);
-    this.#view.dispatch({
+    this.#waiting = state.changes(pieces);
+    this.#showWaiting();
+  }
+
+  /** Not while a word is being written with an input method: the browser would write it twice. */
+  #showWaiting(): void {
+    if (this.#waiting === null || this.#view.compositionStarted) return;
+    const changes = this.#waiting;
+    this.#waiting = null;
+    const { state } = this.#view;
+    // By itself, CodeMirror does not hold the words in their place once it has measured every line. It
+    // is given the place before the change, and takes it through the change.
+    const held = state.update({ effects: this.#view.scrollSnapshot() });
+    const changed = held.state.update({
       changes,
-      effects: place ?? [],
+      selection: state.selection.map(changes, sideOfCursor(state, changes)),
       annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
     });
+    this.#view.dispatch([held, changed]);
   }
 
   focus(): void {
@@ -149,3 +173,15 @@ export class Editor {
 }
 
 const isTyped = (one: Transaction) => one.docChanged && !one.annotation(Transaction.remote);
+const nothingSelected = (_: Event, view: EditorView) => view.state.selection.main.empty;
+
+/** Where the cursor goes when something is put exactly there: before it (-1) or after it (1). What the
+ * person types next must not go into somebody else's paragraph. */
+function sideOfCursor({ doc, selection }: EditorState, changes: ChangeSet): -1 | 1 {
+  const { head } = selection.main;
+  const line = doc.lineAt(head);
+  if (head > line.from) return -1;
+  // At the start of a line it stays with the words of that line, and on an empty line it stays on one.
+  const after = changes.apply(doc).lineAt(changes.mapPos(head, 1));
+  return line.length > 0 || after.length === 0 ? 1 : -1;
+}
