@@ -302,7 +302,7 @@ test.each([
   await app.press("Build it");
   await app.ends("build", json, exit);
   expect(screen.queryByText(/^The engine found nothing that must be fixed now/)).toBeNull();
-  expect(screen.getByText(/^The checks found nothing that must be fixed now\. Why/)).toBeVisible();
+  expect(screen.getByText(/^Nothing listed below must be fixed now\. Why/)).toBeVisible();
 });
 
 test("the page says what a build may fetch from the web, and asks before one with live citations", async () => {
@@ -361,12 +361,15 @@ test("what would work in one case alone is said with that case, in the engine's 
   ).toBeVisible();
 });
 
-test("nothing is said of the citations of a paper that was not made", async () => {
+test("nothing is said of the citations of a paper that was not made, nor of sending it", async () => {
   const app = await building();
   await app.press("Build it");
   const why = "a PDF holds no Zotero fields: LaTeX prints its citations as text";
-  await app.ends("build", { ...stopped("latex-missing", "no LaTeX"), mode_why: why }, 2);
+  const before_sending = [{ code: "repository-public", says: "Make the repository public." }];
+  const json = { ...stopped("held-open", "it is probably open"), mode_why: why, before_sending };
+  await app.ends("build", json, 2);
   expect(screen.queryByText(/^The citations are plain text/)).toBeNull();
+  expect(screen.queryByRole("list", { name: "Before you send it" })).toBeNull();
 });
 
 test("why the citations are plain text though links were asked for is said, and what to do first", async () => {

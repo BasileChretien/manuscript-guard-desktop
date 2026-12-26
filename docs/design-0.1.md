@@ -151,7 +151,7 @@ another shows it in its folder. A web page the engine wrote is shown in its fold
 paper can be sent is the engine's `sendable`, with its reasons where it is not, and the stage it was
 checked for: the page never works that out from anything else. What the checks found is in the same
 view as after a check. The page says that nothing must be fixed only of a paper that can be sent.
-Where LaTeX stopped, for one, it says that the checks found nothing, and leads to the reason. An
+Where LaTeX stopped, for one, it says so of what is listed alone, and leads to the reason. An
 object of which the app cannot read a part is not shown in part: the page says so, and what the
 engine printed is in view.
 

@@ -50,7 +50,7 @@ export function After({ run, documents, build, importing, open }: Given) {
           </Button>
         </div>
       ))}
-      <Said title={t("build.before")} all={before} />
+      {isMade && <Said title={t("build.before")} all={before} />}
       {isMade && plain !== null && (
         <p>
           {t("build.plain")} <EngineText>{plain}</EngineText>
