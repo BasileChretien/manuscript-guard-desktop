@@ -145,10 +145,10 @@ function readPlace({ line, page, printed_line, heading, paragraph }: Record<stri
   } as const;
 }
 
-const isObject = (one: unknown): one is Record<string, unknown> =>
+export const isObject = (one: unknown): one is Record<string, unknown> =>
   typeof one === "object" && one !== null && !Array.isArray(one);
 const isNumber = (one: unknown): one is number => typeof one === "number";
-const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
+export const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
 const text = (one: unknown) => (isText(one) ? one : null);
 
 /** Whether anything must be fixed now, by the engine's verdict or by any one finding. */

@@ -160,9 +160,9 @@ const SCREENS: Record<string, () => Promise<Ready>> = {
     await app.ends({ json: FOUND });
     return app;
   },
-  "an audit lost to its files": async () => {
+  "an audit that could not write its files": async () => {
     const app = await audited();
-    await app.ends({ exit: 2 });
+    await app.ends({ exit: 2, json: { ...FOUND, not_written: [NO_PDF, NO_COMMENTS, NO_CITED] } });
     return app;
   },
 };
@@ -356,42 +356,81 @@ test("a tool opened from a finding does not come back once the engine was lost",
   expect(await screen.findByRole("heading", { level: 1, name: "All tools" })).toHaveFocus();
 });
 
-test("findings lost to a file that could not be written are said, and one press audits again", async () => {
-  const { ends, press, runs } = await audited();
-  await ends({ exit: 2 });
-  // The file can be another than these two, and the engine can end so for another reason.
-  expect(screen.getByText(/printed, below, says why\. If it could not write/)).toBeInTheDocument();
-  await press("Audit again without these files");
-  await waitFor(() => expect(runs()).toHaveLength(2));
-  expect(runs()[1].params.values).toEqual({ paper: ["C:/papers/論文.docx"], json: true });
-  expect(screen.getByRole("button", { name: "Audit the paper" })).toHaveFocus();
+const NO_PDF = {
+  ...{ option: "--pdf", path: "C:/temp/audit.pdf" },
+  why: "--pdf C:/temp/audit.pdf could not be written: the disk is full",
+};
+const NO_COMMENTS = {
+  ...{ option: "--commented", path: "C:/temp/audit.docx" },
+  why: "--commented C:/temp/audit.docx could not be written: it is protected",
+};
+const NO_CITED = {
+  ...{ option: "--cited", path: "C:/papers/cited.md" },
+  why: "--cited C:/papers/cited.md: the file is there already",
+};
+const missing = () =>
+  within(screen.getByRole("list", { name: "Files that were not written" }))
+    .getAllByRole("listitem")
+    .map((one) => one.textContent);
+
+test("a report that could not be written is named, with what was found and the other file", async () => {
+  const { ends, press, files } = await audited();
+  await ends({ exit: 2, json: { ...FOUND, not_written: [NO_PDF] } });
+  expect(screen.getByText(/^The audit has finished, but not every file/)).toBeInTheDocument();
+  expect(missing()).toEqual([`The report as a PDF: ${NO_PDF.why}`]);
+  expect(screen.getByText(NO_PDF.why)).toHaveAttribute("data-from", "engine");
+  expect(screen.getByRole("list", { name: "What it found" })).toHaveTextContent("add up to 119");
+  // Of what was not written there is nothing to save.
+  expect(screen.queryByRole("button", { name: "Save the report as a PDF" })).toBeNull();
+  await press("Save a copy of the paper with comments");
+  expect(files.save).toHaveBeenLastCalledWith("commented", "論文 - with comments");
+});
+
+test("with neither file written there is nothing to save, and what was found is there", async () => {
+  const { ends } = await audited();
+  await ends({ exit: 2, json: { ...FOUND, not_written: [NO_PDF, NO_COMMENTS] } });
+  expect(missing()).toEqual([
+    `The report as a PDF: ${NO_PDF.why}`,
+    `The copy of the paper with comments: ${NO_COMMENTS.why}`,
+  ]);
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  expect(screen.getByRole("list", { name: "What it found" })).toBeInTheDocument();
+});
+
+test("a file the person asked for is named by the engine's words, and the app's own can be saved", async () => {
+  const { ends } = await audited();
+  await ends({ exit: 2, json: { ...FOUND, not_written: [NO_CITED] } });
+  expect(missing()).toEqual([NO_CITED.why]);
+  expect(screen.getAllByRole("button", { name: /^Save/ })).toHaveLength(2);
+});
+
+test("an audit that says of no file that it is missing has them all", async () => {
+  const { ends } = await audited();
   await ends({ json: FOUND });
-  expect(screen.getByText(/so there is nothing to save/)).toBeInTheDocument();
+  expect(screen.getByText(/^It has finished\. What it found is below/)).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Files that were not written" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: /^Save/ })).toHaveLength(2);
 });
 
-test("audited again, it asks before a lookup that was turned on since, and keeps the focus", async () => {
-  const { ends, press, runs, user } = await audited();
-  await ends({ exit: 2 });
-  await user.click(label("audit.lookup"));
-  await press("Audit again without these files");
-  await screen.findByRole("alertdialog");
-  expect(runs()).toHaveLength(1);
-  await press("Run it");
-  await waitFor(() => expect(runs()).toHaveLength(2));
-  expect(runs()[1].params.values).toMatchObject({ lookup: true });
-  expect(runs()[1].params.values).not.toHaveProperty("pdf");
-  // The question gives it back at the next frame after it has closed.
-  const button = screen.getByRole("button", { name: "Audit the paper" });
-  await waitFor(() => expect(button).toHaveFocus());
+test.each<[string, unknown]>([
+  ["no list", { option: "--pdf" }],
+  ["one with no reason", [{ option: "--pdf", path: "C:/temp/audit.pdf" }]],
+  ["one with no option", [NO_PDF, { path: "C:/temp/audit.docx", why: "no" }]],
+])("where the app cannot read which is missing it offers none: %s", async (_, not_written) => {
+  const { ends } = await audited();
+  await ends({ exit: 2, json: { ...FOUND, not_written } });
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  expect(screen.getByText(/^The app cannot read which files were written/)).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "What it found" })).toBeInTheDocument();
 });
 
-test("an audit the engine refused is not said to be lost to a file", async () => {
+test("an audit the engine refused is said with why, and with no file to save", async () => {
   const { ends } = await audited();
   await ends({
     exit: 2,
     json: { ok: false, error: "it can read none of these:", details: ["a.bin", "b.bin"] },
   });
-  expect(screen.queryByRole("button", { name: "Audit again without these files" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
   const said = screen.getByText("it can read none of these: a.bin b.bin");
   expect(said).toHaveAttribute("data-from", "engine");
   expect(said.parentElement).toHaveTextContent(/^It was not done\. The engine says why:/);

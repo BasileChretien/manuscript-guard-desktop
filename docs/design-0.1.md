@@ -92,7 +92,10 @@ starts again, and one that another running app uses is not touched. An empty one
 audit or start once it is a minute old, since another running app may be making it. To save, the
 window says which of the two files. The shell has Windows ask where, and copies it: the window can
 propose a name, and never a place. When Windows gives no folder, the paper is audited without the
-files, and the screen says so, with what Windows said.
+files, and the screen says so, with what Windows said. Where the engine cannot write a file it was
+asked for, one of these or another the person named, it gives the findings all the same and says
+which (`not_written`, 0.2.575). The screen shows the findings, names each file that is missing with
+the engine's reason, and offers to save those that are there.
 
 **A project.** It is opened by its folder, or by one inside it. The screen shows what to do now
 (`next --json`): the first thing at length, what comes after it folded, the questions only the
@@ -478,7 +481,6 @@ Python analysis with the project's own `.venv` where it has one, which asks noth
 | Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
 | Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
 | Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
 | Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
