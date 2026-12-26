@@ -1,6 +1,7 @@
 // The safety copy of a text that is typed and not saved yet: when it is made, and when it goes. The
 // shell keeps it (src-tauri/src/unsaved.rs), since the engine may be what died.
 
+import { samePath } from "../commands/paths.ts";
 import { saidOf } from "../shell/audit-files.ts";
 
 /** How long nobody has to type before a copy is made, in milliseconds. */
@@ -28,7 +29,7 @@ export interface Copies {
 }
 
 /** That of one file. */
-export class SafetyCopy {
+class SafetyCopy {
   readonly #copies: Copies;
   readonly #of: Of;
   readonly #told = new Set<() => void>();
@@ -65,7 +66,9 @@ export class SafetyCopy {
     this.#in(Math.min(PAUSE, this.#since + AT_MOST - Date.now()));
   }
 
-  /** The text was saved, or the person wants none of it: the copy goes. */
+  /** The text was saved, or the person wants none of it: the copy goes, whatever was typed since. What
+   * was typed while a save ran is not in the file, so it has to be given again at once with `typed`,
+   * and with the digest the file has now. */
   settled(): void {
     this.#unsaved = null;
     this.#in(0);
@@ -104,4 +107,20 @@ export class SafetyCopy {
     this.#fault = fault;
     for (const told of this.#told) told();
   }
+}
+
+export type { SafetyCopy };
+
+/** Gives the one of each file, the same as long as the app runs. With a second one, as when somebody
+ * leaves a page and comes back to it, neither would know what the other still has to try again, and a
+ * copy would go, or be written over by an older text. */
+export function safetyCopies(copies: Copies): (of: Of) => SafetyCopy {
+  const made: { of: Of; copy: SafetyCopy }[] = [];
+  return (of) => {
+    const its = made.find((one) => one.of.file === of.file && samePath(one.of.project, of.project));
+    if (its) return its.copy;
+    const copy = new SafetyCopy(copies, of);
+    made.push({ of, copy });
+    return copy;
+  };
 }

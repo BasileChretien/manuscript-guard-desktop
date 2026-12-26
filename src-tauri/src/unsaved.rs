@@ -5,6 +5,7 @@
 //! The window says when a copy is made and when it goes. It never names a place: the shell calls each
 //! file by a digest of the paper's folder and the file's name.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Result as Done, Write};
 use std::os::windows::fs::OpenOptionsExt;
@@ -116,21 +117,38 @@ fn held(folder: &Path) -> Done<Held> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(held),
         files => files?,
     };
+    let mut places = BTreeSet::new();
     for file in files {
         let path = file?.path();
-        let ends = |with: &str| path.extension().is_some_and(|ending| ending == with);
-        if ends(NEW) {
-            // The app ended while it wrote this one. Where a second one writes it now, Windows
-            // refuses, and it stays.
-            let _ = fs::remove_file(&path);
-        } else if ends(WHOLE) {
-            match fs::read(&path).ok().and_then(|text| serde_json::from_slice(&text).ok()) {
-                Some(copy) => held.copies.push(copy),
-                None => held.unread += 1,
-            }
+        if path.extension().is_some_and(|ending| ending == WHOLE || ending == NEW) {
+            places.insert(path.with_extension(WHOLE));
+        }
+    }
+    for path in places {
+        // One that is still beside its place, and whole, is the newer of the two: another program had
+        // the older one, or the app ended just then. It is read where it is, should that program have
+        // the older one still.
+        let new = path.with_extension(NEW);
+        let newer = read(&new);
+        let _ = match newer {
+            Ok(Some(_)) => fs::rename(&new, &path),
+            // The app ended while it wrote this one.
+            Ok(None) => fs::remove_file(&new),
+            // There is none, or the app runs a second time and writes it now.
+            Err(_) => Ok(()),
+        };
+        match newer.ok().flatten().or_else(|| read(&path).ok().flatten()) {
+            Some(copy) => held.copies.push(copy),
+            None if path.exists() => held.unread += 1,
+            None => {}
         }
     }
     Ok(held)
+}
+
+/// The copy in this file, or `None` where the file is not a whole one.
+fn read(path: &Path) -> Done<Option<Copy>> {
+    Ok(serde_json::from_slice(&fs::read(path)?).ok())
 }
 
 /// Writes beside the copy and puts that in its place once it is on the disk, so that one of the two is
@@ -152,11 +170,16 @@ fn alone(path: &Path) -> Done<File> {
     OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(path)
 }
 
+/// The copy goes, and then the one that could not be put in its place: where one of them cannot go
+/// yet, what stays is the newest.
 fn remove(path: &Path) -> Done<()> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
+    for path in [path, &path.with_extension(NEW)] {
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -254,6 +277,56 @@ mod tests {
         assert_eq!((held.copies.len(), held.unread), (1, 0));
         assert_eq!(texts(&folder), ["ten seconds before"]);
         assert!(!half.exists());
+    }
+
+    // What another program that has a file open lets the others do with it.
+    const READ_IT: u32 = 1;
+    const REMOVE_IT: u32 = 4;
+
+    fn open_elsewhere(path: &Path, others_may: u32) -> File {
+        OpenOptions::new().read(true).share_mode(others_may).open(path).unwrap()
+    }
+
+    #[test]
+    fn one_that_could_not_be_put_in_its_place_is_the_one_that_is_there_at_the_next_start() {
+        let (_own, folder) = own();
+        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
+        let backup = open_elsewhere(&called(&folder, "C:\\one", "main.md"), READ_IT);
+        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
+        // Also while the other program still has the old one.
+        assert_eq!(texts(&folder), ["newest"]);
+        drop(backup);
+        assert_eq!(texts(&folder), ["newest"]);
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn one_that_cannot_be_read_at_that_moment_is_not_taken_for_half_a_one() {
+        let (_own, folder) = own();
+        let path = called(&folder, "C:\\one", "main.md");
+        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
+        let backup = open_elsewhere(&path, READ_IT);
+        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
+        drop(backup);
+        let scanner = open_elsewhere(&path.with_extension(NEW), REMOVE_IT);
+        assert_eq!(texts(&folder), ["old"]);
+        drop(scanner);
+        assert_eq!(texts(&folder), ["newest"]);
+    }
+
+    #[test]
+    fn a_drop_takes_that_one_away_too() {
+        let (_own, folder) = own();
+        let path = called(&folder, "C:\\one", "main.md");
+        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
+        let backup = open_elsewhere(&path, READ_IT);
+        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
+        // It cannot all go yet. What is left is the newest, not a text older than the one saved.
+        assert!(remove(&path).is_err());
+        assert_eq!(texts(&folder), ["newest"]);
+        drop(backup);
+        remove(&path).unwrap();
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
     }
 
     #[test]
