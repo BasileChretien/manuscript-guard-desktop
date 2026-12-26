@@ -6,13 +6,16 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
+import { RunView } from "../../src/commands/RunView.tsx";
 import type { Call } from "../../src/engine/client.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { StandInKeys } from "../support/keys.ts";
 import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
@@ -60,7 +63,7 @@ const REVIEW = {
 
 const WITH_SERVE = {
   ...DOCUMENT,
-  commands: [...DOCUMENT.commands, SERVE, REVIEW],
+  commands: [...DOCUMENT.commands.filter(({ name }) => name !== REVIEW.name), SERVE, REVIEW],
   features: [{ id: "checks", stage: "check", commands: ["check", "audit", "serve", "review"] }],
 };
 
@@ -78,6 +81,7 @@ async function ready(document: unknown = WITH_SERVE) {
     <App
       session={session}
       desk={new Desk(session)}
+      providers={new Providers(session, new StandInKeys())}
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
@@ -96,6 +100,25 @@ async function ready(document: unknown = WITH_SERVE) {
     });
   return { shell, view, user, press, runs, says, choose };
 }
+
+test("a run the shell did not send says which key it had not", () => {
+  const fault = { code: "no-key", quoted: "MISTRAL_API_KEY" } as const;
+  const run = {
+    kind: "ended",
+    outcome: { kind: "unsent", fault },
+    report: null,
+    before: null,
+    folder: "C:/papers",
+    more: {},
+    printed: "",
+    cut: false,
+    step: null,
+  } as const;
+  const { container } = render(
+    <RunView command={SERVE} run={run} stop={vi.fn()} capabilities={DOCUMENT} open={vi.fn()} />,
+  );
+  expect(container).toHaveTextContent(/There is no key for this provider.*MISTRAL_API_KEY/);
+});
 
 const isRun = ({ method }: { method?: string }) => method === "run";
 const title = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });

@@ -10,6 +10,7 @@ import type { Outcome } from "../engine/client.ts";
 import { Findings } from "../findings/Findings.tsx";
 import { isObject, isText } from "../findings/findings.ts";
 import { EngineText } from "../quoted.tsx";
+import { FaultWords } from "../settings/KeyAt.tsx";
 import type { Run, Step } from "./desk.ts";
 
 interface Given {
@@ -127,6 +128,8 @@ export function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) 
           {t("run.refused")} <EngineText>{outcome.said}</EngineText>
         </>
       );
+    case "unsent":
+      return <FaultWords fault={outcome.fault} />;
     default:
       return t(`run.${outcome.kind}`);
   }

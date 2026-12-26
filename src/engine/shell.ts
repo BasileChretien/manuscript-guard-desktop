@@ -20,6 +20,8 @@ export interface Shell {
   /** Starts the engine, once the one before it has ended. */
   start: (on: (event: EngineEvent) => void) => Promise<void>;
   send: (message: string) => Promise<void>;
+  /** Sends a run that names the keys it needs, to which the shell adds them. */
+  sendWithKeys: (message: string) => Promise<void>;
   /** Stops the engine, where one runs. */
   stop: () => Promise<void>;
 }
@@ -47,6 +49,8 @@ export class ShellReader extends AbstractMessageReader {
 
 export class ShellWriter extends AbstractMessageWriter {
   readonly #shell: Shell;
+  /** The last message, until it is sent. */
+  #last: Promise<void> | undefined;
   /** Why the last message that could not be sent was not. */
   fault: Fault | undefined;
 
@@ -55,12 +59,27 @@ export class ShellWriter extends AbstractMessageWriter {
     this.#shell = shell;
   }
 
-  async write(message: Message): Promise<void> {
+  /** Sends each once the one before it has gone. The shell may take two in either order, and one
+   * that stops a job is nothing to an engine that does not have the job yet. */
+  write(message: Message): Promise<void> {
+    const send = () => this.#send(message);
+    const sent = this.#last ? this.#last.then(send, send) : send();
+    this.#last = sent;
+    const over = () => {
+      if (this.#last === sent) this.#last = undefined;
+    };
+    sent.then(over, over);
+    return sent;
+  }
+
+  async #send(message: Message): Promise<void> {
+    const { params } = message as { params?: { keys?: unknown } };
+    const text = JSON.stringify(message);
     try {
-      await this.#shell.send(JSON.stringify(message));
+      await (params?.keys ? this.#shell.sendWithKeys(text) : this.#shell.send(text));
     } catch (error) {
       this.fault = asFault(error);
-      throw new Error(this.fault.code);
+      throw new Error(this.fault.code, { cause: error });
     }
   }
 

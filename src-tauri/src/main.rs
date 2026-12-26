@@ -10,6 +10,8 @@ mod dropped;
 mod engine;
 mod keys;
 mod language;
+mod ollama;
+mod openrouter;
 mod settings;
 mod unsaved;
 mod watch;
@@ -19,9 +21,11 @@ use tauri::{Manager, RunEvent};
 fn main() -> tauri::Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(engine::Running::default())
         .manage(language::Language::default())
         .manage(keys::Keys::default())
+        .manage(openrouter::Waiting::default())
         .manage(audit_files::AuditFiles::default())
         .manage(watch::Watched::default())
         .manage(settings::Settings::default())
@@ -40,6 +44,9 @@ fn main() -> tauri::Result<()> {
             keys::key_keep,
             keys::keys_held,
             keys::key_forget,
+            ollama::ollama_find,
+            openrouter::openrouter_sign_in,
+            openrouter::openrouter_stop,
             audit_files::audit_files_new,
             audit_files::audit_file_save,
             watch::project_watch,
