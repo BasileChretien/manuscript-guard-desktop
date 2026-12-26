@@ -126,14 +126,16 @@ function Call({ sending }: { sending: Sending }) {
 function Amount({ sending }: { sending: Sending }) {
   const { t } = useTranslation();
   const { calls, bytes, largest_tokens: tokens } = sending.size;
-  // Of a server the paper adds, the engine does not know whether it passes a text on.
-  const charged = askedOf(sending).some((one) => one.goes !== "this-machine" || !one.builtin);
+  const asked = askedOf(sending);
+  const charged = asked.some((one) => one.builtin && one.goes !== "this-machine");
+  const added = asked.some((one) => !one.builtin);
   return (
     <>
       <h2>{t("panel.how_much")}</h2>
       <p>{t("panel.size", { calls, size: kilobytes(bytes), tokens })}</p>
       <Said each={sending.reply.said} />
       {charged && <p>{t("panel.price")}</p>}
+      {added && <p>{t("panel.price_added")}</p>}
     </>
   );
 }

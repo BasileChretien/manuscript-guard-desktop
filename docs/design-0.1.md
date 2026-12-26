@@ -518,7 +518,7 @@ again, in the engine, before each release.
 
 Found while writing this page, and sent to the engine's coordinator. None holds up the scaffold.
 
-Since 0.2.574 `run` gives a key to one job alone, which no screen uses yet, and `verify` runs a
+Since 0.2.574 `run` gives a key to one job alone, which Review panel uses, and `verify` runs a
 Python analysis with the project's own `.venv` where it has one, which asks nothing of the app.
 
 Since 0.2.575 the audit reads no report it wrote itself as an output of the paper, so a file of

@@ -394,6 +394,7 @@
     "how_much": "How much",
     "size": "About {{size, number}} kB over all calls. The longest call is about {{tokens, number}} tokens, the unit most providers charge by. That is an estimate, and the answers come on top.",
     "price": "The engine knows no prices. Each provider charges your own account with it.",
+    "price_added": "For a provider this paper adds, the engine does not know whether it charges.",
     "keyless": "Before this can be sent, add a key for:",
     "send": "Send it to be read",
     "sending": "The models are reading. Each answer can take some minutes.",

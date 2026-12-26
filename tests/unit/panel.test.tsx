@@ -297,9 +297,20 @@ test("what a model on this computer costs is not said to be charged", async () =
   expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
   await shows({ to: [{ ...ollama, goes: "this-machine" }] });
   expect(screen.queryByText(/charges your own account/)).not.toBeInTheDocument();
-  // One the paper adds here can pass a text on to a service that is paid.
-  await shows({ to: [{ ...lab, goes: "this-machine" }] });
+});
+
+test("of a provider the paper adds, whether it charges is said not to be known", async () => {
+  const { shows } = await opened();
+  const NOT_KNOWN = /does not know whether it charges/;
+  // One on this computer can be free, or pass a text on to a service that is paid.
+  for (const goes of ["this-machine", "third-party"] as const) {
+    await shows({ to: [{ ...lab, goes, key: null }] });
+    expect(screen.getByText(NOT_KNOWN)).toBeInTheDocument();
+    expect(screen.queryByText(/charges your own account/)).not.toBeInTheDocument();
+  }
+  await shows({ to: [mistral] });
   expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
+  expect(screen.queryByText(NOT_KNOWN)).not.toBeInTheDocument();
 });
 
 test("a round in which each reviewer has one model is not said to ask for people's readings", async () => {
