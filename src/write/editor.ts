@@ -1,5 +1,5 @@
 // The editor of a paper's text: CodeMirror, which edits the file's own text and not a form of its own.
-// Nothing else of the app names it, so that another editor could take its place.
+// Only this file and `differences.ts` name it, so that another editor could take its place.
 
 import {
   deleteCharBackwardStrict,
@@ -16,11 +16,11 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
-import { diff } from "@codemirror/merge";
-import { type ChangeSet, EditorState, Transaction } from "@codemirror/state";
+import { ChangeSet, EditorState, type Text, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
+import { differences } from "./differences.ts";
 
 /** What the text of a paper can be written in. */
 export type Format = "markdown" | "latex";
@@ -37,10 +37,6 @@ export interface Given {
   /** The person pressed the keys that save. */
   save: () => void;
 }
-
-/** How far two texts are compared before what differs is taken in larger pieces: a text that is
- * another one altogether must not hold up the window. */
-const COMPARED = { scanLimit: 500 };
 
 const LANGUAGES = {
   // The parser alone: CodeMirror's own package for Markdown brings those of HTML, CSS and JavaScript,
@@ -73,7 +69,9 @@ const LOOK = EditorView.theme({
 export class Editor {
   readonly #box = document.createElement("div");
   readonly #view: EditorView;
-  /** What somebody else changed while a word was being written with an input method. */
+  /** While a word is being written with an input method: the text before it, and what was written. */
+  #word: { before: Text; written: ChangeSet } | null = null;
+  /** What somebody else changed meanwhile, in the text before the word. */
   #waiting: ChangeSet | null = null;
 
   constructor(host: HTMLElement, { text, format, label, typed, save }: Given) {
@@ -108,8 +106,8 @@ export class Editor {
           // With nothing selected CodeMirror takes the whole line, which here is a paragraph.
           EditorView.domEventHandlers({ cut: nothingSelected, copy: nothingSelected }),
           EditorView.domEventObservers({
-            // The last of the word is read from the page after this event.
-            compositionend: () => void setTimeout(() => this.#showWaiting(), 0),
+            compositionstart: () => this.#beginWord(),
+            compositionend: () => this.#endWord(),
           }),
           history(),
           LANGUAGES[format],
@@ -117,8 +115,12 @@ export class Editor {
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": label }),
           LOOK,
-          EditorView.updateListener.of(({ transactions, changes }) => {
-            this.#waiting = this.#waiting?.map(changes) ?? null;
+          EditorView.updateListener.of(({ view, transactions, changes }) => {
+            if (this.#word) {
+              this.#word.written = this.#word.written.compose(changes);
+              // CodeMirror ends a word by itself where the browser does not say that it ended.
+              if (!view.compositionStarted) this.#endWord();
+            }
             if (transactions.some(isTyped)) typed();
           }),
         ],
@@ -129,27 +131,54 @@ export class Editor {
   /** The text as it would be saved, with what somebody else changed though it is not shown yet. */
   get text(): string {
     const { doc } = this.#view.state;
-    return (this.#waiting?.apply(doc) ?? doc).toString();
+    return (this.#changes()?.apply(doc) ?? doc).toString();
   }
 
-  /** Shows the text as somebody else left it. The cursor keeps its place in the words around it, the
-   * words on the screen stay where they are, and the person cannot undo what they did not do. */
+  /** The same, without the word that is being written with an input method. */
+  get accepted(): string {
+    const before = this.#word?.before ?? this.#view.state.doc;
+    return (this.#waiting?.apply(before) ?? before).toString();
+  }
+
+  /** Shows the text as somebody else left it: the file as it is, or a text made from `accepted`. A word
+   * that is being written is not in it, or it would be there twice: it is never made from `text`, nor
+   * is it a file that was saved with half a word.
+   *
+   * The cursor keeps its place in the words around it, the words on the screen stay where they are, and
+   * the person cannot undo what they did not do. */
   replace(text: string): void {
-    const { state } = this.#view;
-    const pieces = diff(state.doc.toString(), text, COMPARED).map(({ fromA, toA, fromB, toB }) => ({
-      from: fromA,
-      to: toA,
-      insert: text.slice(fromB, toB),
-    }));
-    this.#waiting = state.changes(pieces);
+    const before = this.#word?.before ?? this.#view.state.doc;
+    const pieces = differences(before.toString(), text);
+    this.#waiting = ChangeSet.of(pieces, before.length, this.#view.state.lineBreak);
     this.#showWaiting();
+  }
+
+  /** The one before may have ended just now, with a change that waited for it and is not shown yet. */
+  #beginWord(): void {
+    this.#waiting = this.#changes();
+    const { doc } = this.#view.state;
+    this.#word = { before: doc, written: ChangeSet.empty(doc.length) };
+  }
+
+  /** The last of the word is read from the page after the browser says that it ended. */
+  #endWord(): void {
+    setTimeout(() => this.#showWaiting(), 0);
+  }
+
+  /** What waits, for the text with the word in it: before the word or after it, and never inside. */
+  #changes(): ChangeSet | null {
+    if (this.#waiting === null || this.#word === null) return this.#waiting;
+    const { before, written } = this.#word;
+    return this.#waiting.map(written, !isLineAfter(this.#waiting, before, written));
   }
 
   /** Not while a word is being written with an input method: the browser would write it twice. */
   #showWaiting(): void {
-    if (this.#waiting === null || this.#view.compositionStarted) return;
-    const changes = this.#waiting;
+    if (this.#view.compositionStarted) return;
+    const changes = this.#changes();
     this.#waiting = null;
+    this.#word = null;
+    if (changes === null) return;
     const { state } = this.#view;
     // By itself, CodeMirror does not hold the words in their place once it has measured every line. It
     // is given the place before the change, and takes it through the change.
@@ -184,4 +213,20 @@ function sideOfCursor({ doc, selection }: EditorState, changes: ChangeSet): -1 |
   // At the start of a line it stays with the words of that line, and on an empty line it stays on one.
   const after = changes.apply(doc).lineAt(changes.mapPos(head, 1));
   return line.length > 0 || after.length === 0 ? 1 : -1;
+}
+
+/** Whether these begin a new line where the word was put, at the end of a line: it is the word's own
+ * line that ends there. */
+function isLineAfter(changes: ChangeSet, before: Text, written: ChangeSet): boolean {
+  let place = -1;
+  written.iterChangedRanges((from) => {
+    if (place < 0) place = from;
+  });
+  let after = false;
+  changes.iterChanges((from, to, _from, _to, inserted) => {
+    if (from === place && to === from && before.lineAt(from).to === from) {
+      after = inserted.lines > 1 && inserted.line(1).length === 0;
+    }
+  });
+  return after;
 }

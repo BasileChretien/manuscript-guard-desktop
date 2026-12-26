@@ -38,6 +38,8 @@ afterEach(async () => {
 
 const box = () => page.getByRole("textbox", { name: "The text of the paper" });
 const text = () => page.evaluate(() => window.trial.editor.text);
+/** The text without the word that is being written, of which another program knows nothing. */
+const accepted = () => page.evaluate(() => window.trial.editor.accepted);
 /** What is on the screen of a short text. It is not the text while a change waits to be shown. */
 const shown = () =>
   box().evaluate((element) =>
@@ -84,6 +86,11 @@ async function compose(...steps: string[]) {
     await page.waitForTimeout(30);
   }
 }
+/** Has the browser say this of an input method, and nothing else. */
+const say = (type: string) =>
+  box().evaluate((element, type) => {
+    element.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+  }, type);
 const accept = async (chosen: string) => {
   await cdp.send("Input.insertText", { text: chosen });
   await page.waitForTimeout(100);
@@ -182,10 +189,9 @@ describe("an input method", () => {
   test("keeps its word while the text changes elsewhere", async () => {
     await open("The first.\n\n年齢は|であった。\n\nThe last.\n");
     await compose("ｓ", "さい");
-    await page.evaluate(() => {
-      const { editor } = window.trial;
-      editor.replace(editor.text.replace("The first.", "The very first.").replace("last", "end"));
-    });
+    await change(
+      (await accepted()).replace("The first.", "The very first.").replace("last", "end"),
+    );
     await compose("さいで", "歳で");
     await accept("歳で");
     expect(await text()).toBe("The very first.\n\n年齢は歳でであった。\n\nThe end.\n");
@@ -200,7 +206,7 @@ describe("an input method", () => {
       for (const steps of [["さいで", "歳で"], []]) {
         await open("Of 120, 年齢は|であった。 Of 7.\n");
         await compose("ｓ", "さい");
-        await change((await text()).replace(was, is));
+        await change((await accepted()).replace(was, is));
         // Saved at this moment, the file keeps what the other person wrote.
         expect(await text()).toBe("Of 120, 年齢はさいであった。 Of 7.\n".replace(was, is));
         await compose(...steps);
@@ -216,11 +222,100 @@ describe("an input method", () => {
     }
   });
 
+  test("writes its word whole beside what was put in the same place, and cuts none of it", async () => {
+    for (const [was, word, other, chosen, now] of [
+      ["Of 120 |patients.\n", "ni", "Of 120 new patients.\n", "你", "Of 120 new 你patients.\n"],
+      ["Of |patients.\n", "茶", "Of old patients.\n", "お茶", "Of old お茶patients.\n"],
+      ["One.\n\n|Two.\n", "ni", "One.\n\nNew.\n\nTwo.\n", "你", "One.\n\nNew.\n\n你Two.\n"],
+      [
+        "One.\n\n|The two.\n",
+        "ni",
+        "One.\n\nThe new.\n\nThe two.\n",
+        "你",
+        "One.\n\nThe new.\n\n你The two.\n",
+      ],
+      ["Of 120 |patients.\n", "ni", "Of patients.\n", "你", "Of 你patients.\n"],
+      // A paragraph put after the one that is being written, where the file ends with it or not.
+      ["One.|\n", "ni", "One.\n\nNew.\n", "你", "One.你\n\nNew.\n"],
+      ["One.|", "ni", "One.\n\nNew.", "你", "One.你\n\nNew."],
+      ["One.\n\n|", "ni", "One.\n\nNew.\n", "你", "One.\n\nNew.\n你"],
+      ["One.\n\n|", "ni", "One.\n\n\n\nNew.", "你", "One.\n\n你\n\nNew."],
+      // It begins with an empty line, and is still before the paragraph that is being written.
+      ["One.\n\n|Two.\n", "ni", "One.\n\n\nNew.\n\nTwo.\n", "你", "One.\n\n\nNew.\n\n你Two.\n"],
+    ] as const) {
+      await open(was);
+      await compose(...word);
+      expect(await accepted()).toBe(was.replace("|", ""));
+      await change(other);
+      expect(await accepted()).toBe(other);
+      // What is saved at this moment has the word as far as it is written.
+      expect(await text()).toBe(now.replace(chosen, [...word].at(-1) as string));
+      await accept(chosen);
+      expect(await text()).toBe(now);
+      expect(await shown()).toBe(now);
+      expect(await accepted()).toBe(now);
+      expect(await marked()).toBe(now.replace(chosen, `${chosen}|`));
+    }
+  });
+
+  test("writes its word whole, and leaves the rest as it was given, whatever changed beside it", async () => {
+    const was = "One.\n\nThe first of two.\n\nThe second.\n";
+    let at = 5;
+    const next = (below: number) => {
+      at = (at * 48271) % 2147483647;
+      return at % below;
+    };
+    const put = ["new ", "The ", "\n", "\n\n", "The new one.\n\n", "\n\nThe new one.", "s"];
+    for (let time = 0; time < 20; time++) {
+      const place = next(was.length + 1);
+      // Beside the word or near it, some letters are taken away and some are put there.
+      const from = Math.max(0, Math.min(was.length, place + next(7) - 3));
+      const to = Math.min(was.length, from + next(4) * next(4));
+      const other = was.slice(0, from) + put[next(put.length)] + was.slice(to);
+      await open(`${was.slice(0, place)}|${was.slice(place)}`);
+      await compose("n", "ni");
+      await change(other);
+      await accept("你");
+      const now = await text();
+      expect(now.split("你"), `${place} ${from} ${to}`).toHaveLength(2);
+      expect(now.replace("你", ""), `${place} ${from} ${to}`).toBe(other);
+      expect(await shown()).toBe(now);
+    }
+  });
+
+  test("has a word behind it once the next one begins, as in Korean", async () => {
+    await open("|습니다. 120\n");
+    await compose("하");
+    await change("Before.\n\n습니다. 121\n");
+    // The browser says that the one ended and the other began before anything else can happen.
+    await box().evaluate((element) => {
+      for (const type of ["compositionend", "compositionstart"]) {
+        element.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+      }
+    });
+    // The change waits for this one too.
+    expect(await shown()).toBe("하습니다. 120\n");
+    expect(await accepted()).toBe("Before.\n\n하습니다. 121\n");
+    expect(await text()).toBe("Before.\n\n하습니다. 121\n");
+    await change("New.\n\n하습니다. 122\n");
+    expect(await text()).toBe("New.\n\n하습니다. 122\n");
+  });
+
+  test("shows a change though the browser never says that the word ended", async () => {
+    await open("Of 120, 年齢は|であった。\n");
+    await say("compositionstart");
+    await change("Of 121, 年齢はであった。\n");
+    await page.keyboard.press("x");
+    await page.waitForTimeout(100);
+    expect(await text()).toBe("Of 121, 年齢はxであった。\n");
+    expect(await shown()).toBe("Of 121, 年齢はxであった。\n");
+  });
+
   test("shows what changed from outside once its word is given up, however often it changed", async () => {
     await open("Of 120, 年齢は|であった。\n");
     await compose("ｓ", "さい");
-    await change((await text()).replace("120", "121"));
-    await change((await text()).replace("121", "125").replace("であった", "でした"));
+    await change((await accepted()).replace("120", "121"));
+    await change((await accepted()).replace("121", "125").replace("であった", "でした"));
     await compose("");
     await page.waitForTimeout(100);
     expect(await text()).toBe("Of 125, 年齢はでした。\n");
@@ -229,10 +324,6 @@ describe("an input method", () => {
 
   test("holds a change back from the moment it begins, before it wrote anything", async () => {
     await open("Of 120, 年齢は|であった。\n");
-    const say = (type: string) =>
-      box().evaluate((element, type) => {
-        element.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
-      }, type);
     await say("compositionstart");
     await change("Of 121, 年齢はであった。\n");
     expect(await shown()).toBe("Of 120, 年齢はであった。\n");
@@ -245,7 +336,7 @@ describe("an input method", () => {
   test("can end at the moment the editor does", async () => {
     await open("Of 120, 年齢は|であった。\n");
     await compose("ｓ", "さい");
-    await change((await text()).replace("120", "121"));
+    await change((await accepted()).replace("120", "121"));
     await box().evaluate((element) => {
       element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
       window.trial.editor.end();
@@ -340,6 +431,12 @@ describe("a change from outside", () => {
     for (const [was, now] of [
       ["First.\n\n|Second.\n", "First.\n\nNew.\n\n|Second.\n"],
       ["|First.\n", "New.\n\n|First.\n"],
+      ["First.\n\n|The second.\n", "First.\n\nThe new one.\n\n|The second.\n"],
+      ["First.\n\n|The second one.\n", "First.\n\nThe new one.\n\n|The second one, longer.\n"],
+      [
+        "The first.\n\nThe next.\n\n|The second.\n",
+        "The very first.\n\nThe one after.\n\nThe new one.\n\n|The second.\n",
+      ],
       ["First.\n\n|Second.\n", "First.\n\nThe |Second.\n"],
       ["First.|\n\nSecond.\n", "First.| More.\n\nSecond.\n"],
       ["First.|\n\nSecond.\n", "First.|\n\nNew.\n\nSecond.\n"],
@@ -351,16 +448,26 @@ describe("a change from outside", () => {
     }
   });
 
+  test("leaves what is selected as it is, though what was put before it begins the same", async () => {
+    await open("First.\n\n|The second.\n");
+    await press("Shift+End");
+    await change("First.\n\nThe new one.\n\nThe second.\n");
+    await page.keyboard.insertText("Mine.");
+    expect(await text()).toBe("First.\n\nThe new one.\n\nMine.\n");
+  });
+
   test("leaves the cursor of an empty line on an empty line", async () => {
     for (const [was, now] of [
-      ["First.\n\n|", "First.\n\nNew.\n|"],
-      ["First.\n\n|\n\nLast.\n", "First.\n\nNew.\n\n|\n\nLast.\n"],
-      ["|\nLast.\n", "\nNew.\n|\nLast.\n"],
-      ["First.\n\n|", "First.\n\n|\n\nNew."],
+      ["First.\n\n|", "First.\n\nNew.\n"],
+      ["First.\n\n|\n\nLast.\n", "First.\n\nNew.\n\n\n\nLast.\n"],
+      ["|\nLast.\n", "\nNew.\n\nLast.\n"],
+      ["First.\n\n|", "First.\n\n\n\nNew."],
     ] as const) {
       await open(was);
-      await change(now.replace("|", ""));
-      expect(await marked()).toBe(now);
+      await change(now);
+      const found = await marked();
+      expect(found.replace("|", "")).toBe(now);
+      expect(found).toMatch(/(^|\n)\|(\n|$)/);
     }
   });
 
