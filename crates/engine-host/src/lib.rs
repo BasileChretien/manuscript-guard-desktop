@@ -9,7 +9,9 @@ compile_error!("release 0.1 runs on Windows only");
 mod fault;
 mod frames;
 mod process;
+mod seat;
 
 pub use fault::Fault;
 pub use frames::{FrameError, MAX_FRAME, read_frame, write_frame};
 pub use process::{Ended, Engine, EngineError, Event, Launch};
+pub use seat::Seat;
