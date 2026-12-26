@@ -18,6 +18,8 @@
     "test:unit": "vitest run --project unit --project screens",
     "coverage": "vitest run --project unit --project screens --coverage",
     "test:contract": "vitest run --project contract",
+    "test:editor": "vitest run --project editor",
+    "try:editor": "node scripts/try-editor.ts",
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
     "engine": "uv sync --locked --project engine",
     "map": "node scripts/map.ts",
@@ -29,6 +31,14 @@
     "sources": "node scripts/sources.ts"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/merge": "6.13.0",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@lezer/highlight": "1.2.5",
+    "@lezer/markdown": "1.8.3",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "i18next": "27.2.16",
