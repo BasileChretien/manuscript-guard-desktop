@@ -14,8 +14,11 @@ each time, and nothing goes before your yes.
   to search for to public registries such as Crossref, PubMed, OpenAlex and DataCite. Your email address
   goes with a request only if you have set one for this (`lookup.contact` in the paper's `paper.yaml`, or
   `MANUSCRIPT_GUARD_CONTACT`): some registries ask for one.
-- **A review by an AI model.** The text the review needs goes to the provider you choose. Each provider
-  has terms of its own: read them before you send an unpublished paper. A model that runs on your own
+- **A review by an AI model.** The text the review needs goes to the providers that the paper's settings
+  name. Before it asks, the Review panel page shows what would be sent, to whom, and what each provider
+  says it does with a text. Of a provider that the paper adds, it can only say that it does not know. The
+  same review run from All tools asks first too, but shows none of this: use Review panel for an
+  unpublished paper, above all if somebody else wrote its settings. A model that runs on your own
   computer, with Ollama, sends nothing out. Ollama also has models that run on its own servers: the app
   marks them, and your text goes there.
 - **OpenRouter's sign-in.** When you press its button in Settings, OpenRouter's page opens in your

@@ -78,7 +78,7 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
   );
 }
 
-function Progress({ step }: { step: Step | null }) {
+export function Progress({ step }: { step: Step | null }) {
   const { t } = useTranslation();
   const counted = step !== null && step.total > 0;
   return (
@@ -97,7 +97,7 @@ function Progress({ step }: { step: Step | null }) {
 }
 
 /** The step it is at. It is not said aloud at each change, of which there can be hundreds. */
-function At({ step: { step, done, total }, word }: { step: Step; word: string | null }) {
+export function At({ step: { step, done, total }, word }: { step: Step; word: string | null }) {
   const { t } = useTranslation();
   return (
     <p>
@@ -150,7 +150,15 @@ const isForAProgram = ({ report, outcome }: Extract<Run, { kind: "ended" }>): bo
   report !== null || (outcome.kind === "done" && refusalOf(outcome) !== null);
 
 /** What it printed. The last lines stay in view as it grows, unless the person scrolled away. */
-function Printed({ printed, cut, folded }: { printed: string; cut: boolean; folded: boolean }) {
+export function Printed({
+  printed,
+  cut,
+  folded,
+}: {
+  printed: string;
+  cut: boolean;
+  folded: boolean;
+}) {
   const { t } = useTranslation();
   const box = useRef<HTMLElement>(null);
   const follows = useRef(true);

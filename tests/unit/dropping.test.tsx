@@ -9,6 +9,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import type { Drag } from "../../src/dropped/landing.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Panel } from "../../src/panel/panel.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -65,6 +66,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
     }),
   };
   const nothing = async () => null;
+  const providers = new Providers(session, new StandInKeys());
   const view = render(
     <App
       session={session}
@@ -77,7 +79,8 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
         tell = on;
       }}
       choose={{ file: nothing, folder: nothing, newFile: nothing }}
-      providers={new Providers(session, new StandInKeys())}
+      providers={providers}
+      panel={new Panel(session, providers)}
     />,
   );
   await screen.findByRole("heading", { name: words("ready.title") });

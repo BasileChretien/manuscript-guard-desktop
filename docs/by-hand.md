@@ -1,0 +1,55 @@
+# What a person tries by hand
+
+The tests use invented keys and a stand-in for each provider, on the computer they run on. These steps
+need a real account, so the person whose account it is does them, before a release that changes keys,
+the sign-in or the review panel. Use a paper you may show to the provider, and not one that is
+confidential. Never put a key in an issue, a chat or a file.
+
+The worked example of manuscript-guard will do. Copy its folder `example`, and delete the folder `review`
+in the copy: it holds the example's own rounds, and the panel would go on from the last of them.
+
+The panel's calls are charged to your account with the provider. The copy with one model is four calls
+of about 30 kB each, and the page says so before anything is sent.
+
+## A key you type
+
+1. Open **Settings**. Find the provider and press **Add a key**. Paste the key and press **Keep this
+   key**. It says "Windows keeps your key."
+2. Close the app and open it again. Settings still says it.
+3. In Windows, open **Credential Manager**, then **Windows Credentials**. There is one entry whose name
+   begins with `manuscript-guard` and ends with the provider's address.
+
+## OpenRouter's sign-in
+
+1. In **Settings**, under OpenRouter, press **Sign in with OpenRouter**. Your browser opens
+   OpenRouter's own page. Look at the address: it begins with `https://openrouter.ai/`.
+2. Say yes there. The browser then says that OpenRouter has answered, and the app that Windows keeps
+   your key. On OpenRouter's site, under your keys, there is a new one named `manuscript-guard`.
+3. Press **Remove the key**, then sign in again and say no. The browser says that this page brought the
+   app no key. Press **Stop waiting** in the app: it says that it has no key.
+
+If the browser says it cannot open the page after your yes, or the app goes on waiting, write down what
+the address bar shows up to the first `?` and nothing after it: what follows is a secret.
+
+## A panel
+
+1. In the paper's `paper.yaml`, name a model of the provider, for instance:
+
+   ```yaml
+   review:
+     models: [mistral/mistral-large-latest]
+   ```
+
+2. Open **Review panel**, choose the paper's folder and press **See what would be sent**. Read the
+   page: the files, what is never sent, the provider, its model and its terms. Open the file it names, which has
+   every request as it would go.
+3. Press **Send it to be read**, then **Not now**. On the provider's site, your use has not changed.
+4. Press **Send it to be read**, then **Send it**. It ends with where each reading is kept. On the
+   provider's site there are as many calls as the page said.
+5. Press **See what would be sent** again, change a word of the paper in another program, then send it.
+   It says that nothing was sent, since the paper has changed.
+
+## Ollama
+
+With Ollama running, **Settings** has its version and its models. A model that runs on Ollama's own
+servers is marked.
