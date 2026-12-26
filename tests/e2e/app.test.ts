@@ -24,6 +24,12 @@ const LONG = { timeout: 120_000 };
 /** For a test that waits for the engine to read a project four times. */
 const LONGER = { timeout: 300_000 };
 
+/** What the shell gives of the texts that were not saved. */
+interface Held {
+  copies: { project: string; file: string; digest: string; text: string; kept: number }[];
+  unread: number;
+}
+
 /** What the app remembers goes here, and not among what the app of whoever runs the tests does. */
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
 process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
@@ -398,5 +404,43 @@ test(
     assert.match(await projects.innerText(), /manuscript-guard-desktop-論文-/);
     await app.crash();
     await until("the engine has ended", () => (alive(engine).length === 0 ? true : undefined));
+  },
+);
+
+test(
+  "text that was not saved is there after a crash, and text that was saved is not",
+  LONG,
+  async () => {
+    const project = "C:\\papers\\論文";
+    const typed = (file: string) => ({
+      project,
+      file,
+      digest: "d1",
+      text: `# 結果 of ${file}\r\n\n😀`,
+    });
+    const ask = (app: RunningApp, command: string, given: object = {}) =>
+      app.page.evaluate(
+        `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify(given)})`,
+      );
+    const before = Date.now();
+    const crashed = await RunningApp.start();
+    await ask(crashed, "unsaved_keep", { typed: typed("main.md") });
+    await ask(crashed, "unsaved_keep", { typed: typed("supplement.md") });
+    await ask(crashed, "unsaved_drop", { project, file: "supplement.md" });
+    await crashed.crash();
+    const app = await RunningApp.start();
+    try {
+      const { copies, unread } = (await ask(app, "unsaved_held")) as Held;
+      assert.equal(unread, 0);
+      assert.deepEqual(
+        copies.map(({ kept, ...copy }) => copy),
+        [typed("main.md")],
+      );
+      assert.ok(copies.every(({ kept }) => kept >= before && kept <= Date.now()));
+      await ask(app, "unsaved_drop", { project, file: "main.md" });
+      assert.deepEqual(await ask(app, "unsaved_held"), { copies: [], unread: 0 });
+    } finally {
+      await app.crash();
+    }
   },
 );

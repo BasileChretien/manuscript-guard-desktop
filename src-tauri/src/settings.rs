@@ -58,7 +58,8 @@ pub fn projects_keep(
     keep(&folder(&app)?, projects).map_err(not_kept)
 }
 
-fn folder(app: &AppHandle) -> Result<PathBuf, Fault> {
+/// The app's own folder on this computer.
+pub fn folder(app: &AppHandle) -> Result<PathBuf, Fault> {
     if cfg!(debug_assertions)
         && let Some(folder) = std::env::var_os(ELSEWHERE)
     {

@@ -11,6 +11,7 @@ mod engine;
 mod keys;
 mod language;
 mod settings;
+mod unsaved;
 mod watch;
 
 use tauri::{Manager, RunEvent};
@@ -24,6 +25,7 @@ fn main() -> tauri::Result<()> {
         .manage(audit_files::AuditFiles::default())
         .manage(watch::Watched::default())
         .manage(settings::Settings::default())
+        .manage(unsaved::Unsaved::default())
         .manage(dropped::Drops::new())
         .on_window_event(dropped::hear)
         .on_page_load(language::leave)
@@ -44,6 +46,9 @@ fn main() -> tauri::Result<()> {
             watch::project_leave,
             settings::projects_recent,
             settings::projects_keep,
+            unsaved::unsaved_held,
+            unsaved::unsaved_keep,
+            unsaved::unsaved_drop,
             dropped::drops_tell,
             documents::document_open,
             documents::document_show
