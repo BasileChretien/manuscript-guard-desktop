@@ -25,6 +25,8 @@ interface Kept {
   printed: string;
   /** Whether what came first is left out. */
   cut: boolean;
+  /** The step it is at, or was at when it ended. */
+  step: Step | null;
 }
 
 /** What a screen of its own has run. */
@@ -32,7 +34,7 @@ export type Asked = Pick<Kept, "folder" | "more"> & { values: Readonly<Record<st
 
 export type Run = Kept &
   (
-    | { kind: "running"; step: Step | null; stopping: boolean }
+    | { kind: "running"; stopping: boolean }
     | {
         kind: "ended";
         outcome: Outcome;
@@ -95,6 +97,11 @@ export class Desk {
     this.#put(command, { entries: { ...entries, [field]: entry } });
   }
 
+  /** Begins its form anew, with this filled in. */
+  refill(command: Command, entries: Entries): void {
+    this.#put(command, { entries: { ...begin(command), ...entries } });
+  }
+
   /** Runs a command as its form is filled in, where the engine would take it. A screen of its own
    * says what it runs, which the form may no longer hold, and can ask for more than the person did.
    * It gives when that has ended. */
@@ -121,8 +128,8 @@ export class Desk {
       const before = (report && this.#reports.get(same)) ?? null;
       if (report) this.#reports.set(same, report);
       const { run } = this.of(command);
-      const { printed = "", cut = false } = run ? this.#withGathered(command.name, run) : {};
-      const kept = { folder, more, printed, cut };
+      const last = run ? this.#withGathered(command.name, run) : start;
+      const kept = { folder, more, printed: last.printed, cut: last.cut, step: last.step };
       this.#put(command, { run: { kind: "ended", outcome, report, before, ...kept } });
     });
   }

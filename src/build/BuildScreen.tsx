@@ -3,26 +3,16 @@
 import { type FormEvent, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
-import { Box } from "../box.tsx";
 import { Card } from "../card.tsx";
-import type { Run } from "../commands/desk.ts";
 import { OnOff } from "../commands/FieldInput.tsx";
-import { calledIn, samePath } from "../commands/paths.ts";
+import type { Entries } from "../commands/form.ts";
+import { samePath } from "../commands/paths.ts";
 import { RunView } from "../commands/RunView.tsx";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
-import { OutsideText, PersonText } from "../quoted.tsx";
-import { saidOf } from "../shell/audit-files.ts";
-import {
-  type Builds,
-  builtIn,
-  canBeDraft,
-  type Documents,
-  isLive,
-  isUnfinished,
-  type Wanted,
-  wentHow,
-} from "./build.ts";
+import { EngineText, PersonText } from "../quoted.tsx";
+import { After, IMPORT } from "./After.tsx";
+import { asShown, type Builds, onTheWeb, STEPS, type Wanted, wentHow } from "./build.ts";
 
 interface Given {
   /** The engine's `build`. */
@@ -33,8 +23,8 @@ interface Given {
   root: string;
   /** Leads to the project. */
   back: () => void;
-  /** Opens a tool. */
-  open: (command: Command) => void;
+  /** Opens a tool, with this filled in where something is. */
+  open: (command: Command, filled?: Entries) => void;
 }
 
 export function BuildScreen({ command, capabilities, builds, root, back, open }: Given) {
@@ -56,11 +46,14 @@ export function BuildScreen({ command, capabilities, builds, root, back, open }:
     event.preventDefault();
     begin({ live, unchecked: false });
   };
-  /** A draft of what was refused, made as that was: the switch may stand otherwise by now. */
-  const draft = (refused: Run) => {
+  const instead = (wanted: Wanted) => {
     // The button that was pressed goes when the build starts. This one stays.
     button.current?.focus();
-    begin({ live: isLive(refused), unchecked: true });
+    begin(wanted);
+  };
+  const step = (id: string) => {
+    const known = STEPS.find((one) => one === id);
+    return known ? t(`build.steps.${known}`) : null;
   };
   const went = run && wentHow(run);
   return (
@@ -70,6 +63,7 @@ export function BuildScreen({ command, capabilities, builds, root, back, open }:
         <PersonText>{root}</PersonText>
       </p>
       <p>{t("build.replaces")}</p>
+      <Web says={t("build.web")} all={onTheWeb(command, { live: false, unchecked: false })} />
       <form onSubmit={submit}>
         <OnOff
           label={t("build.live")}
@@ -94,14 +88,22 @@ export function BuildScreen({ command, capabilities, builds, root, back, open }:
       </form>
       <RunView
         command={command}
-        run={run}
+        run={run && asShown(run)}
         stop={() => desk.stop(command)}
         capabilities={capabilities}
         open={open}
         own={{
-          step: () => null,
+          step,
           ended: went && t(`build.went.${went}`),
-          after: run && <After run={run} documents={documents} draft={() => draft(run)} />,
+          after: run && (
+            <After
+              run={run}
+              documents={documents}
+              build={instead}
+              importing={capabilities.commands.find((one) => one.name === IMPORT.name) ?? null}
+              open={open}
+            />
+          ),
         }}
       />
       <Question
@@ -115,66 +117,25 @@ export function BuildScreen({ command, capabilities, builds, root, back, open }:
         no={t("ask.no")}
       >
         <p>{t("build.ask_says")}</p>
+        {asking && <Web says={t("build.ask_web")} all={onTheWeb(command, asking)} />}
       </Question>
     </Card>
   );
 }
 
-/** What can be done once a build has ended. */
-function After({ run, documents, draft }: { run: Run; documents: Documents; draft: () => void }) {
-  const { t } = useTranslation();
-  if (canBeDraft(run)) {
-    return (
-      <>
-        <p>{t("build.draft_help")}</p>
-        <Button className="quiet-button" onPress={draft}>
-          {t("build.draft")}
-        </Button>
-      </>
-    );
-  }
-  if (isUnfinished(run)) return <p>{t("build.unfinished")}</p>;
-  const built = builtIn(run);
-  return built.length > 0 && <Built paths={built} documents={documents} />;
-}
-
-function Built({ paths, documents }: { paths: readonly string[]; documents: Documents }) {
-  const { t } = useTranslation();
-  const [refused, setRefused] = useState<string | null>(null);
-  const press = async (what: (path: string) => Promise<void>, path: string) => {
-    setRefused(null);
-    try {
-      await what(path);
-    } catch (error) {
-      setRefused(saidOf(error));
-    }
-  };
+/** What a build may do on the web, as the engine says it. */
+function Web({ says, all }: { says: string; all: readonly string[] }) {
+  if (all.length === 0) return null;
   return (
     <>
-      <ul className="built" aria-label={t("build.documents")}>
-        {paths.map((path) => {
-          const name = calledIn(path);
-          return (
-            <li key={path} className="buttons">
-              <Button className="main-button" onPress={() => void press(documents.open, path)}>
-                {t("build.open", { name })}
-              </Button>
-              <Button className="quiet-button" onPress={() => void press(documents.show, path)}>
-                {t("build.show", { name })}
-              </Button>
-            </li>
-          );
-        })}
+      <p>{says}</p>
+      <ul>
+        {all.map((one) => (
+          <li key={one}>
+            <EngineText>{one}</EngineText>
+          </li>
+        ))}
       </ul>
-      <p>{t("build.replaced")}</p>
-      <p role="status" className="status">
-        {refused !== null && t("build.not_opened")}
-      </p>
-      {refused !== null && (
-        <Box label={t("build.not_opened")}>
-          <OutsideText>{refused}</OutsideText>
-        </Box>
-      )}
     </>
   );
 }

@@ -1,12 +1,17 @@
-// The paper built from its project: a Word file, or a PDF of one written in LaTeX. The engine says
-// which files it built in what it prints, and in no other way yet (engine 0.2.568).
+// The paper built from its project: a Word file, or a PDF of one written in LaTeX. What it made,
+// whether that can be sent and why not is what the engine's `build --json` says (`told.ts`).
 
 import type { Desk, Run } from "../commands/desk.ts";
+import { askedOf } from "../commands/effects.ts";
 import type { Command } from "../engine/capabilities.ts";
 import type { Project } from "../project/project.ts";
+import { readTold, type Told } from "./told.ts";
 
 /** The arguments of the engine's `build` this screen knows by name. */
-export const KNOWN = { offline: "offline", unchecked: "skip_checks" } as const;
+export const KNOWN = { json: "json", offline: "offline", unchecked: "skip_checks" } as const;
+
+/** The steps of a build the app has words for. */
+export const STEPS = ["check", "write", "supplement", "look-over"] as const;
 
 export interface Wanted {
   /** Whether the citations stay linked to Zotero, or are plain text. */
@@ -15,7 +20,7 @@ export interface Wanted {
   unchecked: boolean;
 }
 
-/** What the shell does with a document that was built (src-tauri/src/documents.rs). */
+/** What the shell does with a file that was built (src-tauri/src/documents.rs). */
 export interface Documents {
   /** Opens it in the program Windows opens such a file with. */
   open: (path: string) => Promise<void>;
@@ -23,40 +28,67 @@ export interface Documents {
   show: (path: string) => Promise<void>;
 }
 
-/** A line such as `built C:\papers\one\build\manuscript.docx (offline)`. */
-const BUILT = /^built (.+\.(?:docx|pdf))(?: \([^()]*\))?\r?$/gim;
+const givenFor = ({ live, unchecked }: Wanted) => ({
+  [KNOWN.json]: true,
+  ...(!live && { [KNOWN.offline]: true }),
+  ...(unchecked && { [KNOWN.unchecked]: true }),
+});
 
-/** The documents that were built, the paper first. */
-export const builtIn = ({ printed }: Run): string[] => [
-  ...new Set([...printed.matchAll(BUILT)].flatMap(([, path]) => path ?? [])),
-];
+/** What the engine says that such a build may do on the web. */
+export const onTheWeb = (command: Command, wanted: Wanted): string[] =>
+  askedOf(command, givenFor(wanted))?.effects.map(({ says }) => says) ?? [];
 
-export type Went = "built" | "draft" | "doubtful" | "not" | "done";
+/** What the engine said of a build that ran to its end, or `null` where the app cannot read it, with
+ * what its checks found. */
+export function toldOf(run: Run): Told | null {
+  if (run.kind !== "ended" || run.outcome.kind !== "done") return null;
+  const told = readTold(run.outcome.json);
+  return told?.isChecked && !run.report ? null : told;
+}
+
+export type Went = "sendable" | "held" | "not" | "unread";
 
 /** How a build went that ran to its end. */
 export function wentHow(run: Run): Went | null {
   if (run.kind !== "ended" || run.outcome.kind !== "done") return null;
-  const isBuilt = builtIn(run).length > 0;
-  if (run.outcome.exit !== 0) return isBuilt ? "doubtful" : "not";
-  if (!isBuilt) return "done";
-  return KNOWN.unchecked in run.more ? "draft" : "built";
+  const told = toldOf(run);
+  if (!told) return "unread";
+  if (told.sendable) return "sendable";
+  return told.built.some((one) => one.kind === "manuscript") ? "held" : "not";
 }
 
-/** Whether a build that had begun ended before its end. It writes a document some time before it
- * names it. One the engine refused never began. */
+/** Whether a build came to where it writes. The engine says each step, and checks the project first. */
+const hasWritten = ({ step, printed }: Run): boolean =>
+  step === null ? printed !== "" : step.step !== "check";
+
+/** Whether a build ended before its end, when it may have replaced a document already. The engine then
+ * says nothing of what it made. */
 export const isUnfinished = (run: Run): boolean =>
-  run.kind === "ended" && ["stopped", "late", "lost"].includes(run.outcome.kind);
+  run.kind === "ended" && run.outcome.kind !== "done" && hasWritten(run);
 
-/** What the engine prints where it built nothing because checks fail. It ends as it does then for
- * other faults too, such as one in a paper's LaTeX, which stop a draft as well. */
-const REFUSED = /^\d+ failing; not building\. Use --skip-checks/m;
+/** The run with what was found alone in its report. How the build went is said apart from that: one
+ * that Word stops, with the document open there, has found nothing to put right. */
+export const asShown = (run: Run): Run =>
+  run.kind === "ended" && run.report ? { ...run, report: { ...run.report, ok: true } } : run;
 
-/** Whether a draft can be built of what was not. */
-export const canBeDraft = (run: Run): boolean =>
-  wentHow(run) === "not" && !(KNOWN.unchecked in run.more) && REFUSED.test(run.printed);
+export interface Way {
+  /** A draft though checks fail, or the citations as plain text. */
+  how: "draft" | "plain";
+  wanted: Wanted;
+}
 
-/** Whether a run was asked for citations that stay linked to Zotero. */
-export const isLive = ({ more }: Run): boolean => !(KNOWN.offline in more);
+/** What can be built where the engine stopped, by what it says would work, in all else as it was asked
+ * for then. */
+export function insteadOf(run: Run): Way[] {
+  const was = { live: !(KNOWN.offline in run.more), unchecked: KNOWN.unchecked in run.more };
+  return (toldOf(run)?.instead ?? []).flatMap((values): Way[] => {
+    if (Object.keys(values).length !== 1) return [];
+    if (values[KNOWN.unchecked] === true)
+      return [{ how: "draft", wanted: { ...was, unchecked: true } }];
+    if (values[KNOWN.offline] === true) return [{ how: "plain", wanted: { ...was, live: false } }];
+    return [];
+  });
+}
 
 export class Builds {
   readonly desk: Desk;
@@ -69,13 +101,9 @@ export class Builds {
     this.#project = project;
   }
 
-  async start(command: Command, folder: string, { live, unchecked }: Wanted): Promise<void> {
-    const more = {
-      ...(!live && { [KNOWN.offline]: true }),
-      ...(unchecked && { [KNOWN.unchecked]: true }),
-    };
-    await this.desk.run(command, { folder, values: {}, more });
+  async start(command: Command, folder: string, wanted: Wanted): Promise<void> {
+    await this.desk.run(command, { folder, values: {}, more: givenFor(wanted) });
     const { run } = this.desk.of(command);
-    if (run && (isUnfinished(run) || builtIn(run).length > 0)) this.#project.built(folder);
+    if (run && hasWritten(run)) this.#project.built(folder);
   }
 }

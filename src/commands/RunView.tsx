@@ -8,6 +8,7 @@ import { Box } from "../box.tsx";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Outcome } from "../engine/client.ts";
 import { Findings } from "../findings/Findings.tsx";
+import { isObject, isText } from "../findings/findings.ts";
 import { EngineText } from "../quoted.tsx";
 import type { Run, Step } from "./desk.ts";
 
@@ -64,7 +65,7 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
         />
       )}
       {run && run.printed !== "" && (
-        <Printed {...run} folded={run.kind === "ended" && !!run.report} />
+        <Printed {...run} folded={run.kind === "ended" && isForAProgram(run)} />
       )}
     </section>
   );
@@ -128,10 +129,16 @@ export function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) 
 /** Why a command with `--json` did not do its work: it ends with 2, and says so in place of its
  * report. */
 function refusalOf({ exit, json }: Extract<Outcome, { kind: "done" }>): string | null {
-  const said = (typeof json === "object" && json ? json : {}) as Record<string, unknown>;
-  if (exit !== 2 || typeof said.error !== "string") return null;
-  return [said.error, ...(Array.isArray(said.details) ? said.details : [])].join(" ");
+  const said = isObject(json) ? json : {};
+  // `build` gives its report all the same, and in it a code beside why.
+  const why = isObject(said.error) ? said.error.says : said.error;
+  if (exit !== 2 || !isText(why)) return null;
+  return [why, ...(Array.isArray(said.details) ? said.details : [])].join(" ");
 }
+
+/** Whether what it printed is for a program to read, and is all shown by the app. */
+const isForAProgram = ({ report, outcome }: Extract<Run, { kind: "ended" }>): boolean =>
+  report !== null || (outcome.kind === "done" && refusalOf(outcome) !== null);
 
 /** What it printed. The last lines stay in view as it grows, unless the person scrolled away. */
 function Printed({ printed, cut, folded }: { printed: string; cut: boolean; folded: boolean }) {

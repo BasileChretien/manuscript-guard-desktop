@@ -122,8 +122,9 @@ folder that `check` cannot read gives no findings, and there `next` says why: th
 or what is wrong in it. A folder with no project in it is asked for that alone, and checked once it
 has one. Any other that is no project yet, as one that names only the authors, is checked first at
 each look: it may be one by then. Where the one run comes to its end in a project with nothing to
-read, the app asks for `next`, and then for `check` alone if `next` came to its end too. So the
-findings can be shown even where what to do now cannot be said.
+read, the app asks for `next`, and then for `check` alone if `next` says that it is a project, or came
+to its end with nothing to read either. So the findings can be shown even where what to do now cannot
+be said.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
@@ -137,28 +138,36 @@ stopped is made again once nothing of the person's runs, and the screen says tha
 command that ran while the app did nothing makes it look again only by the files it changed.
 
 **Building the paper.** A button on the project's screen leads to a page of its own. The engine runs
-its checks first and builds nothing where one fails: the page then says so, with what the engine
-printed, and a second button builds a draft all the same (`--skip-checks`), in all else as the build
-that was refused was made. The engine puts UNCHECKED in the name of the paper then, and not in that
-of a Word file of supplementary material, which the page says. The build is made with `--offline`,
-the citations as plain text. Live Zotero citations are a choice beside it, and are asked about each
-time: for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and
-pandoc runs it.
+its checks first and builds nothing where one fails. The build is made with `--offline`, the
+citations as plain text. Live Zotero citations are a choice beside it, and are asked about each time:
+for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and pandoc
+runs it. What any build may fetch from the web is said on the page before it is made, and what more
+one with live citations may do is said in the question, both in the engine's words.
 
-The page lists each Word file and PDF that was built, with a button that opens it in the program
-Windows opens such a file with, and one that shows it in its folder. The engine says which files
-these are in the lines it prints and nowhere else, so the app reads them there, and a test holds the
-pinned engine to the form of these lines. Once the engine has a `--json` for `build`, the app reads
-that. The page never says by itself that a document was checked or can be sent: it sends the person
-to the engine's own words. Where the engine built a document and ended with an error, as for one
-that names an author in a journal whose review is blind, the page says that something is wrong with
-it before it offers to open it. What a build that was stopped had written is not offered.
+The page shows what `build --json` says, which the engine gives however a build ends (0.2.575). It
+lists each file that was made, the paper first, what it is and whether checks were failing when it
+was made. A button opens a Word file or a PDF in the program Windows opens such a file with, and
+another shows it in its folder. A web page the engine wrote is shown in its folder alone. Whether the
+paper can be sent is the engine's `sendable`, with its reasons where it is not, and the stage it was
+checked for: the page never works that out from anything else. What the checks found is in the same
+view as after a check. An object of which the app cannot read a part is not shown in part: the page
+says so, and what the engine printed is in view.
 
-A build replaces the documents of the one before, also one that was changed in Word since, and the
-engine says nothing of it. The page says so before a build and beside what was built, until the
-engine can say which document was changed. It sends the person to a folder outside the project for a
-copy, since a check warns of a document in the build folder that no build made. After a build the
-app looks at the project again, since what a check says of the document has changed.
+Where the engine says what would work in place of a build that stopped, the page has a button for it:
+a draft all the same where checks fail (`--skip-checks`), and citations as plain text where Zotero is
+not ready. Each is in all else as the build that stopped was. The engine puts UNCHECKED in the name
+of a draft, and not in that of a Word file of supplementary material, which the page says.
+
+A build that is stopped, or that ends at its time limit, gives no such object. The page then says that
+a document may have been replaced, unless the build was still at its checks, the first of the steps
+the engine says. What it had written is not offered.
+
+A build replaces the documents of the one before, or removes them. The engine first copies a Word file
+that was changed since it was built, or may have been, under a name no build writes over. The page
+says so before a build. After it the page lists each copy with the engine's words for it, and opens
+the tool `import` with the copy filled in where the engine can bring its edits into the project. A
+PDF is not copied, and the page says that too. After a build that came to where it writes, the app
+looks at the project again, since what a check says of the document has changed.
 
 **Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
 fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
@@ -226,10 +235,10 @@ asks as it runs, as `deposit --reserve-doi` asks whether to write the DOI into `
 person answers that by a switch in the same question. It starts off, and the rest runs without it.
 `doctor`'s is no flag but the fingerprint of a plan the person has seen, and stays a field of the
 form. The screens the app makes for a command (`check`, `next`, `audit`, `build`, `doctor`,
-`review`) are written knowing what it does, and ask where it does one of the three. One thing is not
-asked there yet: the engine says of every build that pandoc fetches an image the paper names by a
-web address, and the page that builds a paper does not say so. The app starts nothing by itself but
-`check` and `next`. On the engine's example each opened one connection, to Zotero on the same
+`review`) are written knowing what it does, and ask where it does one of the three. One thing is said
+there and not asked: for any build pandoc fetches an image the paper names by a web address, or a
+citation style that another depends on, and the page says so above its button. The app starts nothing
+by itself but `check` and `next`. On the engine's example each opened one connection, to Zotero on the same
 computer (watched on 2026-12-23).
 
 ## The map and the parity test
