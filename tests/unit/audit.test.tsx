@@ -404,9 +404,13 @@ test("a file the person asked for is named by the engine's words, and the app's 
   expect(screen.getAllByRole("button", { name: /^Save/ })).toHaveLength(2);
 });
 
-test("an audit that says of no file that it is missing has them all", async () => {
+test.each<[string, object]>([
+  ["nothing of it", FOUND],
+  ["null", { ...FOUND, not_written: null }],
+  ["an empty list", { ...FOUND, not_written: [] }],
+])("an audit that says of no file that it is missing has them all: %s", async (_, json) => {
   const { ends } = await audited();
-  await ends({ json: FOUND });
+  await ends({ json });
   expect(screen.getByText(/^It has finished\. What it found is below/)).toBeInTheDocument();
   expect(screen.queryByRole("list", { name: "Files that were not written" })).toBeNull();
   expect(screen.getAllByRole("button", { name: /^Save/ })).toHaveLength(2);
@@ -434,6 +438,19 @@ test("an audit the engine refused is said with why, and with no file to save", a
   const said = screen.getByText("it can read none of these: a.bin b.bin");
   expect(said).toHaveAttribute("data-from", "engine");
   expect(said.parentElement).toHaveTextContent(/^It was not done\. The engine says why:/);
+});
+
+test("without a folder for its files, one the person asked for can be missing as well", async () => {
+  const app = await auditing();
+  app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
+  await app.user.type(label("audit.paper"), "C:/papers/p.docx");
+  await app.press("Audit the paper");
+  await waitFor(() => expect(app.runs()).toHaveLength(1));
+  await app.ends({ exit: 2, json: { ...FOUND, not_written: [NO_CITED] } });
+  expect(screen.getByText(/^Windows made no folder/)).toBeInTheDocument();
+  expect(missing()).toEqual([NO_CITED.why]);
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  expect(screen.getByRole("list", { name: "What it found" })).toBeInTheDocument();
 });
 
 test("without a folder for its files the paper is audited all the same", async () => {
