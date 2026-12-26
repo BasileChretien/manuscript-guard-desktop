@@ -85,7 +85,7 @@ export function Findings({ report, before, folder, capabilities, tool, open, old
                   one.section === null ? named(one.gate) : <EngineText>{one.section}</EngineText>
                 }
               >
-                <Answer code={one.code} capabilities={capabilities} tool={tool} open={open} />
+                <Answer finding={one} capabilities={capabilities} tool={tool} open={open} />
               </One>
             </li>
           ))}
@@ -331,21 +331,21 @@ function Parts({
   );
 }
 
-/** What answers findings of this code, where the engine says it: a tool, which opens, and a skill,
- * by its name. */
+/** What answers this finding, where the engine says it: a tool, which opens, and a skill, by its name.
+ * What it says of the finding goes first, also where that is that nothing answers it. */
 function Answer({
-  code,
+  finding: { code, route: own },
   capabilities,
   tool,
   open,
 }: {
-  code: string;
+  finding: Finding;
   capabilities: Capabilities;
   tool: string;
   open: (command: Command) => void;
 }) {
   const { t } = useTranslation();
-  const route = routeOf(code, capabilities);
+  const route = own === undefined ? routeOf(code, capabilities) : own;
   // The tool these were found with is open: it is run again, and not opened.
   const other = capabilities.commands.find(
     (one) => one.name === route?.command?.[0] && one.name !== tool,

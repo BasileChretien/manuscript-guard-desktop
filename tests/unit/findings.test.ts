@@ -56,6 +56,21 @@ test("a finding on several places has each of them", () => {
   expect(read(raw({ forms: [{ form: "CI" }] }))).toBeNull();
 });
 
+test("what answers a finding is read, and that nothing does is kept apart from nothing said", () => {
+  const route = (over: object) => read(raw(over))?.findings[0]?.route;
+  const own = { skill: "paper-audit", command: null, who: "author" };
+  expect(route({ route: own })).toEqual(own);
+  expect(route({ route: { ...own, command: ["journal", "--check"] } })).toMatchObject({
+    command: ["journal", "--check"],
+  });
+  expect(route({ route: null })).toBeNull();
+  expect(route({})).toBeUndefined();
+  // Not `undefined`, on which the view would say what answers the code elsewhere.
+  for (const odd of ["paper-audit", {}, { ...own, skill: 1 }, { ...own, command: "bind" }]) {
+    expect(route({ route: odd }), JSON.stringify(odd)).toBeNull();
+  }
+});
+
 test("where it stands is a line, a page and its line, or a paragraph of a section", () => {
   const place = (over: object) => read(raw(over))?.findings[0]?.place;
   expect(place({ line: 12 })).toEqual({ kind: "line", line: 12 });

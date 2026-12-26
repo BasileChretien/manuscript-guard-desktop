@@ -160,10 +160,11 @@ engine can say which document was changed. It sends the person to a folder outsi
 copy, since a check warns of a document in the build folder that no build made. After a build the
 app looks at the project again, since what a check says of the document has changed.
 
-**Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
-fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
-(the engine's `route`, left out where the engine gives none). They can be filtered by gate and
-severity. A finding is recognised from one run to the next by its key, so the view can say what is
+**Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be fixed
+now, what it says, where it is, what to do about it, and the skill or command that answers it: the
+finding's own `route`, and nothing where that is `null`, as in a comparison or in an audit for an
+editor, whose paper may have been sent in confidence and is for no agent. They can be filtered by gate
+and severity. A finding is recognised from one run to the next by its key, so the view can say what is
 new and what is gone. The engine makes the key of the finding's sentence, so all that stands in a
 sentence the person has changed is new, and the view says that. It never says that a paper is right:
 it shows the engine's own statement of what was checked and what was not, the stage a check was made
@@ -479,8 +480,6 @@ Python analysis with the project's own `.venv` where it has one, which asks noth
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
 | Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
-| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
 | Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
 
 ## How it is tested
