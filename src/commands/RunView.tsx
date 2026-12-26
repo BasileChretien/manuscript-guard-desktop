@@ -19,9 +19,14 @@ interface Given {
   capabilities: Capabilities;
   /** Opens another tool. */
   open: (command: Command) => void;
-  /** What a screen of its own adds: what it calls a step and how it says that the run ended, where it
-   * has a word for it, and what it offers then. */
-  own?: { step: (step: string) => string | null; ended?: string | null; after: ReactNode };
+  /** What a screen of its own adds: what it calls a step, how it says that the run ended and whether
+   * anything must be fixed, where it has a word for it, and what it offers then. */
+  own?: {
+    step: (step: string) => string | null;
+    ended?: string | null;
+    verdict?: string | null;
+    after: ReactNode;
+  };
 }
 
 export function RunView({ command, run, stop, capabilities, open, own }: Given) {
@@ -58,6 +63,7 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
         <Findings
           report={run.report}
           before={run.before}
+          verdict={own?.verdict}
           folder={run.folder}
           capabilities={capabilities}
           tool={command.name}

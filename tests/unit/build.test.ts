@@ -3,6 +3,7 @@ import {
   asShown,
   Builds,
   insteadOf,
+  isApart,
   isUnfinished,
   onTheWeb,
   toldOf,
@@ -12,7 +13,17 @@ import { readTold } from "../../src/build/told.ts";
 import { Desk, type Run } from "../../src/commands/desk.ts";
 import type { JobEvent, Outcome } from "../../src/engine/client.ts";
 import { readReport } from "../../src/findings/findings.ts";
-import { file, held, kept, NO_ZOTERO, REFUSED, said, stopped } from "../support/build.ts";
+import {
+  FINDING,
+  file,
+  held,
+  kept,
+  NO_ZOTERO,
+  PERHAPS_ZOTERO,
+  REFUSED,
+  said,
+  stopped,
+} from "../support/build.ts";
 import { command } from "../support/shell.ts";
 
 const BUILD = command("build", "produce the .docx");
@@ -82,6 +93,7 @@ test.each<[string, unknown]>([
   ["something to do with no words", said(WORD, { before_sending: [{ code: "x" }] })],
   ["an error left out", said(WORD, { error: undefined })],
   ["an error that says nothing of another way", stopped("build", "no", null as never)],
+  ["another way with no words", stopped("build", "no", [{ says: "", values: { offline: true } }])],
   ["citations that are text for no reason said", said(WORD, { mode_why: 1 })],
   ["a stage left out", said(WORD, { stage: undefined })],
 ])("what cannot be read whole is not read at all: %s", (_, json) => {
@@ -154,6 +166,11 @@ test.each([
   expect(found.map(({ how, wanted }) => [how, wanted])).toEqual(ways);
 });
 
+test("another way is said as the engine says it, with the case it holds in", () => {
+  const [way] = insteadOf(ended(PERHAPS_ZOTERO, { exit: 2 }));
+  expect(way?.says).toMatch(/^If Zotero is not running/);
+});
+
 test.each<[boolean, string | null, string, Outcome]>([
   [true, "write", "", { kind: "stopped" }],
   [true, "look-over", "a warning\n", { kind: "late" }],
@@ -173,10 +190,25 @@ test.each<[boolean, string | null, string, Outcome]>([
   expect(isUnfinished(ended(null, { step, printed, outcome }))).toBe(is);
 });
 
-test("how the build went is said apart from what it found", () => {
+test.each([
+  [true, stopped("latex", "LaTeX stopped")],
+  [true, held(WORD, "names-author", "The document names an author.")],
+  [false, REFUSED],
+  [false, held(DRAFT, "unchecked", "1 failing", { ok: true, findings: [FINDING] })],
+  [false, said(WORD)],
+  [false, { ok: true }],
+])("what stands against a paper is no finding's: %s", (is, json) => {
+  expect(isApart(ended(json, { exit: 1 }))).toBe(is);
+});
+
+test("what cannot be read whole is shown as what was printed alone", () => {
   const run = ended(stopped("held-open", "it is probably open in Word"), { exit: 2 });
-  expect(run).toMatchObject({ report: { ok: false, findings: [] } });
-  expect(asShown(run)).toMatchObject({ report: { ok: true, findings: [] } });
+  expect(asShown(run)).toBe(run);
+  const unread = ended({ ...stopped("latex", "no"), kept: null }, { exit: 2, printed: "all" });
+  expect(unread).toMatchObject({ report: { ok: false } });
+  expect(asShown(unread)).toMatchObject({
+    ...{ report: null, printed: "all", outcome: { kind: "done", exit: 2, json: null } },
+  });
   const running = { ...run, kind: "running", stopping: false } as Run;
   expect(asShown(running)).toBe(running);
   const lost = ended(null, { outcome: { kind: "lost" } });

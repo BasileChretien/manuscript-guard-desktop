@@ -45,6 +45,14 @@ export const NO_ZOTERO = stopped("zotero-not-ready", "Zotero is not running.", [
   { says: "`--offline` formats citations from references.bib instead.", values: { offline: true } },
 ]);
 
+/** One that failed for a reason that may be Zotero's, or not. */
+export const PERHAPS_ZOTERO = stopped("build", "pandoc failed: a filter ended with an error.", [
+  {
+    says: "If Zotero is not running, `--offline` formats citations from references.bib instead.",
+    values: { offline: true },
+  },
+]);
+
 /** A Word file that was changed, and the copy of it. */
 export const kept = (folder: string, otherwise: object = {}) => ({
   file: `${folder}\\manuscript.docx`,

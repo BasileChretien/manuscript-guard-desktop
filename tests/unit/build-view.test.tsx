@@ -12,7 +12,17 @@ import { i18n } from "../../src/i18n/index.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
-import { FINDING, file, held, kept, NO_ZOTERO, REFUSED, said, stopped } from "../support/build.ts";
+import {
+  FINDING,
+  file,
+  held,
+  kept,
+  NO_ZOTERO,
+  PERHAPS_ZOTERO,
+  REFUSED,
+  said,
+  stopped,
+} from "../support/build.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
 
@@ -153,6 +163,7 @@ test("a paper is built with its citations as plain text, and what was built can 
   });
   await app.ends("build", said(WORD));
   expect(screen.getByText(/^The paper is built, and the engine has nothing against/)).toBeVisible();
+  expect(screen.getByText(/^The engine found nothing that must be fixed now/)).toBeVisible();
   // At which stage that is, since one that is only planned has little to be held to.
   expect(screen.getByText("drafting")).toHaveAttribute("data-from", "engine");
   expect(screen.queryByRole("list", { name: "Why it is not to be sent" })).toBeNull();
@@ -268,6 +279,32 @@ test("what the app cannot read is said, with what was printed in view", async ()
   expect(screen.queryByText(/^The paper is built/)).toBeNull();
 });
 
+test.each([
+  ["held", held(WORD, "names-author", "do not send", { kept: null, findings: [FINDING] }), 1],
+  ["stopped", { ...stopped("latex", "LaTeX stopped"), kept: null, findings: [FINDING] }, 2],
+])("of one that was %s and cannot be read whole, no part is shown", async (_, json, exit) => {
+  const app = await building();
+  await app.press("Build it");
+  await app.ends("build", json, exit, "the engine's own words\n");
+  expect(screen.getByText(/^The build ended, and the app cannot read/)).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "What it found" })).toBeNull();
+  expect(screen.queryByText(FINDING.message)).toBeNull();
+  // It is what says how the build went.
+  expect(screen.getByText(/the engine's own words/).closest("details")).toBeNull();
+});
+
+test.each([
+  ["that LaTeX stopped", stopped("latex", "! Undefined control sequence."), 1],
+  ["read otherwise than the checks did", stopped("misread", "pandoc reads it otherwise"), 1],
+  ["not to be sent", held(WORD, "names-author", "The document names an author."), 1],
+])("a paper %s is not said to need nothing", async (_, json, exit) => {
+  const app = await building();
+  await app.press("Build it");
+  await app.ends("build", json, exit);
+  expect(screen.queryByText(/^The engine found nothing that must be fixed now/)).toBeNull();
+  expect(screen.getByText(/^The checks found nothing that must be fixed now\. Why/)).toBeVisible();
+});
+
 test("the page says what a build may fetch from the web, and asks before one with live citations", async () => {
   const app = await building();
   expect(screen.getByText("It fetches an image that is named by a web address.")).toHaveAttribute(
@@ -309,6 +346,27 @@ test("without Zotero the paper can be built with its citations as plain text", a
   await app.press("Build it with the citations as plain text");
   // That sends nothing for Zotero, so nothing more is asked.
   expect(app.runs().at(-1)?.params.values).toEqual({ json: true, offline: true });
+});
+
+test("what would work in one case alone is said with that case, in the engine's words", async () => {
+  const app = await building();
+  await app.press("Build it");
+  await app.ends("build", PERHAPS_ZOTERO, 2);
+  expect(screen.getByText(/^If Zotero is not running, `--offline`/)).toHaveAttribute(
+    ...["data-from", "engine"],
+  );
+  expect(screen.queryByText(/can make the paper/)).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Build it with the citations as plain text" }),
+  ).toBeVisible();
+});
+
+test("nothing is said of the citations of a paper that was not made", async () => {
+  const app = await building();
+  await app.press("Build it");
+  const why = "a PDF holds no Zotero fields: LaTeX prints its citations as text";
+  await app.ends("build", { ...stopped("latex-missing", "no LaTeX"), mode_why: why }, 2);
+  expect(screen.queryByText(/^The citations are plain text/)).toBeNull();
 });
 
 test("why the citations are plain text though links were asked for is said, and what to do first", async () => {

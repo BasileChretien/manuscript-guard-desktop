@@ -117,7 +117,7 @@ test("a paper whose checks fail is refused with what they found, and a draft is 
     expect(refused.told).toMatchObject({ built: [], copied: [], sendable: false });
     expect(refused.told.against).toEqual([expect.stringMatching(/failing; not building/)]);
     expect(insteadOf(refused.run)).toEqual([
-      { how: "draft", wanted: { live: false, unchecked: true } },
+      { how: "draft", says: expect.any(String), wanted: { live: false, unchecked: true } },
     ]);
     const { report } = refused.run as Extract<Run, { kind: "ended" }>;
     expect(report?.findings.some((one) => one.severity === "fail")).toBe(true);
@@ -188,7 +188,8 @@ test.skipIf(!HAS_PANDOC)(
     expect((await built()).went).toBe("sendable");
     expect(existsSync(inBuild("manuscript.UNCHECKED.docx"))).toBe(false);
   },
-  180_000,
+  // It builds seven times: in under two minutes, and in more than three where other work fills the computer.
+  600_000,
 );
 
 /** Does this while a number is bound to nothing, at a stage that is held to its numbers. */

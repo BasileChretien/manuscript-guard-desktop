@@ -250,13 +250,14 @@
       "supplement": "Writing the supplementary material",
       "look-over": "Looking over what was made"
     },
+    "apart": "The checks found nothing that must be fixed now. Why the paper was not made, or is not to be sent, is said above.",
     "why_held": "Why it is not to be sent",
     "why_not": "Why there is none",
     "instead": {
       "draft": "Build a draft all the same",
       "draft_help": "Where checks fail, the engine builds nothing. What they found is listed below. The engine can still build a draft for you to read, and puts UNCHECKED in the name of the paper. What goes with it, such as supplementary material, can keep its usual name, and then replaces what the build before made.",
       "plain": "Build it with the citations as plain text",
-      "plain_help": "The engine can make the paper without Zotero. Its citations are then plain text, which anyone can read, and Zotero cannot change them in Word."
+      "plain_help": "The citations are then plain text, which anyone can read, and Zotero cannot change them in Word."
     },
     "before": "Before you send it",
     "plain": "The citations are plain text, though you asked for links to Zotero. The engine says why:",

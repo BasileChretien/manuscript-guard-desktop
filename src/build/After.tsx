@@ -35,11 +35,15 @@ export function After({ run, documents, build, importing, open }: Given) {
   const told = toldOf(run);
   if (!told) return null;
   const { against, before, plain, built, copied } = told;
+  const isMade = wentHow(run) !== "not";
   return (
     <>
-      <Said title={t(wentHow(run) === "held" ? "build.why_held" : "build.why_not")} all={against} />
-      {insteadOf(run).map(({ how, wanted }) => (
+      <Said title={t(isMade ? "build.why_held" : "build.why_not")} all={against} />
+      {insteadOf(run).map(({ how, says, wanted }) => (
         <div key={how}>
+          <p>
+            <EngineText>{says}</EngineText>
+          </p>
           <p>{t(`build.instead.${how}_help`)}</p>
           <Button className="quiet-button" onPress={() => build(wanted)}>
             {t(`build.instead.${how}`)}
@@ -47,7 +51,7 @@ export function After({ run, documents, build, importing, open }: Given) {
         </div>
       ))}
       <Said title={t("build.before")} all={before} />
-      {plain !== null && (
+      {isMade && plain !== null && (
         <p>
           {t("build.plain")} <EngineText>{plain}</EngineText>
         </p>

@@ -66,14 +66,23 @@ const hasWritten = ({ step, printed }: Run): boolean =>
 export const isUnfinished = (run: Run): boolean =>
   run.kind === "ended" && run.outcome.kind !== "done" && hasWritten(run);
 
-/** The run with what was found alone in its report. How the build went is said apart from that: one
- * that Word stops, with the document open there, has found nothing to put right. */
+/** The run as the page shows it. Of what the engine says and the app cannot read whole it shows no
+ * part: what was printed then says how the build went. */
 export const asShown = (run: Run): Run =>
-  run.kind === "ended" && run.report ? { ...run, report: { ...run.report, ok: true } } : run;
+  run.kind === "ended" && run.outcome.kind === "done" && !toldOf(run)
+    ? { ...run, report: null, outcome: { ...run.outcome, json: null } }
+    : run;
+
+/** Whether something stands against the paper that no finding says, such as an error of LaTeX. */
+export const isApart = (run: Run): boolean =>
+  toldOf(run)?.sendable === false &&
+  !(run.kind === "ended" && run.report?.findings.some((one) => one.severity === "fail"));
 
 export interface Way {
   /** A draft though checks fail, or the citations as plain text. */
   how: "draft" | "plain";
+  /** What it is good for, in the engine's words. */
+  says: string;
   wanted: Wanted;
 }
 
@@ -81,11 +90,12 @@ export interface Way {
  * for then. */
 export function insteadOf(run: Run): Way[] {
   const was = { live: !(KNOWN.offline in run.more), unchecked: KNOWN.unchecked in run.more };
-  return (toldOf(run)?.instead ?? []).flatMap((values): Way[] => {
+  return (toldOf(run)?.instead ?? []).flatMap(({ says, values }): Way[] => {
     if (Object.keys(values).length !== 1) return [];
     if (values[KNOWN.unchecked] === true)
-      return [{ how: "draft", wanted: { ...was, unchecked: true } }];
-    if (values[KNOWN.offline] === true) return [{ how: "plain", wanted: { ...was, live: false } }];
+      return [{ how: "draft", says, wanted: { ...was, unchecked: true } }];
+    if (values[KNOWN.offline] === true)
+      return [{ how: "plain", says, wanted: { ...was, live: false } }];
     return [];
   });
 }

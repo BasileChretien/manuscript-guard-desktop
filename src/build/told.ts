@@ -52,8 +52,14 @@ export interface Told {
   /** In the order of `KINDS`. */
   built: Made[];
   copied: Copied[];
-  /** The arguments that would work where the build stopped, each time beside those it had. */
-  instead: Record<string, unknown>[];
+  instead: Instead[];
+}
+
+/** What would work where the build stopped, or would in one case alone, which the engine then says. */
+export interface Instead {
+  says: string;
+  /** The arguments for it, beside those the build had. */
+  values: Record<string, unknown>;
 }
 
 /** What the engine said, or `null` where any of it cannot be read: a reason left out would be one the
@@ -65,7 +71,7 @@ export function readTold(json: unknown): Told | null {
   const copied = every(json.kept, readCopied);
   const against = every(json.not_sendable, readSaid);
   const before = every(json.before_sending, readSaid);
-  const instead = error === null ? [] : every(isObject(error) && error.instead, readValues);
+  const instead = error === null ? [] : every(isObject(error) && error.instead, readInstead);
   if (!built || !copied || !against || !before || !instead) return null;
   if (typeof sendable !== "boolean" || sendable !== (against.length === 0)) return null;
   if (plain !== null && !isText(plain)) return null;
@@ -95,8 +101,8 @@ function every<Item>(list: unknown, read: Read<Item>): Item[] | null {
 
 const readSaid: Read<string> = ({ says }) => (isText(says) ? says : null);
 
-const readValues: Read<Record<string, unknown>> = ({ values }) =>
-  isObject(values) ? values : null;
+const readInstead: Read<Instead> = ({ says, values }) =>
+  isText(says) && isObject(values) ? { says, values } : null;
 
 const readMade: Read<Made> = ({ path, kind, format, checked }) =>
   isText(path) && isText(kind) && isText(format) && typeof checked === "boolean"

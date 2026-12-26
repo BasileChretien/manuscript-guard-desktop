@@ -150,13 +150,17 @@ was made. A button opens a Word file or a PDF in the program Windows opens such 
 another shows it in its folder. A web page the engine wrote is shown in its folder alone. Whether the
 paper can be sent is the engine's `sendable`, with its reasons where it is not, and the stage it was
 checked for: the page never works that out from anything else. What the checks found is in the same
-view as after a check. An object of which the app cannot read a part is not shown in part: the page
-says so, and what the engine printed is in view.
+view as after a check. The page says that nothing must be fixed only of a paper that can be sent.
+Where LaTeX stopped, for one, it says that the checks found nothing, and leads to the reason. An
+object of which the app cannot read a part is not shown in part: the page says so, and what the
+engine printed is in view.
 
 Where the engine says what would work in place of a build that stopped, the page has a button for it:
 a draft all the same where checks fail (`--skip-checks`), and citations as plain text where Zotero is
-not ready. Each is in all else as the build that stopped was. The engine puts UNCHECKED in the name
-of a draft, and not in that of a Word file of supplementary material, which the page says.
+not ready, or may not be. The engine's own sentence stands above it, since it can hold in one case
+alone ("If Zotero is not running"). Each is in all else as the build that stopped was. The engine
+puts UNCHECKED in the name of a draft, and not in that of a Word file of supplementary material,
+which the page says.
 
 A build that is stopped, or that ends at its time limit, gives no such object. The page then says that
 a document may have been replaced, unless the build was still at its checks, the first of the steps

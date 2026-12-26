@@ -12,7 +12,7 @@ import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { After, IMPORT } from "./After.tsx";
-import { asShown, type Builds, onTheWeb, STEPS, type Wanted, wentHow } from "./build.ts";
+import { asShown, type Builds, isApart, onTheWeb, STEPS, type Wanted, wentHow } from "./build.ts";
 
 interface Given {
   /** The engine's `build`. */
@@ -95,6 +95,7 @@ export function BuildScreen({ command, capabilities, builds, root, back, open }:
         own={{
           step,
           ended: went && t(`build.went.${went}`),
+          verdict: run && isApart(run) ? t("build.apart") : null,
           after: run && (
             <After
               run={run}
