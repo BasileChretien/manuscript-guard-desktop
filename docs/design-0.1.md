@@ -163,10 +163,11 @@ engine can say which document was changed. It sends the person to a folder outsi
 copy, since a check warns of a document in the build folder that no build made. After a build the
 app looks at the project again, since what a check says of the document has changed.
 
-**Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
-fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
-(the engine's `route`, left out where the engine gives none). They can be filtered by gate and
-severity. A finding is recognised from one run to the next by its key, so the view can say what is
+**Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be fixed
+now, what it says, where it is, what to do about it, and the skill or command that answers it: the
+finding's own `route`, and nothing where that is `null`, as in a comparison or in an audit for an
+editor, whose paper may have been sent in confidence and is for no agent. They can be filtered by gate
+and severity. A finding is recognised from one run to the next by its key, so the view can say what is
 new and what is gone. The engine makes the key of the finding's sentence, so all that stands in a
 sentence the person has changed is new, and the view says that. It never says that a paper is right:
 it shows the engine's own statement of what was checked and what was not, the stage a check was made

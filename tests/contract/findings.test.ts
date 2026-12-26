@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
-import { accept } from "../../src/engine/capabilities.ts";
+import { accept, routeOf } from "../../src/engine/capabilities.ts";
 import { ABOUT, readReport } from "../../src/findings/findings.ts";
 
 const PAPER = `# An invented paper
@@ -31,13 +31,15 @@ Of 120 participants, 45 improved [1,2], by RCT.
 2. Roe B. Another report on trials. Technical report 14. 2018.
 `;
 
+const COMPARED = { old: "paper.md", new: "next.md", json: true };
+
 /** What the reader reads, by where it stands. */
 const READ = {
   report: [...Object.keys(ABOUT), "ok", "findings", "compared", "assurance", "package_said"]
     // What `check` was made for, and how much each command read.
     .concat(["stage", "counts"]),
   finding: ["gate", "code", "severity", "message", "path", "context", "hint", "key", "section"]
-    .concat(["question", "mark", "forms", "entries"])
+    .concat(["question", "mark", "forms", "entries", "route"])
     .concat(["line", "page", "printed_line", "heading", "paragraph"]),
 };
 /** What it leaves out, and why. It is still in what was printed, below the findings, of which the
@@ -55,7 +57,6 @@ const LEFT_OUT: { report: Record<string, string>; finding: Record<string, string
     counted: "what `--strict` goes by",
     said: "the parts of the message, for whoever translates it",
     key_from: "how the key was made",
-    route: "the view still goes by the code, which can name another tool than this does",
     col: "the line is enough to find it",
     form: "the message says it",
     entry: "the message says it",
@@ -108,6 +109,11 @@ async function report(command: string, values: Record<string, unknown>, where = 
   const read = readReport(outcome.json);
   expect(read, command).not.toBeNull();
   expect(read?.findings.length, command).toBeGreaterThan(0);
+  // So the view never says of a finding what the engine says of its code.
+  expect(
+    read?.findings.filter((one) => one.route === undefined),
+    command,
+  ).toEqual([]);
   return { read, exit: outcome.exit };
 }
 
@@ -121,11 +127,23 @@ test("an audit's findings are read, with the verdict its exit status does not gi
     place: { line: 5 },
     path: "paper.md",
   });
+  // The paper is in no project: what answers the code there does not answer it here.
+  const routes = read?.findings.map((one) => one.route);
+  expect(routes).toContainEqual({ skill: "paper-audit", command: null, who: "agent" });
 }, 60_000);
 
-test("an audit made for an editor is read as well", async () => {
-  await report("audit", { paper: ["paper.md"], editor: true, json: true });
-}, 60_000);
+// The paper may have been sent in confidence. The document's own route for these codes names a skill
+// for an agent, so it must be the finding that says there is none.
+test("nothing in an audit made for an editor, or in a comparison, is given to an agent", async () => {
+  const editor = { paper: ["paper.md"], against: ["results.csv"], editor: true, json: true };
+  const { read: audit } = await report("audit", editor);
+  const { read: comparison } = await report("compare", COMPARED);
+  const found = [...(audit?.findings ?? []), ...(comparison?.findings ?? [])];
+  for (const one of found) expect(one.route, one.code).toBeNull();
+  const taken = accept(await engine.client.capabilities());
+  if (taken.kind !== "accepted") throw new Error(taken.kind);
+  expect(found.some((one) => routeOf(one.code, taken.capabilities)?.skill)).toBe(true);
+}, 90_000);
 
 test("a finding on several places keeps each of them", async () => {
   writeFileSync(join(folder, "lists.md"), LISTS);
@@ -174,7 +192,7 @@ test("a thing the engine would say of a finding and the view would not is notice
 });
 
 test("a comparison's findings are read, and which of them the new version brought", async () => {
-  const { read } = await report("compare", { old: "paper.md", new: "next.md", json: true });
+  const { read } = await report("compare", COMPARED);
   const marks = new Set(read?.findings.map((one) => one.mark));
   expect(marks).toContain("stood in v1");
 }, 60_000);

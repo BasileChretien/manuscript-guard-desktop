@@ -2,6 +2,8 @@
 // schema for it yet, so what is read here is checked here, and against the pinned engine in
 // `tests/contract`.
 
+import type { Route } from "../engine/capabilities.ts";
+
 /** What must be fixed now, what to look at, and what is only said. The first is the gravest. */
 export const SEVERITIES = ["fail", "warn", "info"] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -39,6 +41,9 @@ export interface Finding extends Part {
   mark: string | null;
   /** Each place, for one finding on several, such as the short forms never defined. */
   parts: Part[];
+  /** What answers it, `null` where nothing does, as in a paper that may have been sent in confidence,
+   * and `undefined` where the engine does not say. */
+  route?: Route | null | undefined;
 }
 
 /** What a statement of the engine's is about: what was checked, or what a match is worth. */
@@ -119,7 +124,17 @@ function readFinding(one: unknown): Finding | null {
     section: text(one.section),
     question: one.question === true,
     mark: text(one.mark),
+    route: one.route === undefined ? undefined : readRoute(one.route),
   };
+}
+
+/** `null` too where it cannot be read: what answers the code elsewhere may be wrong for this paper. */
+function readRoute(one: unknown): Route | null {
+  if (!isObject(one) || !isText(one.who)) return null;
+  const { skill, command, who } = one;
+  if (skill !== null && !isText(skill)) return null;
+  if (command !== null && !(Array.isArray(command) && command.every(isText))) return null;
+  return { skill, command, who };
 }
 
 function readPart(one: unknown): Part | null {
