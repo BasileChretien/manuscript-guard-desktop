@@ -595,7 +595,11 @@ dd {
 }
 
 .built li + li {
-  margin-top: 0.5rem;
+  margin-top: 1rem;
+}
+
+.built-what {
+  margin: 0 0 0.35rem;
 }
 
 /* In view however far down the page is. */

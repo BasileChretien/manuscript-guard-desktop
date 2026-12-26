@@ -126,8 +126,9 @@ export function App({ session, desk, audit, project, builds, recent, drops, choo
               capabilities={state.capabilities}
               builds={builds}
               choose={choose}
-              open={(tool, folder) => {
+              open={(tool, folder, filled) => {
                 desk.setFolder(folder);
+                if (filled) desk.refill(tool, filled);
                 go("tools", { tool });
               }}
               focused={lost || from !== null}

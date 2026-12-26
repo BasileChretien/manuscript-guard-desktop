@@ -10,6 +10,7 @@ import { BuildScreen } from "../build/BuildScreen.tsx";
 import type { Builds } from "../build/build.ts";
 import { Card } from "../card.tsx";
 import { PathInput } from "../commands/FieldInput.tsx";
+import type { Entries } from "../commands/form.ts";
 import { folderOf, pathFrom } from "../commands/paths.ts";
 import { Ended } from "../commands/RunView.tsx";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
@@ -30,8 +31,8 @@ interface Given {
   capabilities: Capabilities;
   builds: Builds;
   choose: Choose;
-  /** Opens a tool, to work in this folder. */
-  open: (command: Command, folder: string) => void;
+  /** Opens a tool, to work in this folder, with this filled in where something is. */
+  open: (command: Command, folder: string, filled?: Entries) => void;
   /** Whether the person comes from a button that is no longer there. */
   focused: boolean;
 }
@@ -76,7 +77,7 @@ export function ProjectScreen({
           setCame(true);
           setBuilding(false);
         }}
-        open={(tool) => open(tool, root)}
+        open={(tool, filled) => open(tool, root, filled)}
       />
     );
   }

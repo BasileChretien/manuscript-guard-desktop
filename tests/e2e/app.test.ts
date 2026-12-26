@@ -256,7 +256,8 @@ describe("the app", () => {
       await press("Open manuscript.UNCHECKED.docx");
       await refused.waitFor();
     } else {
-      await app.page.getByText(/pandoc is not on PATH/).waitFor(LONG);
+      const why = app.page.getByRole("list", { name: "Why there is none" });
+      await why.getByText(/pandoc is not on PATH/).waitFor(LONG);
       assert.equal(await draft.isVisible(), false);
     }
     await press("Back to the project");

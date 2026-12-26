@@ -40,9 +40,12 @@ interface Given {
   open: (command: Command) => void;
   /** Said where they are from before a change. */
   old?: ReactNode;
+  /** Said in place of whether anything must be fixed, where the report alone does not tell. */
+  verdict?: string | null | undefined;
 }
 
-export function Findings({ report, before, folder, capabilities, tool, open, old }: Given) {
+export function Findings(given: Given) {
+  const { report, before, folder, capabilities, tool, open, old, verdict } = given;
   const { t } = useTranslation();
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [gate, setGate] = useState<string | null>(null);
@@ -54,7 +57,7 @@ export function Findings({ report, before, folder, capabilities, tool, open, old
     <>
       <h2>{t("findings.title")}</h2>
       {old}
-      <p>{t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
+      <p>{verdict ?? t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
       {uncompared && <p>{t("findings.uncompared")}</p>}
       {stage !== null && (
         <p>

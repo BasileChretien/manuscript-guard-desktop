@@ -1,6 +1,5 @@
-// What `check`, `audit` and `compare` found, as their `--json` gives it. The engine announces no
-// schema for it yet, so what is read here is checked here, and against the pinned engine in
-// `tests/contract`.
+// What `check`, `audit`, `compare` and `build` found, as their `--json` gives it. What is read here is
+// checked here, and against the pinned engine in `tests/contract`.
 
 import type { Route } from "../engine/capabilities.ts";
 
@@ -82,6 +81,8 @@ export function readReport(json: unknown): Report | null {
   const statements = readStatements(json);
   const counts = readCounts(json.counts);
   if (!statements || !counts || !findings.every((one) => one !== null)) return null;
+  // A build that stopped before the checks: nothing was looked for.
+  if (json.stage === null) return null;
   const { ok, stage, compared } = json;
   return { ok, findings, stage: text(stage), counts, uncompared: compared === false, statements };
 }

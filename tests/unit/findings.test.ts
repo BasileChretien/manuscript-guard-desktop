@@ -101,6 +101,12 @@ test("the stage a paper was checked for and how much was read are kept", () => {
   expect(readReport({ ok: true, findings: [], counts: { numbers: "many" } })).toBeNull();
 });
 
+test("a build that stopped before its checks found nothing, and not nothing wrong", () => {
+  const stopped = { ok: false, stage: null, counts: {}, findings: [] };
+  expect(readReport(stopped)).toBeNull();
+  expect(readReport({ ...stopped, stage: "design" })).toMatchObject({ findings: [] });
+});
+
 test("a comparison's mark is kept", () => {
   expect(read(raw({ mark: "stood in v1" }))?.findings[0]?.mark).toBe("stood in v1");
 });

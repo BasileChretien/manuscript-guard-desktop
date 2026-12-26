@@ -440,6 +440,15 @@ test("an audit the engine refused is said with why, and with no file to save", a
   expect(said.parentElement).toHaveTextContent(/^It was not done\. The engine says why:/);
 });
 
+test("why a command stopped is said, also where the engine gives a code beside it", async () => {
+  const { ends } = await audited();
+  const error = { code: "project", says: "paper.yaml cannot be read", instead: [] };
+  await ends({ exit: 2, json: { ok: false, stage: null, findings: [], error } });
+  const said = screen.getByText("paper.yaml cannot be read");
+  expect(said.parentElement).toHaveTextContent(/^It was not done\. The engine says why:/);
+  expect(said).toHaveAttribute("data-from", "engine");
+});
+
 test("without a folder for its files the paper is audited all the same", async () => {
   const app = await auditing();
   app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
