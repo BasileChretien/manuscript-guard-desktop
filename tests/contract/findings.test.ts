@@ -55,6 +55,7 @@ const LEFT_OUT: { report: Record<string, string>; finding: Record<string, string
     counted: "what `--strict` goes by",
     said: "the parts of the message, for whoever translates it",
     key_from: "how the key was made",
+    route: "the view still goes by the code, which can name another tool than this does",
     col: "the line is enough to find it",
     form: "the message says it",
     entry: "the message says it",
