@@ -1,38 +1,41 @@
-//! The documents a build made. The person opens one in the program Windows opens such a file with, or
-//! sees it in its folder. Nothing else is opened: the window names the file, from what the engine says
-//! it built, and a program of that name would be run.
+//! The files a build made. The person opens a document in the program Windows opens such a file with,
+//! or sees it in its folder, as they see a page the engine wrote. Nothing else is opened: the window
+//! names the file, from what the engine says it built, and a program of that name would be run.
 
 use std::io::{Error, ErrorKind, Result as Done};
 use std::path::{Path, PathBuf};
 
 use engine_host::Fault;
 
-/// How the files the engine builds end.
-const ENDINGS: [&str; 2] = ["docx", "pdf"];
+/// How the documents end that are opened.
+const OPENED: &[&str] = &["docx", "pdf"];
+/// How the files end that are shown in their folder.
+const SHOWN: &[&str] = &["docx", "pdf", "html"];
 
 #[tauri::command(async)]
 pub fn document_open(path: PathBuf) -> Result<(), Fault> {
-    with(&path, |path| tauri_plugin_opener::open_path(path, None::<&str>))
+    with(&path, OPENED, |path| tauri_plugin_opener::open_path(path, None::<&str>))
 }
 
 #[tauri::command(async)]
 pub fn document_show(path: PathBuf) -> Result<(), Fault> {
-    with(&path, |path| tauri_plugin_opener::reveal_item_in_dir(path))
+    with(&path, SHOWN, |path| tauri_plugin_opener::reveal_item_in_dir(path))
 }
 
 fn with<Why: ToString>(
     path: &Path,
+    endings: &[&str],
     what: impl FnOnce(&Path) -> Result<(), Why>,
 ) -> Result<(), Fault> {
     let not_opened = |why: String| Fault::new("not-opened", Some(why));
-    document(path).map_err(|why| not_opened(why.to_string()))?;
+    file(path, endings).map_err(|why| not_opened(why.to_string()))?;
     what(path).map_err(|why| not_opened(why.to_string()))
 }
 
-/// Fails for what is no document, or is no longer there.
-fn document(path: &Path) -> Done<()> {
+/// Fails for what is no such file, or is no longer there.
+fn file(path: &Path, endings: &[&str]) -> Done<()> {
     let ending = path.extension().unwrap_or_default();
-    if !path.is_absolute() || !ENDINGS.iter().any(|one| ending.eq_ignore_ascii_case(one)) {
+    if !path.is_absolute() || !endings.iter().any(|one| ending.eq_ignore_ascii_case(one)) {
         return Err(Error::from(ErrorKind::InvalidInput));
     }
     if path.metadata()?.is_file() { Ok(()) } else { Err(Error::from(ErrorKind::IsADirectory)) }
@@ -75,8 +78,12 @@ mod tests {
 
     /// Whether it would be opened, and which.
     fn opened(path: &Path) -> (Result<(), Fault>, Vec<PathBuf>) {
+        used(path, OPENED)
+    }
+
+    fn used(path: &Path, endings: &[&str]) -> (Result<(), Fault>, Vec<PathBuf>) {
         let all = RefCell::new(Vec::new());
-        let went = with(path, |path| {
+        let went = with(path, endings, |path| {
             all.borrow_mut().push(path.to_path_buf());
             Ok::<_, String>(())
         });
@@ -112,9 +119,22 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_shown_in_its_folder_and_a_program_is_not() {
+        let own = Own::new("page");
+        let page = own.file("code-links.html");
+        let (went, all) = used(&page, SHOWN);
+        assert!(went.is_ok());
+        assert_eq!(all, [page]);
+        let (went, all) = used(&own.file("run.exe"), SHOWN);
+        assert_eq!(went.unwrap_err().code, "not-opened");
+        assert!(all.is_empty());
+    }
+
+    #[test]
     fn why_it_could_not_be_opened_is_told() {
         let own = Own::new("why");
-        let fault = with(&own.file("one.docx"), |_| Err("no program opens it")).unwrap_err();
+        let fault =
+            with(&own.file("one.docx"), OPENED, |_| Err("no program opens it")).unwrap_err();
         assert_eq!(fault.quoted.as_deref(), Some("no program opens it"));
     }
 }

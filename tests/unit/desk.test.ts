@@ -37,6 +37,13 @@ test("the folder is one for every command, as a person works on one paper at a t
   expect(desk.folder).toBe("C:/papers/論文");
 });
 
+test("a form that is begun anew has what it is given, and nothing of before", () => {
+  const desk = new Desk(runner());
+  desk.fill(CHECK, "stage", "draft");
+  desk.refill(CHECK, { paper: "C:/p.docx" });
+  expect(desk.of(CHECK).entries).toEqual({ paper: "C:/p.docx", stage: "", json: false });
+});
+
 test("a command is run with the values of its form, in the folder", () => {
   const engine = runner();
   const desk = new Desk(engine);
@@ -134,6 +141,7 @@ test("what a job prints is kept in order, with the step it is at, and then how i
     more: {},
     printed: "one\ntwo\n",
     cut: false,
+    step: { step: "lookup", done: 2, total: 9 },
     report: null,
     before: null,
   });

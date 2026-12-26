@@ -1,6 +1,7 @@
 // What to do now, as the engine's `next --json` says it.
 
 import { shown } from "../commands/paths.ts";
+import type { Capabilities } from "../engine/capabilities.ts";
 
 const SCHEMA = "manuscript-guard/next/2";
 
@@ -44,6 +45,10 @@ export interface Next {
   /** The first is the one to begin with. */
   actions: Action[];
 }
+
+/** Whether the engine's `check` can say this too, from the one run in which it checks the project. */
+export const joinsNext = ({ commands }: Pick<Capabilities, "commands">): boolean =>
+  commands.some((one) => one.name === "check" && "next" in one.arguments.properties);
 
 /** What the engine said, or `null` where any of it cannot be read: a step left out would be one the
  * person is never told of. */

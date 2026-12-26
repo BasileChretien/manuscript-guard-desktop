@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { readNext } from "../../src/project/next.ts";
+import { joinsNext, readNext } from "../../src/project/next.ts";
+import { command } from "../support/shell.ts";
 
 const ACTION = {
   id: "ask-authors",
@@ -96,4 +97,16 @@ test("what cannot be read whole is not shown in part", () => {
     { ...NEXT, actions: [{ ...ACTION, asked: [{ why: "x" }] }] },
   ];
   for (const one of odd) expect(readNext(one), JSON.stringify(one)).toBeNull();
+});
+
+test("an engine whose check takes `--next` is one that says both in one run", () => {
+  const check = command("check", "run every gate");
+  const properties = {
+    ...check.arguments.properties,
+    next: { type: "boolean" as const, "x-argv": { option: "--next", sets: true } },
+  };
+  const newer = { ...check, arguments: { ...check.arguments, properties } };
+  expect(joinsNext({ commands: [command("next", "say it"), newer] })).toBe(true);
+  expect(joinsNext({ commands: [command("next", "say it"), check] })).toBe(false);
+  expect(joinsNext({ commands: [{ ...newer, name: "audit" }] })).toBe(false);
 });

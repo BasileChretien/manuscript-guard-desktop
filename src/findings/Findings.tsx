@@ -40,9 +40,12 @@ interface Given {
   open: (command: Command) => void;
   /** Said where they are from before a change. */
   old?: ReactNode;
+  /** Said in place of whether anything must be fixed, where the report alone does not tell. */
+  verdict?: string | null | undefined;
 }
 
-export function Findings({ report, before, folder, capabilities, tool, open, old }: Given) {
+export function Findings(given: Given) {
+  const { report, before, folder, capabilities, tool, open, old, verdict } = given;
   const { t } = useTranslation();
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [gate, setGate] = useState<string | null>(null);
@@ -54,7 +57,7 @@ export function Findings({ report, before, folder, capabilities, tool, open, old
     <>
       <h2>{t("findings.title")}</h2>
       {old}
-      <p>{t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
+      <p>{verdict ?? t(mustFix(report) ? "findings.not_ok" : "findings.ok")}</p>
       {uncompared && <p>{t("findings.uncompared")}</p>}
       {stage !== null && (
         <p>
@@ -85,7 +88,7 @@ export function Findings({ report, before, folder, capabilities, tool, open, old
                   one.section === null ? named(one.gate) : <EngineText>{one.section}</EngineText>
                 }
               >
-                <Answer code={one.code} capabilities={capabilities} tool={tool} open={open} />
+                <Answer finding={one} capabilities={capabilities} tool={tool} open={open} />
               </One>
             </li>
           ))}
@@ -331,21 +334,21 @@ function Parts({
   );
 }
 
-/** What answers findings of this code, where the engine says it: a tool, which opens, and a skill,
- * by its name. */
+/** What answers this finding, where the engine says it: a tool, which opens, and a skill, by its name.
+ * What it says of the finding goes first, also where that is that nothing answers it. */
 function Answer({
-  code,
+  finding: { code, route: own },
   capabilities,
   tool,
   open,
 }: {
-  code: string;
+  finding: Finding;
   capabilities: Capabilities;
   tool: string;
   open: (command: Command) => void;
 }) {
   const { t } = useTranslation();
-  const route = routeOf(code, capabilities);
+  const route = own === undefined ? routeOf(code, capabilities) : own;
   // The tool these were found with is open: it is run again, and not opened.
   const other = capabilities.commands.find(
     (one) => one.name === route?.command?.[0] && one.name !== tool,

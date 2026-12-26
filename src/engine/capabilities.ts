@@ -12,14 +12,37 @@ export interface Argument {
   items?: { type: string; "x-kind"?: string };
   minItems?: number;
   maxItems?: number;
+  /** The limits of a number. */
+  minimum?: number;
+  maximum?: number;
   default?: unknown;
   /** How it is written: an option, with the value a flag gives when it is written, or a position. */
   "x-argv": { option: string; sets?: unknown; each?: boolean } | { position: number };
   "x-kind"?: string;
+  /** What a path is: a file that is read, a folder, a file to be written, or either of two. */
+  "x-path"?: string[];
   /** What an option that can be given without its value then means. */
   "x-const"?: unknown;
   /** A default in words, where it is no value. */
   "x-default"?: string;
+}
+
+/** That an argument is given, or given as one of these values. */
+export interface Condition {
+  argument: string;
+  among?: string[];
+}
+
+/** What a command may do beyond the paper's folder, or in a person's name, where every `when` holds
+ * and no `unless` does. */
+export interface Effect {
+  kind: string;
+  /** What it does, in a sentence for the person who is asked. */
+  says: string;
+  when: Condition[];
+  unless: Condition[];
+  /** The argument that gives the person's yes, where the command asks for one itself. */
+  yes: string | null;
 }
 
 export interface Command {
@@ -36,6 +59,10 @@ export interface Command {
     /** The arguments that cannot be given together. */
     "x-exclusive"?: string[][];
   };
+  /** `null` where the engine says nothing of what it may do, which an older one never does. */
+  effects?: Effect[] | null;
+  /** The arguments whose effect it does not say. */
+  undeclared?: string[];
   output: { json: boolean; schemas: string[] };
   features: string[];
 }
