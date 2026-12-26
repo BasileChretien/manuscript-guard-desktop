@@ -462,7 +462,7 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   chose could open OpenRouter's own question whether to make a key. A test holds the list in
   `src-tauri/capabilities/main.json` to them.
 - **The window may use the key commands only with an engine that has all of this.** The pinned
-  engine has it since 0.2.574. The commands are allowed with Settings, the first page that uses them.
+  engine has it since 0.2.575. The commands are allowed with Settings, the first page that uses them.
 - **The paper's own files stay the record**, as the engine keeps them. The app writes none itself.
 
 ## The providers' terms
