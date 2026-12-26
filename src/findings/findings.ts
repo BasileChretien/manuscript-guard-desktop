@@ -1,6 +1,7 @@
-// What `check`, `audit` and `compare` found, as their `--json` gives it. The engine announces no
-// schema for it yet, so what is read here is checked here, and against the pinned engine in
-// `tests/contract`.
+// What `check`, `audit`, `compare` and `build` found, as their `--json` gives it. What is read here is
+// checked here, and against the pinned engine in `tests/contract`.
+
+import type { Route } from "../engine/capabilities.ts";
 
 /** What must be fixed now, what to look at, and what is only said. The first is the gravest. */
 export const SEVERITIES = ["fail", "warn", "info"] as const;
@@ -39,6 +40,9 @@ export interface Finding extends Part {
   mark: string | null;
   /** Each place, for one finding on several, such as the short forms never defined. */
   parts: Part[];
+  /** What answers it, `null` where nothing does, as in a paper that may have been sent in confidence,
+   * and `undefined` where the engine does not say. */
+  route?: Route | null | undefined;
 }
 
 /** What a statement of the engine's is about: what was checked, or what a match is worth. */
@@ -77,6 +81,8 @@ export function readReport(json: unknown): Report | null {
   const statements = readStatements(json);
   const counts = readCounts(json.counts);
   if (!statements || !counts || !findings.every((one) => one !== null)) return null;
+  // A build that stopped before the checks: nothing was looked for.
+  if (json.stage === null) return null;
   const { ok, stage, compared } = json;
   return { ok, findings, stage: text(stage), counts, uncompared: compared === false, statements };
 }
@@ -119,7 +125,17 @@ function readFinding(one: unknown): Finding | null {
     section: text(one.section),
     question: one.question === true,
     mark: text(one.mark),
+    route: one.route === undefined ? undefined : readRoute(one.route),
   };
+}
+
+/** `null` too where it cannot be read: what answers the code elsewhere may be wrong for this paper. */
+function readRoute(one: unknown): Route | null {
+  if (!isObject(one) || !isText(one.who)) return null;
+  const { skill, command, who } = one;
+  if (skill !== null && !isText(skill)) return null;
+  if (command !== null && !(Array.isArray(command) && command.every(isText))) return null;
+  return { skill, command, who };
 }
 
 function readPart(one: unknown): Part | null {
@@ -145,10 +161,10 @@ function readPlace({ line, page, printed_line, heading, paragraph }: Record<stri
   } as const;
 }
 
-const isObject = (one: unknown): one is Record<string, unknown> =>
+export const isObject = (one: unknown): one is Record<string, unknown> =>
   typeof one === "object" && one !== null && !Array.isArray(one);
 const isNumber = (one: unknown): one is number => typeof one === "number";
-const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
+export const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
 const text = (one: unknown) => (isText(one) ? one : null);
 
 /** Whether anything must be fixed now, by the engine's verdict or by any one finding. */

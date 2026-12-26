@@ -92,7 +92,10 @@ starts again, and one that another running app uses is not touched. An empty one
 audit or start once it is a minute old, since another running app may be making it. To save, the
 window says which of the two files. The shell has Windows ask where, and copies it: the window can
 propose a name, and never a place. When Windows gives no folder, the paper is audited without the
-files, and the screen says so, with what Windows said.
+files, and the screen says so, with what Windows said. Where the engine cannot write a file it was
+asked for, one of these or another the person named, it gives the findings all the same and says
+which (`not_written`, 0.2.575). The screen shows the findings, names each file that is missing with
+the engine's reason, and offers to save those that are there.
 
 **A project.** It is opened by its folder, or by one inside it. The screen shows what to do now
 (`next --json`): the first thing at length, what comes after it folded, the questions only the
@@ -122,8 +125,9 @@ folder that `check` cannot read gives no findings, and there `next` says why: th
 or what is wrong in it. A folder with no project in it is asked for that alone, and checked once it
 has one. Any other that is no project yet, as one that names only the authors, is checked first at
 each look: it may be one by then. Where the one run comes to its end in a project with nothing to
-read, the app asks for `next`, and then for `check` alone if `next` came to its end too. So the
-findings can be shown even where what to do now cannot be said.
+read, the app asks for `next`, and then for `check` alone if `next` says that it is a project, or came
+to its end with nothing to read either. So the findings can be shown even where what to do now cannot
+be said.
 
 In a folder on another computer Windows hears of a change only from that computer, and not every one
 tells. There the app compares the dates and sizes of the files every 15 seconds, and goes on doing
@@ -137,33 +141,46 @@ stopped is made again once nothing of the person's runs, and the screen says tha
 command that ran while the app did nothing makes it look again only by the files it changed.
 
 **Building the paper.** A button on the project's screen leads to a page of its own. The engine runs
-its checks first and builds nothing where one fails: the page then says so, with what the engine
-printed, and a second button builds a draft all the same (`--skip-checks`), in all else as the build
-that was refused was made. The engine puts UNCHECKED in the name of the paper then, and not in that
-of a Word file of supplementary material, which the page says. The build is made with `--offline`,
-the citations as plain text. Live Zotero citations are a choice beside it, and are asked about each
-time: for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and
-pandoc runs it.
+its checks first and builds nothing where one fails. The build is made with `--offline`, the
+citations as plain text. Live Zotero citations are a choice beside it, and are asked about each time:
+for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and pandoc
+runs it. What any build may fetch from the web is said on the page before it is made, and what more
+one with live citations may do is said in the question, both in the engine's words.
 
-The page lists each Word file and PDF that was built, with a button that opens it in the program
-Windows opens such a file with, and one that shows it in its folder. The engine says which files
-these are in the lines it prints and nowhere else, so the app reads them there, and a test holds the
-pinned engine to the form of these lines. Once the engine has a `--json` for `build`, the app reads
-that. The page never says by itself that a document was checked or can be sent: it sends the person
-to the engine's own words. Where the engine built a document and ended with an error, as for one
-that names an author in a journal whose review is blind, the page says that something is wrong with
-it before it offers to open it. What a build that was stopped had written is not offered.
+The page shows what `build --json` says, which the engine gives however a build ends (0.2.575). It
+lists each file that was made, the paper first, what it is and whether checks were failing when it
+was made. A button opens a Word file or a PDF in the program Windows opens such a file with, and
+another shows it in its folder. A web page the engine wrote is shown in its folder alone. Whether the
+paper can be sent is the engine's `sendable`, with its reasons where it is not, and the stage it was
+checked for: the page never works that out from anything else. What the checks found is in the same
+view as after a check. The page says that nothing must be fixed only of a paper that can be sent.
+Where LaTeX stopped, for one, it says so of what is listed alone, and leads to the reason. An
+object of which the app cannot read a part is not shown in part: the page says so, and what the
+engine printed is in view.
 
-A build replaces the documents of the one before, also one that was changed in Word since, and the
-engine says nothing of it. The page says so before a build and beside what was built, until the
-engine can say which document was changed. It sends the person to a folder outside the project for a
-copy, since a check warns of a document in the build folder that no build made. After a build the
-app looks at the project again, since what a check says of the document has changed.
+Where the engine says what would work in place of a build that stopped, the page has a button for it:
+a draft all the same where checks fail (`--skip-checks`), and citations as plain text where Zotero is
+not ready, or may not be. The engine's own sentence stands above it, since it can hold in one case
+alone ("If Zotero is not running"). Each is in all else as the build that stopped was. The engine
+puts UNCHECKED in the name of a draft, and not in that of a Word file of supplementary material,
+which the page says.
 
-**Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be
-fixed now, what it says, where it is, what to do about it, and the skill or command that answers it
-(the engine's `route`, left out where the engine gives none). They can be filtered by gate and
-severity. A finding is recognised from one run to the next by its key, so the view can say what is
+A build that is stopped, or that ends at its time limit, gives no such object. The page then says that
+a document may have been replaced, unless the build was still at its checks, the first of the steps
+the engine says. What it had written is not offered.
+
+A build replaces the documents of the one before, or removes them. The engine first copies a Word file
+that was changed since it was built, or may have been, under a name no build writes over. The page
+says so before a build. After it the page lists each copy with the engine's words for it, and opens
+the tool `import` with the copy filled in where the engine can bring its edits into the project. A
+PDF is not copied, and the page says that too. After a build that came to where it writes, the app
+looks at the project again, since what a check says of the document has changed.
+
+**Findings.** One view for `check`, `audit` and `compare`. Each finding shows whether it must be fixed
+now, what it says, where it is, what to do about it, and the skill or command that answers it: the
+finding's own `route`, and nothing where that is `null`, as in a comparison or in an audit for an
+editor, whose paper may have been sent in confidence and is for no agent. They can be filtered by gate
+and severity. A finding is recognised from one run to the next by its key, so the view can say what is
 new and what is gone. The engine makes the key of the finding's sentence, so all that stands in a
 sentence the person has changed is new, and the view says that. It never says that a paper is right:
 it shows the engine's own statement of what was checked and what was not, the stage a check was made
@@ -226,17 +243,17 @@ asks as it runs, as `deposit --reserve-doi` asks whether to write the DOI into `
 person answers that by a switch in the same question. It starts off, and the rest runs without it.
 `doctor`'s is no flag but the fingerprint of a plan the person has seen, and stays a field of the
 form. The screens the app makes for a command (`check`, `next`, `audit`, `build`, `doctor`,
-`review`) are written knowing what it does, and ask where it does one of the three. One thing is not
-asked there yet: the engine says of every build that pandoc fetches an image the paper names by a
-web address, and the page that builds a paper does not say so. The app starts nothing by itself but
-`check` and `next`. On the engine's example each opened one connection, to Zotero on the same
+`review`) are written knowing what it does, and ask where it does one of the three. One thing is said
+there and not asked: for any build pandoc fetches an image the paper names by a web address, or a
+citation style that another depends on, and the page says so above its button. The app starts nothing
+by itself but `check` and `next`. On the engine's example each opened one connection, to Zotero on the same
 computer (watched on 2026-12-23).
 
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.574 that is 55 commands, 17 gates, 103 features,
-779 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.575 that is 55 commands, 17 gates, 103 features,
+886 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an
@@ -475,13 +492,16 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 Since 0.2.574 `run` gives a key to one job alone, which no screen uses yet, and `verify` runs a
 Python analysis with the project's own `.venv` where it has one, which asks nothing of the app.
 
-| Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
-| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
+Since 0.2.575 the audit reads no report it wrote itself as an output of the paper, so a file of
+`--cited`, `--report-draft` or `--letter` kept beside the paper hides nothing from the next audit. It
+gives its findings where a file it was asked for could not be written, and names that file
+(`not_written`). The document lists every code `audit` and `compare` print, and each finding says what
+answers it (`route`), which for a paper outside a project, or one sent in confidence, is not what
+answers its code.
+
+The same release gives `review --providers` and `review --run --dry-run` a `--json`, with what the
+question put to the person needs: what is sent, to whom, and on what terms. Nothing found while
+writing this page is missing at 0.2.575.
 
 ## How it is tested
 
