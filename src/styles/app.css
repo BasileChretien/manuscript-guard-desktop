@@ -201,7 +201,8 @@ main > .quiet-button {
   margin-bottom: 1rem;
 }
 
-h1:focus {
+h1:focus,
+h2:focus {
   outline: none;
 }
 
@@ -669,4 +670,27 @@ dd {
   font-weight: 600;
   text-align: center;
   text-wrap: balance;
+}
+
+.models {
+  margin-bottom: 2rem;
+}
+
+.models > ul {
+  padding: 0;
+  list-style: none;
+}
+
+.models > ul li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.models form {
+  margin-bottom: 1rem;
 }
