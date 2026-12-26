@@ -1,8 +1,5 @@
-// The shell of the app: its commands for the engine (src-tauri/src/engine.rs), with a channel on which
-// it says what the engine does, for the files of an audit (src-tauri/src/audit_files.rs), for the
-// project's folder, on which it says that something changed (src-tauri/src/watch.rs), for what the app
-// remembers (src-tauri/src/settings.rs), for what is dropped on the window (src-tauri/src/dropped.rs),
-// and for the documents a build made (src-tauri/src/documents.rs).
+// The shell of the app: its own commands (src-tauri/src), and channels on which it says what the engine
+// does, and that something changed in the project's folder.
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -11,6 +8,7 @@ import type { Drag, Drops } from "../dropped/landing.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
+import type { KeyShell } from "../settings/providers.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
 
@@ -21,7 +19,17 @@ export const tauriShell: Shell = {
     return invoke("engine_start", { events });
   },
   send: (message) => invoke("engine_send", { message }),
+  sendWithKeys: (message) => invoke("engine_run_with_keys", { message }),
   stop: () => invoke("engine_stop"),
+};
+
+export const tauriKeys: KeyShell = {
+  keep: (place, key) => invoke("key_keep", { place, key }),
+  held: (places) => invoke("keys_held", { places }),
+  forget: (place) => invoke("key_forget", { place }),
+  signIn: (page) => invoke("openrouter_sign_in", { page }),
+  stopSignIn: () => invoke("openrouter_stop"),
+  ollama: () => invoke("ollama_find"),
 };
 
 /** Windows' own windows for naming a file. Windows asks for the name alone: nothing is read or
