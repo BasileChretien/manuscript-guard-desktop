@@ -440,6 +440,18 @@ test("an audit the engine refused is said with why, and with no file to save", a
   expect(said.parentElement).toHaveTextContent(/^It was not done\. The engine says why:/);
 });
 
+test("without a folder for its files the paper is audited all the same", async () => {
+  const app = await auditing();
+  app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
+  await app.user.type(label("audit.paper"), "C:/papers/p.docx");
+  await app.press("Audit the paper");
+  await waitFor(() => expect(app.runs()).toHaveLength(1));
+  expect(app.runs()[0].params.values).toEqual({ paper: ["C:/papers/p.docx"], json: true });
+  await app.ends({ json: FOUND });
+  expect(screen.getByText(/^Windows made no folder/)).toBeInTheDocument();
+  expect(screen.getByText("Access is denied.")).toHaveAttribute("data-from", "outside");
+});
+
 test("without a folder for its files, one the person asked for can be missing as well", async () => {
   const app = await auditing();
   app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
@@ -451,18 +463,6 @@ test("without a folder for its files, one the person asked for can be missing as
   expect(missing()).toEqual([NO_CITED.why]);
   expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
   expect(screen.getByRole("list", { name: "What it found" })).toBeInTheDocument();
-});
-
-test("without a folder for its files the paper is audited all the same", async () => {
-  const app = await auditing();
-  app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
-  await app.user.type(label("audit.paper"), "C:/papers/p.docx");
-  await app.press("Audit the paper");
-  await waitFor(() => expect(app.runs()).toHaveLength(1));
-  expect(app.runs()[0].params.values).toEqual({ paper: ["C:/papers/p.docx"], json: true });
-  await app.ends({ json: FOUND });
-  expect(screen.getByText(/^Windows made no folder/)).toBeInTheDocument();
-  expect(screen.getByText("Access is denied.")).toHaveAttribute("data-from", "outside");
 });
 
 test("the first screen leads to it, and the title takes the focus from the button", async () => {
