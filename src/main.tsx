@@ -9,6 +9,7 @@ import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
+import { Panel } from "./panel/panel.ts";
 import { joinsNext } from "./project/next.ts";
 import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
@@ -31,6 +32,7 @@ document.title = i18n.t("name");
 const session = new Session(tauriShell);
 // What the person runs goes before what the app runs by itself.
 const turns = new Turns(session);
+const providers = new Providers(turns, tauriKeys);
 // The audit has a desk of its own: what is filled in there is not what a tool is given.
 const audit = new Audit(new Desk(turns), tauriAuditFiles);
 const joins = () => session.state.kind === "ready" && joinsNext(session.state.capabilities);
@@ -50,7 +52,8 @@ createRoot(root).render(
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}
-      providers={new Providers(turns, tauriKeys)}
+      providers={providers}
+      panel={new Panel(turns, providers)}
     />
   </StrictMode>,
 );

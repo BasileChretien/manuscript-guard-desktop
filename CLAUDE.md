@@ -28,6 +28,7 @@ which installs the pinned engine in `engine/.venv`.
 ## Layout
 
 - `docs/`: the design of each release, with the decisions and their dates. `design-0.1.md` first.
+  `by-hand.md` has what only a person with a real account can try.
 - `engine/`: the engine's pin (`pyproject.toml`, `uv.lock`), how it is started (`launch.json`, read by
   the shell and the tests) and the app's map of it (`app-map.json`).
 - `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
@@ -49,7 +50,8 @@ which installs the pinned engine in `engine/.venv`.
   three that wait for another program (`WAITING`).
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
-- `src/write/`: what the Write page is made of. Only `editor.ts` names CodeMirror.
+- `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.
+- `src/write/`: what the Write page is made of.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `editor` (in Edge), `e2e` (the built app),
   `support`.
