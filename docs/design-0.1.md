@@ -248,8 +248,8 @@ computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.574 that is 55 commands, 17 gates, 103 features,
-779 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.575 that is 55 commands, 17 gates, 103 features,
+886 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an
@@ -488,13 +488,16 @@ Found while writing this page, and sent to the engine's coordinator. None holds 
 Since 0.2.574 `run` gives a key to one job alone, which no screen uses yet, and `verify` runs a
 Python analysis with the project's own `.venv` where it has one, which asks nothing of the app.
 
-| Needed by | What is missing at 0.2.574                                                                                                                                                                                                              |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Audit     | To know the files it writes itself. A Markdown file of `--cited`, `--report-draft` or `--letter` that is kept beside the paper is read as an output by the next audit of that folder, which then finds there every number of the paper. |
-| Audit     | The findings of an audit that could not write its `--pdf` or `--commented` file. Today it ends with 2 and gives none, so the screen offers to audit again without the two files.                                                        |
-| Findings  | `audit` and `compare` give codes the capabilities document does not list, some of them something to fix now (`not-found`, `sum-off`), so the view can name no skill and no command for them.                                            |
-| Findings  | The engine picks a few findings' route by their file or context as well as their code (`script-newer`), and `--json` does not give the route. So the view says what answers findings of the kind.                                       |
-| Providers | `review --providers` and `review --run --dry-run` print text only. The question put to the person needs what is sent, to whom, and on what terms, as data.                                                                              |
+Since 0.2.575 the audit reads no report it wrote itself as an output of the paper, so a file of
+`--cited`, `--report-draft` or `--letter` kept beside the paper hides nothing from the next audit. It
+gives its findings where a file it was asked for could not be written, and names that file
+(`not_written`). The document lists every code `audit` and `compare` print, and each finding says what
+answers it (`route`), which for a paper outside a project, or one sent in confidence, is not what
+answers its code. The screens do not read `not_written` and `route` yet.
+
+The same release gives `review --providers` and `review --run --dry-run` a `--json`, with what the
+question put to the person needs: what is sent, to whom, and on what terms. Nothing found while
+writing this page is missing at 0.2.575.
 
 ## How it is tested
 

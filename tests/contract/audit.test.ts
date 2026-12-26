@@ -16,7 +16,7 @@ import { basename, join } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
-import { Audit, asked, KNOWN, lostToFiles, parted, STEPS } from "../../src/audit/audit.ts";
+import { Audit, asked, KNOWN, parted, STEPS } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { type Entry, fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
@@ -148,21 +148,42 @@ test.each([
   },
 );
 
-// If this fails, the engine gives its findings though a file could not be written, and the screen
-// needs to audit nothing again.
-test("an audit that cannot write one of its files ends without its findings", async () => {
-  const { run } = await audited((folder) => rmSync(folder, { recursive: true }));
-  expect(run.printed).toMatch(/--(pdf|commented)/);
-  expect(run.report).toBeNull();
-  expect(lostToFiles(run)).toBe(true);
+// A bare name puts the file beside the paper, whose numbers it holds. The engine 0.2.574 read it as a
+// result in the next audit of the folder, and said that all was well.
+test.each([
+  ["cited", {}],
+  ["report_draft", {}],
+  ["letter", { editor: true }],
+])("a file that `%s` left beside the paper is no result of it", async (option, also) => {
+  const folder = mkdtempSync(join(home, "kept-"));
+  const itself = join(folder, "paper.md");
+  writeFileSync(
+    itself,
+    "# Results\n\nOf 120 participants, 45 improved [1].\n\n# References\n\n1. A trial.\n",
+  );
+  writeFileSync(join(folder, "results.csv"), "group,n,improved\nall,120,46\n");
+  const missing = async (more: Record<string, Entry>) => {
+    const { run } = await audited(undefined, { paper: [itself], against: [folder], ...more });
+    return run.report?.findings.filter((one) => one.code === "not-found").map((one) => one.message);
+  };
+  const named = [expect.stringMatching(/45/)];
+  expect(await missing({ ...also, [option]: "kept.md" })).toEqual(named);
+  expect(readFileSync(join(folder, "kept.md"), "utf-8")).toMatch(/45/);
+  expect(await missing({})).toEqual(named);
 });
 
-// So the screen does not say which file it was: what the engine printed does.
-test("a file the person asked for ends it the same way, and the engine says which it was", async () => {
+// The engine 0.2.574 gave none.
+test("an audit that cannot write one of its files gives its findings all the same", async () => {
+  const { run } = await audited((folder) => rmSync(folder, { recursive: true }));
+  expect(run.printed).toMatch(/--(pdf|commented)/);
+  expect(run.report?.findings.map((one) => one.message).join()).toMatch(/45/);
+});
+
+test("so does one that cannot write a file the person asked for, and it says which it was", async () => {
   const folder = join(home, "cited");
   mkdirSync(folder);
   const gone = () => rmSync(folder, { recursive: true });
   const { run } = await audited(gone, { cited: join(folder, "cited.md") });
-  expect(lostToFiles(run)).toBe(true);
   expect(run.printed).toMatch(/--cited/);
+  expect(run.report?.findings.map((one) => one.message).join()).toMatch(/45/);
 });
