@@ -103,12 +103,21 @@ function watched(one: Writing) {
     told = hear;
     return () => {};
   };
-  one.follow({ state, subscribe });
-  return async (change: Partial<ProjectState>) => {
+  /** The saves the project was told of: those that began, and those that are over. */
+  const saves = { begun: [] as string[], over: 0 };
+  const saving = (root: string) => {
+    saves.begun.push(root);
+    return () => {
+      saves.over += 1;
+    };
+  };
+  one.follow({ state, subscribe, saving });
+  const tell = async (change: Partial<ProjectState>) => {
     Object.assign(state, change);
     told();
     await vi.advanceTimersByTimeAsync(0);
   };
+  return Object.assign(tell, { saves });
 }
 
 test("the first file is on the screen, and all of it is saved", async () => {
@@ -993,6 +1002,24 @@ test("a check that ends before the app has read what somebody else wrote is held
   expect(at().text).toBe("New.\n\nThe MRI.\n");
   expect(editor.underlined).toEqual(["MRI"]);
   expect(paper.state.open).toHaveLength(1);
+});
+
+test("the project is told of each save from before it is made, and of one that was not made nothing", async () => {
+  const { one, at, shown, engine } = await writing();
+  const { saves } = watched(one);
+  shown().type(TYPED);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  engine.holds.set("text/save", promise);
+  const done = at().save();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(saves).toEqual({ begun: [ROOT], over: 0 });
+  resolve();
+  expect(await done).toBe(true);
+  expect(saves).toEqual({ begun: [ROOT], over: 1 });
+  shown().type(THEIRS);
+  engine.instead.set("text/save", { kind: "lost" });
+  expect(await at().save()).toBe(false);
+  expect(saves.over).toBe(1);
 });
 
 test("the live checks are told of each save, and of what changes in the folder", async () => {

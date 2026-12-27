@@ -44,6 +44,7 @@ export class Writing {
   readonly #known = Promise.withResolvers<void>();
   #isKnown = false;
   #changes = 0;
+  #project: Pick<Project, "saving"> | null = null;
   /** What the check found in the project that is open, in its files as they are now. */
   #found: { root: string; findings: readonly Finding[] } | null = null;
   /** The project whose page for writing the person is at. The window can lose its pages with the
@@ -68,7 +69,8 @@ export class Writing {
       },
     };
     const safety = safetyCopies(copies);
-    this.#parts = { texts: new Texts(engine), safety, aside, live, edit, before };
+    const saving = (root: string) => this.#project?.saving(root) ?? (() => {});
+    this.#parts = { texts: new Texts(engine), safety, aside, live, edit, before, saving };
     this.lookAgain();
   }
 
@@ -118,7 +120,8 @@ export class Writing {
 
   /** Looks at the text of the project that is open each time something in its folder has changed, and has
    * what the check finds in it stand in the text. */
-  follow(project: Pick<Project, "state" | "subscribe">): () => void {
+  follow(project: Pick<Project, "state" | "subscribe" | "saving">): () => void {
+    this.#project = project;
     let heard = project.state.changes;
     this.#hold(project.state);
     return project.subscribe(() => {

@@ -111,6 +111,27 @@ test("the text is held to the project as it is now, once the app says that a fil
   writeFileSync(settings, before);
 });
 
+test("one that starts while text is not saved reads the text of its file first, and then what is typed", async () => {
+  const server = new PinnedLanguageServer();
+  const checks = new LiveChecks(server);
+  const saved = "Of 4711 patients.\n";
+  const typed = "Of {{results.none.x}} patients, 4712 late.\n";
+  const heard: Reading[] = [];
+  const hears = (one: Reading | null) => void (one && heard.push(one));
+  try {
+    const its = checks.follow({ project: paper, file: FILE, format: "markdown", heard: hears });
+    its.now(typed, saved);
+    checks.begin(paper);
+    await vi.waitFor(() => expect(heard.at(-1)?.text).toBe(typed), SLOW);
+    const first = heard.find((one) => one.text === saved);
+    expect(first?.findings).toMatchObject([{ message: expect.stringContaining("4711") }]);
+    expect(heard.at(-1)?.findings.some((one) => one.message.includes("4712"))).toBe(true);
+  } finally {
+    checks.leave();
+    await server.stop();
+  }
+});
+
 /** One that is told what the app's is not: to check the whole paper itself. */
 class CheckingAll extends PinnedLanguageServer {
   override send(message: string): Promise<void> {

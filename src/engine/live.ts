@@ -50,7 +50,8 @@ export interface Followed {
 }
 
 /** For how long, in milliseconds, what is typed is held back until the text that is in the file was read.
- * What was found in that is what tells the live checks' findings from the rest of a check's. */
+ * What was found in that is what tells the live checks' findings from the rest of a check's, so it is read
+ * first wherever it was not yet. */
 export const READ_WITHIN = 2000;
 
 /** What the server is begun with. It is asked nothing the app does not do, such as to watch files. */
@@ -76,6 +77,11 @@ interface Told {
   telling: boolean;
   /** Whether it is to hear that the text was saved. */
   saved: boolean;
+  /** Whether what it read is to be read again, as the project has changed. */
+  again: boolean;
+  /** The text it read last, and that of the file where it has read it. */
+  readLast: string | null;
+  readOfFile: string | null;
   /** Ends the wait for a reading. */
   read: () => void;
 }
@@ -192,6 +198,8 @@ export class LiveChecks {
       now: (now, inFile) => {
         text.text = now;
         text.inFile = inFile;
+        const told = this.#link?.told.get(text);
+        if (told?.readLast === inFile) told.readOfFile = inFile;
         this.#texts.add(text);
         void this.#tell(text);
       },
@@ -217,10 +225,17 @@ export class LiveChecks {
     if (this.#project === null) return;
     const uri = fileUri(inFolder(this.#project, "paper.yaml"));
     void this.#notify("workspace/didChangeWatchedFiles", { changes: [{ uri, type: 2 }] });
+    for (const [text, told] of this.#link?.told ?? []) {
+      told.readLast = null;
+      told.readOfFile = null;
+      // It reads again by itself the text it has, which is then not that of the file.
+      told.again = text.text !== text.inFile;
+      void this.#tell(text);
+    }
   }
 
   /** Tells the server what the text says now, one after the other: of what was typed meanwhile, only the
-   * last. */
+   * last. The text of its file goes first, where it has not read that. */
   async #tell(text: Text): Promise<void> {
     const link = this.#link;
     if (!link || this.#project === null || !samePath(text.project, this.#project)) return;
@@ -229,29 +244,36 @@ export class LiveChecks {
     if (told.telling) return;
     told.telling = true;
     const goesOn = () => this.#link === link && this.#texts.has(text);
-    while (goesOn() && (told.text !== text.text || told.saved)) {
+    /** The text of the file that was waited for already, read or not. */
+    let waited: string | null = null;
+    while (goesOn() && (told.text !== text.text || told.saved || told.again)) {
       const { saved } = told;
+      const { inFile } = text;
+      if (told.again) waited = null;
       told.saved = false;
+      told.again = false;
+      const isRead = told.readOfFile === inFile || waited === inFile;
+      const says = saved || !isRead ? inFile : text.text;
       // Waited for from before it is told, or its answer could come first.
-      const read = text.text === text.inFile ? this.#reading(told) : null;
-      if (told.text !== text.text) await this.#write(text, told);
+      const read = isRead ? null : this.#reading(told);
+      if (told.text !== says) await this.#write(text, told, says);
       if (saved) await this.#say("didSave", { textDocument: { uri: text.uri } });
       await read;
+      waited = inFile;
     }
     told.telling = false;
   }
 
-  async #write(text: Text, told: Told): Promise<void> {
-    const { uri, format } = text;
+  async #write({ uri, format }: Text, told: Told, says: string): Promise<void> {
     const isOpen = told.text !== null;
-    told.text = text.text;
+    told.text = says;
     told.version += 1;
     const { version } = told;
     if (isOpen) {
-      const contentChanges = [{ text: told.text }];
+      const contentChanges = [{ text: says }];
       return this.#say("didChange", { textDocument: { uri, version }, contentChanges });
     }
-    const textDocument = { uri, version, languageId: format, text: told.text };
+    const textDocument = { uri, version, languageId: format, text: says };
     return this.#say("didOpen", { textDocument });
   }
 
@@ -289,6 +311,8 @@ export class LiveChecks {
     const lines = new Lines(told.text);
     const findings = diagnostics.map((one) => readDiagnostic(one, text.path, lines));
     if (!findings.every((one) => one !== null)) return false;
+    told.readLast = told.text;
+    if (told.text === text.inFile) told.readOfFile = told.text;
     text.heard({ text: told.text, findings });
     told.read();
     return true;
@@ -323,5 +347,8 @@ const AT_FIRST = (): Told => ({
   text: null,
   telling: false,
   saved: false,
+  again: false,
+  readLast: null,
+  readOfFile: null,
   read: () => {},
 });

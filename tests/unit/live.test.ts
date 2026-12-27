@@ -103,7 +103,87 @@ test("what is typed after a save waits until the text that was saved is read", a
   await settle();
   expect(heard.at(-1)?.text).toBe(saved);
   expect(shell.told.at(-1)).toBe(`${saved} And 77.`);
-  expect(shell.asked.slice(-3)).toEqual(["didChange", "didChange", "didSave"]);
+  expect(shell.asked.slice(-3)).toEqual(["didChange", "didSave", "didChange"]);
+});
+
+test("nor is that text passed over where the person types on before the save has ended", async () => {
+  const { shell, heard, main } = await begun();
+  shell.reads = false;
+  const saved = `${TEXT}Then 99.`;
+  const more = `${saved} And 77.`;
+  // Typed, about to be saved, and typed on.
+  main.now(saved, TEXT);
+  main.now(saved, saved);
+  main.now(more, saved);
+  main.saved();
+  await settle();
+  expect(shell.told.at(-1)).toBe(saved);
+  shell.read(URI);
+  await settle();
+  expect(heard.at(-1)?.text).toBe(saved);
+  expect(shell.told.at(-1)).toBe(more);
+});
+
+test("the text of the file is read first where the person typed before the live checks began", async () => {
+  const shell = new StandInLive();
+  const live = new LiveChecks(shell);
+  const heard: (Reading | null)[] = [];
+  const read = { format: "markdown", heard: (one: Reading | null) => heard.push(one) } as const;
+  const main = live.follow({ project: ROOT, file: MAIN, ...read });
+  const typed = `${TEXT}99`;
+  main.now(typed, TEXT);
+  live.begin(ROOT);
+  await settle();
+  expect(shell.told).toEqual([TEXT, typed]);
+  expect(heard.map((one) => one?.text)).toEqual([TEXT, typed]);
+  // Read once, it is not told again at each word.
+  main.now(`${typed}9`, TEXT);
+  await settle();
+  expect(shell.told).toEqual([TEXT, typed, `${typed}9`]);
+});
+
+test("nor is it told again where it was read as it was typed, before it was in the file", async () => {
+  const { shell, main } = await begun();
+  const typed = `${TEXT}99`;
+  main.now(typed, TEXT);
+  await settle();
+  main.now(typed, typed);
+  main.now(`${typed} more`, typed);
+  await settle();
+  expect(shell.told).toEqual([TEXT, typed, `${typed} more`]);
+});
+
+test("where the project changes while text is not saved, the text of its file is read anew too", async () => {
+  const { shell, live, heard, main } = await begun();
+  const typed = `${TEXT}99`;
+  main.now(typed, TEXT);
+  await settle();
+  live.changed();
+  await settle();
+  expect(shell.told).toEqual([TEXT, typed, TEXT, typed]);
+  expect(heard.slice(-2).map((one) => one?.text)).toEqual([TEXT, typed]);
+});
+
+test("nor is it passed over where the project changes again just after it was read", async () => {
+  const shell = new StandInLive();
+  const live = new LiveChecks(shell);
+  const heard: string[] = [];
+  let changes = 1;
+  const main = live.follow({
+    ...{ project: ROOT, file: MAIN, format: "markdown" },
+    heard: (one) => {
+      heard.push(one?.text ?? "");
+      if (one?.text === TEXT && changes > 0) {
+        changes -= 1;
+        live.changed();
+      }
+    },
+  });
+  main.now(`${TEXT}99`, TEXT);
+  live.begin(ROOT);
+  await settle();
+  // Read before that change, after it, and only then what is typed.
+  expect(heard).toEqual([TEXT, TEXT, `${TEXT}99`]);
 });
 
 test("one that says nothing of it holds up what is typed for a moment only", async () => {
@@ -115,6 +195,11 @@ test("one that says nothing of it holds up what is typed for a moment only", asy
   expect(shell.told).toEqual([TEXT]);
   await vi.advanceTimersByTimeAsync(200);
   expect(shell.told).toEqual([TEXT, `${TEXT}99`]);
+  // It is not known what is in the file yet, so that is asked again with what is typed next.
+  shell.reads = true;
+  main.now(`${TEXT}999`, TEXT);
+  await settle();
+  expect(shell.told.slice(2)).toEqual([TEXT, `${TEXT}999`]);
 });
 
 test("a save of a text that did not change is told too", async () => {
@@ -209,6 +294,7 @@ test("one that stops says why, and is started again with the texts that are open
   expect(live.state).toEqual({ kind: "starting" });
   await settle();
   expect(live.state).toEqual({ kind: "on" });
+  expect(shell.told.slice(-2)).toEqual([TEXT, `${TEXT}99`]);
   expect(heard.at(-1)?.text).toBe(`${TEXT}99`);
   expect(shell.asked.filter((one) => one === "stop")).toHaveLength(1);
 });

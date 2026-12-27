@@ -96,6 +96,30 @@ test("a number the check found and the person has bound since is gone at once, b
   ]);
 });
 
+test("what the check found counts as checked only of the text that is in the file now", () => {
+  const { found } = open("Of the many.\n");
+  found.checked(report(), "Of the many.\n");
+  expect(found.state.checked).toBe(true);
+  found.now("Of all.\n", "Of the many.\n");
+  expect(found.state.checked).toBe(true);
+  // It is saved, and no check has read it.
+  found.now("Of all.\n", "Of all.\n");
+  expect(found.state.checked).toBe(false);
+  found.checked(report(), "Of all.\n");
+  expect(found.state.checked).toBe(true);
+});
+
+test("the text of the file, read again for the check, brings back nothing that was bound since", () => {
+  const { listed, reads, found } = open("Of 45.\n");
+  reads("Of 45.\n");
+  found.checked(report(...checkedIn("Of 45.\n", PATH)), "Of 45.\n");
+  found.now("Of {{n}}.\n", "Of 45.\n");
+  reads("Of {{n}}.\n");
+  expect(listed()).toEqual([]);
+  reads("Of 45.\n");
+  expect(listed()).toEqual([]);
+});
+
 test("the check's come with their words when text is typed before them", () => {
   const { listed, reads, found, editor } = open("Of the many.\n");
   found.checked(report(inText(1, { col: 4, last_col: 6 })), "Of the many.\n");

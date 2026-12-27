@@ -41,7 +41,7 @@ export function FoundHere({ text, given }: { text: OpenText; given: ForFindings 
   const now = useSyncExternalStore(findings.subscribe, () => findings.state);
   // There can be many, and they may come at every word: to draw them never holds up what is typed.
   const found = useDeferredValue(now);
-  const { unsaved } = useSyncExternalStore(text.subscribe, () => text.state);
+  const { unsaved, other } = useSyncExternalStore(text.subscribe, () => text.state);
   const panel = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useKeys((back) => findings.lead(back));
@@ -54,7 +54,7 @@ export function FoundHere({ text, given }: { text: OpenText; given: ForFindings 
     if (panel.current && one) reveal(panel.current, one);
   }, [current]);
   const { live, project } = given;
-  const isCurrent = found.checked && !project.old.check && !unsaved;
+  const isCurrent = found.checked && !project.old.check && !unsaved && other === null;
   return (
     <section
       className="found"

@@ -24,7 +24,7 @@ export interface FoundState {
   /** In the order of the text, and those with no place in it last. */
   findings: readonly Here[];
   marks: readonly Mark[];
-  /** Whether what the check of the paper found is among them. */
+  /** Whether what the check of the paper found is among them, in the text that is in the file now. */
   checked: boolean;
   /** The one the cursor is at. */
   at: Mark | null;
@@ -99,6 +99,8 @@ export class FoundInText {
     this.#text = text;
     this.#inFile = inFile;
     if (this.#typed?.text === inFile) this.#ofFile = this.#typed;
+    // It was saved, and what the check says of the text it is now is not known.
+    if (this.#isChecked !== this.#state.checked) this.#become({ checked: this.#isChecked });
     this.#live.now(text, inFile);
   }
 
@@ -112,6 +114,10 @@ export class FoundInText {
     this.#checked = { text: inFile, findings: here };
     this.#passed = this.#ofFile?.text === inFile ? this.#ofFile : null;
     this.#join();
+  }
+
+  get #isChecked(): boolean {
+    return this.#checked !== null && this.#checked.text === this.#inFile;
   }
 
   /** The cursor is there now. */
@@ -143,12 +149,14 @@ export class FoundInText {
   }
 
   #hear(reading: Reading | null): void {
-    this.#typed = reading;
     if (reading === null) {
       this.#ofFile = null;
       this.#passed = null;
     }
-    if (reading?.text === this.#inFile) this.#ofFile = reading;
+    const isOfFile = reading?.text === this.#inFile;
+    if (isOfFile) this.#ofFile = reading;
+    // The file's text may be read again only for what is said of it. What is typed is read right after.
+    if (!isOfFile || this.#text === this.#inFile || !this.#typed) this.#typed = reading;
     if (reading?.text === this.#checked?.text) this.#passed = reading;
     this.#join();
   }
@@ -166,7 +174,7 @@ export class FoundInText {
     const marks = findings
       .flatMap(({ places }) => places.map(({ mark }) => mark))
       .sort((one, other) => one.from - other.from || one.to - other.to);
-    this.#become({ findings, marks, checked: checked !== null, at: null });
+    this.#become({ findings, marks, checked: this.#isChecked, at: null });
     this.#marked = this.#text;
     this.#editor?.mark(this.#text, marks);
   }

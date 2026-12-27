@@ -72,6 +72,8 @@ export interface Parts {
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
   live: Pick<LiveChecks, "follow">;
+  /** Is told that a save begins, and gives what is called once it is done. */
+  saving: () => () => void;
   edit: Edit;
   /** Does what asks the engine for this paper's text one after the other: what a look finds is held to
    * what was saved before it. */
@@ -207,8 +209,10 @@ export class OpenText {
     const typed = { text: text.toWellFormed(), digest };
     // Said before what is typed meanwhile, so that what the file is to say is read by itself.
     this.findings.now(this.text, text);
+    const isDone = this.#parts.saving();
     const saved = await this.#parts.texts.save(of.project, of.file, typed);
     if (saved.kind === "saved") {
+      isDone();
       this.#file = { text, digest: saved.digest };
       this.#settle({ trouble: null });
       return this.findings.saved();

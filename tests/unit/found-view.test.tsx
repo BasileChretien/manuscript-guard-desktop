@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { checkedIn } from "../support/live.ts";
 import { FOUND, NEXT, opened, readable, TYPED, writing } from "../support/write-page.tsx";
-import { MAIN, numberChecks, ROOT } from "../support/writing.ts";
+import { MAIN, numberChecks, ROOT, StandInFolder } from "../support/writing.ts";
 
 const SAVED = "All of this text is saved.";
 const NUMBERS = "# Results\n\nOf 45 visits, 120 were late.\n";
@@ -94,6 +94,10 @@ test("it says that nothing was found only where that is so of the text as it is"
   await app.type(TYPED);
   await waitFor(() => expect(screen.queryByText(NOTHING)).toBeNull());
   await app.press("Save");
+  // Nothing was heard of the folder yet, and no check has begun.
+  expect(await screen.findByText(SAVED)).toBeInTheDocument();
+  expect(await screen.findByText(/^This is from before the last change/)).toHaveRole("status");
+  expect(screen.queryByText(NOTHING)).toBeNull();
   await app.changes({ [MAIN]: TYPED });
   expect(screen.getByText(/^This is from before the last change/)).toHaveRole("status");
   expect(screen.queryByText(NOTHING)).toBeNull();
@@ -106,6 +110,21 @@ test("it says that nothing was found only where that is so of the text as it is"
   await app.ends("check", { ok: "neither" });
   await app.ends("next", NEXT);
   expect(await screen.findByText(/^The paper could not be checked/)).toHaveRole("status");
+  expect(screen.queryByText(NOTHING)).toBeNull();
+});
+
+test("nor is it said beside a file that cannot be read any more", async () => {
+  const { live } = numberChecks();
+  const app = await writing(undefined, live);
+  const NOTHING = /^The engine found nothing in this text/;
+  await screen.findByText(NOTHING);
+  const said = "it is not UTF-8";
+  app.shell.texts.instead.set("text/read", { kind: "refused", code: -32602, said, data: null });
+  await app.changes({ [MAIN]: "\ufffd" });
+  await app.ends("check", FOUND);
+  await app.ends("next", NEXT);
+  await waitFor(() => expect(screen.queryByText(/^This is from before/)).toBeNull());
+  expect(screen.getByText(/^Nothing is saved while the file cannot be read/)).toBeInTheDocument();
   expect(screen.queryByText(NOTHING)).toBeNull();
 });
 
@@ -127,6 +146,29 @@ test("where the live checks stop, that is said with why, and they can be started
   await app.press("Start them again");
   expect(screen.getByRole("heading", { name: "Findings in this text" })).toHaveFocus();
   await waitFor(() => expect(listed()).toEqual([LEFT, LATE]));
+});
+
+test("a number that both checks find is listed once where the live checks start in the middle of the writing", async () => {
+  const { live, server } = numberChecks();
+  const folder = new StandInFolder();
+  const app = await opened(folder, live);
+  app.shell.texts.files.set(MAIN, NUMBERS);
+  await app.changes({});
+  await app.ends("check", { ...FOUND, ok: false, findings: checkedIn(NUMBERS, PATH) });
+  await app.ends("next", NEXT);
+  await app.press("Write");
+  await waitFor(() => expect(listed()).toEqual([LEFT, LATE]));
+  await app.type(NUMBERS.replace("visits", "late visits"));
+  server.event({ kind: "ended", status: 1, broken: null });
+  await app.press("Start them again");
+  await waitFor(() => expect(live.state.kind).toBe("on"));
+  await waitFor(() => expect(listed()).toEqual([LEFT, LATE]));
+  // Bound while they were not there, it is gone once they are.
+  server.event({ kind: "ended", status: 1, broken: null });
+  await screen.findByText(/^The live checks have stopped/);
+  await app.type(NUMBERS.replace("45", "{{n}}"));
+  await app.press("Start them again");
+  await waitFor(() => expect(listed()).toEqual([LATE]));
 });
 
 test("a LaTeX file is said to be read only when it is saved", async () => {

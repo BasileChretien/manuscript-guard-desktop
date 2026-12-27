@@ -33,6 +33,8 @@ export interface PaperParts {
   safety: SafetyCopies;
   live: LiveChecks;
   edit: Edit;
+  /** Tells the project in this folder that a file of it is about to be saved (`Project.saving`). */
+  saving: (root: string) => () => void;
   /** Where it is told what was not saved before the app ended, once that is known. */
   before: BeforeThis;
 }
@@ -146,7 +148,9 @@ export class Paper {
     // It was saved, and the app ended before the copy went.
     if (found?.text === got.value.text) copy.settled();
     const { texts, edit, live } = this.#parts;
-    const parts = { texts, aside: { keep: this.#keep }, live, edit, copy, inTurn: this.#inTurn };
+    const saving = () => this.#parts.saving(this.root);
+    const its = { copy, saving, aside: { keep: this.#keep }, inTurn: this.#inTurn };
+    const parts = { texts, live, edit, ...its };
     const isIn = found === undefined || found.text === got.value.text;
     const text = new OpenText(of, format, got.value, parts, isIn ? null : found);
     text.subscribe(this.#tell);
