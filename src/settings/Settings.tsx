@@ -82,7 +82,16 @@ function More({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function OnThisComputer({ providers }: { providers: Providers }) {
+interface OnThisComputerGiven {
+  providers: Providers;
+  /** Looks for it again, with what else of a page follows from it. */
+  again?: () => void;
+}
+
+export function OnThisComputer({
+  providers,
+  again = () => void providers.lookForOllama(),
+}: OnThisComputerGiven) {
   const { t } = useTranslation();
   const { ollama } = useSyncExternalStore(providers.subscribe, () => providers.state);
   return (
@@ -91,7 +100,7 @@ export function OnThisComputer({ providers }: { providers: Providers }) {
       {ollama.kind === "failed" && <Trouble fault={ollama.fault} />}
       {ollama.kind === "found" && ollama.ollama?.models && <Models models={ollama.ollama.models} />}
       <div className="buttons">
-        <Button className="quiet-button" onPress={() => void providers.lookForOllama()}>
+        <Button className="quiet-button" onPress={again}>
           {t("ollama.again")}
         </Button>
       </div>

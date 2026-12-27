@@ -55,7 +55,8 @@ servers is marked.
 2. Press **See what would be sent**. The page says that nothing can be sent, and **Send it to be read**
    does nothing.
 3. Start Ollama and press **See again what would be sent**. The page says that the text stays on this
-   computer. Press **Read the list again**: so does the list.
+   computer, and so does the list.
 4. If your Ollama has a model of its servers, copy it under another name, for instance
-   `ollama cp gpt-oss:120b-cloud mine`, and add `mine`. The list says that it does not run on this
-   computer. Do not send your paper to it unless you mean to. `ollama rm mine` removes the copy.
+   `ollama cp gpt-oss:120b-cloud mine`. Press **Read the list again**, so that the form offers the
+   copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
+   unless you mean to. `ollama rm mine` removes the copy.

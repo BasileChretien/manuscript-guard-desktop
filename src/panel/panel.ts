@@ -75,6 +75,8 @@ export class Panel extends Store<PanelState> {
     });
     const sending = sendingOf(outcome);
     if (!sending) return this.become({ phase: { kind: "unshown", folder, outcome, said } });
+    // Before it is shown, so that the page says one thing, and the engine is free for a yes.
+    await this.models.follow(folder, sending);
     this.become({ phase: { kind: "shown", folder, sending } });
     await this.#providers.lookForKeys(placesOf(sending.to));
   }

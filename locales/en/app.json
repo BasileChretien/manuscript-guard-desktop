@@ -496,6 +496,7 @@
     "stops": "Nothing can be sent as things stand:",
     "again": "See again what would be sent",
     "unsure": "The app does not know whether this stays on this computer",
+    "unsure_some": "Some of this leaves this computer, and for some the app does not know whether it does",
     "may_read": "If it leaves this computer: what {{who}} says it does with your text",
     "filed_one": "{{count, number}} reading is there already, and is not asked for again.",
     "filed_other": "{{count, number}} readings are there already, and are not asked for again.",
@@ -605,7 +606,7 @@
     "found": "Ollama {{version}} is running on this computer, with these models:",
     "empty": "Ollama {{version}} is running on this computer. It has no model yet.",
     "unlisted": "Ollama {{version}} is running on this computer. It did not say which models it has.",
-    "none": "Ollama is not running on this computer. It is a free program that runs AI models here, so that your text stays on this computer. If you have it, start it.",
+    "none": "Ollama is not running on this computer. It is a free program that can run AI models here, so that your text stays on this computer. If you have it, start it.",
     "unknown": "The app does not know whether Ollama is on this computer.",
     "elsewhere": "does not run on this computer",
     "again": "Look again"

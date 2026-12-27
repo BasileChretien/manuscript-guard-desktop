@@ -121,6 +121,11 @@ const items = () =>
   within(screen.getByRole("list", { name: words("models.title") })).getAllByRole("listitem");
 const listed = () => items().map((one) => one.textContent);
 const READS = { command: "review", values: { providers: true, json: true }, folder: FOLDER };
+const ASKS = {
+  command: "review",
+  values: { run: true, dry_run: true, json: true },
+  folder: FOLDER,
+};
 const writes = (...value: string[]) => ({
   command: "set",
   values: { key: "review.models", value },
@@ -351,7 +356,10 @@ test("where Ollama is not running, that is said, and a model can still be named"
   const { shows, names, press, lists, runs } = await page(new StandInKeys());
   await shows([]);
   await names("Ollama", "a:8b");
-  expect(screen.getByText(/^Ollama is not running on this computer/)).toBeInTheDocument();
+  // Not that a model of it runs here, since it can have some that do not.
+  expect(screen.getByText(/^Ollama is not running on this computer/)).toHaveTextContent(
+    "a free program that can run AI models here",
+  );
   await press("Add this model");
   await lists([]);
   expect(runs()[2].params).toEqual(writes("ollama/a:8b"));
@@ -383,15 +391,16 @@ test("of a model of Ollama to add, nothing is promised before the engine has sai
 
 test("a name that is no longer on the page is not written", async () => {
   const keys = new StandInKeys();
-  const { shows, names, press, runs } = await page(keys);
+  const { shows, names, press, runs, lists } = await page(keys);
   await shows([]);
   await names("Ollama", "typed");
   // Ollama is started, and the field gives way to the models it has.
   keys.found = withOllama().found;
   await press("Look again");
+  await lists([]);
   expect(await screen.findByRole("button", { name: /^Model|Model$/ })).toBeInTheDocument();
   await press("Add this model");
-  expect(runs()).toHaveLength(1);
+  expect(runs()).toHaveLength(2);
   expect(screen.getByText("This is needed.")).toBeInTheDocument();
 });
 
@@ -498,9 +507,98 @@ test("Enter in the folder's field still asks what would be sent", async () => {
   ]);
 });
 
+/** What the engine says it would send to one model of Ollama's, by where that runs. */
+const sendingTo = ({ reader, goes, where, terms }: Reader) => ({
+  ...SENDING,
+  models: [reader],
+  to: SENDING.to
+    .filter((to) => to.provider === "ollama")
+    .map((to) => ({ ...to, goes, where, terms })),
+  calls: [{ reviewer: "statistics", reader, goes }],
+  stops: goes === "not-known" ? [`Ollama did not say where ${reader} runs.`] : [],
+});
+const answered = (json: object) => ({ result: { exit: 0, line: [], json } });
+const NOT_LISTED = "not known whether it stays on this machine: Ollama does not list it";
+/** With the name before it, since what is not known has the same words in it. */
+const RUNS_HERE = "z:8b runs on this computer";
+/** The list as it was read, and what the engine has been told of the same model by then. */
+const SINCE: Record<string, [Reader, Reader, string]> = {
+  "not known any more": [SMALL, { ...SMALL, goes: "not-known", where: UNTOLD.where }, NOT_KNOWN],
+  "known by then": [UNTOLD, { ...UNTOLD, goes: "this-machine", where: STAYS }, RUNS_HERE],
+  "not known for another reason": [UNTOLD, { ...UNTOLD, where: NOT_LISTED }, NOT_LISTED],
+};
+test.each(Object.entries(SINCE))(
+  "where a model runs is %s, and the list says so with what would be sent",
+  async (_, [was, now, said]) => {
+    const { shows, press, answers, lists, runs } = await page();
+    await shows([was]);
+    expect(listed()[0]).not.toContain(said);
+    await press("See what would be sent");
+    await answers(answered(sendingTo(now)));
+    expect(runs().map((one) => one.params)).toEqual([READS, ASKS, READS]);
+    // Neither is shown without the other, and nothing else is asked of the engine meanwhile.
+    expect(screen.queryByText("manuscript/main.md")).not.toBeInTheDocument();
+    await lists([now]);
+    expect(listed()[0]).toContain(said);
+    expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();
+    expect(runs()).toHaveLength(3);
+  },
+);
+
+test("the list is not read again where it says the same, or is not on the page", async () => {
+  const { shows, press, answers, runs, user } = await page();
+  await shows([LARGE, SMALL]);
+  await press("See what would be sent");
+  await answers(answered(sendingTo(SMALL)));
+  expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();
+  expect(runs()).toHaveLength(2);
+  await user.type(screen.getByLabelText(/^Folder of the paper/), "-2");
+  await press("See what would be sent");
+  await answers(answered(sendingTo(UNTOLD)));
+  expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();
+  expect(runs()).toHaveLength(3);
+});
+
+test("what would be sent is shown all the same where the list cannot be read again", async () => {
+  const { shows, press, answers } = await page();
+  await shows([SMALL]);
+  await press("See what would be sent");
+  await answers(answered(sendingTo({ ...SMALL, goes: "not-known" })));
+  await answers({ error: { code: -32001, message: "busy", data: { command: "build" } } });
+  expect(screen.getByText(/could not read the paper’s list/)).toBeInTheDocument();
+  expect(screen.queryByText("runs on this computer")).not.toBeInTheDocument();
+  expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();
+});
+
+test("where Ollama is looked for again, the list is read again with it", async () => {
+  const keys = new StandInKeys();
+  const { shows, picks, press, lists, runs } = await page(keys);
+  await shows([UNTOLD]);
+  await picks("Provider", "Ollama");
+  keys.found = withOllama().found;
+  await press("Look again");
+  expect(runs().map((one) => one.params)).toEqual([READS, READS]);
+  await lists([{ ...UNTOLD, goes: "this-machine", where: STAYS }]);
+  expect(listed()[0]).toContain(RUNS_HERE);
+  expect(await screen.findByRole("button", { name: /^Model|Model$/ })).toBeInTheDocument();
+});
+
+test("Ollama can be looked for while the engine is at work, which is asked nothing then", async () => {
+  const keys = new StandInKeys();
+  const { shows, picks, press, runs } = await page(keys);
+  await shows([UNTOLD]);
+  await picks("Provider", "Ollama");
+  keys.found = withOllama().found;
+  await press("See what would be sent");
+  await press("Look again");
+  expect(await screen.findByRole("button", { name: /^Model|Model$/ })).toBeInTheDocument();
+  expect(runs()).toHaveLength(2);
+});
+
 test("a changed list takes away what would have been sent to the last one", async () => {
   const one = await page();
-  await one.shows();
+  const cloud = { ...CLOUD, reader: "ollama/gpt-oss:cloud", model: "gpt-oss:cloud" };
+  await one.shows([LARGE, cloud, { ...OF_THE_LAB, goes: "third-party" }]);
   await one.press("See what would be sent");
   await one.answers({ result: { exit: 0, line: [], json: SENDING } });
   expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();

@@ -471,7 +471,10 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   said where a model runs, since it is off or does not have the model, what would be sent is shown all
   the same: the page says that it is not known whether the text stays, gives the terms of those who may
   read it, and has a button to ask again once Ollama is started. Nothing is sent until then, not even to
-  the other providers (Basile, 2026-12-27). The question says the
+  the other providers (Basile, 2026-12-27). Where another model of Ollama's is known to leave, the
+  engine says of Ollama as a whole that it passes on what it is sent, so the page goes by each call: it
+  says that some of the text leaves and that some is not known, and not of both what holds for one. The
+  question says the
   paper's folder, the files, the providers, their models and their terms again, and its first button
   is Not now. A yes carries the engine's fingerprint of what was shown, so
   a paper changed since is not sent. What was agreed to is then used up: the next run is shown and
@@ -488,8 +491,11 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   types the name, or chooses one that Ollama has on this computer. Whether a model of Ollama runs on this
   computer is what the engine says, which asks Ollama: a person can give a model of its servers any
   name. The page says it with the engine's reason where it is not known, and with whom it goes to where
-  it leaves. Before a model is on the list, the form says only that it may leave, and nothing of what
-  is then done with a text. What was shown of the last list is taken away.
+  it leaves. What would be sent is asked for later than the list, and Ollama can have been started or
+  stopped in between. Where the two do not agree, or a place is not known, the list is read again before
+  what would be sent is shown. Before a model is on the list, the form says only that it may leave, marks
+  one that Ollama says it passes on, and says nothing of what is then done with a text. What was shown of
+  the last list is taken away once a person changes it.
 - **A paper can come from somebody else, and its settings with it.** A provider the paper adds is at an
   address its author chose. The page and the question say so and give the address, and the question
   has it last, beside its buttons. The author chose the name of its key's variable too, which could be

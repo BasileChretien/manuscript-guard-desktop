@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import {
   askedOf,
   isUntold,
+  isUntoldOf,
   keyOf,
   modelsOf,
   type Pairing,
@@ -66,7 +67,8 @@ export function Statement({ sending, panel, providers, again }: Given) {
           <Amount sending={sending} />
           {keyless.length > 0 && (
             <p className="wrong">
-              {t("panel.keyless")} <EngineText>{keyless.map(whoIs).join(", ")}</EngineText>
+              {t("panel.keyless")}{" "}
+              <EngineText>{keyless.map((one) => whoIs(sending, one)).join(", ")}</EngineText>
             </p>
           )}
         </>
@@ -153,9 +155,9 @@ function Amount({ sending }: { sending: Sending }) {
   );
 }
 
-/** Whoever reads what is sent. Where that is not known, the terms are of those who may. */
-export const whoIs = ({ terms, provider, goes }: Recipient) =>
-  goes === "not-known" ? provider : (terms?.who ?? provider);
+/** Whoever reads what is sent. Where that is not known of all of it, the terms are of those who may. */
+export const whoIs = (sending: Sending, to: Recipient) =>
+  isUntoldOf(sending, to) ? to.provider : (to.terms?.who ?? to.provider);
 
 /** The models that read, as the paper's author wrote them: one can stand for another company, and
  * for another price. */
@@ -192,10 +194,11 @@ interface ToGiven {
 
 function To({ to, sending, providers }: ToGiven) {
   const { t } = useTranslation();
-  const who = whoIs(to);
+  const who = whoIs(sending, to);
   const key = keyOf(to);
   const id = `to-${to.provider}`;
-  const untold = to.goes === "not-known";
+  const untold = isUntoldOf(sending, to);
+  const some = untold && to.goes !== "not-known";
   return (
     <section className="provider" aria-labelledby={id}>
       <h3 id={id}>
@@ -204,7 +207,7 @@ function To({ to, sending, providers }: ToGiven) {
       <p>
         {untold ? (
           <span className="chip" data-trains="unknown">
-            {t("panel.unsure")}
+            {t(some ? "panel.unsure_some" : "panel.unsure")}
           </span>
         ) : (
           <Trains terms={to.terms} />
@@ -228,7 +231,9 @@ function To({ to, sending, providers }: ToGiven) {
       {key && <KeyAt who={who} named={key} address={to.base_url} providers={providers} />}
       {to.terms && (
         <details>
-          <summary>{t(untold ? "panel.may_read" : "terms.title", { who: to.terms.who })}</summary>
+          <summary>
+            {t(untold && !some ? "panel.may_read" : "terms.title", { who: to.terms.who })}
+          </summary>
           <TermsOf terms={to.terms} />
         </details>
       )}

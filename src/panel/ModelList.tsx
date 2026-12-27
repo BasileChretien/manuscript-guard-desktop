@@ -43,6 +43,11 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
   const list = state.list.kind !== "none" && state.list.folder === folder ? state.list : null;
   const change = list && state.change;
   const title = useRef<HTMLHeadingElement>(null);
+  /** The list, and the models that Ollama has, which are offered below it. */
+  const again = () => {
+    if (!held) show();
+    void providers.lookForOllama();
+  };
   const over = change !== null && change.kind !== "writing";
   useEffect(() => {
     // What was pressed can have gone with the change, and the focus with it.
@@ -88,6 +93,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           key={folder}
           paper={list.paper}
           providers={providers}
+          again={again}
           held={held}
           add={models.add}
           refused={
@@ -100,10 +106,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           className="quiet-button"
           aria-disabled={held}
           onPress={() => {
-            if (held) return;
-            show();
-            // The models it has are offered below.
-            void providers.lookForOllama();
+            if (!held) again();
           }}
         >
           {t(list ? "models.again" : "models.show")}
@@ -222,13 +225,15 @@ function Goes({ model, by }: { model: Reader; by: Provider | undefined }) {
 interface AddGiven {
   paper: PaperReaders;
   providers: Providers;
+  /** Looks for Ollama again, and reads the list again with it. */
+  again: () => void;
   held: boolean;
   add: (reader: string) => Promise<boolean>;
   /** Why the last change was not written, where it was not. */
   refused: ReactNode;
 }
 
-function Add({ paper, providers, held, add, refused }: AddGiven) {
+function Add({ paper, providers, again, held, add, refused }: AddGiven) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -290,7 +295,7 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
         />
       ) : (
         <>
-          {isOllama(by) && <OnThisComputer providers={providers} />}
+          {isOllama(by) && <OnThisComputer providers={providers} again={again} />}
           <TextInput
             label={t("models.model")}
             help={t("models.model_help")}

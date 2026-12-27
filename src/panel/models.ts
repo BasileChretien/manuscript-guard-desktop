@@ -2,6 +2,7 @@
 
 import type { EngineClient, Outcome } from "../engine/client.ts";
 import { type PaperReaders, paperReadersOf } from "../engine/providers.ts";
+import type { Sending } from "../engine/sending.ts";
 import { Store } from "../settings/store.ts";
 
 /** What the engine says of the list, for one folder. */
@@ -55,6 +56,18 @@ export class Models extends Store<ModelsState> {
     if (this.busy) return;
     this.become({ reading: folder, change: null });
     this.become({ list: await this.#read(folder), reading: null });
+  }
+
+  /** Reads the list again where what would be sent, which was asked for later, says something else of
+   * a model. So it is where a place is not known, since the reason can be another by then. */
+  async follow(folder: string, { calls }: Sending): Promise<void> {
+    const { list } = this.state;
+    if (list.kind !== "read" || list.folder !== folder) return;
+    const said = new Map(list.paper.models.map((one) => [one.reader, one.goes]));
+    const agrees = calls.every(
+      ({ reader, goes }) => goes !== "not-known" && said.get(reader) === goes,
+    );
+    if (!agrees) await this.look(folder);
   }
 
   /** Adds a model, named as the provider, a slash and the model, and answers whether it is there. */
