@@ -601,12 +601,99 @@ test("what is typed on such a text while its file is away is in the choice, and 
   engine.files.set(MAIN, "# Another\n");
   await paper.look();
   expect(at().two).toEqual({ mine: more, theirs: "# Another\n", same: false });
+  // The person is in the text, and stays there until they ask for the two.
+  expect(at().state.other).toMatchObject({ kind: "changed" });
+  await settled();
+  expect(folder.copies).toMatchObject([{ text: more, digest: digestOf(AT_FIRST) }]);
+  // It goes once more, and what was typed is not put back to what was found.
+  engine.files.delete(MAIN);
+  await paper.look();
+  expect(shown().text).toBe(more);
   engine.files.set(MAIN, more);
   await paper.look();
   expect(at().state).toMatchObject({ found: null, other: null, unsaved: false });
   expect(shown().text).toBe(more);
   await settled();
   expect(folder.texts.copies).toEqual([]);
+});
+
+test("somebody who types on such a text goes on where its file is back as it was typed on", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing({
+    files: { [MAIN]: THEIRS },
+    copies: [left(TYPED, AT_FIRST)],
+  });
+  engine.files.delete(MAIN);
+  await paper.look();
+  const more = `${TYPED}\nAnd more.\n`;
+  shown().type(more);
+  engine.files.set(MAIN, AT_FIRST);
+  await paper.look();
+  // Nobody else has anything in it, so there is nothing to choose.
+  expect(at().two).toBeNull();
+  expect(at().state).toMatchObject({ unsaved: true, other: null, found: null });
+  await settled();
+  expect(folder.copies).toMatchObject([{ text: more, digest: digestOf(AT_FIRST) }]);
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(more);
+});
+
+test("nor is such a text replaced where it says what the file said before", async () => {
+  const { engine, paper, at, shown } = await writing({
+    files: { [MAIN]: THEIRS },
+    copies: [left(TYPED, AT_FIRST)],
+  });
+  engine.files.delete(MAIN);
+  await paper.look();
+  shown().type(THEIRS);
+  engine.files.set(MAIN, "# Another\n");
+  await paper.look();
+  expect(shown().text).toBe(THEIRS);
+  expect(at().two).toEqual({ mine: THEIRS, theirs: "# Another\n", same: false });
+});
+
+test("a word that is still being written is in neither version, and stays on the screen", async () => {
+  const { engine, folder, paper, at, shown } = await writing({ copies: [left(TYPED, AT_FIRST)] });
+  engine.files.delete(MAIN);
+  await paper.look();
+  shown().compose("かんじ");
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  expect(at().two).toEqual({ mine: TYPED, theirs: THEIRS, same: false });
+  expect(at().state.other).toMatchObject({ kind: "changed" });
+  // The file goes and comes once more, and what is on the screen is not put back to what it was.
+  engine.files.delete(MAIN);
+  await paper.look();
+  expect(shown().text).toBe(`${TYPED}かんじ`);
+  shown().accept();
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  expect(at().two?.mine).toBe(`${TYPED}かんじ`);
+  expect(await at().choose(THEIRS)).toBe(true);
+  // What was typed is kept as typed on the file it was typed on, not on the one that came.
+  expect(folder.versions).toMatchObject([
+    { text: `${TYPED}かんじ`, digest: digestOf(AT_FIRST), whose: "mine" },
+  ]);
+  expect(at().state).toMatchObject({ found: null, other: null, unsaved: false });
+});
+
+test("a file that is back and cannot be read yet is listed once, and can be asked for again", async () => {
+  const { engine, paper, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.delete(MAIN);
+  await paper.look();
+  expect(paper.gone).toHaveLength(1);
+  engine.files.set(MAIN, AT_FIRST);
+  engine.held.add(MAIN);
+  await paper.look();
+  expect(paper.gone).toEqual([]);
+  expect(at().state).toMatchObject({ unsaved: true, other: { kind: "unread" } });
+  // As long as it is held, nothing more is asked of it.
+  const { length } = engine.asked;
+  await paper.look();
+  expect(engine.asked.slice(length)).toEqual(["files"]);
+  engine.held.clear();
+  await paper.look();
+  expect(at().state).toMatchObject({ unsaved: true, other: null });
 });
 
 test("closed while its file is away, such a text is kept as typed on the file it was typed on", async () => {
@@ -864,6 +951,48 @@ test("as the window closes, what was typed last has its copy at once", async () 
   expect(folder.texts.copies).toEqual([]);
   await one.keepNow();
   expect(folder.texts.copies).toEqual([TYPED, "# More!\n"]);
+});
+
+test("closed while a save runs, what is typed since has its copy, held to what was saved", async () => {
+  const { engine, folder, one, at, shown, soon } = await writing();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  shown().type(TYPED);
+  engine.holds.set("text/save", promise);
+  const saves = at().save();
+  // The engine has what is to be saved.
+  await soon();
+  const more = `${TYPED}\nAnd more.\n`;
+  shown().type(more);
+  const over = vi.fn();
+  const kept = one.keepNow().then(over);
+  await soon();
+  // The engine may never answer, so there is one already.
+  expect(folder.copies).toMatchObject([{ text: more, digest: digestOf(AT_FIRST) }]);
+  expect(over).not.toHaveBeenCalled();
+  resolve();
+  await Promise.all([saves, kept]);
+  expect(folder.copies).toMatchObject([{ text: more, digest: digestOf(TYPED) }]);
+});
+
+test("closed while a save of all there is runs, no copy is left", async () => {
+  const { engine, folder, one, at, shown, soon } = await writing();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  shown().type(TYPED);
+  engine.holds.set("text/save", promise);
+  const saves = at().save();
+  const kept = one.keepNow();
+  await soon();
+  expect(folder.texts.copies).toEqual([TYPED]);
+  resolve();
+  await Promise.all([saves, kept]);
+  expect(folder.texts.copies).toEqual([]);
+});
+
+test("the window does not wait for what is no save", async () => {
+  const { engine, one, paper } = await writing();
+  engine.holds.set("text/files", new Promise(() => {}));
+  void paper.look();
+  await one.keepNow();
 });
 
 test("a version that could not be deleted goes once it can, and so does what was said of it", async () => {

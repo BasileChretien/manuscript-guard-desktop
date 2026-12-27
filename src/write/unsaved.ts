@@ -75,10 +75,13 @@ class SafetyCopy {
     this.#in(0);
   }
 
-  /** Does at once what is still to be done, and is over once that was tried. */
+  /** Does at once what is still to be done, with what is typed meanwhile, and is over once that was
+   * done, or could not be. */
   async now(): Promise<void> {
-    if (this.#later !== undefined) await this.#put();
-    else await this.#busy;
+    do {
+      if (this.#later !== undefined) await this.#put();
+      else await this.#busy;
+    } while (this.#later !== undefined && this.#fault === null);
   }
 
   #in(time: number): void {

@@ -268,11 +268,27 @@ test("where a copy is being made then, the one after it is waited for too", asyn
   expect(copies.kept.text).toBe("One two");
 });
 
+test("what is typed while the last copy is made has one as well, before the window goes", async () => {
+  const copies = disk();
+  const all = safetyCopies(copies);
+  const copy = all.of(of);
+  const words = ["One two", "One two three"];
+  copies.keep.mockImplementation(async (typed: Typed) => {
+    copies.kept.text = typed.text;
+    const more = words.shift();
+    if (more !== undefined) copy.typed("d1", more);
+  });
+  copy.typed("d1", "One");
+  await all.now();
+  expect(copies.kept.text).toBe("One two three");
+});
+
 test("one that cannot be made does not hold the window", async () => {
   const copies = disk();
   const all = safetyCopies(copies);
   copies.keep.mockRejectedValue(new Error("the disk is full"));
   all.of(of).typed("d1", "One");
   await all.now();
+  expect(copies.keep).toHaveBeenCalledTimes(1);
   expect(all.of(of).fault).toBe("the disk is full");
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
+import type { Failure } from "../engine/texts.ts";
 import { OutsideText, PersonText } from "../quoted.tsx";
 import type { OpenText, TextState } from "./open-text.ts";
 import { ChooseVersion, WhatChanged } from "./Versions.tsx";
@@ -13,7 +14,7 @@ interface Given {
   /** Closes a text whose file is gone. */
   close: () => void;
   /** Has the engine look at the files again. */
-  look: () => void;
+  look: () => Promise<void>;
   /** Whether the person asked for this file. */
   focused: boolean;
 }
@@ -29,7 +30,9 @@ export function TextOnScreen({ text, namedBy, close, look, focused }: Given) {
   const { two } = text;
   // The two became one by themselves. Where they are two again, somebody may be typing.
   if (choosing && two === null) setChoosing(false);
-  const chooses = two !== null && (found !== null || choosing);
+  // Somebody who types is not taken from the text, and asks for the two when they want them.
+  const isAsked = found !== null && other === null;
+  const chooses = two !== null && (isAsked || choosing);
   const toText = () => {
     setCame(true);
     setChoosing(false);
@@ -57,14 +60,7 @@ export function TextOnScreen({ text, namedBy, close, look, focused }: Given) {
           </Button>
         </div>
       )}
-      {other?.kind === "unread" && (
-        <div className="note">
-          <Why says={t("write.unreadable")} why={other.why} />
-          <Button className="main-button" onPress={look}>
-            {t("write.look_again")}
-          </Button>
-        </div>
-      )}
+      {other?.kind === "unread" && <Unreadable text={text} why={other.why} look={look} />}
       {told && !chooses && (
         <WhatChanged
           told={told}
@@ -83,11 +79,11 @@ export function TextOnScreen({ text, namedBy, close, look, focused }: Given) {
       {two && chooses ? (
         <ChooseVersion
           two={two}
-          found={found}
+          found={isAsked ? found : null}
           choose={async (now) => {
             if (await text.choose(now)) toText();
           }}
-          back={found ? null : toText}
+          back={isAsked ? null : toText}
         />
       ) : (
         <Sheet text={text} label={t("write.text_of", { file: text.of.file })} focused={came} />
@@ -114,6 +110,39 @@ const stateOf = ({ saving, unsaved, other }: TextState, isTwo: boolean) => {
   if (isTwo || other) return "waits";
   return unsaved ? "unsaved" : "saved";
 };
+
+/** Said where the file cannot be read as it is now, until it can. */
+function Unreadable({ text, why, look }: Pick<Given, "text" | "look"> & { why: Failure }) {
+  const { t } = useTranslation();
+  const [looks, setLooks] = useState<"looking" | "looked" | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const again = async () => {
+    setLooks("looking");
+    await look();
+    setLooks("looked");
+    if (text.state.other?.kind === "unread") return;
+    // The button goes, or has gone. Somebody who went elsewhere meanwhile is not fetched.
+    const { activeElement, body } = document;
+    if (activeElement === body || activeElement === button.current) text.focus();
+  };
+  return (
+    <div className="note">
+      <Why says={t("write.unreadable")} why={why} />
+      <Button
+        ref={button}
+        className="main-button"
+        aria-disabled={looks === "looking"}
+        onPress={again}
+      >
+        {t("write.look_again")}
+      </Button>
+      <p role="status">
+        {looks === "looking" && t("write.unsaved.looking")}
+        {looks === "looked" && t("write.still_unreadable")}
+      </p>
+    </div>
+  );
+}
 
 /** Said where a crash would lose what is typed. */
 function NoCopy({ text: { copy } }: { text: OpenText }) {
