@@ -34,9 +34,10 @@ which installs the pinned engine in `engine/.venv`.
   language server in `src/language.rs`, those for the person's keys in `src/keys.rs`, OpenRouter's
   sign-in in `src/openrouter.rs`, the look for Ollama in `src/ollama.rs`, those for the files of an
   audit in `src/audit_files.rs`, those that watch a project's folder in `src/watch.rs`, those for what
-  the app remembers in `src/settings.rs`, those that open what was built in `src/documents.rs` and the
-  one for what is dropped on the window in `src/dropped.rs`; `capabilities/` says who may call them,
-  and which pages the window may open.
+  the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
+  `src/unsaved.rs`, those that open what was built in `src/documents.rs` and the one for what is dropped
+  on the window in `src/dropped.rs`; `capabilities/` says who may call them, and which pages the window
+  may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/audit/`: "Audit a paper".
 - `src/build/`: "Build the paper", a page of the project that is open.
@@ -49,6 +50,7 @@ which installs the pinned engine in `engine/.venv`.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.
+- `src/write/`: what the Write page is made of.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `e2e` (the built app), `support`.
 
