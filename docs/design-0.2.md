@@ -473,6 +473,7 @@ A paper in LaTeX has its claims checked, and has no copy with changes marked.
 ## What 0.2 needs from the engine
 
 Sent to the engine's coordinator with this page. The number is used in the order of the work below.
+E1 to E4 and E23 are in 0.2.576.
 
 |     | Needed by | What is missing at 0.2.574                                                                                                                                                                                                                                                                                                                                                                     |
 | --- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

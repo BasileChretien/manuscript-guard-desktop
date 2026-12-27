@@ -80,8 +80,8 @@ export interface EngineClient {
   parity: (map: AppMap) => Promise<Parity>;
   run: (job: Job, on: (event: JobEvent) => void) => RunningJob;
   /** The line `run` would run, with nothing run for it. It is `null` where the engine stopped. It is
-   * asked for as a form is filled in, so no folder is: the engine would look at it before all else,
-   * and does nothing meanwhile, which takes most of a minute where its computer is away. */
+   * asked for as a form is filled in, so no folder is: the engine would look at it before it answers,
+   * which takes most of a minute where its computer is away. */
   line: (call: Call) => Promise<Written | null>;
   /** Asks about the paper's text. No job is waited for, but by a save while one writes the text. */
   text: (request: TextRequest, params: object) => Promise<Answer>;

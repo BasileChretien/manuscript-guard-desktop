@@ -194,13 +194,13 @@ it calls for: a file to read, a folder, or a file to be written. A number past t
 gives is refused in the form. Beside the form stands the same command as it is typed at a terminal,
 in PowerShell, with the folder it runs in. The engine writes it as the form is filled in, and runs
 nothing for it. What gives the person's yes is not in it, since at a terminal the engine asks by
-itself. The engine is not told the folder for it: it would look there at each pause in typing, and a
-folder on a computer that is away holds it for up to 43 seconds (measured on 2026-12-25). After a
-run the screen shows what the command printed and whether it succeeded. A command that needs an
-answer typed at a terminal, as `deposit --publish` does, refuses in a job. The app says so before it
-runs, and shows what the engine says then. A command added to the engine is here the day the app
-pins that engine. Three commands are shown and explained but not started, since each waits for a
-program at the other end: `serve`, `lsp` and `mcp`.
+itself. The engine is not told the folder for it: it would look there at each pause in typing, and
+would answer only after up to 43 seconds where the folder is on a computer that is away (measured on
+2026-12-25). After a run the screen shows what the command printed and whether it succeeded. A
+command that needs an answer typed at a terminal, as `deposit --publish` does, refuses in a job. The
+app says so before it runs, and shows what the engine says then. A command added to the engine is
+here the day the app pins that engine. Three commands are shown and explained but not started, since
+each waits for a program at the other end: `serve`, `lsp` and `mcp`.
 
 **Settings.** The AI providers and their keys; the programs on this computer, through `doctor`, with
 looked at when the person asks, since `doctor` may ask a package manager over the network, and with
@@ -252,8 +252,8 @@ computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.575 that is 55 commands, 17 gates, 103 features,
-886 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.576 that is 55 commands, 17 gates, 104 features,
+889 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an
@@ -542,6 +542,9 @@ answers its code.
 The same release gives `review --providers` and `review --run --dry-run` a `--json`, with what the
 question put to the person needs: what is sent, to whom, and on what terms. Nothing found while
 writing this page is missing at 0.2.575.
+
+Since 0.2.576 the engine answers everything else while it looks for a command's folder on a computer
+that is away. Before, nothing was answered until Windows gave up on it.
 
 ## How it is tested
 
