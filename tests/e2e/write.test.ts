@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { RunningApp, until } from "../support/app.ts";
 import { holding } from "../support/holding.ts";
+import { ownFolder } from "../support/own-folder.ts";
 import { readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
@@ -147,9 +148,10 @@ describe("the page for writing", () => {
       const theirs = "# 結果\n\nTheirs.\n";
       writeFileSync(manuscript, theirs);
       // Another program has the copy as the app starts, and for longer than the app waits by itself.
-      const [copy = "", ...others] = readdirSync(join(settings, "unsaved"));
+      const unsaved = join(ownFolder(settings), "unsaved");
+      const [copy = "", ...others] = readdirSync(unsaved);
       assert.deepEqual(others, []);
-      const letGo = await holding(join(settings, "unsaved", copy));
+      const letGo = await holding(join(unsaved, copy));
       try {
         await start();
         await app.page.getByRole("button", { name: "Your project" }).first().waitFor(LONG);
