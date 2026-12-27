@@ -11,7 +11,15 @@ export type List =
   | { kind: "read"; folder: string; paper: PaperReaders }
   /** The folder is in no paper. */
   | { kind: "no-paper"; folder: string }
-  | ({ kind: "unread"; folder: string } & NotDone);
+  /** `last` is what the engine said of the same folder before, where it did. */
+  | ({ kind: "unread"; folder: string; last: PaperReaders | null } & NotDone);
+
+/** What is known of the paper, be it from before a list that could not be read again. A change can
+ * begin from it, since it is made to what the engine reads by then. */
+export function knownOf(list: List): PaperReaders | null {
+  if (list.kind === "read") return list.paper;
+  return list.kind === "unread" ? list.last : null;
+}
 
 /** What the engine did not do, with what it wrote of it. */
 export interface NotDone {
@@ -58,16 +66,13 @@ export class Models extends Store<ModelsState> {
     this.become({ list: await this.#read(folder), reading: null });
   }
 
-  /** Reads the list again where what would be sent, which was asked for later, says something else of
-   * a model. So it is where a place is not known, since the reason can be another by then. */
-  async follow(folder: string, { calls }: Sending): Promise<void> {
+  /** Whether the list is to be read again, since what would be sent, which was asked for later, says
+   * something else of a model. So it is where a place is not known: the reason can be another by then. */
+  isBehind(folder: string, { calls }: Sending): boolean {
     const { list } = this.state;
-    if (list.kind !== "read" || list.folder !== folder) return;
+    if (list.kind !== "read" || list.folder !== folder) return false;
     const said = new Map(list.paper.models.map((one) => [one.reader, one.goes]));
-    const agrees = calls.every(
-      ({ reader, goes }) => goes !== "not-known" && said.get(reader) === goes,
-    );
-    if (!agrees) await this.look(folder);
+    return calls.some(({ reader, goes }) => goes === "not-known" || said.get(reader) !== goes);
   }
 
   /** Adds a model, named as the provider, a slash and the model, and answers whether it is there. */
@@ -85,7 +90,8 @@ export class Models extends Store<ModelsState> {
     made: (now: readonly string[]) => string[],
   ): Promise<boolean> {
     const { list } = this.state;
-    if (this.busy || list.kind !== "read") return false;
+    const known = knownOf(list);
+    if (this.busy || list.kind === "none" || !known) return false;
     const { folder } = list;
     this.become({ change: { kind: "writing", reader, adds } });
     this.#changes();
@@ -99,7 +105,7 @@ export class Models extends Store<ModelsState> {
       this.become({ list: now, change: null });
       return false;
     }
-    if (now.paper.project !== list.paper.project) {
+    if (now.paper.project !== known.project) {
       this.become({ list: now, change: { kind: "other-paper", reader, adds } });
       return false;
     }
@@ -128,7 +134,11 @@ export class Models extends Store<ModelsState> {
     const values = { providers: true, json: true };
     const { outcome, said } = await this.#run("review", values, folder);
     const paper = paperReadersOf(outcome);
-    if (!paper) return { kind: "unread", folder, outcome, said };
+    if (!paper) {
+      const { list } = this.state;
+      const last = list.kind !== "none" && list.folder === folder ? knownOf(list) : null;
+      return { kind: "unread", folder, last, outcome, said };
+    }
     return paper.project === null ? { kind: "no-paper", folder } : { kind: "read", folder, paper };
   }
 

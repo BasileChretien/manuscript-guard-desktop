@@ -492,10 +492,12 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   computer is what the engine says, which asks Ollama: a person can give a model of its servers any
   name. The page says it with the engine's reason where it is not known, and with whom it goes to where
   it leaves. What would be sent is asked for later than the list, and Ollama can have been started or
-  stopped in between. Where the two do not agree, or a place is not known, the list is read again before
-  what would be sent is shown. Before a model is on the list, the form says only that it may leave, marks
-  one that Ollama says it passes on, and says nothing of what is then done with a text. What was shown of
-  the last list is taken away once a person changes it.
+  stopped in between. Where the two do not agree, or a place is not known, the list is read again
+  before what would be sent is shown, and Ollama is looked for again for the form. A list that cannot
+  be read again leaves the form there with what is filled in, and nothing of what was said of each
+  model. Before a model is on the list, the form says only that it may leave, marks one that Ollama
+  says it passes on, and says nothing of what is then done with a text. What was shown of the last
+  list is taken away once a person changes it.
 - **A paper can come from somebody else, and its settings with it.** A provider the paper adds is at an
   address its author chose. The page and the question say so and give the address, and the question
   has it last, beside its buttons. The author chose the name of its key's variable too, which could be
