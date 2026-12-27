@@ -1,7 +1,7 @@
 // What the app takes for granted of the list of a panel's models: that the engine says it, writes
 // one line of the paper's settings and keeps the rest, and refuses what no panel could be read by.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
@@ -87,8 +87,10 @@ test("one no panel could be read by is refused in words, and the file kept", asy
 test("a folder inside a paper has that paper's list, and one of its own keeps the other's as it is", async () => {
   const inside = join(lab.folder, "new");
   mkdirSync(inside);
+  // The engine gives a folder's full name, where Windows can have given its short one.
+  const full = realpathSync.native;
   await models.look(inside);
-  expect(models.state.list).toMatchObject({ kind: "read", paper: { project: lab.folder } });
+  expect(models.state.list).toMatchObject({ kind: "read", paper: { project: full(lab.folder) } });
   expect(await models.add("ollama/b:8b")).toBe(true);
   const above = settings();
   expect(above).toContain("ollama/b:8b");
@@ -96,7 +98,7 @@ test("a folder inside a paper has that paper's list, and one of its own keeps th
   const own = join(inside, "paper.yaml");
   writeFileSync(own, "title: Another paper\n");
   await models.look(inside);
-  expect(models.state.list).toMatchObject({ paper: { project: inside, models: [] } });
+  expect(models.state.list).toMatchObject({ paper: { project: full(inside), models: [] } });
   rmSync(own);
   expect(await models.add("ollama/c:8b")).toBe(false);
   expect(models.state.change).toMatchObject({ kind: "other-paper" });
