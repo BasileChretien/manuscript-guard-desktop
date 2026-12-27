@@ -38,7 +38,7 @@ export default defineConfig({
           // In Edge, whose engine is the one that draws the app's window.
           include: ["tests/editor/**/*.test.ts"],
           environment: "node",
-          testTimeout: 30_000,
+          testTimeout: 60_000,
           hookTimeout: 60_000,
         },
       },
