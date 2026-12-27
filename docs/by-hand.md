@@ -33,16 +33,11 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
 
 ## A panel
 
-1. In the paper's `paper.yaml`, name a model of the provider, for instance:
-
-   ```yaml
-   review:
-     models: [mistral/mistral-large-latest]
-   ```
-
-2. Open **Review panel**, choose the paper's folder and press **See what would be sent**. Read the
-   page: the files, what is never sent, the provider, its model and its terms. Open the file it names, which has
-   every request as it would go.
+1. Open **Review panel**, choose the paper's folder and press **Show the list**. Take off the models
+   that are there. Under **Add a model**, choose the provider, type a model as the provider's own pages
+   name it, for instance `mistral-large-latest`, and press **Add this model**.
+2. Press **See what would be sent**. Read the page: the files, what is never sent, the provider, its
+   model and its terms. Open the file it names, which has every request as it would go.
 3. Press **Send it to be read**, then **Not now**. On the provider's site, your use has not changed.
 4. Press **Send it to be read**, then **Send it**. It ends with where each reading is kept. On the
    provider's site there are as many calls as the page said.

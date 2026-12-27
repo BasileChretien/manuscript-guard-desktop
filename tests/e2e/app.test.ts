@@ -369,6 +369,21 @@ describe("the app", () => {
     try {
       await press("Review panel");
       await app.page.getByLabel(/^Folder of the paper/).fill(lab.folder);
+      const settings = () => readFileSync(join(lab.folder, "paper.yaml"), "utf-8");
+      const before = settings();
+      await press("Show the list");
+      const list = app.page.getByRole("list", { name: "The models that read it" });
+      await list.getByText("lab/a-model").waitFor(LONG);
+      await app.page.getByRole("button", { name: /Provider/ }).click();
+      await app.page.getByRole("option", { name: "lab" }).click();
+      await app.page.getByLabel(/^Model/).fill("another");
+      await press("Add this model");
+      await app.page.getByText(/^Added to the paper’s list/).waitFor(LONG);
+      assert.match(settings(), /models: .*lab\/a-model.*lab\/another/);
+      await readable("the models that read a paper");
+      await press("Remove lab/another");
+      await app.page.getByText(/^Taken off the paper’s list/).waitFor(LONG);
+      assert.deepEqual(settings().match(/lab\/[a-z-]+/g), before.match(/lab\/[a-z-]+/g));
       await press("See what would be sent");
       const to = app.page.getByRole("region", { name: "lab" });
       await to.waitFor(LONG);

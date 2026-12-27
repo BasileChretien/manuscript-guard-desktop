@@ -1,5 +1,5 @@
-// What the engine says of the AI providers its review panel can ask (`review --providers --json`),
-// by its own schema `review-providers`. The app has no list of its own.
+// What the engine says of the AI providers its review panel can ask, and of the models a paper lists
+// (`review --providers --json`), by its own schema `review-providers`. The app has no list of its own.
 
 import type { Outcome, Place } from "./client.ts";
 
@@ -35,6 +35,27 @@ export interface Provider {
   terms_passed_on: Terms | null;
 }
 
+/** Where what a model is sent goes. */
+export type Goes = "this-machine" | "third-party" | "passed-on";
+
+/** A model that reads a paper's panel. */
+export interface Reader {
+  /** As the paper's settings name it: the provider, a slash and the model. */
+  reader: string;
+  provider: string;
+  model: string;
+  goes: Goes;
+}
+
+/** What a folder's paper says of who reads it. */
+export interface PaperReaders {
+  /** The folder of its settings, or null where the folder is in no paper. */
+  project: string | null;
+  models: Reader[];
+  /** Those the engine knows, and those the paper adds. */
+  providers: Provider[];
+}
+
 const PROVIDERS = "manuscript-guard/review-providers/1";
 
 /** The document a command gave, where it gave one of `schema` and ended with one of `exits`. */
@@ -50,6 +71,9 @@ export function providersOf(outcome: Outcome): Provider[] | null {
   const document = documentOf<{ providers: Provider[] }>(outcome, PROVIDERS);
   return document?.providers.filter((one) => one.builtin) ?? null;
 }
+
+/** Who reads the paper of the folder the engine was asked in. */
+export const paperReadersOf = (outcome: Outcome) => documentOf<PaperReaders>(outcome, PROVIDERS);
 
 /** Where the key of a provider is kept, for one that takes a key. */
 export function placeOf({ key, base_url }: Pick<Provider, "key" | "base_url">): Place | null {

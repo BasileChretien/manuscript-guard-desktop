@@ -160,7 +160,7 @@ export function Models({ sending, to }: { sending: Sending; to: Recipient }) {
 }
 
 /** Whose a provider's address is, for one the engine does not know. */
-export function Added({ to }: { to: Recipient }) {
+export function Added({ to }: { to: Pick<Recipient, "base_url"> }) {
   const { t } = useTranslation();
   return (
     <>

@@ -33,7 +33,7 @@ export function Settings({ providers }: { providers: Providers }) {
 }
 
 /** Each service once: the engine takes two names for one of them. */
-function eachOnce(providers: readonly Provider[]): Provider[] {
+export function eachOnce(providers: readonly Provider[]): Provider[] {
   const service = (one: Provider) => {
     const place = placeOf(one);
     return place ? placed(place) : one.base_url;
@@ -82,7 +82,7 @@ function More({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function OnThisComputer({ providers }: { providers: Providers }) {
+export function OnThisComputer({ providers }: { providers: Providers }) {
   const { t } = useTranslation();
   const { ollama } = useSyncExternalStore(providers.subscribe, () => providers.state);
   return (

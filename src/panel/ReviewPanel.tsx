@@ -1,13 +1,6 @@
 // The review panel's page: which paper, what would be sent and to whom, the question, and the run.
 
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { SwitchButton, SwitchField } from "react-aria-components/Switch";
 import { Text } from "react-aria-components/Text";
@@ -19,10 +12,11 @@ import { PathInput } from "../commands/FieldInput.tsx";
 import { At, Printed, Progress } from "../commands/RunView.tsx";
 import type { Outcome } from "../engine/client.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
-import { FaultWords } from "../settings/KeyAt.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { AskToSend } from "./AskToSend.tsx";
+import { ModelList } from "./ModelList.tsx";
+import { NotRun } from "./NotRun.tsx";
 import type { Panel, Phase } from "./panel.ts";
 import { Statement } from "./Statement.tsx";
 
@@ -37,16 +31,22 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { design, oneEach, phase } = useSyncExternalStore(panel.subscribe, () => panel.state);
+  const { models } = panel;
+  useSyncExternalStore(models.subscribe, () => models.state);
   const [tried, setTried] = useState(false);
-  const homeless = folder.trim() === "";
+  const at = folder.trim();
+  const held = panel.busy || models.busy;
+  /** Does what needs a paper, where one is named. */
+  const inPaper = (todo: () => Promise<void>) => {
+    setTried(true);
+    if (at !== "") void todo();
+  };
   const look = (event: FormEvent) => {
     event.preventDefault();
-    setTried(true);
-    if (!homeless) void panel.look(folder.trim());
+    inPaper(() => panel.look(at));
   };
   // What was shown for another paper is not shown for this one.
-  const other =
-    (phase.kind === "shown" || phase.kind === "unshown") && phase.folder !== folder.trim();
+  const other = (phase.kind === "shown" || phase.kind === "unshown") && phase.folder !== at;
   return (
     <Card title={t("menu.panel")} focused>
       <p>{t("panel.says")}</p>
@@ -59,8 +59,17 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
           change={(text) => desk.setFolder(text)}
           choices={["folder"]}
           choose={choose}
-          wrong={tried && homeless ? t("wrong.missing") : null}
+          wrong={tried && at === "" ? t("wrong.missing") : null}
         />
+      </form>
+      <ModelList
+        models={models}
+        providers={providers}
+        folder={at}
+        held={held}
+        show={() => inPaper(() => models.look(at))}
+      />
+      <form onSubmit={look} noValidate>
         <Choice
           label={t("panel.design")}
           help={t("panel.design_help")}
@@ -75,7 +84,7 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
           turn={(on) => panel.choose({ oneEach: on })}
           fixed={panel.busy}
         />
-        <Button className="main-button" type="submit" aria-disabled={panel.busy}>
+        <Button className="main-button" type="submit" aria-disabled={held}>
           {t("panel.look")}
         </Button>
         <p className="after">{t("panel.look_says")}</p>
@@ -208,28 +217,5 @@ function Ended({ outcome }: { outcome: Outcome }) {
       return t("panel.lost");
     default:
       return <NotRun outcome={outcome} />;
-  }
-}
-
-/** Why the engine did nothing. */
-function NotRun({ outcome }: { outcome: Exclude<Outcome, { kind: "done" }> }): ReactNode {
-  const { t } = useTranslation();
-  switch (outcome.kind) {
-    case "busy":
-      return t("run.busy", { command: outcome.command });
-    case "refused":
-      return (
-        <>
-          {t("run.refused")} <EngineText>{outcome.said}</EngineText>
-        </>
-      );
-    case "unsent":
-      return (
-        <>
-          {t("panel.unsent")} <FaultWords fault={outcome.fault} />
-        </>
-      );
-    default:
-      return t(`run.${outcome.kind}`);
   }
 }

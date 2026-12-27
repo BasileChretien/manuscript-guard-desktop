@@ -159,7 +159,15 @@ interface Typed extends Shown {
   long?: boolean;
 }
 
-function TextInput({ label, help, wrong, value, change, long = false, children }: TypedMore) {
+export function TextInput({
+  label,
+  help,
+  wrong,
+  value,
+  change,
+  long = false,
+  children,
+}: TypedMore) {
   return (
     <TextField className="field" value={value} onChange={change} isInvalid={wrong !== null}>
       <Label>{label}</Label>

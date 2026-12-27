@@ -2,7 +2,7 @@
 // (`review --run --dry-run --json`), by its own schema `review-sending`.
 
 import type { Outcome, Place } from "./client.ts";
-import { documentOf, type NamedKey, placed, placeOf, type Terms } from "./providers.ts";
+import { documentOf, type Goes, type NamedKey, placed, placeOf, type Terms } from "./providers.ts";
 
 /** One provider, and all the calls it would be sent. */
 export interface Recipient {
@@ -11,7 +11,7 @@ export interface Recipient {
   builtin: boolean;
   host: string;
   base_url: string;
-  goes: "this-machine" | "third-party" | "passed-on";
+  goes: Goes;
   /** Where its calls go, in the engine's words. */
   where: string;
   calls: number;
