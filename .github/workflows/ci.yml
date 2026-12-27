@@ -78,6 +78,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: npm run test:contract
+      # In the runner's Edge, whose engine is the one that draws the app's window.
+      - run: npm run test:editor
       - run: npm run app:build
       # The runner works as an administrator, and from such a process WebView2 takes no environment
       # variable. So the port the tests drive the window through is set for this whole machine, which

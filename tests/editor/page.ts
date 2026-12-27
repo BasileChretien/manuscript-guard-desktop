@@ -1,0 +1,82 @@
+// The editor on a page of its own, for its tests and for whoever tries it by hand.
+
+import "../../src/styles/tokens.css";
+import "./page.css";
+import { Editor, type Format } from "../../src/write/editor.ts";
+
+declare global {
+  interface Window {
+    trial: Trial;
+  }
+}
+
+export interface Trial {
+  editor: Editor;
+  /** How often the person changed the text, and asked for it to be saved. */
+  typed: number;
+  saved: number;
+  /** What the content policy refused. */
+  refused: string[];
+  /** Puts another text in the editor's place, as a page that opens another file does. */
+  open: (text: string, format?: Format) => void;
+}
+
+const MARKDOWN = `# 結果 (Results)
+
+Of 120 patients, **{{results.improved.n}}** improved, as was found before [@smith2020; @tanaka2021].
+平均年齢は{{results.age.mean}}歳であった。
+
+- a first point
+- a second point, with *stress* on a word
+
+A last paragraph. <!-- a note to a co-author -->
+`;
+const LATEX = `\\section{Results}
+Of 120 patients, \\mg{results.improved.n} improved \\cite{smith2020}. % a note
+\\textbf{平均年齢}は\\mg{results.age.mean}歳であった。
+`;
+
+const at = (id: string): HTMLElement => {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`the page has no #${id}`);
+  return element;
+};
+
+const refused: string[] = [];
+document.addEventListener("securitypolicyviolation", (event) =>
+  refused.push(`${event.violatedDirective} ${event.sourceFile}:${event.lineNumber}`),
+);
+
+const begin = (text: string, format: Format): Editor =>
+  new Editor(at("host"), {
+    text,
+    format,
+    label: "The text of the paper",
+    typed: () => {
+      trial.typed += 1;
+      show();
+    },
+    save: () => {
+      trial.saved += 1;
+      at("said").textContent = `Save was asked for (${trial.saved}).`;
+    },
+  });
+
+const show = () => {
+  at("kept").textContent = trial.editor.text;
+};
+
+const latex = new URLSearchParams(location.search).get("format") === "latex";
+const trial: Trial = {
+  editor: begin(latex ? LATEX : MARKDOWN, latex ? "latex" : "markdown"),
+  typed: 0,
+  saved: 0,
+  refused,
+  open: (text, format = "markdown") => {
+    trial.editor.end();
+    trial.editor = begin(text, format);
+    show();
+  },
+};
+window.trial = trial;
+show();
