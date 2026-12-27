@@ -6,6 +6,8 @@ import type { Format } from "../../src/engine/texts.ts";
 import { SEVERITIES } from "../../src/findings/findings.ts";
 import { Editor } from "../../src/write/editor.ts";
 import type { Mark } from "../../src/write/found-in-text.ts";
+import { readUsable } from "../../src/write/usable.ts";
+import { USABLE } from "../support/usable.ts";
 
 declare global {
   interface Window {
@@ -20,6 +22,10 @@ export interface Trial {
   saved: number;
   /** The finding the cursor is at. */
   at: Mark | null;
+  /** The result or the work the cursor is at. */
+  named: string | null;
+  /** Shows what the codes stand for, with this mean, or shows them as they are written. */
+  use: (mean?: string | null) => void;
   /** Has every number of two figures or more be a finding, as the live checks do in their own time. */
   find: () => void;
   /** What the content policy refused. */
@@ -70,6 +76,10 @@ const begin = (text: string, format: Format): Editor => {
     at: (mark) => {
       trial.at = mark;
     },
+    names: (of) => {
+      trial.named = of?.name ?? null;
+      at("said").textContent = trial.named;
+    },
   });
   editor.place(at("host"));
   return editor;
@@ -85,6 +95,13 @@ const trial: Trial = {
   typed: 0,
   saved: 0,
   at: null,
+  named: null,
+  use: (mean = "63.4") => {
+    const results = USABLE.results.map((one) =>
+      one.name === "results.age.mean" ? { ...one, shown: mean } : one,
+    );
+    trial.editor.use(mean === null ? null : readUsable({ ...USABLE, results }));
+  },
   find: () => {
     const { text } = trial.editor;
     const marks = [...text.matchAll(/\d{2,}/g)].map((one, at) => ({

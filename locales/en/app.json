@@ -362,6 +362,28 @@
       "nothing": "The engine found nothing in this text. That does not say that it is right.",
       "failed": "The paper could not be checked, so the findings of the last check may be missing here. The page of the project says why.",
       "last": "This is from before the last change. The engine checks the paper again."
+    },
+    "code": {
+      "unread": "The engine could not read what the numbers and citations stand for, so the text shows them as they are written. What it said:",
+      "stopped": "The text shows its numbers and citations as they are written until the live checks run again.",
+      "kind": {
+        "value": "A value.",
+        "table": "A table. The build puts all of it here.",
+        "figure": "A figure. The build puts it here.",
+        "pointer": "It names a table or a figure. The build gives the number.",
+        "number": "It is the number of a table or a figure, which the build gives.",
+        "step": "It says which step of the analysis the text describes. Nothing is printed for it.",
+        "statement": "A statement that the build writes from the records of the project.",
+        "work": "A work that is cited. How it is printed is for the journal’s style to say."
+      },
+      "unit": "Unit: {{unit}}.",
+      "bound": {
+        "low": "The low end of the interval of {{of}}.",
+        "high": "The high end of the interval of {{of}}."
+      },
+      "work": "It was taken from {{work}}.",
+      "from": "It comes from {{file}}.",
+      "from_script": "It comes from {{file}}, which {{script}} wrote."
     }
   },
   "build": {

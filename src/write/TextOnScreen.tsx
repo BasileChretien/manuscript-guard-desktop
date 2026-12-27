@@ -3,6 +3,7 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import type { Failure } from "../engine/texts.ts";
 import { OutsideText, PersonText } from "../quoted.tsx";
+import { CodeHere } from "./CodeHere.tsx";
 import { type ForFindings, FoundHere } from "./FoundHere.tsx";
 import type { OpenText, TextState } from "./open-text.ts";
 import { ChooseVersion, WhatChanged } from "./Versions.tsx";
@@ -94,17 +95,22 @@ export function TextOnScreen({ text, namedBy, close, look, focused, given }: Giv
           <FoundHere text={text} given={given} />
         </div>
       )}
-      <div className="buttons">
-        <Button
-          className="main-button"
-          aria-disabled={!unsaved || two !== null || other !== null}
-          onPress={() => void text.save()}
-        >
-          {t("write.save")}
-        </Button>
-        <p role="status" className="write-state">
-          {t(`write.state.${stateOf(state, two !== null)}`)}
-        </p>
+      <div className="write-foot">
+        <div className="buttons">
+          <Button
+            className="main-button"
+            aria-disabled={!unsaved || two !== null || other !== null}
+            onPress={() => void text.save()}
+          >
+            {t("write.save")}
+          </Button>
+          <p role="status" className="write-state">
+            {t(`write.state.${stateOf(state, two !== null)}`)}
+          </p>
+        </div>
+        {!chooses && text.format === "markdown" && (
+          <CodeHere codes={text.codes} live={given.live} />
+        )}
       </div>
     </>
   );

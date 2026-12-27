@@ -5,7 +5,13 @@
 //
 // Whoever imports this also imports `vscode-jsonrpc/browser` or `vscode-jsonrpc/node`, as for the client.
 
-import { createMessageConnection, type MessageConnection, NullLogger } from "vscode-jsonrpc";
+import {
+  createMessageConnection,
+  ErrorCodes,
+  type MessageConnection,
+  NullLogger,
+  ResponseError,
+} from "vscode-jsonrpc";
 import { fileUri, inFolder, samePath } from "../commands/paths.ts";
 import { type Finding, readDiagnostic } from "../findings/findings.ts";
 import { Lines } from "../findings/lines.ts";
@@ -28,6 +34,9 @@ export interface Reading {
   text: string;
   findings: readonly Finding[];
 }
+
+/** The engine's answer of what a text can use, or its refusal. */
+export type Usables = { said: unknown } | { refused: string };
 
 /** A text to be read. */
 export interface Read {
@@ -234,6 +243,25 @@ export class LiveChecks {
     }
   }
 
+  /** What the engine says that a file of the text can use, read now from the files as they are saved: its
+   * answer as it is, or why it gives none. `null` where nothing answers. */
+  async usable(project: string, file: string): Promise<Usables | null> {
+    const link = this.#link;
+    if (!link || this.#project === null || !samePath(project, this.#project)) return null;
+    const textDocument = { uri: fileUri(inFolder(project, file)) };
+    try {
+      const said = await link.connection.sendRequest("manuscript-guard/usable", { textDocument });
+      return { said };
+    } catch (error) {
+      if (this.#link !== link) return null;
+      const isUnsent =
+        error instanceof ResponseError && error.code === ErrorCodes.MessageWriteError;
+      if (error instanceof ResponseError && !isUnsent) return { refused: error.message };
+      link.failed();
+      return null;
+    }
+  }
+
   /** Tells the server what the text says now, one after the other: of what was typed meanwhile, only the
    * last. The text of its file goes first, where it has not read that. */
   async #tell(text: Text): Promise<void> {
@@ -246,7 +274,8 @@ export class LiveChecks {
     const goesOn = () => this.#link === link && this.#texts.has(text);
     /** The text of the file that was waited for already, read or not. */
     let waited: string | null = null;
-    while (goesOn() && (told.text !== text.text || told.saved || told.again)) {
+    const isBehind = () => told.readOfFile !== text.inFile && waited !== text.inFile;
+    while (goesOn() && (told.text !== text.text || told.saved || told.again || isBehind())) {
       const { saved } = told;
       const { inFile } = text;
       if (told.again) waited = null;

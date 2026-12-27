@@ -57,6 +57,50 @@ test("a text is told as it is, and what is found in it is read with its place", 
   ]);
 });
 
+test("what a text can use is asked with the file it is for, and answered as the engine says it", async () => {
+  const { shell, live } = await begun();
+  const says = { results: [], works: [], why: "an invented reason" };
+  shell.usable = { says };
+  const asked = live.usable(ROOT, MAIN);
+  await settle();
+  expect(await asked).toEqual({ said: says });
+  expect(shell.askedUsable).toEqual([decodeURIComponent(URI)]);
+  // Of another project than the one that is read, it knows nothing.
+  expect(await live.usable("C:/papers/other", MAIN)).toBeNull();
+  expect(shell.askedUsable).toHaveLength(1);
+});
+
+test("where the engine refuses that, its words are given, and the text is read on", async () => {
+  const { shell, live, heard, main } = await begun();
+  shell.usable = { refuses: "Traceback: it fell" };
+  const asked = live.usable(ROOT, MAIN);
+  await settle();
+  expect(await asked).toEqual({ refused: "Traceback: it fell" });
+  expect(live.state).toEqual({ kind: "on" });
+  main.now(`${TEXT}99`, TEXT);
+  await settle();
+  expect(heard.at(-1)?.text).toBe(`${TEXT}99`);
+});
+
+test("where nothing answers, or the server ends first, nothing is given", async () => {
+  const { shell, live } = await begun();
+  shell.usable = null;
+  const asked = live.usable(ROOT, MAIN);
+  await settle();
+  shell.event({ kind: "ended", status: 1, broken: null });
+  await settle();
+  expect(await asked).toBeNull();
+  expect(await live.usable(ROOT, MAIN)).toBeNull();
+  // Of one that takes no message, that is said as of any other message.
+  live.start();
+  await settle();
+  shell.unsent = { code: "gone", quoted: null };
+  const last = live.usable(ROOT, MAIN);
+  await vi.advanceTimersByTimeAsync(END_AWAITED + 20);
+  expect(await last).toBeNull();
+  expect(live.state.kind).toBe("stopped");
+});
+
 test("what is typed is told whole, and of what is typed meanwhile only the last", async () => {
   const { shell, heard, main } = await begun();
   let sent = () => {};
@@ -151,6 +195,19 @@ test("nor is it told again where it was read as it was typed, before it was in t
   main.now(`${typed} more`, typed);
   await settle();
   expect(shell.told).toEqual([TEXT, typed, `${typed} more`]);
+});
+
+test("the text of the file is read too where only that is another, as after a choice between two", async () => {
+  const { shell, heard, main } = await begun();
+  const typed = `${TEXT}99`;
+  main.now(typed, TEXT);
+  await settle();
+  // The person takes what they typed, over what somebody else had saved.
+  const theirs = `${TEXT}77`;
+  main.now(typed, theirs);
+  await settle();
+  expect(shell.told.slice(-2)).toEqual([theirs, typed]);
+  expect(heard.slice(-2).map((one) => one?.text)).toEqual([theirs, typed]);
 });
 
 test("where the project changes while text is not saved, the text of its file is read anew too", async () => {

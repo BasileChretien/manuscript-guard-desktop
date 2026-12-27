@@ -726,6 +726,27 @@ test("a file that is back and cannot be read yet is listed once, and can be aske
   expect(at().state).toMatchObject({ unsaved: true, other: null });
 });
 
+test("a text nobody typed on keeps its copy while its file is gone, and then cannot be read", async () => {
+  const { engine, folder, paper, at, settled } = await writing();
+  engine.files.delete(MAIN);
+  await paper.look();
+  expect(at().state.unsaved).toBe(true);
+  await settled();
+  expect(folder.texts.copies).toEqual([AT_FIRST]);
+  engine.files.set(MAIN, AT_FIRST);
+  engine.held.add(MAIN);
+  await paper.look();
+  // It is still in no file the engine can read.
+  expect(at().state).toMatchObject({ unsaved: true, other: { kind: "unread" } });
+  await settled();
+  expect(folder.texts.copies).toEqual([AT_FIRST]);
+  engine.held.clear();
+  await paper.look();
+  expect(at().state).toMatchObject({ unsaved: false, other: null });
+  await settled();
+  expect(folder.texts.copies).toEqual([]);
+});
+
 test("closed while its file is away, such a text is kept as typed on the file it was typed on", async () => {
   const { engine, folder, paper, at } = await writing({
     files: { [MAIN]: THEIRS },

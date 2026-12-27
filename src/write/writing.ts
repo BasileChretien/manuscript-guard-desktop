@@ -137,6 +137,7 @@ export class Writing {
       if (!root) return;
       this.live.changed();
       const paper = this.#papers.find((one) => samePath(one.root, root));
+      void paper?.usable.ask();
       if (paper?.state.files) void paper.look();
       // The page has shown why there is no list, and what was wrong may have been put right.
       else if (paper?.state.failed) void paper.enter();

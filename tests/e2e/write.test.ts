@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { analysed } from "../support/analysis.ts";
 import { alive, RunningApp, until } from "../support/app.ts";
 import { holding } from "../support/holding.ts";
 import { ownFolder } from "../support/own-folder.ts";
@@ -15,6 +16,8 @@ const LONG = { timeout: 180_000 };
 /** For one step, so that a test that fails says at which. */
 const STEP = 30_000;
 const MAIN = "manuscript/main.md";
+/** How high the window is as the app opens it (`tauri.conf.json`), where the screen has room for it. */
+const HIGH = 780;
 const FIRST = "# 結果\r\n\r\nOf 120 patients, most improved.\r\n";
 
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
@@ -176,6 +179,65 @@ describe("the page for writing", () => {
     writeFileSync(manuscript, `${FIRST}女性は半数。`);
     await press("I have seen it");
   });
+
+  test(
+    "a result and a work are shown as the reader will see them, and stay codes in the file",
+    LONG,
+    async () => {
+      await analysed(folder);
+      const given = `${FIRST}Aged {{results.age.mean}} years [@smith2020], from {{results.ror.ci_low}}.\r\n`;
+      writeFileSync(manuscript, given);
+      const value = (says: string) => text().locator(".cm-value").filter({ hasText: says });
+      await value("63.4").waitFor();
+      await value("Smith and Ito, 2020").waitFor();
+      assert.match(
+        await text().innerText(),
+        /Aged 63\.4 years \[Smith and Ito, 2020\], from 2\.10\./,
+      );
+      await press("I have seen it");
+      const [save, card] = [
+        app.page.getByRole("button", { name: "Save", exact: true }),
+        app.page.locator(".code-here"),
+      ];
+      const top = async () => Math.round((await save.boundingBox())?.y ?? -1);
+      const before = await top();
+      await value("63.4").click();
+      await says(/^A value\. Unit: years\. It comes from results\/01_main\.json/);
+      await value("2.10").click();
+      await says(/^A value\. The low end of the interval of results\.ror\.point\./);
+      // Nothing moves for what is said longest.
+      assert.equal(await top(), before);
+      const { height, scrolled } = await app.page.evaluate(() => ({
+        height: innerHeight,
+        scrolled: scrollY,
+      }));
+      // Both are in view. On a screen too small for the app's window, one may have to scroll.
+      for (const one of height >= HIGH ? [save, card] : []) {
+        const box = await one.boundingBox();
+        assert.ok(box && scrolled + box.y + box.height <= height, JSON.stringify({ box, height }));
+      }
+      await readable(app.page, "a text with values, and the cursor on one");
+      // A word is written with an input method right before it, and it is deleted whole.
+      const input = await app.page.context().newCDPSession(app.page);
+      await app.page.keyboard.press("Home");
+      for (let at = 0; at < "Aged ".length; at++) await app.page.keyboard.press("ArrowRight");
+      for (const step of ["ｙ", "や", "やく"]) {
+        const [selectionStart, selectionEnd] = [step.length, step.length];
+        await input.send("Input.imeSetComposition", { text: step, selectionStart, selectionEnd });
+      }
+      await input.send("Input.insertText", { text: "約" });
+      await input.detach();
+      await app.page.keyboard.press("Control+s");
+      await says(SAVED);
+      assert.equal(inFile(), given.replace("{{", "約{{"));
+      await app.page.keyboard.press("ArrowRight");
+      await app.page.keyboard.press("Backspace");
+      await value("63.4").waitFor({ state: "detached" });
+      await app.page.keyboard.press("Control+s");
+      await says(SAVED);
+      assert.equal(inFile(), given.replace("{{results.age.mean}}", "約"));
+    },
+  );
 
   test(
     "a change from outside is shown, and with unsaved text the person chooses",

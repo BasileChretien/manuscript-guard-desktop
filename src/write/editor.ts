@@ -1,5 +1,6 @@
 // The editor of a paper's text: CodeMirror, which edits the file's own text and not a form of its own.
-// Only this file, `marks.ts` and `differences.ts` name it, so that another editor could take its place.
+// Only this file, `marks.ts`, `values.ts` and `differences.ts` name it, so that another editor could take
+// its place.
 
 import {
   deleteCharBackwardStrict,
@@ -16,7 +17,13 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
-import { ChangeSet, EditorState, type Text, Transaction } from "@codemirror/state";
+import {
+  ChangeSet,
+  EditorState,
+  type StateEffect,
+  type Text,
+  Transaction,
+} from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
@@ -24,6 +31,8 @@ import type { Format } from "../engine/texts.ts";
 import { differences, placesIn } from "./differences.ts";
 import type { Mark } from "./found-in-text.ts";
 import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
+import type { Result, Usable, Work } from "./usable.ts";
+import { codeAt, reading, using, VALUES } from "./values.ts";
 
 export interface Given {
   /** Its lines end with `\n`, as the engine gives them. Another line end is kept, but what is typed
@@ -38,6 +47,8 @@ export interface Given {
   save: () => void;
   /** The cursor came to the words of a finding, or left them. */
   at: (mark: Mark | null) => void;
+  /** The cursor came to where the text names a result or a work, or left it. */
+  names: (of: Result | Work | null) => void;
 }
 
 const LANGUAGES = {
@@ -77,14 +88,19 @@ export class Editor {
   #waiting: ChangeSet | null = null;
   /** The findings that are not shown yet, for the same reason, and the text they are of. */
   #found: { text: string; marks: readonly Mark[] } | null = null;
+  /** What the codes of the text stand for, where that is not shown yet, for the same reason. */
+  #usable: { now: Usable | null } | null = null;
   #at: Mark | null = null;
+  #named: Result | Work | null = null;
   readonly #tellAt: Given["at"];
+  readonly #tellNamed: Given["names"];
 
   /** Where the text is scrolled to while it is off the page, which forgets it. */
   #held: ReturnType<EditorView["scrollSnapshot"]> | null = null;
 
-  constructor({ text, format, label, typed, save, at }: Given) {
+  constructor({ text, format, label, typed, save, at, names }: Given) {
     this.#tellAt = at;
+    this.#tellNamed = names;
     this.#box.style.height = "100%";
     // The window's content policy refuses the styles CodeMirror adds to a page. In a shadow root it
     // adds them in another way, which the policy allows.
@@ -124,6 +140,9 @@ export class Editor {
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": label }),
           LOOK,
+          // In LaTeX the codes stay as they are written. Before the findings, or the underline of one
+          // would break off at each value.
+          format === "markdown" ? VALUES : [],
           MARKS,
           EditorView.updateListener.of(({ view, transactions, changes }) => {
             if (this.#word) {
@@ -190,7 +209,7 @@ export class Editor {
     this.#waiting = null;
     this.#word = null;
     if (changes !== null) this.#change(changes);
-    this.#showFound();
+    this.#showHeld();
   }
 
   /** Shows what somebody else changed. */
@@ -216,23 +235,42 @@ export class Editor {
    * was a moment ago. */
   mark(text: string, marks: readonly Mark[]): void {
     this.#found = { text, marks };
-    this.#showFound();
+    this.#showHeld();
+  }
+
+  /** Shows a result as its value and a work by its authors, as these say, in a text in Markdown. */
+  use(usable: Usable | null): void {
+    this.#usable = { now: usable };
+    this.#showHeld();
   }
 
   /** Not while a word is being written with an input method: to draw its line again would break it. */
-  #showFound(): void {
-    if (this.#found === null || this.#word !== null || this.#view.compositionStarted) return;
-    const { text, marks } = this.#found;
+  #showHeld(): void {
+    if (this.#word !== null || this.#view.compositionStarted) return;
+    const { state } = this.#view;
+    const [found, usable] = [this.#found, this.#usable];
     this.#found = null;
-    const places = placesIn(text, this.#view.state.doc.toString(), marks);
-    this.#view.dispatch({ effects: showing(marks, places) });
+    this.#usable = null;
+    const effects: StateEffect<unknown>[] = reading(state);
+    if (usable) effects.push(using(usable.now));
+    if (found) {
+      const places = placesIn(found.text, state.doc.toString(), found.marks);
+      effects.push(showing(found.marks, places));
+    }
+    if (effects.length > 0) this.#view.dispatch({ effects });
   }
 
   #lookAt(): void {
-    const now = markAt(this.#view.state);
-    if (now === this.#at) return;
-    this.#at = now;
-    this.#tellAt(now);
+    const { state } = this.#view;
+    const [at, named] = [markAt(state), codeAt(state)];
+    if (at !== this.#at) {
+      this.#at = at;
+      this.#tellAt(at);
+    }
+    if (named !== this.#named) {
+      this.#named = named;
+      this.#tellNamed(named);
+    }
   }
 
   /** Puts the cursor where this finding stands, for the person to go on from there. */

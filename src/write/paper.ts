@@ -9,6 +9,7 @@ import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Copy, Version } from "./aside.ts";
 import { type Edit, OpenText } from "./open-text.ts";
 import type { SafetyCopies } from "./unsaved.ts";
+import { UsableNow } from "./usable-now.ts";
 
 export interface PaperState {
   files: TextFiles | null;
@@ -50,6 +51,8 @@ export interface BeforeThis {
 
 export class Paper {
   readonly root: string;
+  /** What its text can use. */
+  readonly usable: UsableNow;
   readonly #parts: PaperParts;
   readonly #told = new Set<() => void>();
   #turn: Promise<unknown> = Promise.resolve();
@@ -74,6 +77,7 @@ export class Paper {
   constructor(root: string, parts: PaperParts) {
     this.root = root;
     this.#parts = parts;
+    this.usable = new UsableNow(parts.live, root);
   }
 
   get state(): PaperState {
@@ -148,13 +152,22 @@ export class Paper {
     // It was saved, and the app ended before the copy went.
     if (found?.text === got.value.text) copy.settled();
     const { texts, edit, live } = this.#parts;
-    const saving = () => this.#parts.saving(this.root);
-    const its = { copy, saving, aside: { keep: this.#keep }, inTurn: this.#inTurn };
+    const { usable } = this;
+    const saving = () => {
+      const isDone = this.#parts.saving(this.root);
+      return () => {
+        isDone();
+        // The number of a table is that of its place in the text.
+        void usable.ask();
+      };
+    };
+    const its = { copy, saving, usable, aside: { keep: this.#keep }, inTurn: this.#inTurn };
     const parts = { texts, live, edit, ...its };
     const isIn = found === undefined || found.text === got.value.text;
     const text = new OpenText(of, format, got.value, parts, isIn ? null : found);
     text.subscribe(this.#tell);
     if (this.#found) text.checked(this.#found);
+    if (format === "markdown") usable.opened(file);
     this.#become({ open: [...this.#state.open, text], at: text, opening: null });
   }
 
