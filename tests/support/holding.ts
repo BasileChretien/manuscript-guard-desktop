@@ -2,6 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { chmodSync, writeFileSync } from "node:fs";
 
 const OPENS = "$file = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None')";
 const WRITES =
@@ -10,6 +11,7 @@ const WRITES =
 /** Holds the file until what this gives is called. With a text, it writes that file first, as a synced
  * folder does, and is never seen without holding it. */
 export async function holding(path: string, says?: string): Promise<() => Promise<void>> {
+  if (process.platform !== "win32") return locked(path, says);
   const script = `${says === undefined ? OPENS : WRITES}; 'held'; [void][Console]::In.ReadLine(); $file.Dispose()`;
   const program = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
     env: { ...process.env, HELD: path, SAYS: says ?? "" },
@@ -23,4 +25,12 @@ export async function holding(path: string, says?: string): Promise<() => Promis
     program.stdin.end("\n");
     await ended;
   };
+}
+
+/** Only Windows lets a program keep a file from the others. Elsewhere nobody is given the right to read
+ * it, which the engine meets in the same way. */
+function locked(path: string, says?: string): () => Promise<void> {
+  if (says !== undefined) writeFileSync(path, says);
+  chmodSync(path, 0o000);
+  return async () => chmodSync(path, 0o644);
 }
