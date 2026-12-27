@@ -15,7 +15,15 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell } from "../support/shell.ts";
+import {
+  BUILDS,
+  command,
+  DOCUMENT,
+  FILES,
+  KEPT,
+  noWriting,
+  StandInShell,
+} from "../support/shell.ts";
 
 const ROOT = "C:/papers/論文";
 /** The same as Windows shows it. */
@@ -101,6 +109,7 @@ async function ready(document: unknown = CAPABLE, joins = false) {
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
+      writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={choose}

@@ -24,6 +24,7 @@ import { EngineText, OutsideText } from "./quoted.tsx";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
+import type { Writing } from "./write/writing.ts";
 
 type Page = "start" | "project" | "audit" | "panel" | "tools" | "settings";
 
@@ -33,6 +34,7 @@ interface Given {
   audit: Audit;
   project: Project;
   builds: Builds;
+  writing: Writing;
   recent: Recent;
   drops: Drops;
   choose: Choose;
@@ -46,6 +48,7 @@ export function App({
   audit,
   project,
   builds,
+  writing,
   recent,
   drops,
   choose,
@@ -71,6 +74,7 @@ export function App({
   };
   useEffect(() => session.start(), [session]);
   useEffect(() => recent.follow(project), [recent, project]);
+  useEffect(() => writing.follow(project), [writing, project]);
   const ready = state.kind === "ready";
   if (!ready && page !== "start" && !lost) {
     setLost(true);
@@ -151,6 +155,7 @@ export function App({
               recent={recent}
               capabilities={state.capabilities}
               builds={builds}
+              writing={writing}
               choose={choose}
               open={(tool, folder, filled) => {
                 desk.setFolder(folder);
@@ -158,6 +163,7 @@ export function App({
                 go("tools", { tool });
               }}
               focused={lost || from !== null}
+              back={lost}
             />
           )}
           {ready && at === "settings" && <Settings key={visit} providers={providers} />}

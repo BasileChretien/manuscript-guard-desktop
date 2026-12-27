@@ -47,6 +47,16 @@ const shown = () =>
   box().evaluate((element) =>
     [...element.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"),
   );
+/** The first whole line on the screen, and how far down the text's box it is. */
+const first = () =>
+  box().evaluate((element) => {
+    const top = (element.parentElement as HTMLElement).getBoundingClientRect().top;
+    const lines = [...element.querySelectorAll(".cm-line")].map((line) => ({
+      words: line.textContent,
+      down: Math.round(line.getBoundingClientRect().top - top),
+    }));
+    return lines.find(({ down }) => down >= 0);
+  });
 const change = (now: string) => page.evaluate((now) => window.trial.editor.replace(now), now);
 const counted = () =>
   page.evaluate(() => ({ typed: window.trial.typed, saved: window.trial.saved }));
@@ -490,17 +500,6 @@ describe("a change from outside", () => {
     }
   });
 
-  /** The first whole line on the screen, and how far down the text's box it is. */
-  const first = () =>
-    box().evaluate((element) => {
-      const top = (element.parentElement as HTMLElement).getBoundingClientRect().top;
-      const lines = [...element.querySelectorAll(".cm-line")].map((line) => ({
-        words: line.textContent,
-        down: Math.round(line.getBoundingClientRect().top - top),
-      }));
-      return lines.find(({ down }) => down >= 0);
-    });
-
   test("above the words on the screen does not move them, however the person came there", async () => {
     const lines = Array.from({ length: 300 }, (_, line) => `Line ${line}.\n`).join("");
     const ways = [
@@ -619,6 +618,35 @@ describe("what is seen and heard", () => {
     });
     expect(wide).toBe(true);
     expect(high).toEqual([true, true]);
+  });
+
+  test("taken off the page and put back, it is where it was, with what can be undone", async () => {
+    const lines = Array.from({ length: 300 }, (_, line) => `Line ${line}.\n`).join("");
+    await open(`|${lines}`);
+    await press(...Array.from({ length: 12 }, () => "PageDown"));
+    await page.keyboard.insertText("Typed. ");
+    await page.waitForTimeout(200);
+    const [before, typed] = [await first(), await text()];
+    expect(before?.words).toMatch(/^(Typed\. )?Line [12]\d\d\.$/);
+    // What somebody else puts above the words while it is away does not move them either.
+    for (const above of ["", "A new line.\n".repeat(40)]) {
+      await page.evaluate(() => window.trial.editor.leave());
+      expect(await box().count()).toBe(0);
+      // To leave twice is to leave once.
+      await page.evaluate(() => window.trial.editor.leave());
+      await change(above + typed);
+      await page.waitForTimeout(100);
+      await page.evaluate(() =>
+        window.trial.editor.place(document.getElementById("host") as HTMLElement),
+      );
+      await page.waitForTimeout(300);
+      const after = await first();
+      expect(after?.words).toBe(before?.words);
+      expect(Math.abs((after?.down ?? 0) - (before?.down ?? 0))).toBeLessThanOrEqual(2);
+    }
+    await page.evaluate(() => window.trial.editor.focus());
+    await press("Control+z");
+    expect(await text()).toBe("A new line.\n".repeat(40) + lines);
   });
 
   test("once it is ended nothing of it is left on the page", async () => {

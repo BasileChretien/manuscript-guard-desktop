@@ -229,6 +229,122 @@
     "advised": "Recommended",
     "about": "What it is about"
   },
+  "write": {
+    "title": "Write",
+    "back": "Back to the project",
+    "listing": "The engine is listing the files of the text.",
+    "none": "There is no file of the paper’s text in this project.",
+    "opening": "Opening the file.",
+    "files": "The files of the paper’s text",
+    "parts": {
+      "main": "The paper",
+      "supplement": "The supplement",
+      "gone": "Open here, and no longer in the paper’s text"
+    },
+    "not_saved": "Not saved",
+    "left_out_one": "{{count, number}} file that is not edited here",
+    "left_out_other": "{{count, number}} files that are not edited here",
+    "why_left_out": {
+      "analysis": "The script {{script}} writes it. What you typed there would be lost at its next run.",
+      "link": "It is a link to a file outside the folder of the text.",
+      "other": "The engine does not let it be edited, for a reason this version of the app has no words for."
+    },
+    "text_of": "The text of {{file}}",
+    "named_by": "The script {{script}} names this file. If it writes the file, what you type here is lost at its next run.",
+    "save": "Save",
+    "state": {
+      "saved": "All of this text is saved.",
+      "unsaved": "Not saved yet. Press Ctrl+S, or the button.",
+      "saving": "Saving.",
+      "waits": "Nothing is saved until you have answered what is asked above.",
+      "unreadable": "Nothing is saved while the file cannot be read."
+    },
+    "changed": "This file was changed outside the app while you had text that is not saved. Nothing was changed here, and nothing is saved until you have looked at both versions.",
+    "see_both": "See the two versions",
+    "gone": "This file is no longer there, or no longer one of the paper’s text. Your text stays here and is not saved. Put the file back, under the name it had, and it can be saved again. If you close the text, the app keeps it for 30 days, under the text on this page.",
+    "close": "Close this text",
+    "unreadable": "This file was changed outside the app, and it cannot be read as it is now. The text here is not what the file says. Nothing is saved over the file until it can be read.",
+    "look_again": "Look again",
+    "told": "This file was changed outside the app. You had nothing unsaved, so the text here was replaced by what the file said then.",
+    "show_changes": "Show what changed",
+    "hide_changes": "Hide what changed",
+    "seen": "I have seen it",
+    "was": "Before:",
+    "is": "Now:",
+    "failed": {
+      "files": "The engine could not list the files of the text.",
+      "open": "{{file}} could not be opened.",
+      "save": "The text was not saved. It is still here."
+    },
+    "why": {
+      "unread": "The app cannot read what the engine answered.",
+      "lost": "The engine stopped. Try again once it runs."
+    },
+    "no_copy": "The app cannot keep a copy of text that is not saved, so a crash would lose it. Save often. What was said:",
+    "unkept": "Nothing was chosen, since the app could not keep the version you did not take. What was said:",
+    "two": {
+      "found": {
+        "title": "Text you had not saved",
+        "says": "This was typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and was not saved when the app ended. The file is still as it was then.",
+        "mine": "Take back all I typed",
+        "theirs": "Drop what I typed"
+      },
+      "found_changed": {
+        "title": "Text you had not saved, and a file that changed since",
+        "says": "This was typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and was not saved when the app ended. The file has changed since then.",
+        "mine": "Take all I typed",
+        "theirs": "Take all of the file"
+      },
+      "outside": {
+        "title": "Two versions of this text",
+        "says": "This is what you typed, and what the file says now.",
+        "mine": "Take all I typed",
+        "theirs": "Take all of the file"
+      },
+      "keeps": "The version you do not take is kept for 30 days, under the text on this page. What you take is in the file once you save it.",
+      "keeps_mine": "If you drop it, it is kept for 30 days, under the text on this page. If you take it back, it is in the file once you save it.",
+      "back": "Go on writing, and choose later",
+      "one_by_one_one": "The one place where they differ",
+      "one_by_one_other": "Or choose at each of the {{count, number}} places where they differ",
+      "place": "Line {{line, number}}",
+      "mine": "What you typed",
+      "theirs": "What the file says",
+      "nothing": "Nothing here",
+      "blank": "An empty line",
+      "missing": "Choose at each place first.",
+      "use": "Take what I chose"
+    },
+    "kept": {
+      "title_one": "{{count, number}} version kept for you",
+      "title_other": "{{count, number}} versions kept for you",
+      "says": "The app keeps each version you did not take for 30 days, in its own folder on this computer. It is in no file of the paper.",
+      "mine": "What you had typed, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
+      "file": "What the file said, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
+      "lost": "What you typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and did not save. The file is no longer there.",
+      "text": "The version kept of {{file}}",
+      "copy": "Copy the text",
+      "copied": "Copied.",
+      "not_copied": "It could not be copied. Select it above, and press Ctrl+C.",
+      "drop": "Delete this version",
+      "unread_one": "The app cannot read {{count, number}} kept version. It leaves it where it is until its 30 days are over.",
+      "unread_other": "The app cannot read {{count, number}} kept versions. It leaves them where they are until their 30 days are over.",
+      "fault": "The app could not read or change the versions it keeps. What was said:"
+    },
+    "unsaved": {
+      "title": "Not all of the text is saved",
+      "go": "Go to the text",
+      "unread_one": "The app cannot read {{count, number}} copy of text that was not saved. It may be of another paper.",
+      "unread_other": "The app cannot read {{count, number}} copies of text that was not saved. They may be of other papers.",
+      "busy_one": "The app cannot read {{count, number}} copy of text that was not saved, because another program has it open. It may be of this paper, or of another.",
+      "busy_other": "The app cannot read {{count, number}} copies of text that was not saved, because another program has them open. They may be of this paper, or of others.",
+      "busy_what": "This is often an antivirus or a backup, and is soon over. Then look again. If you open the text without waiting, what is in the copy can be lost.",
+      "look_again": "Look again",
+      "looking": "The app is looking again.",
+      "go_on": "Open the text without it",
+      "fault": "The app could not look for text that was not saved when it ended. What was said:",
+      "fault_what": "Look again first. If you open the text without it, what you had typed and not saved then can be lost."
+    }
+  },
   "build": {
     "title": "Build the paper",
     "says": "The engine checks the project, and then makes the paper as a Word file, with its numbers, figures and references in place. A paper written in LaTeX becomes a PDF, for which LaTeX has to be installed on this computer.",
@@ -237,6 +353,10 @@
     "live": "Keep the citations linked to Zotero",
     "live_help": "For a Word file in which Zotero can still change the citations and the reference list. Zotero has to be open on this computer, with Better BibTeX. Turned off, they are plain text, which anyone can read.",
     "run": "Build it",
+    "save_and_run": "Save and build it",
+    "unsaved": "There is text you typed and have not saved. The paper is built from what is saved, so the text is saved first.",
+    "not_saved": "Not all of the text could be saved, so nothing was built. The page for writing says why.",
+    "to_text": "Go to the text",
     "back": "Back to the project",
     "ask": "Build with citations linked to Zotero?",
     "ask_says": "For this the engine needs a file of Better BibTeX that runs in pandoc, the program that makes the document. It asks Zotero, on this computer, for the references.",

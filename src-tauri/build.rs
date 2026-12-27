@@ -29,6 +29,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "aside_keep",
         "aside_drop",
         "drops_tell",
+        "closing_tell",
+        "closing_done",
         "document_open",
         "document_show",
     ]);

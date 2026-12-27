@@ -634,6 +634,18 @@ dd {
   list-style: none;
 }
 
+.write-files li {
+  overflow-wrap: anywhere;
+}
+
+.places > li {
+  margin-bottom: 1.25rem;
+}
+
+.kept > li {
+  margin-top: 1rem;
+}
+
 .built li + li {
   margin-top: 1rem;
 }
@@ -693,4 +705,146 @@ dd {
 
 .models form {
   margin-bottom: 1rem;
+}
+
+/* The page where the paper is written takes the whole width: its files, and the text beside them. */
+main:has(.write) {
+  max-width: 90rem;
+}
+
+.write {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.write-files {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+
+.write-files h2,
+.write-text > h2 {
+  margin-top: 0;
+}
+
+.write-files ul,
+.kept,
+.places {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.write-files li button {
+  width: 100%;
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.write-files li button[data-hovered] {
+  background: var(--paper);
+}
+
+.write-files li button[aria-current="page"] {
+  background: var(--teal-soft);
+  font-weight: 600;
+}
+
+.write-files li button[data-focus-visible] {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+/* On the tint of the file that is open it would not be seen. */
+.write-files .chip {
+  outline: 1px solid var(--teal);
+}
+
+.write-text {
+  flex: 3 1 24rem;
+  min-width: 0;
+}
+
+.write-text > h2 {
+  overflow-wrap: anywhere;
+}
+
+.write-text .note > p {
+  margin: 0 0 0.6rem;
+}
+
+.write-text > .buttons {
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.write-state {
+  margin: 0;
+}
+
+/* The text scrolls by itself, so that what says whether it is saved stays in view. */
+.sheet {
+  height: max(20rem, 100vh - 22rem);
+}
+
+.side {
+  display: block;
+  margin: 0.4rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.side[data-selected] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.side[data-focus-visible] {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.side-name {
+  display: block;
+  font-weight: 600;
+}
+
+/* Not by its colour alone. */
+.side[data-selected] .side-name::before {
+  content: "✓ ";
+}
+
+.version {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What only this version has. */
+.version mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--teal);
+  text-decoration-thickness: 2px;
+}
+
+.kept .buttons {
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.kept .buttons p {
+  margin: 0;
 }

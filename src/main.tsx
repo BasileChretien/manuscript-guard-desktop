@@ -16,8 +16,11 @@ import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
 import { Providers } from "./settings/providers.ts";
 import {
+  tauriAside,
   tauriAuditFiles,
   tauriChoose,
+  tauriClosing,
+  tauriCopies,
   tauriDocuments,
   tauriDrops,
   tauriKeys,
@@ -25,6 +28,8 @@ import {
   tauriShell,
   tauriWatcher,
 } from "./shell/tauri.ts";
+import { Editor } from "./write/editor.ts";
+import { Writing } from "./write/writing.ts";
 
 document.documentElement.lang = i18n.language;
 document.title = i18n.t("name");
@@ -39,6 +44,8 @@ const joins = () => session.state.kind === "ready" && joinsNext(session.state.ca
 const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
+const writing = new Writing(session, tauriCopies, tauriAside, (given) => new Editor(given));
+tauriClosing(() => writing.keepNow());
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
@@ -49,6 +56,7 @@ createRoot(root).render(
       audit={audit}
       project={project}
       builds={builds}
+      writing={writing}
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}

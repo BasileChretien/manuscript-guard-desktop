@@ -15,11 +15,11 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
-import axe from "axe-core";
 import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
 import { Lab, VARIABLE } from "../support/lab.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
+import { readable as isReadable } from "../support/readable.ts";
 
 const LONG = { timeout: 120_000 };
 /** For a test that waits for the engine to read a project four times. */
@@ -108,15 +108,7 @@ describe("the app", () => {
   });
 
   /** Whether everyone can read and use what the window shows now, in light and in dark. */
-  async function readable(what: string) {
-    await app.page.evaluate(axe.source);
-    for (const colorScheme of ["light", "dark"] as const) {
-      await app.page.emulateMedia({ colorScheme });
-      const found = (await app.page.evaluate("axe.run()")) as axe.AxeResults;
-      const said = found.violations.map((one) => [one.id, one.nodes.map((node) => node.html)]);
-      assert.deepEqual(said, [], `${what}, in ${colorScheme}`);
-    }
-  }
+  const readable = (what: string) => isReadable(app.page, what);
 
   test("can be read by everyone", LONG, () => readable("the first screen"));
 
@@ -531,7 +523,7 @@ test(
       );
       assert.ok(copies.every(({ kept }) => kept >= before && kept <= Date.now()));
       await ask(app, "unsaved_drop", { project, file: "main.md" });
-      assert.deepEqual(await ask(app, "unsaved_held"), { copies: [], unread: 0 });
+      assert.deepEqual(await ask(app, "unsaved_held"), { copies: [], unread: 0, busy: 0 });
       // It stays when the text is saved.
       const aside = (await ask(app, "aside_held")) as Aside;
       assert.deepEqual(

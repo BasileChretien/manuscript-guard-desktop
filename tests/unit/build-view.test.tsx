@@ -27,7 +27,15 @@ import {
 } from "../support/build.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
+import {
+  command,
+  DOCUMENT,
+  FILES,
+  KEPT,
+  noWriting,
+  StandInShell,
+  WATCHER,
+} from "../support/shell.ts";
 
 const ROOT = "C:\\papers\\論文";
 const WORD = `${ROOT}\\build\\manuscript.docx`;
@@ -97,6 +105,7 @@ async function ready(document: unknown = CAPABLE) {
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
+      writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}

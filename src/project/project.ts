@@ -38,6 +38,8 @@ export interface ProjectState {
   waiting: boolean;
   /** Whether files are changing, and have not been still since. */
   changing: boolean;
+  /** Counts what was said of the folder, for who follows its files. */
+  changes: number;
   next: Next | null;
   /** Whether the folder is a project, by what the engine said last. A check says so too, where `next`
    * could not say anew what the folder is. */
@@ -64,6 +66,7 @@ const CLOSED: ProjectState = {
   doing: null,
   waiting: false,
   changing: false,
+  changes: 0,
   next: null,
   isProject: false,
   report: null,
@@ -272,7 +275,11 @@ export class Project {
   #hear(said: Said): void {
     this.#changes += 1;
     if (said === "lost") this.#watching = null;
-    this.#become({ changing: said === "changing", old: { next: true, check: true } });
+    this.#become({
+      changing: said === "changing",
+      changes: this.#state.changes + 1,
+      old: { next: true, check: true },
+    });
     if (said !== "changing") this.look();
   }
 

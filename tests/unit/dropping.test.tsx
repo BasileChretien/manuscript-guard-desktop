@@ -16,7 +16,15 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { BUILDS, command, DOCUMENT, FILES, StandInShell, WATCHER } from "../support/shell.ts";
+import {
+  BUILDS,
+  command,
+  DOCUMENT,
+  FILES,
+  noWriting,
+  StandInShell,
+  WATCHER,
+} from "../support/shell.ts";
 
 const list = (name: string) => ({
   type: "array",
@@ -74,6 +82,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      writing={noWriting()}
       recent={new Recent(kept)}
       drops={(on) => {
         tell = on;

@@ -6,6 +6,7 @@
 
 mod aside;
 mod audit_files;
+mod closing;
 mod documents;
 mod dropped;
 mod engine;
@@ -32,7 +33,9 @@ fn main() -> tauri::Result<()> {
         .manage(settings::Settings::default())
         .manage(unsaved::Unsaved::default())
         .manage(dropped::Drops::new())
+        .manage(<closing::Closing>::default())
         .on_window_event(dropped::hear)
+        .on_window_event(closing::hear)
         .on_page_load(language::leave)
         .invoke_handler(tauri::generate_handler![
             engine::engine_start,
@@ -61,6 +64,8 @@ fn main() -> tauri::Result<()> {
             aside::aside_keep,
             aside::aside_drop,
             dropped::drops_tell,
+            closing::closing_tell,
+            closing::closing_done,
             documents::document_open,
             documents::document_show
         ])

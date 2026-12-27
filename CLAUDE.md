@@ -38,7 +38,8 @@ which installs the pinned engine in `engine/.venv`.
   audit in `src/audit_files.rs`, those that watch a project's folder in `src/watch.rs`, those for what
   the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
   `src/unsaved.rs`, those for the versions a person did not take in `src/aside.rs`, those that open what
-  was built in `src/documents.rs` and the one for what is dropped on the window in `src/dropped.rs`;
+  was built in `src/documents.rs`, the one for what is dropped on the window in `src/dropped.rs` and those
+  that have the last words kept as it closes in `src/closing.rs`;
   `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/audit/`: "Audit a paper".
@@ -52,7 +53,8 @@ which installs the pinned engine in `engine/.venv`.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.
-- `src/write/`: what the Write page is made of.
+- `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
+  was not saved, `open-text.ts` one file of it, and only `editor.ts` and `differences.ts` name CodeMirror.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `editor` (in Edge), `e2e` (the built app),
   `support`.

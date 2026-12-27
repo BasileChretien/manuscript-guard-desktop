@@ -2,7 +2,8 @@
 
 import "../../src/styles/tokens.css";
 import "./page.css";
-import { Editor, type Format } from "../../src/write/editor.ts";
+import type { Format } from "../../src/engine/texts.ts";
+import { Editor } from "../../src/write/editor.ts";
 
 declare global {
   interface Window {
@@ -47,8 +48,8 @@ document.addEventListener("securitypolicyviolation", (event) =>
   refused.push(`${event.violatedDirective} ${event.sourceFile}:${event.lineNumber}`),
 );
 
-const begin = (text: string, format: Format): Editor =>
-  new Editor(at("host"), {
+const begin = (text: string, format: Format): Editor => {
+  const editor = new Editor({
     text,
     format,
     label: "The text of the paper",
@@ -61,6 +62,9 @@ const begin = (text: string, format: Format): Editor =>
       at("said").textContent = `Save was asked for (${trial.saved}).`;
     },
   });
+  editor.place(at("host"));
+  return editor;
+};
 
 const show = () => {
   at("kept").textContent = trial.editor.text;

@@ -9,6 +9,8 @@ import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
+import { Writing } from "../../src/write/writing.ts";
+import { editors, StandInFolder, StandInTexts } from "./writing.ts";
 
 /** A command that takes a paper, a stage and a flag. */
 export function command(name: string, help: string): Command {
@@ -62,6 +64,8 @@ export class StandInShell implements Shell {
   document: unknown = DOCUMENT;
   /** The answer to `line`, the command alone unless a test says more; left undefined, none comes. */
   line: (call: Call) => object | undefined = ({ command }) => ({ result: { line: [command] } });
+  /** The paper's text, which it lists, reads and saves. */
+  readonly texts = new StandInTexts();
   /** Why the engine cannot be started, where it cannot. */
   failure: unknown;
   /** Why no message can be sent, where none can. */
@@ -90,6 +94,7 @@ export class StandInShell implements Shell {
     engine.sent.push(message);
     if (this.unsent !== undefined) return Promise.reject(this.unsent);
     const { id, method, params } = JSON.parse(message);
+    if (method.startsWith("text/")) void this.#ofText(engine, id, method, params);
     const answer =
       method === "capabilities" && this.document !== undefined
         ? { result: this.document }
@@ -99,6 +104,16 @@ export class StandInShell implements Shell {
       queueMicrotask(() => engine.say({ kind: "message", text }));
     }
     return Promise.resolve();
+  }
+
+  async #ofText(engine: Start, id: number, method: string, params: object): Promise<void> {
+    const answer = await this.texts.text(method, params);
+    if (answer.kind === "lost") return;
+    const { code, said, data } =
+      answer.kind === "refused" ? answer : { code: 0, said: "", data: 0 };
+    const says =
+      answer.kind === "given" ? { result: answer.value } : { error: { code, message: said, data } };
+    engine.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", id, ...says }) });
   }
 
   stop(): Promise<void> {
@@ -131,3 +146,9 @@ export const BUILDS = new Builds(
   { open: async () => {}, show: async () => {} },
   { built: () => {} },
 );
+
+/** Of a test in which nothing is written. */
+export const noWriting = (): Writing => {
+  const { unsaved, aside } = new StandInFolder();
+  return new Writing(new StandInTexts(), unsaved, aside, editors().edit);
+};

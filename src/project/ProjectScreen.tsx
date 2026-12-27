@@ -17,6 +17,9 @@ import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Findings } from "../findings/Findings.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
+import { NotSaved } from "../write/NotSaved.tsx";
+import { WriteScreen } from "../write/WriteScreen.tsx";
+import type { Writing } from "../write/writing.ts";
 import type { Next } from "./next.ts";
 import type { Project, ProjectState } from "./project.ts";
 import { Recently } from "./Recently.tsx";
@@ -30,12 +33,18 @@ interface Given {
   recent: Recent;
   capabilities: Capabilities;
   builds: Builds;
+  writing: Writing;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
   open: (command: Command, folder: string, filled?: Entries) => void;
   /** Whether the person comes from a button that is no longer there. */
   focused: boolean;
+  /** Whether the page comes back by itself, after the engine was lost. */
+  back: boolean;
 }
+
+/** The pages of a project that is open, beside its first one. */
+type Beside = "build" | "write";
 
 export function ProjectScreen({
   project,
@@ -43,15 +52,18 @@ export function ProjectScreen({
   recent,
   capabilities,
   builds,
+  writing,
   choose,
   open,
   focused,
+  back,
 }: Given) {
   const state = useSyncExternalStore(project.subscribe, () => project.state);
   // The button that leaves a project goes with its page.
   const [came, setCame] = useState(focused);
   const [last, setLast] = useState("");
-  const [building, setBuilding] = useState(false);
+  // Who was writing when the engine stopped is led back to the text.
+  const [beside, setBeside] = useState<Beside | null>(back && writing.on !== null ? "write" : null);
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -66,17 +78,23 @@ export function ProjectScreen({
   };
   const command = capabilities.commands.find((one) => one.name === "build");
   const root = state.next?.root ?? state.folder;
-  if (building && command) {
+  const toProject = () => {
+    setCame(true);
+    setBeside(null);
+  };
+  if (beside === "write") {
+    return <WriteScreen writing={writing} root={root} back={toProject} />;
+  }
+  if (beside === "build" && command) {
     return (
       <BuildScreen
         command={command}
         capabilities={capabilities}
         builds={builds}
+        text={writing.of(root)}
         root={root}
-        back={() => {
-          setCame(true);
-          setBuilding(false);
-        }}
+        back={toProject}
+        write={() => setBeside("write")}
         open={(tool, filled) => open(tool, root, filled)}
       />
     );
@@ -85,7 +103,9 @@ export function ProjectScreen({
     <Opened
       state={state}
       capabilities={capabilities}
-      build={command ? () => setBuilding(true) : null}
+      build={command ? () => setBeside("build") : null}
+      write={() => setBeside("write")}
+      writing={writing}
       look={() => project.look()}
       leave={leave}
       open={open}
@@ -150,13 +170,26 @@ interface OpenedGiven {
   capabilities: Capabilities;
   /** Leads to where the paper is built. */
   build: (() => void) | null;
+  /** Leads to where it is written. */
+  write: () => void;
+  writing: Writing;
   look: () => void;
   leave: () => void;
   open: Given["open"];
   focused: boolean;
 }
 
-function Opened({ state, capabilities, build, look, leave, open, focused }: OpenedGiven) {
+function Opened({
+  state,
+  capabilities,
+  build,
+  write,
+  writing,
+  look,
+  leave,
+  open,
+  focused,
+}: OpenedGiven) {
   const { t } = useTranslation();
   const { next, isProject, report, before, old, failed } = state;
   const root = next?.root ?? state.folder ?? "";
@@ -170,7 +203,13 @@ function Opened({ state, capabilities, build, look, leave, open, focused }: Open
         <PersonText>{root}</PersonText>
       </p>
       <Now state={state} />
+      {whole && <NotSaved writing={writing} root={root} write={write} />}
       <div className="buttons">
+        {whole && (
+          <Button className="main-button" onPress={write}>
+            {t("write.title")}
+          </Button>
+        )}
         {whole && build && (
           <Button className="main-button" onPress={build}>
             {t("build.title")}
