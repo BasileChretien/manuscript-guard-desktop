@@ -31,19 +31,33 @@ export default defineConfig({
           hookTimeout: 120_000,
         },
       },
+      {
+        extends: true,
+        test: {
+          name: "editor",
+          // In Edge, whose engine is the one that draws the app's window.
+          include: ["tests/editor/**/*.test.ts"],
+          environment: "node",
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
     ],
     coverage: {
       include: ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
-      // What only the pinned engine or the built app can run, which `contract` and `e2e` do, and the
-      // two commands that make the package.
+      // What only the pinned engine, the built app or a browser can run, which `contract`, `e2e` and
+      // `editor` do, the two commands that make the package, and the one that
+      // serves the editor by itself.
       exclude: [
         "**/*.d.ts",
         "src/main.tsx",
         "src/shell/**",
+        "src/write/editor.ts",
         "scripts/map.ts",
         "scripts/pinned-engine.ts",
         "scripts/engine-bundle.ts",
         "scripts/package.ts",
+        "scripts/try-editor.ts",
       ],
       thresholds: { lines: 80, branches: 80 },
     },

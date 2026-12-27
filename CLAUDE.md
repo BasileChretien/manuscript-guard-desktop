@@ -18,6 +18,8 @@ which installs the pinned engine in `engine/.venv`.
 | `npm run typecheck`                                                | the types                                                       |
 | `npm run test:unit`                                                | the web side alone (`npm run coverage` holds it to 80 %)        |
 | `npm run test:contract`                                            | the web side against the pinned engine: capabilities and parity |
+| `npm run test:editor`                                              | the editor in Edge, whose engine draws the app's window         |
+| `npm run try:editor`                                               | the same page, to try by hand                                   |
 | `cargo test --workspace`, `cargo clippy --workspace --all-targets` | the shell; run `npm run build` once before                      |
 | `npm run app:build && npm run test:e2e`                            | the built app, its window and its engine (Windows only)         |
 | `npm run map`                                                      | after a new engine: adds what the map lacks, as `generic`       |
@@ -52,7 +54,8 @@ which installs the pinned engine in `engine/.venv`.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.
 - `src/write/`: what the Write page is made of.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
-- `tests/`: `unit`, `contract` (the pinned engine), `e2e` (the built app), `support`.
+- `tests/`: `unit`, `contract` (the pinned engine), `editor` (in Edge), `e2e` (the built app),
+  `support`.
 
 ## Rules
 
