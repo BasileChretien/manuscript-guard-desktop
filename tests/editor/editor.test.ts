@@ -1,6 +1,7 @@
 // The editor in Edge, under the app's content policy, driven by the keyboard and by the browser's own
 // interface for input methods.
 
+import { setTimeout as pause } from "node:timers/promises";
 import axe from "axe-core";
 import { type BrowserServer, type CDPSession, chromium, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -20,8 +21,9 @@ beforeAll(async () => {
   cdp = await page.context().newCDPSession(page);
 });
 afterAll(async () => {
-  // Asked to close, Edge takes twenty seconds.
-  await edge?.kill();
+  // Asked to close, Edge takes twenty seconds. Even so it is at times waited for without end, though it
+  // has ended: what it kept then stays among the computer's temporary files.
+  await Promise.race([edge?.kill(), pause(10_000)]);
   served?.close();
 });
 
@@ -242,6 +244,8 @@ describe("an input method", () => {
       ["One.\n\n|", "ni", "One.\n\n\n\nNew.", "你", "One.\n\n你\n\nNew."],
       // It begins with an empty line, and is still before the paragraph that is being written.
       ["One.\n\n|Two.\n", "ni", "One.\n\n\nNew.\n\nTwo.\n", "你", "One.\n\n\nNew.\n\n你Two.\n"],
+      // Its line was written anew, and it stays on that one.
+      ["- on|e\n- two\n", "ni", "- completely\n- two\n", "你", "- completely你\n- two\n"],
     ] as const) {
       await open(was);
       await compose(...word);
@@ -441,6 +445,21 @@ describe("a change from outside", () => {
       ["First.|\n\nSecond.\n", "First.| More.\n\nSecond.\n"],
       ["First.|\n\nSecond.\n", "First.|\n\nNew.\n\nSecond.\n"],
       ["First |word.\n", "First |other word.\n"],
+      // Its paragraph was cut in two, or joined to the one before.
+      [
+        "One.\n\nSome did not, the others did. Most were| women.\n\nLast.\n",
+        "One.\n\nSome did not, the others did.\n\nMost were| women.\n\nLast.\n",
+      ],
+      [
+        "One.\n\nThe others did.\n\nMost were| women.\n\nLast.\n",
+        "One.\n\nThe others did. Most were| women.\n\nLast.\n",
+      ],
+      // One before it went, and one after it came.
+      [
+        "First.\n\nNobody left the study early.\n\nTheir mean age was 54| years.\n\nLast.\n",
+        "First.\n\nTheir mean age was 55| years.\n\nWomen were half of them all.\n\nLast.\n",
+      ],
+      ["一。\n結果|", "一。\n結果|\n\nNew."],
     ] as const) {
       await open(was);
       await change(now.replace("|", ""));

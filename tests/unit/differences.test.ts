@@ -23,7 +23,17 @@ function made(was: string, pieces: Difference[]): string {
   return text + was.slice(done);
 }
 
-describe("what differs", () => {
+/** What differs, and what it cost in milliseconds: not how long it waited for its turn on a computer
+ * that is busy. */
+function timed(was: string, now: string) {
+  const start = process.cpuUsage();
+  const pieces = differences(was, now);
+  const { user, system } = process.cpuUsage(start);
+  return { pieces, cost: (user + system) / 1000 };
+}
+
+// Some of these go through hundreds of texts.
+describe("what differs", { timeout: 30_000 }, () => {
   test("makes the one text of the other, exactly", () => {
     const next = chance(7);
     const text = () => Array.from({ length: next(14) }, () => "ab \n\n😀歳\r"[next(9)]).join("");
@@ -119,6 +129,25 @@ describe("what differs", () => {
     }
   });
 
+  test("is found where the text has half of a character, and the lines around it keep their letters", () => {
+    // By letters, the first of these never ends and the second gives another text.
+    for (const [was, now] of [
+      ["😀\ud83d", "😁\ude00"],
+      ["\ud83d\nab😀", "😀\nab"],
+    ] as const) {
+      expect(made(was, differences(was, now))).toBe(now);
+      expect(made(now, differences(now, was))).toBe(was);
+    }
+    const [half, whole] = ["We counted \ud83d 120 visits.\n", "We counted 😀 120 visits.\n"];
+    const next = "Nobody left the study before the end.\n";
+    const now = next.replace("left", "ever left");
+    expect(differences(half + next, whole + now)).toEqual([
+      { from: 0, to: half.length, insert: whole },
+      { from: half.length + 7, to: half.length + 7, insert: "ever " },
+    ]);
+    expect(differences(half, half)).toEqual([]);
+  });
+
   test("is found, and at once, where all of it was written anew", () => {
     const { paragraph } = papers(17, ENGLISH, " ");
     for (const many of [49, 1000]) {
@@ -127,9 +156,8 @@ describe("what differs", () => {
           "",
         ),
       ) as [string, string];
-      const start = performance.now();
-      const pieces = differences(was, now);
-      expect(performance.now() - start).toBeLessThan(2000);
+      const { pieces, cost } = timed(was, now);
+      expect(cost).toBeLessThan(2000);
       expect(made(was, pieces)).toBe(now);
     }
   });
@@ -138,9 +166,79 @@ describe("what differs", () => {
     const [first, last] = ["First.\n\n", "\nLast.\n"];
     const old = "Their mean age was 54 years, and most of them were women.\n";
     const other = "Nobody left the study before the end of the second month.\n";
+    // But for its end, which is still there: what is being typed in it stays before the next line.
     expect(differences(first + old + last, first + other + last)).toEqual([
-      { from: first.length, to: first.length + old.length, insert: other },
+      { from: first.length, to: first.length + old.length - 1, insert: other.slice(0, -1) },
     ]);
+  });
+
+  /** Where the place marked with `|` in the one text is in the other. */
+  function placed(was: string, now: string): string {
+    const at = was.indexOf("|");
+    const text = was.replace("|", "");
+    let moved = 0;
+    for (const { from, to, insert } of differences(text, now)) {
+      if (to > at || (to === at && from === to)) {
+        expect(from, "the place is within what was taken out").toBeGreaterThanOrEqual(at);
+      } else moved += insert.length - (to - from);
+    }
+    return `${now.slice(0, at + moved)}|${now.slice(at + moved)}`;
+  }
+
+  test.each([
+    [
+      "cut in two before it",
+      "First.\n\nOne did not improve and the others did. Most were| women.\n\nLast.\n",
+      "First.\n\nOne did not improve and the others did.\n\nMost were| women.\n\nLast.\n",
+    ],
+    [
+      "cut in two after it, with no empty line between",
+      "First.\nOne did| not improve. Most were women.\nLast.\n",
+      "First.\nOne did| not improve.\nMost were women.\nLast.\n",
+    ],
+    [
+      "joined to the one before",
+      "First.\n\nThe others improved.\n\nMost were| women.\n\nLast.\n",
+      "First.\n\nThe others improved. Most were| women.\n\nLast.\n",
+    ],
+    [
+      "cut in two, changed, and with a new one after it",
+      "First.\n\nOne did not improve and the others did. Most were| women.\n\nLast.\n",
+      "First.\n\nOne did not improve but the others did.\n\nMost were| women.\n\nNobody left the study before its end.\n\nLast.\n",
+    ],
+    [
+      "the same, where one before it went and one after it came",
+      "First.\n\nNobody left the study early.\n\nTheir mean age was 54| years.\n\nLast.\n",
+      "First.\n\nTheir mean age was 55| years.\n\nWomen were half of them all.\n\nLast.\n",
+    ],
+    [
+      "the one a sentence went from, to the next",
+      "First.\nThe others improved. Most| were women.\nTheir age was 54.\nLast.\n",
+      "First.\nThe others improved.\nMost| were women. Their age was 54.\nLast.\n",
+    ],
+    ["the last one, of two letters and with no line end", "一。\n結果|", "一。\n結果|\n\nNew."],
+  ])("leaves a place in the paragraph it is in: %s", (_name, was, now) => {
+    expect(placed(was, now.replace("|", ""))).toBe(now);
+  });
+
+  test("never takes a place out of its paragraph, whatever two co-authors did beside it", () => {
+    const { next, paragraph } = papers(19, ENGLISH, " ");
+    const whole = () => `${paragraph()} ${next(100_000)}.`;
+    for (let time = 0; time < 60; time++) {
+      const paper = Array.from({ length: 7 }, whole);
+      const [cut, joined] = [next(7), next(6)];
+      const now = paper.map((text, at) =>
+        at === cut ? text.replace(/^((?:\S+ ){8}\S+) /, "$1\n\n") : text,
+      );
+      now.splice(joined, 2, now.slice(joined, joined + 2).join(" "));
+      // The number that ends each paragraph is nowhere else, and is a place that has to be right.
+      const [was, is] = [`${paper.join("\n\n")}\n`, `${now.join("\n\n")}\n`];
+      for (const text of paper) {
+        const mark = text.slice(-6);
+        const [one, other] = [mark, `${mark.slice(0, 3)}|${mark.slice(3)}`];
+        expect(placed(was.replace(one, other), is)).toBe(is.replace(one, other));
+      }
+    }
   });
 
   test("is found where paragraphs changed places, and the most that can stay do", () => {
@@ -160,9 +258,8 @@ describe("what differs", () => {
     );
     const was = lines.join("");
     const now = lines.map((line, at) => (at % 100 === 0 ? `New.\n\n${line}` : line)).join("");
-    const start = performance.now();
-    const pieces = differences(was, now);
-    expect(performance.now() - start).toBeLessThan(2000);
+    const { pieces, cost } = timed(was, now);
+    expect(cost).toBeLessThan(2000);
     expect(pieces.every(({ from, to, insert }) => from === to && insert === "New.\n\n")).toBe(true);
     expect(pieces).toHaveLength(200);
   });
