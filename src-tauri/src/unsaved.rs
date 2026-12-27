@@ -5,8 +5,8 @@
 //! The window says when a copy is made and when it goes. It never names a place: the shell calls each
 //! file by a digest of the paper's folder and the file's name.
 
-use std::collections::BTreeSet;
-use std::fs::{self, File, OpenOptions};
+use std::collections::BTreeMap;
+use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Result as Done, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -21,11 +21,6 @@ use tauri::{AppHandle, State};
 use crate::settings;
 
 const FOLDER: &str = "unsaved";
-/// How the name of a copy ends: of one in its place, of a newer one that could not be put there yet, and
-/// of one that is being written. The last is the newest there is, where the app ended once it was whole.
-const WHOLE: &str = "json";
-const NEW: &str = "new";
-const HALF: &str = "half";
 
 /// Lets one part of the app at a time read or write the copies.
 #[derive(Default)]
@@ -108,91 +103,96 @@ pub fn not_kept(why: impl ToString) -> Fault {
     Fault::new("not-kept", Some(why.to_string()))
 }
 
-/// Where the copy of this file is. It is the same one however the paths are written: Windows takes
-/// capitals and small letters for the same, and both slashes.
+/// Where the copy of this file is, without the number that ends its name. It is the same one however the
+/// paths are written: Windows takes capitals and small letters for the same, and both slashes.
 pub fn called(folder: &Path, project: &str, file: &str) -> PathBuf {
     let plain = |path: &str| path.replace('/', "\\").trim_end_matches('\\').to_lowercase();
     // No path holds this character, so no two pairs give the same.
     let digest = Sha256::digest(format!("{}\0{}", plain(project), plain(file)));
     let name: Vec<String> = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-    folder.join(name.concat()).with_extension(WHOLE)
+    folder.join(name.concat())
+}
+
+fn numbered(path: &Path, number: u64) -> PathBuf {
+    path.with_extension(number.to_string())
+}
+
+/// The numbers there are of each copy, from the oldest to the newest. A copy is never written over: the
+/// next one has the next number, and those before it go once it is whole. So one is whole however the app
+/// or the computer ends, and whatever other programs do with these files meanwhile.
+fn numbers(folder: &Path) -> Done<BTreeMap<PathBuf, Vec<u64>>> {
+    let mut all: BTreeMap<PathBuf, Vec<u64>> = BTreeMap::new();
+    let files = match fs::read_dir(folder) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(all),
+        files => files?,
+    };
+    for file in files {
+        let path = file?.path();
+        let number = path.extension().and_then(|ending| ending.to_str()?.parse().ok());
+        if let Some(number) = number {
+            all.entry(path.with_extension("")).or_default().push(number);
+        }
+    }
+    all.values_mut().for_each(|numbers| numbers.sort_unstable());
+    Ok(all)
 }
 
 fn held(folder: &Path) -> Done<Held> {
     let mut held = Held::default();
-    let files = match fs::read_dir(folder) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(held),
-        files => files?,
-    };
-    let mut places = BTreeSet::new();
-    for file in files {
-        let path = file?.path();
-        if [HALF, NEW, WHOLE].iter().any(|ends| path.extension().is_some_and(|its| its == *ends)) {
-            places.insert(path.with_extension(WHOLE));
-        }
-    }
-    for path in places {
+    for (path, numbers) in numbers(folder)? {
+        let (mut whole, mut unread) = (None, 0);
         // From the newest to the oldest, up to the first that is whole.
-        for ending in [HALF, NEW, WHOLE] {
-            let at = path.with_extension(ending);
-            match read(&at) {
-                Ok(Some(copy)) => {
-                    // Where another program has the older one still, it stays where it is.
-                    let _ = put(&path, ending);
-                    held.copies.push(copy);
-                    break;
-                }
-                // The app ended while it wrote this one.
-                Ok(None) if ending == HALF => drop(fs::remove_file(&at)),
+        for number in numbers.into_iter().rev() {
+            match fs::read(numbered(&path, number)) {
+                // Where it is not whole, the app ended while it wrote it, and the one before is there.
+                Ok(text) => whole = serde_json::from_slice(&text).ok(),
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
-                // An older one may be given, and that there is this one is said. Another program has it,
-                // or this app where it runs a second time.
-                _ => held.unread += 1,
+                // Another program has it, or this app where it runs a second time. An older one may be
+                // given, and that there is this one is said.
+                Err(_) => unread += 1,
+            }
+            if whole.is_some() {
+                break;
             }
         }
+        held.unread += if whole.is_none() { unread.max(1) } else { unread };
+        held.copies.extend(whole);
     }
     Ok(held)
 }
 
-/// The copy in this file, or `None` where the file is not a whole one.
-fn read(path: &Path) -> Done<Option<Copy>> {
-    Ok(serde_json::from_slice(&fs::read(path)?).ok())
-}
-
-/// Writes beside the copy and puts that in its place once it is on the disk, so that one of them is
-/// whole however the app or the computer ends. One that could not be put there the last time is the
-/// newest until this one is whole, so it is not the one that is written over.
 fn keep(folder: &Path, copy: &Copy) -> Done<()> {
     fs::create_dir_all(folder)?;
     let path = called(folder, &copy.typed.project, &copy.typed.file);
-    let mut file = alone(&path.with_extension(HALF))?;
-    file.write_all(&serde_json::to_vec(copy)?)?;
-    file.sync_all()?;
-    drop(file);
-    put(&path, HALF)
-}
-
-/// Puts a whole copy in its place from where it is, by way of what lies between, so that nothing older
-/// is left there.
-fn put(path: &Path, from: &str) -> Done<()> {
-    let new = path.with_extension(NEW);
-    if from == HALF {
-        fs::rename(path.with_extension(HALF), &new)?;
+    let older = numbers(folder)?.remove(&path).unwrap_or_default();
+    let new = numbered(&path, older.last().map_or(0, |last| last + 1));
+    if let Err(error) = write(&new, &serde_json::to_vec(copy)?) {
+        // Where it was there already, it is that of the app which runs a second time.
+        if error.kind() != ErrorKind::AlreadyExists {
+            let _ = fs::remove_file(new);
+        }
+        return Err(error);
     }
-    if from == WHOLE { Ok(()) } else { fs::rename(new, path) }
+    for number in older {
+        // One that another program has goes with the next, or with the drop.
+        let _ = fs::remove_file(numbered(&path, number));
+    }
+    Ok(())
 }
 
-/// Begins a file that no other program can write or remove while it is open, this app among them where
-/// it runs a second time.
-fn alone(path: &Path) -> Done<File> {
-    OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(path)
+/// Writes a file that is not there yet, and that no other program can write or remove meanwhile, this
+/// app among them where it runs a second time.
+fn write(path: &Path, text: &[u8]) -> Done<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).share_mode(0).open(path)?;
+    file.write_all(text)?;
+    file.sync_all()
 }
 
-/// The copy goes, and then those that could not be put in its place: where one of them cannot go yet,
-/// what stays is the newest.
+/// The oldest goes first: where one of them cannot go yet, what stays is the newest.
 fn remove(path: &Path) -> Done<()> {
-    for path in [path, &path.with_extension(NEW), &path.with_extension(HALF)] {
-        match fs::remove_file(path) {
+    let folder = path.parent().unwrap_or(path);
+    for number in numbers(folder)?.remove(path).unwrap_or_default() {
+        match fs::remove_file(numbered(path, number)) {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
             _ => {}
         }
@@ -204,6 +204,8 @@ fn remove(path: &Path) -> Done<()> {
 mod tests {
     // Clippy lets a test stop at once, but not the functions the tests share.
     #![allow(clippy::unwrap_used)]
+
+    use std::fs::File;
 
     use serde_json::{Value, json};
     use tempfile::{TempDir, tempdir};
@@ -278,25 +280,15 @@ mod tests {
     fn a_copy_that_cannot_be_read_is_counted_left_and_hides_no_other() {
         let (_own, folder) = own();
         keep(&folder, &copy("C:\\one", "main.md", "whole")).unwrap();
-        let damaged = folder.join("damaged").with_extension(WHOLE);
+        let damaged = folder.join("damaged.0");
         fs::write(&damaged, r#"{ "project": "C:\\one", "te"#).unwrap();
         assert_eq!(texts(&folder), ["whole"]);
         assert_eq!(held(&folder).unwrap().unread, 1);
         assert!(damaged.exists());
     }
 
-    #[test]
-    fn one_that_was_being_written_when_the_app_ended_goes_and_the_one_before_it_is_whole() {
-        let (_own, folder) = own();
-        keep(&folder, &copy("C:\\one", "main.md", "ten seconds before")).unwrap();
-        let half = called(&folder, "C:\\one", "main.md").with_extension(HALF);
-        fs::write(&half, r#"{ "project": "C:\\one", "te"#).unwrap();
-        let held = held(&folder).unwrap();
-        assert_eq!((held.copies.len(), held.unread), (1, 0));
-        assert_eq!(texts(&folder), ["ten seconds before"]);
-        assert!(!half.exists());
-    }
-
+    /// Half of a copy, as one that was being written when the app ended.
+    const HALF: &str = r#"{ "project": "C:\\one", "te"#;
     // What another program that has a file open lets the others do with it.
     const READ_IT: u32 = 1;
     const REMOVE_IT: u32 = 4;
@@ -305,104 +297,168 @@ mod tests {
         OpenOptions::new().read(true).share_mode(others_may).open(path).unwrap()
     }
 
-    #[test]
-    fn one_that_could_not_be_put_in_its_place_is_the_one_that_is_there_at_the_next_start() {
-        let (_own, folder) = own();
-        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
-        let backup = open_elsewhere(&called(&folder, "C:\\one", "main.md"), READ_IT);
-        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
-        // Also while the other program still has the old one.
-        assert_eq!(texts(&folder), ["newest"]);
-        drop(backup);
-        assert_eq!(texts(&folder), ["newest"]);
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+    /// The numbers of the one copy of these tests.
+    fn kept(folder: &Path) -> Vec<u64> {
+        numbers(folder).unwrap().into_values().flatten().collect()
+    }
+
+    fn one(folder: &Path, text: &str) -> Done<()> {
+        keep(folder, &copy("C:\\one", "main.md", text))
+    }
+
+    fn its_path(folder: &Path) -> PathBuf {
+        called(folder, "C:\\one", "main.md")
     }
 
     #[test]
-    fn one_that_cannot_be_read_at_that_moment_is_not_taken_for_half_a_one() {
+    fn one_that_was_being_written_when_the_app_ended_hides_not_the_one_before_it() {
         let (_own, folder) = own();
-        let path = called(&folder, "C:\\one", "main.md");
-        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
-        let backup = open_elsewhere(&path, READ_IT);
-        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
+        one(&folder, "ten seconds before").unwrap();
+        fs::write(numbered(&its_path(&folder), 1), HALF).unwrap();
+        assert_eq!(texts(&folder), ["ten seconds before"]);
+        assert_eq!(held(&folder).unwrap().unread, 0);
+        // The next one is not written over either of them, and both go once it is whole.
+        one(&folder, "later").unwrap();
+        assert_eq!((texts(&folder), kept(&folder)), (vec!["later".into()], vec![2]));
+    }
+
+    #[test]
+    fn it_is_kept_while_a_backup_has_the_one_before_and_that_one_never_comes_back() {
+        let (_own, folder) = own();
+        one(&folder, "old").unwrap();
+        let backup = open_elsewhere(&numbered(&its_path(&folder), 0), READ_IT);
+        one(&folder, "newer").unwrap();
+        one(&folder, "newest").unwrap();
+        assert_eq!((texts(&folder), kept(&folder)), (vec!["newest".into()], vec![0, 2]));
         drop(backup);
-        let scanner = open_elsewhere(&path.with_extension(NEW), REMOVE_IT);
-        assert_eq!(texts(&folder), ["old"]);
-        // Nobody is to take the old one back without being told that there is another.
-        assert_eq!(held(&folder).unwrap().unread, 1);
-        drop(scanner);
+        assert_eq!(texts(&folder), ["newest"]);
+        one(&folder, "after").unwrap();
+        assert_eq!((texts(&folder), kept(&folder)), (vec!["after".into()], vec![3]));
+    }
+
+    #[test]
+    fn no_try_that_ends_half_way_costs_the_newest_whole_one() {
+        let (_own, folder) = own();
+        one(&folder, "old").unwrap();
+        // A backup has the old one, and a scanner the newest: neither can go, nor be moved.
+        let backup = open_elsewhere(&numbered(&its_path(&folder), 0), READ_IT);
+        one(&folder, "newest").unwrap();
+        let scanner = open_elsewhere(&numbered(&its_path(&folder), 1), READ_IT);
+        // The app ends while it writes the next one.
+        fs::write(numbered(&its_path(&folder), 2), HALF).unwrap();
+        assert_eq!(texts(&folder), ["newest"]);
+        drop((backup, scanner));
         assert_eq!(texts(&folder), ["newest"]);
         assert_eq!(held(&folder).unwrap().unread, 0);
     }
 
     #[test]
-    fn the_next_one_is_not_written_over_it() {
+    fn one_that_cannot_be_read_at_that_moment_is_not_taken_for_half_a_one() {
         let (_own, folder) = own();
-        let path = called(&folder, "C:\\one", "main.md");
-        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
-        let _backup = open_elsewhere(&path, READ_IT);
-        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
-        // The app ends while it writes the next one.
-        let half = path.with_extension(HALF);
-        fs::write(&half, r#"{ "project": "C:\\one", "te"#).unwrap();
-        assert_eq!(texts(&folder), ["newest"]);
-        assert!(!half.exists());
-        // And the next one cannot be written at all.
-        let _other = alone(&half).unwrap();
-        assert!(keep(&folder, &copy("C:\\one", "main.md", "later")).is_err());
-        assert_eq!(texts(&folder), ["newest"]);
+        one(&folder, "old").unwrap();
+        let backup = open_elsewhere(&numbered(&its_path(&folder), 0), READ_IT);
+        one(&folder, "newest").unwrap();
+        let scanner = open_elsewhere(&numbered(&its_path(&folder), 1), REMOVE_IT);
+        assert_eq!(texts(&folder), ["old"]);
+        // Nobody is to take the old one back without being told that there is another.
         assert_eq!(held(&folder).unwrap().unread, 1);
+        drop((backup, scanner));
+        assert_eq!(texts(&folder), ["newest"]);
+        assert_eq!(held(&folder).unwrap().unread, 0);
     }
 
     #[test]
-    fn one_that_was_whole_when_the_app_ended_is_the_newest_wherever_it_is() {
+    fn the_newest_is_the_one_with_the_highest_number_and_not_the_last_of_the_alphabet() {
         let (_own, folder) = own();
-        let path = called(&folder, "C:\\one", "main.md");
-        for (text, ending) in [("third", HALF), ("second", NEW), ("first", WHOLE)] {
+        for (number, text) in [(9, "ninth"), (10, "tenth")] {
             fs::create_dir_all(&folder).unwrap();
             let whole = serde_json::to_vec(&copy("C:\\one", "main.md", text)).unwrap();
-            fs::write(path.with_extension(ending), whole).unwrap();
+            fs::write(numbered(&its_path(&folder), number), whole).unwrap();
         }
-        assert_eq!(texts(&folder), ["third"]);
-        // It is in its place, and none of the others comes back.
-        assert_eq!(texts(&folder), ["third"]);
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        assert_eq!(texts(&folder), ["tenth"]);
+        one(&folder, "next").unwrap();
+        assert_eq!((texts(&folder), kept(&folder)), (vec!["next".into()], vec![11]));
     }
 
     #[test]
-    fn a_drop_takes_that_one_away_too() {
+    fn a_drop_takes_the_oldest_first_and_then_all_of_them() {
         let (_own, folder) = own();
-        let path = called(&folder, "C:\\one", "main.md");
-        keep(&folder, &copy("C:\\one", "main.md", "old")).unwrap();
-        let backup = open_elsewhere(&path, READ_IT);
-        assert!(keep(&folder, &copy("C:\\one", "main.md", "newest")).is_err());
+        one(&folder, "old").unwrap();
+        let backup = open_elsewhere(&numbered(&its_path(&folder), 0), READ_IT);
+        one(&folder, "newest").unwrap();
         // It cannot all go yet. What is left is the newest, not a text older than the one saved.
-        assert!(remove(&path).is_err());
+        assert!(remove(&its_path(&folder)).is_err());
         assert_eq!(texts(&folder), ["newest"]);
         drop(backup);
-        remove(&path).unwrap();
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
-        // So does one that was written, and no more, when the shell could not go on.
-        fs::write(path.with_extension(HALF), "{}").unwrap();
-        remove(&path).unwrap();
+        fs::write(numbered(&its_path(&folder), 2), HALF).unwrap();
+        remove(&its_path(&folder)).unwrap();
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
     }
 
     #[test]
-    fn where_it_cannot_be_kept_that_is_said_and_the_one_before_is_whole() {
-        let (_own, folder) = own();
-        keep(&folder, &copy("C:\\one", "main.md", "before")).unwrap();
-        let half = called(&folder, "C:\\one", "main.md").with_extension(HALF);
-        // The app runs a second time, and writes the same one.
-        let other = alone(&half).unwrap();
-        let why = keep(&folder, &copy("C:\\one", "main.md", "after")).map_err(not_kept);
+    fn where_it_cannot_be_written_that_is_said_and_the_one_before_is_whole() {
+        let (own, folder) = own();
+        one(&folder, "before").unwrap();
+        // The app runs a second time, and writes the one with the same number.
+        let other = numbered(&its_path(&folder), 1);
+        fs::write(&other, HALF).unwrap();
+        let why = write(&other, b"after").map_err(not_kept);
         let told: Value = serde_json::to_value(why.err().unwrap()).unwrap();
         assert_eq!(told["code"], "not-kept");
+        assert_eq!(
+            fs::read_to_string(&other).unwrap(),
+            HALF,
+            "it wrote over what another app writes"
+        );
         assert_eq!(texts(&folder), ["before"]);
-        assert!(half.exists(), "what another app writes was taken from it");
-        drop(other);
-        keep(&folder, &copy("C:\\one", "main.md", "after")).unwrap();
-        assert_eq!(texts(&folder), ["after"]);
+        // And where the folder itself cannot be made.
+        let no_folder = own.path().join("a file");
+        fs::write(&no_folder, "").unwrap();
+        assert!(one(&no_folder, "after").is_err());
+    }
+
+    /// What was typed last is what is given, whatever other programs hold and wherever the app ends.
+    /// It is given, or that there is one is said: never an older one without a word.
+    #[test]
+    fn no_run_of_tries_gives_an_older_text_and_says_nothing() {
+        let mut state = 20_261_227_u64;
+        let mut next = move |below: u64| {
+            state = state * 48_271 % 2_147_483_647;
+            state % below
+        };
+        for _ in 0..25 {
+            let (_own, folder) = own();
+            let mut newest = None;
+            let mut elsewhere: Vec<File> = Vec::new();
+            for time in 0..12 {
+                let numbers = kept(&folder);
+                let some = usize::try_from(next(8)).unwrap();
+                match (next(6), numbers.get(some)) {
+                    (0, Some(number)) => {
+                        let path = numbered(&its_path(&folder), *number);
+                        let may = [READ_IT, REMOVE_IT, READ_IT | REMOVE_IT][some % 3];
+                        elsewhere
+                            .extend(OpenOptions::new().read(true).share_mode(may).open(path).ok());
+                    }
+                    (1, Some(_)) => elsewhere.clear(),
+                    // The app ends while it writes the next one.
+                    (2, Some(_)) => {
+                        let number = numbers.last().unwrap() + 1;
+                        fs::write(numbered(&its_path(&folder), number), HALF).unwrap();
+                    }
+                    _ => {
+                        one(&folder, &format!("{time}")).unwrap();
+                        newest = Some(format!("{time}"));
+                    }
+                }
+                let held = held(&folder).unwrap();
+                let given = held.copies.first().map(|copy| copy.typed.text.clone());
+                assert!(given == newest || held.unread > 0, "{given:?} for {newest:?}");
+            }
+            elsewhere.clear();
+            let held = held(&folder).unwrap();
+            assert_eq!(held.copies.first().map(|copy| copy.typed.text.clone()), newest);
+        }
     }
 
     #[test]

@@ -87,7 +87,7 @@ fn folder(app: &AppHandle) -> Result<PathBuf, Fault> {
 /// Where a version is. Its name begins with the time, so that one whose time is over can go unread.
 fn named(folder: &Path, project: &str, file: &str, kept: u64) -> PathBuf {
     let its = called(folder, project, file);
-    let digest = its.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let digest = its.file_name().unwrap_or_default().to_string_lossy().into_owned();
     folder.join(format!("{kept}-{digest}")).with_extension(WHOLE)
 }
 
