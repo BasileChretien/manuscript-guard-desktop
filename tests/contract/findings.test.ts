@@ -58,6 +58,7 @@ const LEFT_OUT: { report: Record<string, string>; finding: Record<string, string
     said: "the parts of the message, for whoever translates it",
     key_from: "how the key was made",
     col: "the line is enough to find it",
+    last_col: "the line is enough to find it",
     form: "the message says it",
     entry: "the message says it",
     passed_over: "short forms that ask nothing of the author",

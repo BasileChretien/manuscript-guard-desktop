@@ -1,9 +1,11 @@
 // What a panel would send, to whom, how much and on what terms, all of it as the engine says it.
 
 import type { ReactNode } from "react";
+import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import {
   askedOf,
+  isUntold,
   keyOf,
   modelsOf,
   type Pairing,
@@ -20,6 +22,8 @@ interface Given {
   sending: Sending;
   panel: Panel;
   providers: Providers;
+  /** Asks the engine again what it would send. */
+  again: () => void;
 }
 
 /** The file of a paper's settings. */
@@ -28,7 +32,7 @@ const SETTINGS = "paper.yaml";
 /** Bytes as a person counts them, and never as none where there are some. */
 export const kilobytes = (bytes: number) => Math.ceil(bytes / 1000);
 
-export function Statement({ sending, panel, providers }: Given) {
+export function Statement({ sending, panel, providers, again }: Given) {
   const { t } = useTranslation();
   const { size, reviewers, models } = sending;
   const each = sending.one_each ? "panel.calls_one_each" : "panel.calls_each";
@@ -42,6 +46,13 @@ export function Statement({ sending, panel, providers }: Given) {
       </p>
       <p>{size.calls === 0 ? t("panel.nothing") : t(each, { count: size.calls, ...counts })}</p>
       <Stops stops={sending.stops} />
+      {isUntold(sending) && (
+        <div className="buttons">
+          <Button className="quiet-button" aria-disabled={panel.models.busy} onPress={again}>
+            {t("panel.again")}
+          </Button>
+        </div>
+      )}
       {sending.already_filed > 0 && <p>{t("panel.filed", { count: sending.already_filed })}</p>}
       <Pairings title={t("panel.waiting")} each={sending.waiting} />
       <Pairings title={t("panel.left_out")} each={sending.left_out} />
@@ -127,7 +138,9 @@ function Amount({ sending }: { sending: Sending }) {
   const { t } = useTranslation();
   const { calls, bytes, largest_tokens: tokens } = sending.size;
   const asked = askedOf(sending);
-  const charged = asked.some((one) => one.builtin && one.goes !== "this-machine");
+  const charged = asked.some(
+    (one) => one.builtin && (one.goes === "third-party" || one.goes === "passed-on"),
+  );
   const added = asked.some((one) => !one.builtin);
   return (
     <>
@@ -140,7 +153,9 @@ function Amount({ sending }: { sending: Sending }) {
   );
 }
 
-export const whoIs = ({ terms, provider }: Recipient) => terms?.who ?? provider;
+/** Whoever reads what is sent. Where that is not known, the terms are of those who may. */
+export const whoIs = ({ terms, provider, goes }: Recipient) =>
+  goes === "not-known" ? provider : (terms?.who ?? provider);
 
 /** The models that read, as the paper's author wrote them: one can stand for another company, and
  * for another price. */
@@ -180,13 +195,20 @@ function To({ to, sending, providers }: ToGiven) {
   const who = whoIs(to);
   const key = keyOf(to);
   const id = `to-${to.provider}`;
+  const untold = to.goes === "not-known";
   return (
     <section className="provider" aria-labelledby={id}>
       <h3 id={id}>
         <EngineText>{who}</EngineText>
       </h3>
       <p>
-        <Trains terms={to.terms} />
+        {untold ? (
+          <span className="chip" data-trains="unknown">
+            {t("panel.unsure")}
+          </span>
+        ) : (
+          <Trains terms={to.terms} />
+        )}
       </p>
       <p>
         {t("panel.calls_to", { count: to.calls, size: kilobytes(to.bytes) })}{" "}
@@ -206,7 +228,7 @@ function To({ to, sending, providers }: ToGiven) {
       {key && <KeyAt who={who} named={key} address={to.base_url} providers={providers} />}
       {to.terms && (
         <details>
-          <summary>{t("terms.title", { who })}</summary>
+          <summary>{t(untold ? "panel.may_read" : "terms.title", { who: to.terms.who })}</summary>
           <TermsOf terms={to.terms} />
         </details>
       )}
@@ -214,7 +236,8 @@ function To({ to, sending, providers }: ToGiven) {
   );
 }
 
-function Aside({ children }: { children: ReactNode }) {
+/** More of the same, in the engine's words. */
+export function Aside({ children }: { children: ReactNode }) {
   return (
     <span className="where">
       <EngineText>{children}</EngineText>

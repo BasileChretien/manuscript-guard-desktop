@@ -123,7 +123,10 @@ function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; provider
   const section = useRef<HTMLElement>(null);
   const was = useRef(phase.kind);
   useEffect(() => {
-    if (was.current !== phase.kind && phase.kind !== "none" && phase.kind !== "looking") {
+    // What was pressed can have gone with what was shown.
+    const lost = document.activeElement === document.body;
+    const follows = phase.kind === "looking" ? lost : phase.kind !== "none";
+    if (was.current !== phase.kind && follows) {
       section.current?.focus({ preventScroll: phase.kind === "ended" });
     }
     was.current = phase.kind;
@@ -143,7 +146,12 @@ function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; provider
       {phase.kind === "unshown" && <Unshown {...phase} />}
       {phase.kind === "shown" && (
         <>
-          <Statement sending={phase.sending} panel={panel} providers={providers} />
+          <Statement
+            sending={phase.sending}
+            panel={panel}
+            providers={providers}
+            again={() => void panel.look(phase.folder)}
+          />
           <Button
             className="main-button"
             aria-disabled={!panel.sendable(phase.sending)}

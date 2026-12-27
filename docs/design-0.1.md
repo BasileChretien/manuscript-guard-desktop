@@ -144,8 +144,11 @@ command that ran while the app did nothing makes it look again only by the files
 its checks first and builds nothing where one fails. The build is made with `--offline`, the
 citations as plain text. Live Zotero citations are a choice beside it, and are asked about each time:
 for them the engine downloads Better BibTeX's pandoc filter from GitHub, once a project, and pandoc
-runs it. What any build may fetch from the web is said on the page before it is made, and what more
-one with live citations may do is said in the question, both in the engine's words.
+runs it. What such a build may do on the web is said in the question, in the engine's words. Any other
+fetches nothing (0.2.577): a picture that the paper names by a web address, or a citation style that
+needs another which is not there, stops it, and the page has the engine's reason, which names it. Were
+the engine to say that a build with plain citations may fetch something, the page would show it above
+its button.
 
 The page shows what `build --json` says, which the engine gives however a build ends (0.2.575). It
 lists each file that was made, the paper first, what it is and whether checks were failing when it
@@ -243,17 +246,15 @@ asks as it runs, as `deposit --reserve-doi` asks whether to write the DOI into `
 person answers that by a switch in the same question. It starts off, and the rest runs without it.
 `doctor`'s is no flag but the fingerprint of a plan the person has seen, and stays a field of the
 form. The screens the app makes for a command (`check`, `next`, `audit`, `build`, `doctor`,
-`review`) are written knowing what it does, and ask where it does one of the three. One thing is said
-there and not asked: for any build pandoc fetches an image the paper names by a web address, or a
-citation style that another depends on, and the page says so above its button. The app starts nothing
-by itself but `check` and `next`. On the engine's example each opened one connection, to Zotero on the same
-computer (watched on 2026-12-23).
+`review`) are written knowing what it does, and ask where it does one of the three. The app starts
+nothing by itself but `check` and `next`. On the engine's example each opened one connection, to Zotero
+on the same computer (watched on 2026-12-23).
 
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.575 that is 55 commands, 17 gates, 103 features,
-886 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.577 that is 55 commands, 17 gates, 104 features,
+889 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an
@@ -456,7 +457,9 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   where another program could take the browser's return: it could spoil the sign-in, and the code it
   got is worth nothing without the secret that stays in the app.
 - **Ollama** is asked at its own address on this computer, `localhost:11434`, for its version and its
-  models. A model it passes on to its servers is marked, since a text would leave the computer.
+  models, which Settings shows and a person adds to a paper from. One that Ollama passes on is marked,
+  since a text would leave the computer. Where a paper's own models run is not taken from this: the
+  engine asks the same Ollama for itself (0.2.577), and what it was told is what a panel is made from.
 - **The window opens a page** only where a provider says what it does with what it is sent: the
   pages the engine gives, and no other page of the same sites, since a link that a paper's author
   chose could open OpenRouter's own question whether to make a key. A test holds the list in
@@ -464,7 +467,11 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
 - **A panel sends what the person was shown, on their yes, and once.** The engine makes the requests
   and sends none (`review --run --dry-run --json`, manuscript-guard #1253). The page shows what each
   holds, whom it goes to and which models read, how much, and what each provider says of a text.
-  Nothing can be sent while the engine says why not, or while a key is missing. The question says the
+  Nothing can be sent while the engine says why not, or while a key is missing. Where Ollama has not
+  said where a model runs, since it is off or does not have the model, what would be sent is shown all
+  the same: the page says that it is not known whether the text stays, gives the terms of those who may
+  read it, and has a button to ask again once Ollama is started. Nothing is sent until then, not even to
+  the other providers (Basile, 2026-12-27). The question says the
   paper's folder, the files, the providers, their models and their terms again, and its first button
   is Not now. A yes carries the engine's fingerprint of what was shown, so
   a paper changed since is not sent. What was agreed to is then used up: the next run is shown and
@@ -478,9 +485,11 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   nearest folder upwards that has a `paper.yaml`, so the page names the paper the list is of, and a
   change is not made where the engine finds another paper by then than the one shown. The app has no
   catalogue of a provider's models, since asking for one would send the provider the key: the person
-  types the name, or chooses one that Ollama has on this computer. That a model of Ollama runs on this
-  computer is said only where Ollama says so: a person can give a model of its servers any name. What
-  was shown of the last list is taken away.
+  types the name, or chooses one that Ollama has on this computer. Whether a model of Ollama runs on this
+  computer is what the engine says, which asks Ollama: a person can give a model of its servers any
+  name. The page says it with the engine's reason where it is not known, and with whom it goes to where
+  it leaves. Before a model is on the list, the form says only that it may leave, and nothing of what
+  is then done with a text. What was shown of the last list is taken away.
 - **A paper can come from somebody else, and its settings with it.** A provider the paper adds is at an
   address its author chose. The page and the question say so and give the address, and the question
   has it last, beside its buttons. The author chose the name of its key's variable too, which could be
@@ -542,6 +551,11 @@ answers its code.
 The same release gives `review --providers` and `review --run --dry-run` a `--json`, with what the
 question put to the person needs: what is sent, to whom, and on what terms. Nothing found while
 writing this page is missing at 0.2.575.
+
+Since 0.2.577 the engine asks Ollama where each of a paper's models runs, so one of its servers' that a
+person gave another name is not said to stay. Both documents went to `/2` for it: where a call goes can
+be `not-known`, and each model says where it goes and on whose terms. A build with plain citations
+fetches nothing.
 
 ## How it is tested
 

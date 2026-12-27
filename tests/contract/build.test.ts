@@ -99,12 +99,10 @@ test("the app has a word for each kind of file, and its tests say what the engin
 });
 
 test("the engine says what a build may do on the web, and the page asks before what is more", () => {
-  const [plain = "", ...others] = onTheWeb(command, { live: false, unchecked: false });
-  expect(plain).toMatch(/image.*web address.*citation style/);
-  expect(others).toEqual([]);
+  expect(onTheWeb(command, { live: false, unchecked: false })).toEqual([]);
   const live = onTheWeb(command, { live: true, unchecked: false });
   expect(live).toHaveLength(2);
-  expect(live.join(" ")).toMatch(/GitHub/);
+  expect(live.join(" ")).toMatch(/GitHub.*image.*web address/);
   expect(command.effects?.every((one) => one.kind === "sends")).toBe(true);
   expect(command.undeclared).toEqual([]);
 });
@@ -124,6 +122,20 @@ test("a paper whose checks fail is refused with what they found, and a draft is 
     expect(refused.project.built).not.toHaveBeenCalled();
   });
 });
+
+test.skipIf(!HAS_PANDOC)(
+  "a picture on the web is not fetched: the paper is not built, and the picture is named",
+  async () => {
+    const text = join(root, "manuscript", "main.md");
+    const before = readFileSync(text);
+    appendFileSync(text, "\n\n![A picture](https://example.org/a.png)\n");
+    const { told, went } = await built({ unchecked: true });
+    writeFileSync(text, before);
+    expect(went).toBe("not");
+    expect(told.against.join()).toMatch(/picture from the web \(https:\/\/example\.org\/a\.png\)/);
+    expect(told.instead).toEqual([]);
+  },
+);
 
 test("a project that cannot be read is said so, and no check is said to have passed", async () => {
   const paper = readFileSync(join(root, "paper.yaml"));

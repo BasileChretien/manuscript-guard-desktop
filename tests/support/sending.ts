@@ -2,12 +2,10 @@
 // knows, one on this computer that passes calls on, and one the paper adds.
 
 import type { Sending } from "../../src/engine/sending.ts";
-import { MISTRAL, PROVIDERS } from "./keys.ts";
-
-const OLLAMA = PROVIDERS.providers.find((one) => one.name === "ollama");
+import { ELSEWHERE, MISTRAL } from "./keys.ts";
 
 export const SENDING: Sending & { schema: string } = {
-  schema: "manuscript-guard/review-sending/1",
+  schema: "manuscript-guard/review-sending/2",
   project: "C:\\papers\\論文",
   design: false,
   round: 2,
@@ -54,7 +52,7 @@ export const SENDING: Sending & { schema: string } = {
       calls: 2,
       bytes: 60_000,
       key: null,
-      terms: OLLAMA?.terms_passed_on ?? null,
+      terms: ELSEWHERE,
     },
     {
       provider: "lab",
@@ -71,11 +69,11 @@ export const SENDING: Sending & { schema: string } = {
   ],
   size: { calls: 5, largest_tokens: 7534, bytes: 150_244 },
   calls: [
-    { reviewer: "statistics", reader: "mistral/large" },
-    { reviewer: "adversarial", reader: "mistral/large" },
-    { reviewer: "statistics", reader: "ollama/gpt-oss:cloud" },
-    { reviewer: "adversarial", reader: "ollama/gpt-oss:cloud" },
-    { reviewer: "adversarial", reader: "lab/a-model" },
+    { reviewer: "statistics", reader: "mistral/large", goes: "third-party" },
+    { reviewer: "adversarial", reader: "mistral/large", goes: "third-party" },
+    { reviewer: "statistics", reader: "ollama/gpt-oss:cloud", goes: "passed-on" },
+    { reviewer: "adversarial", reader: "ollama/gpt-oss:cloud", goes: "passed-on" },
+    { reviewer: "adversarial", reader: "lab/a-model", goes: "third-party" },
   ],
   as_text: "build/review/round-2/dry-run/as-text.txt",
   reply: { said: ["No cap is set on a reply.", "Each call is waited for up to 600 s."] },

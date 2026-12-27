@@ -1,5 +1,5 @@
 {
-  "engine": "0.2.575",
+  "engine": "0.2.577",
   "commands": [
     {"name":"approve","shows":"generic"},
     {"name":"audit","shows":"generic"},
@@ -135,6 +135,7 @@
     {"name":"methods-review","shows":"generic"},
     {"name":"models","shows":"generic"},
     {"name":"new-project","shows":"generic"},
+    {"name":"no-other-computer","shows":"generic"},
     {"name":"nothing-private-sent","shows":"generic"},
     {"name":"novelty","shows":"generic"},
     {"name":"package","shows":"generic"},
@@ -267,6 +268,7 @@
     {"name":"claim-weaker","shows":"generic"},
     {"name":"claimed-change-did-not-happen","shows":"generic"},
     {"name":"claimed-change-missed-the-point","shows":"generic"},
+    {"name":"claimed-change-unchecked","shows":"generic"},
     {"name":"coauthor-flag-open","shows":"generic"},
     {"name":"code-block-text-number","shows":"generic"},
     {"name":"code-block-unread","shows":"generic"},
@@ -468,6 +470,7 @@
     {"name":"figure-no-text-layer","shows":"generic"},
     {"name":"figure-not-inspectable","shows":"generic"},
     {"name":"figure-number-unbound","shows":"generic"},
+    {"name":"figure-on-another-computer","shows":"generic"},
     {"name":"figure-outside-project","shows":"generic"},
     {"name":"figure-render-unproven","shows":"generic"},
     {"name":"figure-resolution","shows":"generic"},
@@ -993,6 +996,7 @@
     {"name":"statement-printed-twice","shows":"generic"},
     {"name":"statements-without-passage","shows":"generic"},
     {"name":"step-file-outside","shows":"generic"},
+    {"name":"submitted-copy-altered","shows":"generic"},
     {"name":"sum-off","shows":"generic"},
     {"name":"summary-claim-stronger","shows":"generic"},
     {"name":"summary-not-reported","shows":"generic"},

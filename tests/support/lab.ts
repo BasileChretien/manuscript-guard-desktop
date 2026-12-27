@@ -35,6 +35,8 @@ export class Lab {
 
   #settle(): void {
     const names = new Set(this.#models.map((one) => one.split("/")[0]));
+    // The engine has its own, on this computer.
+    names.delete("ollama");
     const providers = [...names].map(
       (name) => `    ${name}: {base_url: "${this.address}", key_env: ${VARIABLE}}`,
     );
@@ -46,6 +48,12 @@ export class Lab {
   /** The paper names the service a second time, by another name. */
   twin(): void {
     this.#models = [...this.#models, "lab-too/another-model"];
+    this.#settle();
+  }
+
+  /** Names the models that read the paper. */
+  reads(...models: string[]): void {
+    this.#models = models;
     this.#settle();
   }
 

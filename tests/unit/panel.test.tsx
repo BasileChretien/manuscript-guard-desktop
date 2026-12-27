@@ -25,12 +25,31 @@ const NOTHING: Partial<Sending> = {
   fingerprint: null,
 };
 const [mistral, ollama, lab] = SENDING.to as [Recipient, Recipient, Recipient];
+/** What the engine says where the Ollama of this computer is off. */
+const OFF: Partial<Sending> = {
+  to: [
+    {
+      ...ollama,
+      goes: "not-known",
+      where: "it is not known whether all 2 stay on this machine: Ollama did not answer (a:8b)",
+    },
+  ],
+  models: ["ollama/a:8b"],
+  calls: ["statistics", "adversarial"].map((reviewer) => ({
+    reviewer,
+    reader: "ollama/a:8b",
+    goes: "not-known",
+  })),
+  size: { calls: 2, largest_tokens: 7534, bytes: 60_000 },
+  stops: ["Ollama did not answer, so it is not known where a:8b runs. Start Ollama and ask again."],
+};
 
 const STATES: Record<string, (page: Opened) => Promise<void>> = {
   "the form": async () => {},
   "no folder": async ({ press }) => press(words("panel.look")),
   "what would be sent": ({ shows }) => shows(),
   "nothing that can be sent": ({ shows }) => shows({ stops: ["the custodian says no"] }),
+  "Ollama that did not say where a model runs": ({ shows }) => shows(OFF),
   "nothing left to send": ({ shows }) => shows(NOTHING, 1),
   "the question": async ({ shows, press }) => {
     await shows();
@@ -268,6 +287,82 @@ test("what the engine would not send is said, and cannot be asked for", async ()
   expect(screen.getByRole("alert")).toHaveTextContent("The data custodian allows no provider.");
   await press("Send it to be read");
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+const AGAIN = "See again what would be sent";
+
+test("where Ollama did not say where a model runs, that is said, and nothing can be sent", async () => {
+  const { shows, press, runs } = await opened();
+  await shows(OFF);
+  expect(screen.getByRole("alert")).toHaveTextContent("Start Ollama and ask again");
+  // The servers it may go to are not named as whom it goes to.
+  const to = within(screen.getByRole("region", { name: "ollama" }));
+  expect(screen.queryByRole("region", { name: "Elsewhere" })).not.toBeInTheDocument();
+  const unsure = "The app does not know whether this stays on this computer";
+  expect(to.getByText(unsure)).toBeInTheDocument();
+  expect(to.getByText(/Ollama did not answer/)).toBeInTheDocument();
+  expect(to.queryByText("Says it does not train on your text")).not.toBeInTheDocument();
+  expect(
+    to.getByText("If it leaves this computer: what Elsewhere says it does with your text"),
+  ).toBeInTheDocument();
+  expect(to.getByText("what Elsewhere says of training")).toBeInTheDocument();
+  // Nor is it known whether anybody charges for it.
+  expect(screen.queryByText(/charges your own account/)).not.toBeInTheDocument();
+  await press("Send it to be read");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(runs()).toHaveLength(1);
+});
+
+test("once Ollama is started, what would be sent is asked for again from there", async () => {
+  const { shows, press, runs, answers, user } = await opened();
+  await user.click(screen.getByRole("switch", { name: "One model for each reviewer" }));
+  await shows({ ...OFF, one_each: true });
+  await press(AGAIN);
+  expect(runs()).toHaveLength(2);
+  expect(runs()[1].params).toEqual(runs()[0].params);
+  expect(screen.queryByRole("button", { name: AGAIN })).not.toBeInTheDocument();
+  // The button has gone, and the focus stays where the answer comes.
+  expect(screen.getByRole("region", { name: "What would be sent" })).toHaveFocus();
+  const known = { goes: "this-machine", where: "this machine", terms: null } as const;
+  const stays = { to: [{ ...ollama, ...known }], stops: [], calls: SENDING.calls };
+  await answers({ result: { exit: 0, line: [], json: { ...SENDING, ...OFF, ...stays } } });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: AGAIN })).not.toBeInTheDocument();
+  await press("Send it to be read");
+  expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+});
+
+test("it is offered where only some of the calls may stay, and not for what no second look changes", async () => {
+  const { shows } = await opened();
+  // The engine says of a provider that it passes on what one of its models is sent.
+  const [first, ...others] = SENDING.calls;
+  const calls = [{ ...first, goes: "not-known" } as const, ...others] as Sending["calls"];
+  await shows({ calls, stops: ["Ollama does not list a:8b."] });
+  expect(screen.getByRole("button", { name: AGAIN })).toBeInTheDocument();
+  await shows({ stops: ["The data custodian allows no provider."] });
+  expect(screen.queryByRole("button", { name: AGAIN })).not.toBeInTheDocument();
+});
+
+test("it is not asked for again while the engine reads the list", async () => {
+  const { shows, press, runs } = await opened();
+  await shows(OFF);
+  await press("Show the list");
+  expect(screen.getByRole("button", { name: AGAIN })).toHaveAttribute("aria-disabled", "true");
+  await press(AGAIN);
+  expect(runs()).toHaveLength(2);
+});
+
+test("a provider whose passed-on calls go to somebody else is named by its own name, with no terms", async () => {
+  const { shows, press } = await opened();
+  const where = "all 2 leave this machine through models.example.org (a:8b)";
+  await shows({ to: [{ ...ollama, where, terms: null }] });
+  const to = within(screen.getByRole("region", { name: "ollama" }));
+  expect(to.getByText("The app does not know its terms")).toBeInTheDocument();
+  expect(to.getByText(where)).toBeInTheDocument();
+  await press("Send it to be read");
+  const question = within(await screen.findByRole("alertdialog"));
+  expect(question.getByText(/models\.example\.org/)).toBeInTheDocument();
+  expect(question.getByText(/The app does not know what it does/)).toBeInTheDocument();
 });
 
 test("where only a person has still to read, that is said, with whom the round waits for", async () => {

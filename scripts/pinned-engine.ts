@@ -37,7 +37,8 @@ export function startPython(args: readonly string[]) {
   const kept = Object.entries(process.env).filter(
     ([name]) => !launch.remove.includes(name.toUpperCase()),
   );
-  const env = { ...Object.fromEntries(kept), ...launch.set };
+  // No test depends on the Ollama of the computer it runs on: the engine takes it for one that is off.
+  const env = { ...Object.fromEntries(kept), ...launch.set, MANUSCRIPT_GUARD_NO_OLLAMA: "1" };
   return spawn(PYTHON, args, { stdio: ["pipe", "pipe", "pipe"], env });
 }
 

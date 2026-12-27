@@ -48,3 +48,14 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
 
 With Ollama running, **Settings** has its version and its models. A model that runs on Ollama's own
 servers is marked.
+
+1. Quit Ollama. Open **Review panel**, choose a paper's folder, press **Show the list**, take off the
+   models that are there and add one of Ollama's by its name. The list says that the app does not know
+   whether it runs on this computer, and why.
+2. Press **See what would be sent**. The page says that nothing can be sent, and **Send it to be read**
+   does nothing.
+3. Start Ollama and press **See again what would be sent**. The page says that the text stays on this
+   computer. Press **Read the list again**: so does the list.
+4. If your Ollama has a model of its servers, copy it under another name, for instance
+   `ollama cp gpt-oss:120b-cloud mine`, and add `mine`. The list says that it does not run on this
+   computer. Do not send your paper to it unless you mean to. `ollama rm mine` removes the copy.

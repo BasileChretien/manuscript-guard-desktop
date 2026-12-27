@@ -35,8 +35,9 @@ export interface Provider {
   terms_passed_on: Terms | null;
 }
 
-/** Where what a model is sent goes. */
-export type Goes = "this-machine" | "third-party" | "passed-on";
+/** Where what a model is sent goes. It is `not-known` where the Ollama of this computer did not say
+ * whether it runs the model here: never to be shown as staying. */
+export type Goes = "this-machine" | "third-party" | "passed-on" | "not-known";
 
 /** A model that reads a paper's panel. */
 export interface Reader {
@@ -45,6 +46,11 @@ export interface Reader {
   provider: string;
   model: string;
   goes: Goes;
+  /** The same in the engine's words, with why where it is not known. */
+  where: string;
+  /** Of whoever reads what it is sent, or may where that is not known. Null where the engine knows
+   * none. */
+  terms: Terms | null;
 }
 
 /** What a folder's paper says of who reads it. */
@@ -56,7 +62,7 @@ export interface PaperReaders {
   providers: Provider[];
 }
 
-const PROVIDERS = "manuscript-guard/review-providers/1";
+const PROVIDERS = "manuscript-guard/review-providers/2";
 
 /** The document a command gave, where it gave one of `schema` and ended with one of `exits`. */
 export function documentOf<Read>(outcome: Outcome, schema: string, exits = [0]): Read | null {
