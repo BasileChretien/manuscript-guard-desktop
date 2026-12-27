@@ -51,3 +51,18 @@ export const nameOf = (path: string): string =>
   calledIn(path).replace(/(?<=.)\.(docx|pdf|tex|md)$/i, "");
 
 const lastSlash = (path: string) => Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+
+/** The whole path of a file that is named from a folder. */
+export const inFolder = (folder: string, file: string): string =>
+  shown(`${folder.replace(/[\\/]+$/, "")}/${file}`);
+
+/** The address of a file, as programs give it to each other. One on another computer has that
+ * computer's name where a web page has its site's. */
+export function fileUri(path: string): string {
+  const parts = path.replaceAll("\\", "/").split("/");
+  const isAway = path.startsWith("\\\\");
+  // A drive keeps its colon.
+  const [first = "", ...others] = isAway ? parts.slice(2) : parts;
+  const rest = others.map((one) => encodeURIComponent(one.toWellFormed())).join("/");
+  return `file://${isAway || first === "" ? "" : "/"}${first}/${rest}`;
+}

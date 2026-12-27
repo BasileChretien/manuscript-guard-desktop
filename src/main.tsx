@@ -7,6 +7,7 @@ import { App } from "./App.tsx";
 import { Audit } from "./audit/audit.ts";
 import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
+import { LiveChecks } from "./engine/live.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
 import { Panel } from "./panel/panel.ts";
@@ -24,6 +25,7 @@ import {
   tauriDocuments,
   tauriDrops,
   tauriKeys,
+  tauriLive,
   tauriRecent,
   tauriShell,
   tauriWatcher,
@@ -44,7 +46,8 @@ const joins = () => session.state.kind === "ready" && joinsNext(session.state.ca
 const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
-const writing = new Writing(session, tauriCopies, tauriAside, (given) => new Editor(given));
+const live = new LiveChecks(tauriLive);
+const writing = new Writing(session, tauriCopies, tauriAside, live, (given) => new Editor(given));
 tauriClosing(() => writing.keepNow());
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");

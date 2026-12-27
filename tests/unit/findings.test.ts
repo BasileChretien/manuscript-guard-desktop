@@ -21,7 +21,7 @@ const RAW = {
 const raw = (over: object = {}) => ({ ...RAW, ...over });
 /** What is read of it, with the line it stands at as a place. */
 const { line: _, ...SAME } = RAW;
-const AT = { ...SAME, place: { kind: "line", line: RAW.line } } as const;
+const AT = { ...SAME, place: { kind: "line", line: RAW.line, first: null, last: null } } as const;
 const read = (...findings: object[]) => readReport({ ok: false, findings });
 
 test("a report is read with what every command gives, and what only some give", () => {
@@ -79,7 +79,9 @@ test("what answers a finding is read, and that nothing does is kept apart from n
 
 test("where it stands is a line, a page and its line, or a paragraph of a section", () => {
   const place = (over: object) => read(raw(over))?.findings[0]?.place;
-  expect(place({ line: 12 })).toEqual({ kind: "line", line: 12 });
+  expect(place({ line: 12 })).toEqual({ kind: "line", line: 12, first: null, last: null });
+  const words = { line: 12, first: 4, last: 6 };
+  expect(place({ line: 12, col: 4, last_col: 6 })).toEqual({ kind: "line", ...words });
   const page = { page: 3, line: 12 };
   expect(place({ ...page, printed_line: null })).toEqual({ kind: "page", ...page, printed: null });
   expect(place({ ...page, printed_line: 145 })).toEqual({ kind: "page", ...page, printed: 145 });
@@ -191,7 +193,7 @@ test("findings are narrowed by gate and by severity", () => {
 
 test("from one run to the next a finding is known by its key, wherever it has moved", () => {
   const before = [some("a"), some("b")];
-  const now = [some("a", { place: { kind: "line", line: 9 } }), some("c")];
+  const now = [some("a", { place: { kind: "line", line: 9, first: null, last: null } }), some("c")];
   expect(compared(before, now)).toEqual({ fresh: new Set([now[1]]), gone: [before[1]] });
 });
 

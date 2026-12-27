@@ -1,5 +1,5 @@
 // The editor of a paper's text: CodeMirror, which edits the file's own text and not a form of its own.
-// Only this file and `differences.ts` name it, so that another editor could take its place.
+// Only this file, `marks.ts` and `differences.ts` name it, so that another editor could take its place.
 
 import {
   deleteCharBackwardStrict,
@@ -21,7 +21,9 @@ import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
 import type { Format } from "../engine/texts.ts";
-import { differences } from "./differences.ts";
+import { differences, placesIn } from "./differences.ts";
+import type { Mark } from "./found-in-text.ts";
+import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
 
 export interface Given {
   /** Its lines end with `\n`, as the engine gives them. Another line end is kept, but what is typed
@@ -34,6 +36,8 @@ export interface Given {
   typed: () => void;
   /** The person pressed the keys that save. */
   save: () => void;
+  /** The cursor came to the words of a finding, or left them. */
+  at: (mark: Mark | null) => void;
 }
 
 const LANGUAGES = {
@@ -71,11 +75,16 @@ export class Editor {
   #word: { before: Text; written: ChangeSet } | null = null;
   /** What somebody else changed meanwhile, in the text before the word. */
   #waiting: ChangeSet | null = null;
+  /** The findings that are not shown yet, for the same reason, and the text they are of. */
+  #found: { text: string; marks: readonly Mark[] } | null = null;
+  #at: Mark | null = null;
+  readonly #tellAt: Given["at"];
 
   /** Where the text is scrolled to while it is off the page, which forgets it. */
   #held: ReturnType<EditorView["scrollSnapshot"]> | null = null;
 
-  constructor({ text, format, label, typed, save }: Given) {
+  constructor({ text, format, label, typed, save, at }: Given) {
+    this.#tellAt = at;
     this.#box.style.height = "100%";
     // The window's content policy refuses the styles CodeMirror adds to a page. In a shadow root it
     // adds them in another way, which the policy allows.
@@ -115,6 +124,7 @@ export class Editor {
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": label }),
           LOOK,
+          MARKS,
           EditorView.updateListener.of(({ view, transactions, changes }) => {
             if (this.#word) {
               this.#word.written = this.#word.written.compose(changes);
@@ -122,6 +132,7 @@ export class Editor {
               if (!view.compositionStarted) this.#endWord();
             }
             if (transactions.some(isTyped)) typed();
+            this.#lookAt();
           }),
         ],
       }),
@@ -178,7 +189,12 @@ export class Editor {
     const changes = this.#changes();
     this.#waiting = null;
     this.#word = null;
-    if (changes === null) return;
+    if (changes !== null) this.#change(changes);
+    this.#showFound();
+  }
+
+  /** Shows what somebody else changed. */
+  #change(changes: ChangeSet): void {
     const { state } = this.#view;
     const change = {
       changes,
@@ -194,6 +210,43 @@ export class Editor {
     // is given the place before the change, and takes it through the change.
     const held = state.update({ effects: this.#view.scrollSnapshot() });
     this.#view.dispatch([held, held.state.update(change)]);
+  }
+
+  /** Underlines these in the place of those there were. They are of this text, which is the editor's or
+   * was a moment ago. */
+  mark(text: string, marks: readonly Mark[]): void {
+    this.#found = { text, marks };
+    this.#showFound();
+  }
+
+  /** Not while a word is being written with an input method: to draw its line again would break it. */
+  #showFound(): void {
+    if (this.#found === null || this.#word !== null || this.#view.compositionStarted) return;
+    const { text, marks } = this.#found;
+    this.#found = null;
+    const places = placesIn(text, this.#view.state.doc.toString(), marks);
+    this.#view.dispatch({ effects: showing(marks, places) });
+  }
+
+  #lookAt(): void {
+    const now = markAt(this.#view.state);
+    if (now === this.#at) return;
+    this.#at = now;
+    this.#tellAt(now);
+  }
+
+  /** Puts the cursor where this finding stands, for the person to go on from there. */
+  go(mark: Mark): void {
+    const change = leading(this.#view.state, mark);
+    if (change) this.#view.dispatch(change);
+    this.#view.focus();
+  }
+
+  /** Goes to the next finding, or the one before, and says which it is. */
+  next(back: boolean): Mark | null {
+    const mark = nextMark(this.#view.state, back);
+    if (mark) this.go(mark);
+    return mark;
   }
 
   /** Puts the text in this part of the page. */

@@ -48,13 +48,13 @@ export class ShellReader extends AbstractMessageReader {
 }
 
 export class ShellWriter extends AbstractMessageWriter {
-  readonly #shell: Shell;
+  readonly #shell: Pick<Shell, "send" | "sendWithKeys">;
   /** The last message, until it is sent. */
   #last: Promise<void> | undefined;
   /** Why the last message that could not be sent was not. */
   fault: Fault | undefined;
 
-  constructor(shell: Shell) {
+  constructor(shell: Pick<Shell, "send" | "sendWithKeys">) {
     super();
     this.#shell = shell;
   }

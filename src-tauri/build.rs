@@ -6,6 +6,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "engine_start",
         "engine_send",
         "engine_stop",
+        "language_page",
         "language_start",
         "language_send",
         "language_stop",

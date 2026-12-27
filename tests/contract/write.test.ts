@@ -17,7 +17,7 @@ import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engin
 import { type Got, Texts } from "../../src/engine/texts.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { holding } from "../support/holding.ts";
-import { editors, StandInFolder } from "../support/writing.ts";
+import { editors, noChecks, StandInFolder } from "../support/writing.ts";
 
 const MAIN = "manuscript/main.md";
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
@@ -120,7 +120,7 @@ test("one that another program has as it comes back is listed, and is read once 
   const back = "manuscript/zz-back.md";
   writeFileSync(path(back), "One.\n");
   const { unsaved, aside } = new StandInFolder();
-  const written = new Writing(engine.client, unsaved, aside, editors().edit).of(paper);
+  const written = new Writing(engine.client, unsaved, aside, noChecks(), editors().edit).of(paper);
   await written.enter();
   await written.open(back);
   rmSync(path(back));
@@ -162,7 +162,7 @@ test("the page saves what is typed, half a character among it, and takes a chang
   writeFileSync(path(MAIN), "One.\r\n\r\nTwo.\r\n");
   const { unsaved, aside } = new StandInFolder();
   const { edit, made } = editors();
-  const written = new Writing(engine.client, unsaved, aside, edit).of(paper);
+  const written = new Writing(engine.client, unsaved, aside, noChecks(), edit).of(paper);
   await written.enter();
   const { at } = written.state;
   at?.show({ dataset: {} } as HTMLElement, "The text");

@@ -361,6 +361,83 @@ test("a build in another project, or after this one was left, changes nothing", 
   expect(one.project.state.doing).toBeNull();
 });
 
+describe("a file of the project that the app saved", () => {
+  const OLD = { next: true, check: true };
+
+  test("makes what was found old at once, and is looked at when the folder says so", async () => {
+    const one = await looked("a");
+    const before = one.jobs.length;
+    const over = one.project.saving("c:\\papers\\one\\");
+    expect(one.project.state.old).toEqual(FRESH);
+    over();
+    expect(one.project.state).toMatchObject({ doing: null, old: OLD });
+    await one.changed();
+    expect(one.jobs).toHaveLength(before + 1);
+    await one.end("check", done(found()));
+    await one.end("next", done(next()));
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+    expect(one.jobs).toHaveLength(before + 2);
+  });
+
+  test("makes a check old that began before it", async () => {
+    const one = await looked("a");
+    await one.changed();
+    one.project.saving("C:/papers/one")();
+    await one.end("check", done(found()));
+    expect(one.project.state.old.check).toBe(true);
+  });
+
+  test("is looked at by itself where the folder is not watched", async () => {
+    const one = await looked("a");
+    one.says("lost");
+    one.refuse("away");
+    await settled();
+    await one.end("check", done(found()));
+    await one.end("next", done(next()));
+    expect(one.project.state).toMatchObject({ doing: null, unwatched: "away", old: FRESH });
+    one.project.saving("C:/papers/one")();
+    expect(one.project.state).toMatchObject({ doing: "check", old: OLD });
+    one.project.leave();
+  });
+
+  test("is looked at once where the folder has still to say that it is done changing", async () => {
+    const one = await looked("a");
+    const before = one.jobs.length;
+    const over = one.project.saving("C:/papers/one");
+    one.says("changing");
+    over();
+    expect(one.project.state).toMatchObject({ doing: null, old: OLD });
+    one.says("still");
+    await settled();
+    await one.end("check", done(found()));
+    await one.end("next", done(next()));
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+    expect(one.jobs).toHaveLength(before + 2);
+  });
+
+  test("is looked at again where the folder had said so before the save was known to be over", async () => {
+    const one = await looked("a");
+    const over = one.project.saving("C:/papers/one");
+    await one.changed();
+    await one.end("check", done(found()));
+    await one.end("next", done(next()));
+    expect(one.project.state).toMatchObject({ doing: null, old: FRESH });
+    over();
+    expect(one.project.state).toMatchObject({ doing: "check", old: OLD });
+  });
+
+  test("changes nothing of another project, nor of one that was left meanwhile", async () => {
+    const one = await looked("a");
+    const { state } = one.project;
+    one.project.saving("C:/papers/two")();
+    expect(one.project.state).toBe(state);
+    const over = one.project.saving("C:/papers/one");
+    one.project.leave();
+    over();
+    expect(one.project.state).toMatchObject({ folder: null, old: FRESH });
+  });
+});
+
 test("a folder that could not be watched is tried again by itself, and then read again", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {

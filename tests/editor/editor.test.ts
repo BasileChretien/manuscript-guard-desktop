@@ -654,3 +654,173 @@ describe("what is seen and heard", () => {
     expect(await page.evaluate(() => document.getElementById("host")?.childNodes.length)).toBe(0);
   });
 });
+
+describe("the findings", () => {
+  const find = () => page.evaluate(() => window.trial.find());
+  /** The words that are underlined, and how. */
+  const underlined = () =>
+    box().evaluate((element) =>
+      [...element.querySelectorAll(".cm-found")].map((one) => {
+        const { textDecorationLine, textDecorationStyle } = getComputedStyle(one);
+        return `${one.textContent}: ${textDecorationLine} ${textDecorationStyle}`;
+      }),
+    );
+  const at = () =>
+    page.evaluate(() => {
+      const { at, editor } = window.trial;
+      return at && editor.text.slice(at.from, at.to);
+    });
+  const next = (back = false) =>
+    page.evaluate((back) => {
+      const { editor } = window.trial;
+      const mark = editor.next(back);
+      return mark && editor.text.slice(mark.from, mark.to);
+    }, back);
+
+  test("are underlined, each grade in its own way", async () => {
+    await open("|Of 120 patients, 45 improved in 2019.\n");
+    await find();
+    expect(await underlined()).toEqual([
+      "120: underline wavy",
+      "45: underline solid",
+      "2019: underline dotted",
+    ]);
+    expect((await counted()).typed).toBe(0);
+  });
+
+  test("move with their words, and take in nothing that is typed beside them", async () => {
+    await open("Of 120| patients.\n");
+    await find();
+    await page.keyboard.type("0");
+    expect(await underlined()).toEqual(["120: underline wavy"]);
+    await press("Control+Home");
+    await page.keyboard.type("New. ");
+    await change("Theirs.\n\nNew. Of 1200 patients.\n");
+    expect(await underlined()).toEqual(["120: underline wavy"]);
+    await find();
+    expect(await underlined()).toEqual(["1200: underline wavy"]);
+  });
+
+  test("found in the text of a moment ago stand where their words are now", async () => {
+    await open("|Of 120 patients.\n");
+    await page.evaluate(() => {
+      const { editor } = window.trial;
+      const marks = [{ from: 3, to: 6, severity: "warn" as const }];
+      editor.replace("More. Of 120 patients.\n");
+      editor.mark("Of 120 patients.\n", marks);
+    });
+    expect(await underlined()).toEqual(["120: underline solid"]);
+  });
+
+  test("that come while a word is written with an input method leave it whole, and are shown after", async () => {
+    await open("Of 120 patients. 年齢は|であった。 In 2019.\n");
+    await find();
+    // At each step, as when the checks answer all the time.
+    for (const step of ["ｓ", "さ", "さい", "さい4", "歳45"]) {
+      await compose(step);
+      await find();
+      await page.waitForTimeout(30);
+    }
+    // Its own number waits until the person has chosen the word.
+    expect(await underlined()).toEqual(["120: underline wavy", "2019: underline solid"]);
+    await accept("歳45");
+    const now = "Of 120 patients. 年齢は歳45であった。 In 2019.\n";
+    expect(await text()).toBe(now);
+    expect(await shown()).toBe(now);
+    expect(await underlined()).toEqual([
+      "120: underline wavy",
+      "45: underline solid",
+      "2019: underline dotted",
+    ]);
+    // In the words of one, and at its end.
+    await open("平均は12|34歳。\n");
+    await find();
+    for (const step of ["ｓ", "さい"]) {
+      await compose(step);
+      await find();
+    }
+    await accept("才");
+    expect(await text()).toBe("平均は12才34歳。\n");
+    expect(await shown()).toBe("平均は12才34歳。\n");
+    expect(await marked()).toBe("平均は12才|34歳。\n");
+  });
+
+  // So the two tests of an input method would notice an editor that did.
+  test("break a word when the line is drawn again at each of them", async () => {
+    await open("Of 120 patients. 年齢は|であった。\n");
+    for (const step of ["ｓ", "さ", "さい"]) {
+      await compose(step);
+      await box().evaluate((element) => {
+        const line = element.querySelector(".cm-line");
+        line?.replaceChildren(...[...line.childNodes].map((one) => one.cloneNode(true)));
+      });
+      await page.waitForTimeout(30);
+    }
+    await accept("歳");
+    expect(await text()).not.toBe("Of 120 patients. 年齢は歳であった。\n");
+  });
+
+  test("are gone to one after the other, from where the cursor is, and round again", async () => {
+    await open("Of 120 pa|tients, 45 improved in 2019.\n");
+    expect(await next()).toBeNull();
+    await find();
+    expect([await next(), await next(), await next(), await next()]).toEqual([
+      "45",
+      "2019",
+      "120",
+      "45",
+    ]);
+    expect(await marked()).toBe("Of 120 patients, |45 improved in 2019.\n");
+    expect([await next(true), await next(true)]).toEqual(["120", "2019"]);
+    // What is found again a moment later is no other finding.
+    await find();
+    expect(await next()).toBe("120");
+    await press("End");
+    expect(await next(true)).toBe("2019");
+  });
+
+  test("two at one place are gone to in turn", async () => {
+    await open("|Of 120 patients in 2019.\n");
+    await page.evaluate(() => {
+      const { editor } = window.trial;
+      const marks = [
+        { from: 0, to: 24, severity: "info" as const },
+        { from: 3, to: 6, severity: "fail" as const },
+        { from: 3, to: 15, severity: "warn" as const },
+      ];
+      editor.mark(editor.text, marks);
+    });
+    const words = [];
+    for (let time = 0; time < 4; time++) words.push(await next());
+    expect(words).toEqual([
+      "Of 120 patients in 2019.",
+      "120",
+      "120 patients",
+      "Of 120 patients in 2019.",
+    ]);
+    expect([await next(true), await next(true)]).toEqual(["120 patients", "120"]);
+  });
+
+  test("say which one the cursor is at, the one with the fewest words first", async () => {
+    await open("|Of 120 patients in 2019.\n");
+    await find();
+    expect(await at()).toBeNull();
+    await press("ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
+    expect(await at()).toBe("120");
+    await press("End");
+    expect(await at()).toBeNull();
+  });
+
+  test("a place far down is brought into view", async () => {
+    await open(`|${"A line of the text.\n\n".repeat(200)}Of 120 patients.\n`);
+    await find();
+    expect(await next()).toBe("120");
+    await expect.poll(underlined).toEqual(["120: underline wavy"]);
+    const inView = await box().evaluate((element) => {
+      const found = element.querySelector(".cm-found")?.getBoundingClientRect();
+      const box = element.parentElement?.getBoundingClientRect();
+      return found && box && found.top > box.top && found.bottom < box.bottom;
+    });
+    expect(inView).toBe(true);
+  });
+});

@@ -40,7 +40,7 @@ const READ = {
     .concat(["stage", "counts"]),
   finding: ["gate", "code", "severity", "message", "path", "context", "hint", "key", "section"]
     .concat(["question", "mark", "forms", "entries", "route"])
-    .concat(["line", "page", "printed_line", "heading", "paragraph"]),
+    .concat(["line", "col", "last_col", "page", "printed_line", "heading", "paragraph"]),
 };
 /** What it leaves out, and why. It is still in what was printed, below the findings, of which the
  * app keeps the last 200,000 characters. */
@@ -57,8 +57,6 @@ const LEFT_OUT: { report: Record<string, string>; finding: Record<string, string
     counted: "what `--strict` goes by",
     said: "the parts of the message, for whoever translates it",
     key_from: "how the key was made",
-    col: "the line is enough to find it",
-    last_col: "the line is enough to find it",
     form: "the message says it",
     entry: "the message says it",
     passed_over: "short forms that ask nothing of the author",

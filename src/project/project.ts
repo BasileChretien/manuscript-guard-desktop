@@ -61,7 +61,7 @@ type Found = Partial<Pick<ProjectState, "next" | "report" | "failed">>;
 /** Whether a run came to its end and gave nothing that can be read. */
 const gaveNothing = ({ failed }: Found): boolean => failed?.outcome.kind === "done";
 
-const CLOSED: ProjectState = {
+export const CLOSED: ProjectState = {
   folder: null,
   doing: null,
   waiting: false,
@@ -146,6 +146,22 @@ export class Project {
     this.#changes += 1;
     this.#become({ old: { next: true, check: true } });
     this.look();
+  }
+
+  /** The app is about to save a file of the project in this folder. What this gives is called once that
+   * is done: what was found is old then. The folder says that it changed too, in a moment, and is looked
+   * at when it does. */
+  saving(folder: string): () => void {
+    const { changes } = this.#state;
+    return () => {
+      const root = this.#state.next?.root;
+      if (!root || !samePath(root, folder)) return;
+      this.#changes += 1;
+      this.#become({ old: { next: true, check: true } });
+      // Nothing is heard of a folder that is not watched, or it was all heard before this was known.
+      const isHeard = changes !== this.#state.changes && !this.#state.changing;
+      if (this.#watching === null || isHeard) this.look();
+    };
   }
 
   async #go(visit: number): Promise<void> {

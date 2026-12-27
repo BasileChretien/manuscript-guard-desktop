@@ -1,6 +1,8 @@
+import "vscode-jsonrpc/node";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Answer } from "../../src/engine/client.ts";
-import type { ProjectState } from "../../src/project/project.ts";
+import { type Finding, readReport } from "../../src/findings/findings.ts";
+import { CLOSED, type ProjectState } from "../../src/project/project.ts";
 import type { OpenText } from "../../src/write/open-text.ts";
 import { PAUSE } from "../../src/write/unsaved.ts";
 import { Writing } from "../../src/write/writing.ts";
@@ -10,6 +12,8 @@ import {
   left,
   MAIN,
   MORE,
+  noChecks,
+  numberChecks,
   ROOT,
   StandInFolder,
   StandInTexts,
@@ -26,13 +30,17 @@ const HOST = { dataset: {} } as HTMLElement;
 const UNREADABLE: Answer = { kind: "refused", code: -32602, said: "it is not UTF-8", data: null };
 
 /** The page as the person comes to it, with the first file on the screen. */
-async function writing({ files = {}, copies = [] as ReturnType<typeof left>[] } = {}) {
+async function writing({
+  files = {},
+  copies = [] as ReturnType<typeof left>[],
+  live = noChecks(),
+} = {}) {
   const engine = new StandInTexts();
   for (const [file, text] of Object.entries(files)) engine.files.set(file, String(text));
   const folder = new StandInFolder();
   folder.copies = copies;
   const { edit, made } = editors();
-  const one = new Writing(engine, folder.unsaved, folder.aside, edit);
+  const one = new Writing(engine, folder.unsaved, folder.aside, live, edit);
   const paper = one.of(ROOT);
   await paper.enter();
   const at = (): OpenText => {
@@ -55,7 +63,13 @@ async function writing({ files = {}, copies = [] as ReturnType<typeof left>[] } 
 async function held({ copies = [] as ReturnType<typeof left>[] } = {}) {
   const folder = new StandInFolder();
   Object.assign(folder, { copies, busy: 1 });
-  const one = new Writing(new StandInTexts(), folder.unsaved, folder.aside, editors().edit);
+  const one = new Writing(
+    new StandInTexts(),
+    folder.unsaved,
+    folder.aside,
+    noChecks(),
+    editors().edit,
+  );
   const paper = one.of(ROOT);
   void paper.enter();
   await vi.advanceTimersByTimeAsync(0);
@@ -67,7 +81,13 @@ async function failing() {
   const folder = new StandInFolder();
   folder.copies = [left(TYPED, AT_FIRST)];
   folder.failure = { code: "not-kept", quoted: "no access" };
-  const one = new Writing(new StandInTexts(), folder.unsaved, folder.aside, editors().edit);
+  const one = new Writing(
+    new StandInTexts(),
+    folder.unsaved,
+    folder.aside,
+    noChecks(),
+    editors().edit,
+  );
   const paper = one.of(ROOT);
   void paper.enter();
   await vi.advanceTimersByTimeAsync(0);
@@ -76,18 +96,28 @@ async function failing() {
 
 /** A project that tells of what changes in its folder. */
 function watched(one: Writing) {
-  const state = { changes: 0, changing: false, next: { root: ROOT } } as unknown as ProjectState;
+  const next = { root: ROOT } as ProjectState["next"];
+  const state: ProjectState = { ...CLOSED, folder: ROOT, next };
   let told = () => {};
   const subscribe = (hear: () => void) => {
     told = hear;
     return () => {};
   };
-  one.follow({ state, subscribe });
-  return async (change: Partial<ProjectState>) => {
+  /** The saves the project was told of: those that began, and those that are over. */
+  const saves = { begun: [] as string[], over: 0 };
+  const saving = (root: string) => {
+    saves.begun.push(root);
+    return () => {
+      saves.over += 1;
+    };
+  };
+  one.follow({ state, subscribe, saving });
+  const tell = async (change: Partial<ProjectState>) => {
     Object.assign(state, change);
     told();
     await vi.advanceTimersByTimeAsync(0);
   };
+  return Object.assign(tell, { saves });
 }
 
 test("the first file is on the screen, and all of it is saved", async () => {
@@ -496,7 +526,7 @@ test("a first list that was refused is asked for again once the folder has chang
   const said = "paper.yaml, line 3: a value is missing";
   engine.instead.set("text/files", { kind: "refused", code: -32602, said, data: null });
   const folder = new StandInFolder();
-  const one = new Writing(engine, folder.unsaved, folder.aside, editors().edit);
+  const one = new Writing(engine, folder.unsaved, folder.aside, noChecks(), editors().edit);
   const tell = watched(one);
   // Nobody is at the page yet.
   await tell({ changes: 1 });
@@ -795,7 +825,13 @@ test("nor is the first file opened where it is another that has text from before
   const folder = new StandInFolder();
   // The first of them has no file to be opened.
   folder.copies = [left("Lost.\n", "", "manuscript/gone.md"), left("# More!\n", "# More\n", MORE)];
-  const one = new Writing(new StandInTexts(), folder.unsaved, folder.aside, editors().edit);
+  const one = new Writing(
+    new StandInTexts(),
+    folder.unsaved,
+    folder.aside,
+    noChecks(),
+    editors().edit,
+  );
   await vi.advanceTimersByTimeAsync(0);
   const paper = one.of(ROOT);
   paper.toUnsaved();
@@ -835,7 +871,9 @@ test("no file is opened before it is known what was typed in it before the app e
   const { promise, resolve } = Promise.withResolvers<void>();
   folder.waits = promise;
   const { edit } = editors();
-  const paper = new Writing(new StandInTexts(), folder.unsaved, folder.aside, edit).of(ROOT);
+  const paper = new Writing(new StandInTexts(), folder.unsaved, folder.aside, noChecks(), edit).of(
+    ROOT,
+  );
   const entered = paper.enter();
   await vi.advanceTimersByTimeAsync(PAUSE);
   // Typed on, it would take the place of what is not known yet.
@@ -905,7 +943,13 @@ test("text of before is not dropped where a newer one turns up", async () => {
 test("copies that cannot be read are said", async () => {
   const folder = new StandInFolder();
   folder.unread = 2;
-  const some = new Writing(new StandInTexts(), folder.unsaved, folder.aside, editors().edit);
+  const some = new Writing(
+    new StandInTexts(),
+    folder.unsaved,
+    folder.aside,
+    noChecks(),
+    editors().edit,
+  );
   await vi.advanceTimersByTimeAsync(0);
   expect(some.before).toMatchObject({ unread: 2, fault: null });
 });
@@ -1014,4 +1058,135 @@ test("taken off the page and put back, the text has the same editor", async () =
   at().hide();
   at().show(HOST, "The text");
   expect(made).toHaveLength(1);
+});
+
+/** A check of the paper that finds these words in the first file, or in `file`. */
+const checked = (says: string, file = MAIN): ProjectState["report"] => {
+  const path = `${ROOT}\\${file.replaceAll("/", "\\")}`;
+  const one = { gate: "G9", code: "said", severity: "warn", path, line: 1, key: says };
+  return readReport({ ok: true, stage: "draft", findings: [{ ...one, message: says }] });
+};
+const messages = (text: OpenText) =>
+  text.findings.state.findings.map(({ finding }: { finding: Finding }) => finding.message);
+
+test("what the check found is in the text that is open, and in one that is opened later", async () => {
+  const { one, paper, at } = await writing();
+  const tell = watched(one);
+  const [main, more] = [checked("of the first"), checked("of the other", MORE)];
+  if (!main || !more) throw new Error("they cannot be read");
+  await tell({ report: { ...main, findings: [...main.findings, ...more.findings] } });
+  expect(messages(at())).toEqual(["of the first"]);
+  await paper.open(MORE);
+  expect(messages(at())).toEqual(["of the other"]);
+});
+
+test("what an old check found stays with its words, and is not given to a text opened now", async () => {
+  const { one, paper, at } = await writing();
+  const tell = watched(one);
+  await tell({ report: checked("of the first") });
+  const first = at();
+  await tell({ old: { next: true, check: true } });
+  expect(messages(first)).toEqual(["of the first"]);
+  await tell({ report: checked("of the other", MORE) });
+  await paper.open(MORE);
+  expect(messages(at())).toEqual([]);
+  await tell({ old: { next: false, check: false } });
+  expect(messages(first)).toEqual([]);
+  expect(messages(at())).toEqual(["of the other"]);
+});
+
+test("a project that was checked before its page for writing is opened has that in its text", async () => {
+  const folder = new StandInFolder();
+  const { edit } = editors();
+  const one = new Writing(new StandInTexts(), folder.unsaved, folder.aside, noChecks(), edit);
+  const tell = watched(one);
+  await tell({ report: checked("of the first") });
+  const paper = one.of(ROOT);
+  await paper.enter();
+  if (!paper.state.at) throw new Error("no file is open");
+  expect(messages(paper.state.at)).toEqual(["of the first"]);
+  // One of another folder is told nothing of it.
+  const other = one.of("C:\\papers\\two");
+  await other.enter();
+  if (!other.state.at) throw new Error("no file is open");
+  expect(other.state.at.findings.state).toMatchObject({ findings: [], checked: false });
+});
+
+test("a check that ends before the app has read what somebody else wrote is held to that", async () => {
+  const { one, paper, at, shown, engine, soon } = await writing({
+    files: { [MAIN]: "The MRI.\n" },
+  });
+  const tell = watched(one);
+  const editor = shown();
+  const slow = Promise.withResolvers<void>();
+  engine.holds.set("text/read", slow.promise);
+  engine.files.set(MAIN, "New.\n\nThe MRI.\n");
+  await tell({ changes: 1 });
+  const path = `${ROOT}\\${MAIN.replaceAll("/", "\\")}`;
+  const said = { ...{ gate: "G14", code: "short", severity: "warn", key: "a" }, message: "MRI" };
+  const findings = [{ ...said, path, line: 3, col: 5, last_col: 7 }];
+  await tell({ report: readReport({ ok: true, stage: "draft", findings }) });
+  slow.resolve();
+  await soon();
+  expect(at().text).toBe("New.\n\nThe MRI.\n");
+  expect(editor.underlined).toEqual(["MRI"]);
+  expect(paper.state.open).toHaveLength(1);
+});
+
+test("the project is told of each save from before it is made, and of one that was not made nothing", async () => {
+  const { one, at, shown, engine } = await writing();
+  const { saves } = watched(one);
+  shown().type(TYPED);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  engine.holds.set("text/save", promise);
+  const done = at().save();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(saves).toEqual({ begun: [ROOT], over: 0 });
+  resolve();
+  expect(await done).toBe(true);
+  expect(saves).toEqual({ begun: [ROOT], over: 1 });
+  shown().type(THEIRS);
+  engine.instead.set("text/save", { kind: "lost" });
+  expect(await at().save()).toBe(false);
+  expect(saves.over).toBe(1);
+});
+
+test("the live checks are told of each save, and of what changes in the folder", async () => {
+  const { live, server } = numberChecks();
+  const { one, at, shown } = await writing({ live });
+  const tell = watched(one);
+  one.enter(ROOT);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(live.state.kind).toBe("on");
+  shown().type("Of 45.\n");
+  await vi.advanceTimersByTimeAsync(10);
+  expect(messages(at())).toEqual(["'45' is not bound to any source"]);
+  expect(await at().save()).toBe(true);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(server.asked.at(-1)).toBe("didSave");
+  await tell({ changes: 1, changing: true });
+  expect(server.asked.at(-1)).toBe("didSave");
+  await tell({ changing: false });
+  expect(server.asked.at(-1)).toBe("didChangeWatchedFiles");
+});
+
+test("the live checks end once the project is left, or another is opened", async () => {
+  const { live, server } = numberChecks();
+  const { one } = await writing({ live });
+  const tell = watched(one);
+  one.enter(ROOT);
+  await vi.advanceTimersByTimeAsync(10);
+  await tell({ doing: "check" });
+  expect(live.project).toBe(ROOT);
+  await tell({ folder: "C:\\papers\\two", next: null });
+  expect(live.state.kind).toBe("off");
+  one.enter("C:\\papers\\two");
+  await vi.advanceTimersByTimeAsync(10);
+  expect(live.state.kind).toBe("on");
+  await tell({ folder: null });
+  expect(live.state.kind).toBe("off");
+  await vi.advanceTimersByTimeAsync(10);
+  expect(server.asked.filter((one) => one === "start" || one === "stop")).toEqual([
+    ...["start", "stop", "start", "stop"],
+  ]);
 });

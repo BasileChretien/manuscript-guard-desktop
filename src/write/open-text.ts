@@ -2,14 +2,17 @@
 // are the same, and what to do where somebody else changed the file meanwhile. The app never joins two
 // versions by itself, and saves over no version the person has not seen.
 
+import type { LiveChecks } from "../engine/live.ts";
 import type { Failure, Format, ReadText, Saved, Texts } from "../engine/texts.ts";
+import type { Finding } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Whose } from "./aside.ts";
 import type { Given } from "./editor.ts";
+import { FoundInText, type Marked } from "./found-in-text.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
 
 /** What is asked of the editor (`editor.ts`). */
-export interface Edited {
+export interface Edited extends Marked {
   readonly text: string;
   readonly accepted: string;
   replace: (text: string) => void;
@@ -69,6 +72,9 @@ export interface Parts {
   texts: Pick<Texts, "read" | "save">;
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
+  live: Pick<LiveChecks, "follow">;
+  /** Is told that a save begins, and gives what is called once it is done. */
+  saving: () => () => void;
   edit: Edit;
   /** Does what asks the engine for this paper's text one after the other: what a look finds is held to
    * what was saved before it. */
@@ -88,6 +94,8 @@ const AT_FIRST: TextState = {
 export class OpenText {
   readonly of: Of;
   readonly format: Format;
+  /** What was found in it. */
+  readonly findings: FoundInText;
   readonly #parts: Parts;
   readonly #told = new Set<() => void>();
   #state = AT_FIRST;
@@ -107,6 +115,8 @@ export class OpenText {
     this.#text = file.text;
     this.#parts = parts;
     if (found) this.#state = { ...AT_FIRST, unsaved: true, found };
+    this.findings = new FoundInText(of, format, parts.live);
+    this.findings.now(file.text, file.text);
   }
 
   get state(): TextState {
@@ -145,14 +155,21 @@ export class OpenText {
 
   /** Shows the text there, for the person to type in. */
   show(host: HTMLElement, label: string): void {
-    this.#editor ??= this.#parts.edit({
+    this.#editor ??= this.#edited(label);
+    this.#editor.place(host);
+  }
+
+  #edited(label: string): Edited {
+    const editor = this.#parts.edit({
       text: this.#text,
       format: this.format,
       label,
       typed: () => this.#typed(),
       save: () => void this.save(),
+      at: (mark) => this.findings.at(mark),
     });
-    this.#editor.place(host);
+    this.findings.shows(editor);
+    return editor;
   }
 
   hide(): void {
@@ -164,6 +181,7 @@ export class OpenText {
   }
 
   end(): void {
+    this.findings.end();
     this.#editor?.end();
     this.#editor = null;
   }
@@ -188,11 +206,17 @@ export class OpenText {
     const { digest } = this.#file;
     // The engine takes no text with half a character in it, and the rest is not to wait for that.
     const typed = { text: text.toWellFormed(), digest };
+    // Said before what is typed meanwhile, so that what the file is to say is read by itself.
+    this.findings.now(this.text, text);
+    const isDone = this.#parts.saving();
     const saved = await this.#parts.texts.save(of.project, of.file, typed);
     if (saved.kind === "saved") {
+      isDone();
       this.#file = { text, digest: saved.digest };
-      return this.#settle({ trouble: null });
+      this.#settle({ trouble: null });
+      return this.findings.saved();
     }
+    this.findings.now(this.text, this.#file.text);
     if (saved.kind !== "changed") return this.#become({ trouble: saved });
     if (saved.digest === null) return this.lose();
     await this.#read();
@@ -266,6 +290,14 @@ export class OpenText {
     } else this.#become({ trouble: null, other: null });
   }
 
+  /** The check of the paper found these, in the files as they are now. */
+  checked(findings: readonly Finding[]): void {
+    const { other } = this.#state;
+    // Of what the file says, the app has nothing to hold them to.
+    if (other !== null && other.kind !== "changed") return;
+    this.findings.checked(findings, other?.text ?? this.#file.text);
+  }
+
   /** The person has seen what somebody else changed. */
   seen(): void {
     this.#become({ told: null });
@@ -325,10 +357,12 @@ export class OpenText {
   #put(text: string): void {
     this.#text = text;
     this.#editor?.replace(text);
+    this.findings.now(this.text, this.#file.text);
   }
 
   /** Makes a copy of what is in no file, or has the copy go. */
   #settle(change: Partial<TextState>): void {
+    this.findings.now(this.text, this.#file.text);
     const { found, other } = { ...this.#state, ...change };
     // What is from before the app ended is in no file, whatever the one read last says.
     const unsaved = found !== null || other?.kind === "gone" || this.text !== this.#file.text;

@@ -3,6 +3,7 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import type { Failure } from "../engine/texts.ts";
 import { OutsideText, PersonText } from "../quoted.tsx";
+import { type ForFindings, FoundHere } from "./FoundHere.tsx";
 import type { OpenText, TextState } from "./open-text.ts";
 import { ChooseVersion, WhatChanged } from "./Versions.tsx";
 import { Why } from "./WriteScreen.tsx";
@@ -17,10 +18,12 @@ interface Given {
   look: () => Promise<void>;
   /** Whether the person asked for this file. */
   focused: boolean;
+  /** For what was found in it. */
+  given: ForFindings;
 }
 
 /** The text that is open, what is to be known of it, and whether it is saved. */
-export function TextOnScreen({ text, namedBy, close, look, focused }: Given) {
+export function TextOnScreen({ text, namedBy, close, look, focused, given }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(text.subscribe, () => text.state);
   const [choosing, setChoosing] = useState(false);
@@ -86,7 +89,10 @@ export function TextOnScreen({ text, namedBy, close, look, focused }: Given) {
           back={isAsked ? null : toText}
         />
       ) : (
-        <Sheet text={text} label={t("write.text_of", { file: text.of.file })} focused={came} />
+        <div className="write-beside">
+          <Sheet text={text} label={t("write.text_of", { file: text.of.file })} focused={came} />
+          <FoundHere text={text} given={given} />
+        </div>
       )}
       <div className="buttons">
         <Button

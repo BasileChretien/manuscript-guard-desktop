@@ -69,9 +69,9 @@ A page of the project that is open, beside its checks and Build. It has three pa
 
 - **On the left**, the files of the paper's text, as the engine lists them, and the sections of the one
   that is open.
-- **In the middle**, the text. Under it, one line says whether it is saved, and what the live checks are
-  doing.
-- **On the right**, one of three: the findings of this text, the assistant, or the reviewers' points.
+- **In the middle**, the text. Under it, one line says whether it is saved.
+- **On the right**, one of three: the findings of this text, the assistant, or the reviewers' points. The
+  findings begin with what the live checks are doing.
 
 Only the paper's own text is edited here: the main text, the supplement, and the other text files the
 paper names, in Markdown or LaTeX. A table that the analysis writes there is not the paper's own text.
@@ -88,7 +88,11 @@ opens the same list at the cursor. The list is the engine's.
 
 **A finding** is underlined where it stands, and listed on the right with the same words, hint and
 button as on the project's page. A number typed by hand was found within a second. What needs the whole
-check comes after a save.
+check comes after a save. What both checks find is shown once. If the live checks stop, all that the last
+check found is still there.
+
+What is typed in LaTeX is not read as it is typed: there the engine reads Markdown only. It checks
+LaTeX once it is saved, and the page says so (2026-12-28).
 
 **With the keyboard.** Tab leaves the text and goes to the next part of the page, so nobody is trapped
 in it. Ctrl+S saves. F8 goes to the next finding, and says it.

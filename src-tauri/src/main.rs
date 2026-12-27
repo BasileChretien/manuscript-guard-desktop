@@ -41,6 +41,7 @@ fn main() -> tauri::Result<()> {
             engine::engine_start,
             engine::engine_send,
             engine::engine_stop,
+            language::language_page,
             language::language_start,
             language::language_send,
             language::language_stop,

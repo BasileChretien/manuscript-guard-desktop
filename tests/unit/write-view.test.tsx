@@ -1,133 +1,36 @@
 import "vscode-jsonrpc/node";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
-import { App } from "../../src/App.tsx";
-import { Audit } from "../../src/audit/audit.ts";
-import { Builds } from "../../src/build/build.ts";
-import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
-import { Panel } from "../../src/panel/panel.ts";
-import { Project, type Said } from "../../src/project/project.ts";
-import { Recent } from "../../src/project/recent.ts";
-import { Turns } from "../../src/project/turns.ts";
-import { Providers } from "../../src/settings/providers.ts";
+import { CLOSED } from "../../src/project/project.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { StandInKeys } from "../support/keys.ts";
-import { command, DOCUMENT, FILES, KEPT, StandInShell } from "../support/shell.ts";
-import { editors, left, MAIN, MORE, ROOT, StandInFolder } from "../support/writing.ts";
+import { StandInShell } from "../support/shell.ts";
+import {
+  AT_FIRST,
+  FOUND,
+  file,
+  NEXT,
+  opened,
+  readable,
+  THEIRS,
+  TYPED,
+  writing,
+} from "../support/write-page.tsx";
+import {
+  editors,
+  left,
+  MAIN,
+  MORE,
+  noChecks,
+  numberChecks,
+  ROOT,
+  StandInFolder,
+} from "../support/writing.ts";
 
-const CAPABLE = {
-  ...DOCUMENT,
-  commands: [
-    ...DOCUMENT.commands,
-    command("next", "say what to do now"),
-    { ...command("build", "produce the .docx"), effects: [] },
-  ],
-};
-const NEXT = {
-  schema: "manuscript-guard/next/2",
-  root: ROOT,
-  project: { kind: "project", error: null },
-  stage: { current: "draft", description: "writing" },
-  notes: [],
-  actions: [],
-};
-const FOUND = { ok: true, stage: "draft", findings: [] };
-const AT_FIRST = "# Methods\n\nWe counted.\n";
-const TYPED = "# Methods\n\nWe counted everybody.\n";
-const THEIRS = "# Methods\n\nWe counted.\n\nThen we asked.\n";
-
-/** The app at the page of a project that was opened, with a paper whose text is in the test's hands. */
-async function opened(folder = new StandInFolder()) {
-  const shell = new StandInShell();
-  shell.document = CAPABLE;
-  const session = new Session(shell);
-  const turns = new Turns(session);
-  const watched: ((said: Said) => void)[] = [];
-  const watcher = {
-    watch: async (_folder: string, _whole: boolean, says: (said: Said) => void) => {
-      watched.push(says);
-    },
-    leave: async () => {},
-  };
-  const project = new Project(turns, watcher);
-  const documents = { open: async () => {}, show: async () => {} };
-  const providers = new Providers(session, new StandInKeys());
-  const { edit, made } = editors();
-  const view = render(
-    <App
-      session={session}
-      desk={new Desk(turns)}
-      audit={new Audit(new Desk(turns), FILES)}
-      project={project}
-      builds={new Builds(new Desk(turns), documents, project)}
-      writing={new Writing(session, folder.unsaved, folder.aside, edit)}
-      recent={new Recent(KEPT)}
-      drops={() => {}}
-      choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
-      providers={providers}
-      panel={new Panel(session, providers)}
-    />,
-  );
-  const user = userEvent.setup();
-  const button = (name: string | RegExp) => screen.findByRole("button", { name });
-  const press = async (name: string | RegExp) => user.click(await button(name));
-  const runs = () =>
-    shell.latest.sent.map((one) => JSON.parse(one)).filter(({ method }) => method === "run");
-  const ends = async (name: string, json: unknown) => {
-    await waitFor(() => expect(runs().at(-1)?.params.command).toBe(name));
-    const message = { jsonrpc: "2.0", id: runs().at(-1)?.id, result: { exit: 0, line: [], json } };
-    await act(async () => shell.latest.say({ kind: "message", text: JSON.stringify(message) }));
-  };
-  await press("Open a project");
-  await user.type(screen.getByLabelText(/^The project’s folder/), ROOT);
-  await press("Open the project");
-  await ends("next", NEXT);
-  await ends("check", FOUND);
-  const editor = () => {
-    const last = made.at(-1);
-    if (!last) throw new Error("no editor was made");
-    return last;
-  };
-  const type = async (text: string) => act(async () => editor().type(text));
-  const changes = async (files: Record<string, string | null>) => {
-    for (const [file, text] of Object.entries(files)) {
-      if (text === null) shell.texts.files.delete(file);
-      else shell.texts.files.set(file, text);
-    }
-    await act(async () => watched.at(-1)?.("changing"));
-    await act(async () => watched.at(-1)?.("still"));
-  };
-  return { view, user, button, press, runs, ends, editor, type, changes, shell, folder, made };
-}
-
-/** The same, at the page where the paper is written. */
-async function writing(folder?: StandInFolder) {
-  const app = await opened(folder);
-  await app.press("Write");
-  await screen.findByRole("heading", { level: 2, name: MAIN });
-  return app;
-}
-
-const file = (name: string | RegExp) =>
-  within(screen.getByRole("navigation", { name: "The files of the paper’s text" })).getByRole(
-    "button",
-    { name },
-  );
 const SAVED = "All of this text is saved.";
 const UNSAVED = /^Not saved yet/;
-
-async function readable(container: Element) {
-  const { violations } = await axe.run(container, {
-    // jsdom draws nothing, so no colour can be measured in it; the app's own test does.
-    rules: { "color-contrast": { enabled: false } },
-  });
-  expect(violations).toEqual([]);
-}
 
 afterEach(() => i18n.changeLanguage("en"));
 
@@ -636,12 +539,35 @@ test("it says nothing that is not in the catalogue, but what is the person's or 
     const engine = new StandInTexts();
     engine.leftOut = [{ file: "manuscript/away.md", why: "link", script: null }];
     engine.namedBy = "analysis/03.R";
-    const one = new Writing(engine, folder.unsaved, folder.aside, editors().edit);
-    const { container } = render(<WriteScreen writing={one} root={ROOT} back={() => {}} />);
+    const one = new Writing(engine, folder.unsaved, folder.aside, noChecks(), editors().edit);
+    const known = new Session(new StandInShell());
+    known.start();
+    const { capabilities } = await waitFor(() => {
+      if (known.state.kind !== "ready") throw new Error("the engine did not start");
+      return known.state;
+    });
+    const given = {
+      ...{ writing: one, root: ROOT, back: () => {}, open: () => {}, capabilities },
+      project: { ...CLOSED, folder: ROOT, old: { next: true, check: true } },
+    };
+    const { container } = render(<WriteScreen {...given} />);
     await waitFor(() =>
       expect(container.querySelectorAll("[role=radio], input")).not.toHaveLength(0),
     );
     expect(notTranslated(container)).toEqual([]);
+    // Without what is from before the app ended, the text is there with what was found in it.
+    folder.copies = [];
+    const found = new StandInTexts();
+    found.files.set(MAIN, "Of 45.\n");
+    const { live, server } = numberChecks();
+    const other = new Writing(found, folder.unsaved, folder.aside, live, editors().edit);
+    const { container: text } = render(<WriteScreen {...given} writing={other} />);
+    await waitFor(() => expect(text.querySelectorAll(".found li")).toHaveLength(1));
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8" })));
+    expect(notTranslated(text)).toEqual([]);
+    server.event({ kind: "ended", status: 1, broken: null });
+    await waitFor(() => expect(text.querySelector(".found details")).not.toBeNull());
+    expect(notTranslated(text)).toEqual([]);
   } finally {
     await i18n.changeLanguage("en");
   }

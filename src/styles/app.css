@@ -707,12 +707,14 @@ dd {
   margin-bottom: 1rem;
 }
 
-/* The page where the paper is written takes the whole width: its files, and the text beside them. */
+/* The page where the paper is written takes the whole width: its files, the text beside them, and what
+   was found in it beside that. */
 main:has(.write) {
   max-width: 90rem;
 }
 
 .write {
+  --sheet: max(20rem, 100vh - 22rem);
   display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
@@ -765,6 +767,7 @@ main:has(.write) {
 
 /* On the tint of the file that is open it would not be seen. */
 .write-files .chip {
+  display: inline-block;
   outline: 1px solid var(--teal);
 }
 
@@ -773,8 +776,45 @@ main:has(.write) {
   min-width: 0;
 }
 
+/* In a window with no room for three, the files are above the other two. */
+@media (width < 78rem) {
+  .write {
+    --sheet: max(20rem, 100vh - 26rem);
+    display: block;
+  }
+
+  .write-files {
+    max-width: none;
+  }
+
+  .write-files > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1rem;
+  }
+
+  .write-files h2 {
+    margin-bottom: 0;
+  }
+
+  .write-files > div > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+}
+
 .write-text > h2 {
   overflow-wrap: anywhere;
+}
+
+.found > p {
+  margin: 0.4rem 0;
+}
+
+.found > p:empty {
+  margin: 0;
 }
 
 .write-text .note > p {
@@ -792,7 +832,45 @@ main:has(.write) {
 
 /* The text scrolls by itself, so that what says whether it is saved stays in view. */
 .sheet {
-  height: max(20rem, 100vh - 22rem);
+  height: var(--sheet);
+}
+
+/* What was found in it, beside it where there is room, as high as it and scrolling by itself. */
+.write-beside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.write-beside > .sheet {
+  flex: 3 1 22rem;
+  min-width: 0;
+}
+
+.found {
+  flex: 1 1 17rem;
+  max-height: var(--sheet);
+  min-width: 0;
+  padding: 0 0.9rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.found:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+/* The one the cursor is at, and not by its colour alone. */
+.found .findings > li[aria-current] {
+  border-left-width: 8px;
+  background: var(--teal-soft);
+}
+
+.found .chip {
+  outline: 1px solid var(--teal);
 }
 
 .side {

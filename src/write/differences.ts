@@ -2,6 +2,8 @@
 // what nobody touched keeps its place.
 
 import { diff } from "@codemirror/merge";
+import { ChangeSet } from "@codemirror/state";
+import type { Span } from "../findings/lines.ts";
 
 /** What stands from here to there in the one text is this in the other. */
 export interface Difference {
@@ -50,6 +52,20 @@ export function differences(was: string, now: string): Difference[] {
     next = { one: kept.one + 1, other: kept.other + 1 };
   }
   return found;
+}
+
+/** Where these places of the one text are in the other. What was put at an edge of one is not in it, and
+ * one whose words are gone is where they were. */
+export function placesIn(was: string, now: string, places: readonly Span[]): Span[] {
+  if (was === now || places.length === 0) return [...places];
+  const changes = ChangeSet.of(differences(was, now), was.length, "\n");
+  return places.map((one) => moved(one, changes));
+}
+
+/** Where it is after these changes. */
+export function moved({ from, to }: Span, changes: ChangeSet): Span {
+  const start = changes.mapPos(from, 1);
+  return { from: start, to: Math.max(start, changes.mapPos(to, -1)) };
 }
 
 interface Line {

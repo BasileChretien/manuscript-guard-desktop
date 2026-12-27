@@ -3,10 +3,13 @@
 
 import { createHash } from "node:crypto";
 import type { Answer, EngineClient } from "../../src/engine/client.ts";
+import { LiveChecks } from "../../src/engine/live.ts";
 import type { Aside, Copy, HeldCopies, Version } from "../../src/write/aside.ts";
 import type { Given } from "../../src/write/editor.ts";
+import type { Mark } from "../../src/write/found-in-text.ts";
 import type { Edit, Edited } from "../../src/write/open-text.ts";
 import type { Typed } from "../../src/write/unsaved.ts";
+import { StandInLive } from "./live.ts";
 
 export const ROOT = "C:\\papers\\論文";
 export const MAIN = "manuscript/main.md";
@@ -28,6 +31,7 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
     [MAIN, "# Methods\n\nWe counted.\n"],
     [MORE, "# More\n"],
   ]);
+  format = "markdown";
   leftOut: object[] = [];
   namedBy: string | null = null;
   /** The files that another program holds, so that none can be read. */
@@ -65,7 +69,7 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
     const files = [...this.files].map(([file, text]) => ({
       file,
       part: file === MAIN ? "main" : "supplement",
-      format: "markdown",
+      format: this.format,
       digest: this.held.has(file) ? null : digestOf(text),
       named_by: file === MAIN ? this.namedBy : null,
     }));
@@ -82,6 +86,9 @@ export class StandInEditor implements Edited {
   host: HTMLElement | null = null;
   focused = 0;
   ended = false;
+  /** The findings it shows, with the text they are of, and the one the person was led to. */
+  marked: { text: string; marks: readonly Mark[] } = { text: "", marks: [] };
+  led: Mark | null = null;
 
   constructor(given: Given) {
     this.given = given;
@@ -131,6 +138,30 @@ export class StandInEditor implements Edited {
     this.focused += 1;
   }
 
+  /** The words that are underlined. */
+  get underlined(): string[] {
+    const { text, marks } = this.marked;
+    return marks.map(({ from, to }) => text.slice(from, to));
+  }
+
+  mark(text: string, marks: readonly Mark[]): void {
+    this.marked = { text, marks };
+  }
+
+  go(mark: Mark): void {
+    this.led = mark;
+    this.focus();
+    this.given.at(mark);
+  }
+
+  next(back: boolean): Mark | null {
+    const { marks } = this.marked;
+    const at = this.led ? marks.indexOf(this.led) + (back ? -1 : 1) : 0;
+    const mark = marks.at(at % marks.length) ?? null;
+    if (mark) this.go(mark);
+    return mark;
+  }
+
   end(): void {
     this.ended = true;
   }
@@ -146,6 +177,19 @@ export function editors(): { edit: Edit; made: StandInEditor[] } {
   };
   return { edit, made };
 }
+
+/** Live checks that find every number of two figures or more, and the server behind them. */
+export function numberChecks(): { live: LiveChecks; server: StandInLive } {
+  const server = new StandInLive();
+  return { live: new LiveChecks(server), server };
+}
+
+/** Live checks that read nothing, for a test that is not about them. */
+export const noChecks = (): LiveChecks => {
+  const shell = new StandInLive();
+  shell.greets = false;
+  return new LiveChecks(shell);
+};
 
 /** The safety copies and the versions not taken, as the shell keeps them. */
 export class StandInFolder {
