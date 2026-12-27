@@ -1,0 +1,497 @@
+// Who reads the panel: the list in the paper's settings, as the page shows and changes it.
+
+import "vscode-jsonrpc/node";
+import { screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
+import { afterEach, describe, expect, test } from "vitest";
+import type { Provider, Reader } from "../../src/engine/providers.ts";
+import { i18n } from "../../src/i18n/index.ts";
+import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { PROVIDERS, StandInKeys } from "../support/keys.ts";
+import { FOLDER, LAB, opened, words } from "../support/panel-page.tsx";
+import { SENDING } from "../support/sending.ts";
+
+const LARGE: Reader = {
+  reader: "mistral/large",
+  provider: "mistral",
+  model: "large",
+  goes: "third-party",
+};
+const SMALL: Reader = {
+  reader: "ollama/a:8b",
+  provider: "ollama",
+  model: "a:8b",
+  goes: "this-machine",
+};
+const CLOUD: Reader = {
+  reader: "ollama/b:cloud",
+  provider: "ollama",
+  model: "b:cloud",
+  goes: "passed-on",
+};
+const OF_THE_LAB: Reader = {
+  reader: "lab/a-model",
+  provider: "lab",
+  model: "a-model",
+  goes: "this-machine",
+};
+/** One the paper adds, on this computer, which can pass on what it is sent. */
+const ADDED: Provider = {
+  name: "lab",
+  builtin: false,
+  host: "llm.example.org",
+  base_url: LAB.address,
+  key: { variable: LAB.variable, state: "unset" },
+  terms: null,
+  terms_passed_on: null,
+};
+const ALL = [LARGE, SMALL, CLOUD, OF_THE_LAB];
+/** The folder the paper's is in, which can have a paper of its own. */
+const ABOVE = "C:\\papers";
+
+const withOllama = () => {
+  const keys = new StandInKeys();
+  keys.found = {
+    version: "0.40.1",
+    models: [
+      { name: "a:8b", elsewhere: null },
+      { name: "c:8b", elsewhere: null },
+      // A copy a person made of a model of Ollama's servers, as Ollama names it.
+      { name: "a-copy:latest", elsewhere: "https://ollama.com" },
+    ],
+  };
+  return keys;
+};
+
+/** The page, with what a person does on it. */
+async function page(keys = withOllama()) {
+  const one = await opened(keys);
+  const { user, press, answers, says, runs } = one;
+  const lists = (models: Reader[], project: string | null = FOLDER) => {
+    const providers = [...PROVIDERS.providers, ADDED];
+    return answers({
+      result: { exit: 0, line: [], json: { ...PROVIDERS, providers, project, models } },
+    });
+  };
+  const wrote = (exit = 0) => answers({ result: { exit, line: [], json: null } });
+  const fails = async (text: string) => {
+    await says({ method: "job/output", params: { id: runs().at(-1).id, stream: "stderr", text } });
+    await wrote(2);
+  };
+  const asks = async () => {
+    await user.type(screen.getByLabelText(new RegExp(`^${words("panel.folder")}`)), FOLDER);
+    await press(words("models.show"));
+  };
+  const shows = async (models: Reader[] = ALL) => {
+    await asks();
+    await lists(models);
+  };
+  const picks = async (label: string, option: string | RegExp) => {
+    await user.click(screen.getByRole("button", { name: new RegExp(label) }));
+    await user.click(await screen.findByRole("option", { name: option }));
+  };
+  const names = async (who: string, model: string) => {
+    await picks(words("models.provider"), who);
+    await user.type(screen.getByLabelText(new RegExp(`^${words("models.model")}`)), model);
+  };
+  return { ...one, lists, wrote, fails, asks, shows, picks, names };
+}
+
+type Page = Awaited<ReturnType<typeof page>>;
+const listed = () =>
+  within(screen.getByRole("list", { name: words("models.title") }))
+    .getAllByRole("listitem")
+    .map((one) => one.textContent);
+const READS = { command: "review", values: { providers: true, json: true }, folder: FOLDER };
+const writes = (...value: string[]) => ({
+  command: "set",
+  values: { key: "review.models", value },
+  folder: FOLDER,
+});
+
+const STATES: Record<string, (one: Page) => Promise<void>> = {
+  "the list asked for": ({ asks }) => asks(),
+  "a list": ({ shows }) => shows(),
+  "an empty list": ({ shows }) => shows([]),
+  "no paper": async ({ asks, lists }) => {
+    await asks();
+    await lists([], null);
+  },
+  "a list the engine cannot read": async ({ asks, fails }) => {
+    await asks();
+    await fails("manuscript-guard: review.models: no provider called 'nobody'.\n");
+  },
+  "the list of a paper above": async ({ asks, lists }) => {
+    await asks();
+    await lists(ALL, ABOVE);
+  },
+  "another paper than the one shown": async ({ shows, press, lists }) => {
+    await shows([LARGE]);
+    await press(words("models.remove_for", { model: LARGE.reader }));
+    await lists(ALL, ABOVE);
+  },
+  "nothing filled in": async ({ shows, press }) => {
+    await shows();
+    await press(words("models.add"));
+  },
+  "a provider the paper adds": async ({ shows, picks }) => {
+    await shows();
+    await picks(words("models.provider"), "lab");
+  },
+  "a model of this computer": async ({ shows, picks }) => {
+    await shows();
+    await picks(words("models.provider"), "Ollama");
+    await picks(words("models.model"), "c:8b");
+  },
+  "a model written": async ({ shows, names, press, lists, wrote }) => {
+    await shows();
+    await names("Mistral", "small");
+    await press(words("models.add"));
+    await lists(ALL);
+    await wrote();
+    await lists(ALL);
+  },
+  "a model refused": async ({ shows, names, press, lists, fails }) => {
+    await shows();
+    await names("Mistral", "large");
+    await press(words("models.add"));
+    await lists(ALL);
+    await fails("manuscript-guard: paper.yaml is as it was, since mistral/large is given twice\n");
+  },
+};
+
+afterEach(() => i18n.changeLanguage("en"));
+
+describe.each(Object.entries(STATES))("%s", (_, reach) => {
+  test("can be used with a screen reader", async () => {
+    await reach(await page());
+    const { violations } = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+    });
+    expect(violations.map((one) => [one.id, one.nodes.map((node) => node.html)])).toEqual([]);
+  });
+
+  test("says nothing that is not in the catalogue, but what the engine said", async () => {
+    await i18n.changeLanguage(INVENTED);
+    // Nobody has written the providers' names in this language, so they are found as they are.
+    await reach(await page());
+    expect(notTranslated(document.body)).toEqual([]);
+  });
+});
+
+test("the list is the paper's, with what each model does with a text, and nothing is written", async () => {
+  const { shows, runs, shell } = await page();
+  await shows();
+  expect(runs().map((one) => one.params)).toEqual([READS]);
+  expect(shell.keyed).toEqual([]);
+  const [large, small, cloud, lab] = listed();
+  expect(large).toContain("mistral/large");
+  expect(large).toContain("May train on your text");
+  expect(small).toContain("runs on this computer");
+  expect(cloud).toContain("runs on Ollama’s servers");
+  expect(cloud).not.toContain("runs on this computer");
+  // It has an address on this computer, and can pass a text on from there.
+  expect(lab).toContain("The app does not know its terms");
+  expect(lab).not.toContain("runs on this computer");
+});
+
+test("a model that Ollama passes on under another name is not said to run here", async () => {
+  const { shows } = await page();
+  await shows([{ ...SMALL, reader: "ollama/a-copy", model: "a-copy" }]);
+  await waitFor(() => expect(listed()[0]).toContain("runs on Ollama’s servers"));
+  expect(listed()[0]).not.toContain("runs on this computer");
+});
+
+const NOT_KNOWN = "The app does not know whether it runs on this computer";
+const failing = () => {
+  const keys = new StandInKeys();
+  keys.failures.ollama = { code: "no-look", quoted: "no socket" };
+  return keys;
+};
+const looking = () => {
+  const keys = withOllama();
+  keys.holds.ollama = new Promise(() => {});
+  return keys;
+};
+test.each([
+  ["is not running", () => new StandInKeys(), SMALL],
+  ["could not be asked", failing, SMALL],
+  ["has not answered yet", looking, SMALL],
+  ["does not have it", withOllama, { ...SMALL, reader: "ollama/z", model: "z" }],
+])("where Ollama %s, a model is not said to run here", async (_, keys, model) => {
+  const { shows } = await page(keys());
+  await shows([model]);
+  expect(screen.getByText(NOT_KNOWN)).toBeInTheDocument();
+  expect(screen.queryByText("runs on this computer")).not.toBeInTheDocument();
+});
+
+test("a model is added to the list as it is by then, not as it was shown", async () => {
+  const { shows, names, press, runs, lists, wrote } = await page();
+  await shows([LARGE]);
+  await names("OpenRouter", " maker/a-model ");
+  await press("Add this model");
+  // Somebody has added one in another program meanwhile.
+  await lists([LARGE, SMALL]);
+  const added = "openrouter/maker/a-model";
+  expect(runs()[2].params).toEqual(writes(LARGE.reader, SMALL.reader, added));
+  await wrote();
+  expect(runs()[3].params).toEqual(READS);
+  await lists([LARGE, SMALL, { ...LARGE, reader: added, provider: "openrouter" }]);
+  expect(listed()).toHaveLength(3);
+  expect(screen.getByText(/^Added to the paper’s list/)).toHaveTextContent(added);
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("");
+  expect(runs()).toHaveLength(4);
+});
+
+test("a model is taken off, and the focus is not lost with its button", async () => {
+  const { shows, press, runs, lists, wrote } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  expect(runs()[2].params).toEqual(writes(SMALL.reader));
+  await wrote();
+  await lists([SMALL]);
+  expect(listed()).toHaveLength(1);
+  expect(screen.getByText(/^Taken off the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.getByRole("heading", { name: "The models that read it" })).toHaveFocus();
+  // The last one leaves an empty list, which the engine writes as one.
+  await press("Remove ollama/a:8b");
+  await lists([SMALL]);
+  expect(runs()[5].params).toEqual(writes());
+  await wrote();
+  await lists([]);
+  expect(screen.getByText(/^The paper lists no model/)).toBeInTheDocument();
+});
+
+test("one that is gone from the paper already is not written off it", async () => {
+  const { shows, press, runs, lists } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([SMALL]);
+  expect(runs()).toHaveLength(2);
+  expect(listed()).toHaveLength(1);
+});
+
+test("what the engine will not write is said in its words, and can be put right", async () => {
+  const one = await page();
+  await STATES["a model refused"]?.(one);
+  expect(screen.getByRole("alert")).toHaveTextContent("since mistral/large is given twice");
+  expect(screen.getByText(/is given twice/)).toHaveAttribute("lang", "en");
+  expect(listed()).toHaveLength(ALL.length);
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("large");
+  expect(one.runs()).toHaveLength(3);
+});
+
+test("nothing is written without a provider and a model", async () => {
+  const { shows, press, picks, runs } = await page();
+  await shows();
+  await press("Add this model");
+  expect(screen.getAllByText("This is needed.")).toHaveLength(2);
+  await picks("Provider", "Mistral");
+  await press("Add this model");
+  expect(screen.getAllByText("This is needed.")).toHaveLength(1);
+  expect(runs()).toHaveLength(1);
+});
+
+test("a provider is offered once, with what it does with a text, and the paper's own as such", async () => {
+  const { shows, picks, user } = await page();
+  await shows();
+  await user.click(screen.getByRole("button", { name: /Provider/ }));
+  const offered = (await screen.findAllByRole("option")).map((one) => one.textContent);
+  expect(offered).toEqual(["Mistral", "Moonshot", "Kimi", "OpenRouter", "Ollama", "lab"]);
+  await user.keyboard("{Escape}");
+  const form = within(screen.getByRole("form", { name: "Add a model" }));
+  await picks("Provider", "Moonshot");
+  expect(form.getByText("Says it trains its models on your text")).toBeInTheDocument();
+  expect(form.queryByText(/The engine does not know this provider/)).not.toBeInTheDocument();
+  await picks("Provider", "lab");
+  expect(form.getByText(/The engine does not know this provider/)).toHaveTextContent(LAB.address);
+});
+
+test("of Ollama, the models there are on this computer are offered", async () => {
+  const { shows, picks, press, user, lists, runs } = await page();
+  await shows();
+  await picks("Provider", "Ollama");
+  await user.click(screen.getByRole("button", { name: /^Model|Model$/ }));
+  const offered = (await screen.findAllByRole("option")).map((one) => one.textContent);
+  expect(offered).toEqual(["a:8b", "c:8b", "a-copy:latest runs on Ollama’s servers"]);
+  await user.click(screen.getByRole("option", { name: "c:8b" }));
+  await press("Add this model");
+  await lists([]);
+  expect(runs()[2].params).toEqual(writes("ollama/c:8b"));
+});
+
+test("where Ollama is not running, that is said, and a model can still be named", async () => {
+  const { shows, names, press, lists, runs } = await page(new StandInKeys());
+  await shows([]);
+  await names("Ollama", "a:8b");
+  expect(screen.getByText(/^Ollama is not running on this computer/)).toBeInTheDocument();
+  await press("Add this model");
+  await lists([]);
+  expect(runs()[2].params).toEqual(writes("ollama/a:8b"));
+});
+
+test("one that Ollama passes on is still marked once it is chosen", async () => {
+  const { shows, picks } = await page();
+  await shows();
+  await picks("Provider", "Ollama");
+  await picks("^Model|Model$", /^a-copy:latest/);
+  const form = within(screen.getByRole("form", { name: "Add a model" }));
+  expect(form.getByText("runs on Ollama’s servers")).toBeInTheDocument();
+});
+
+test("a name that is no longer on the page is not written", async () => {
+  const keys = new StandInKeys();
+  const { shows, names, press, runs } = await page(keys);
+  await shows([]);
+  await names("Ollama", "typed");
+  // Ollama is started, and the field gives way to the models it has.
+  keys.found = withOllama().found;
+  await press("Look again");
+  expect(await screen.findByRole("button", { name: /^Model|Model$/ })).toBeInTheDocument();
+  await press("Add this model");
+  expect(runs()).toHaveLength(1);
+  expect(screen.getByText("This is needed.")).toBeInTheDocument();
+});
+
+test("a change that could not begin is said not to be made, and the list stays", async () => {
+  const { shows, press, answers, runs } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await answers({ error: { code: -32001, message: "busy", data: { command: "build" } } });
+  expect(screen.getByRole("alert")).toHaveTextContent("The paper’s list was not changed.");
+  expect(screen.getByRole("alert")).toHaveTextContent("build still runs");
+  expect(listed()).toHaveLength(2);
+  expect(document.body).not.toHaveFocus();
+  expect(runs()).toHaveLength(2);
+});
+
+test("a change that was made is said to be, where the list cannot be read after it", async () => {
+  const { shows, press, lists, wrote, answers } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await wrote();
+  await answers({ error: { code: -32001, message: "busy", data: { command: "build" } } });
+  expect(screen.getByText(/^Taken off the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.getByRole("alert")).toHaveTextContent("could not read the paper’s list");
+  expect(document.body).not.toHaveFocus();
+});
+
+test("what is being typed stays, as the list is read again and as another is written", async () => {
+  const { shows, names, press, lists, wrote, user } = await page();
+  await shows();
+  await names("Mistral", "small");
+  await press("Read the list again");
+  await lists(ALL);
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small");
+  await press("Add this model");
+  await user.type(screen.getByLabelText(/^Model/), "-next");
+  await lists(ALL);
+  await wrote();
+  await lists(ALL);
+  expect(screen.getByText(/^Added to the paper’s list/)).toHaveTextContent("mistral/small");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small-next");
+});
+
+const NEAREST = /nearest folder that has a paper.yaml/;
+
+test.each([FOLDER, "c:\\Papers\\論文"])(
+  "the paper the list is of is named: %s",
+  async (project) => {
+    const { asks, lists } = await page();
+    await asks();
+    await lists([LARGE], project);
+    expect(screen.getByText(project).parentElement).toHaveTextContent(/^The paper in this folder:/);
+    expect(screen.queryByText(NEAREST)).not.toBeInTheDocument();
+  },
+);
+
+test("a list of a paper in another folder than the one given says how that comes", async () => {
+  const { asks, lists } = await page();
+  await asks();
+  await lists([LARGE], ABOVE);
+  expect(screen.getByText(ABOVE)).toBeInTheDocument();
+  expect(screen.getByText(NEAREST)).toBeInTheDocument();
+});
+
+test("a change is not made to another paper than the one that was shown", async () => {
+  const { shows, names, press, lists, runs } = await page();
+  await shows([LARGE]);
+  await names("Mistral", "small");
+  await press("Add this model");
+  // The folder's own paper.yaml has gone in the meantime.
+  await lists([SMALL], ABOVE);
+  expect(runs().map((one) => one.params.command)).toEqual(["review", "review"]);
+  expect(screen.getByRole("alert")).toHaveTextContent("Nothing was changed.");
+  expect(screen.getByText(ABOVE)).toBeInTheDocument();
+  expect(listed()).toHaveLength(1);
+  expect(listed()[0]).toContain("ollama/a:8b");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small");
+  // Asked again, with that list on the page, it is made.
+  await press("Add this model");
+  await lists([SMALL], ABOVE);
+  expect(runs().at(-1).params).toEqual(writes("ollama/a:8b", "mistral/small"));
+});
+
+test("the list of one paper is not shown for another, and no folder is no paper", async () => {
+  const { shows, press, user, runs, lists } = await page();
+  await press("Show the list");
+  expect(screen.getByText("This is needed.")).toBeInTheDocument();
+  expect(runs()).toHaveLength(0);
+  await shows();
+  await user.type(screen.getByLabelText(/^Folder of the paper/), "-2");
+  expect(screen.queryByText("mistral/large")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Show the list" })).toBeInTheDocument();
+  await user.type(screen.getByLabelText(/^Folder of the paper/), "{Backspace>2}");
+  await press("Read the list again");
+  await lists([], null);
+  expect(screen.getByRole("alert")).toHaveTextContent("There is no paper.yaml in this folder");
+});
+
+test("Enter in the folder's field still asks what would be sent", async () => {
+  const { user, runs } = await page();
+  await user.type(screen.getByLabelText(/^Folder of the paper/), `${FOLDER}{Enter}`);
+  expect(runs().map((one) => one.params.values)).toEqual([
+    { run: true, dry_run: true, json: true },
+  ]);
+});
+
+test("a changed list takes away what would have been sent to the last one", async () => {
+  const one = await page();
+  await one.shows();
+  await one.press("See what would be sent");
+  await one.answers({ result: { exit: 0, line: [], json: SENDING } });
+  expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();
+  await one.press("Remove mistral/large");
+  expect(screen.queryByText("manuscript/main.md")).not.toBeInTheDocument();
+  // Nor is it made anew until the list is written.
+  expect(screen.getByRole("button", { name: "See what would be sent" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await one.press("See what would be sent");
+  expect(one.runs()).toHaveLength(3);
+});
+
+test("while the panel reads, the list stays as it is", async () => {
+  const one = await opened();
+  await one.sends();
+  await one.press("Show the list");
+  expect(screen.getByRole("button", { name: "Show the list" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  expect(one.runs()).toHaveLength(2);
+});
+
+const LOST: Record<string, [object, RegExp]> = {
+  busy: [{ code: -32001, message: "busy", data: { command: "build" } }, /build still runs/],
+  refused: [{ code: -32602, message: "folder: unknown" }, /folder: unknown/],
+};
+test.each(Object.entries(LOST))("a list that is %s says why", async (_, [error, said]) => {
+  const { asks, answers } = await page();
+  await asks();
+  await answers({ error });
+  expect(screen.getByRole("alert")).toHaveTextContent(said);
+});

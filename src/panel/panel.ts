@@ -13,6 +13,7 @@ import {
 } from "../engine/sending.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
+import { Models } from "./models.ts";
 
 interface Printed {
   printed: string;
@@ -39,6 +40,8 @@ export interface PanelState {
 }
 
 export class Panel extends Store<PanelState> {
+  /** Who reads. Another list makes other requests. */
+  readonly models: Models;
   readonly #engine: Pick<EngineClient, "run">;
   readonly #providers: Providers;
   #job: RunningJob | undefined;
@@ -47,6 +50,7 @@ export class Panel extends Store<PanelState> {
     super({ design: false, oneEach: false, phase: { kind: "none" } });
     this.#engine = engine;
     this.#providers = providers;
+    this.models = new Models(engine, () => this.choose({}));
   }
 
   get busy(): boolean {
@@ -61,7 +65,7 @@ export class Panel extends Store<PanelState> {
 
   /** Asks the engine what it would send, which sends nothing. */
   async look(folder: string): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.models.busy) return;
     const { design, oneEach } = this.state;
     this.become({ phase: { kind: "looking", folder } });
     let said = "";
