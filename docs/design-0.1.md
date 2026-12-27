@@ -474,7 +474,9 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   engine reads it (`review --providers --json`, in the paper's folder), with what each provider does
   with a text. A person adds a model or takes one off, and the engine writes that at once
   (`set review.models`), which keeps every other line and sends nothing. The engine writes the whole
-  list, so the app reads it again just before, and changes what it holds by then. The app has no
+  list, so the app reads it again just before, and changes what it holds by then. The engine takes the
+  nearest folder upwards that has a `paper.yaml`, so the page names the paper the list is of, and a
+  change is not made where the engine finds another paper by then than the one shown. The app has no
   catalogue of a provider's models, since asking for one would send the provider the key: the person
   types the name, or chooses one that Ollama has on this computer. That a model of Ollama runs on this
   computer is said only where Ollama says so: a person can give a model of its servers any name. What

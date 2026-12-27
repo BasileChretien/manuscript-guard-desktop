@@ -46,6 +46,8 @@ const ADDED: Provider = {
   terms_passed_on: null,
 };
 const ALL = [LARGE, SMALL, CLOUD, OF_THE_LAB];
+/** The folder the paper's is in, which can have a paper of its own. */
+const ABOVE = "C:\\papers";
 
 const withOllama = () => {
   const keys = new StandInKeys();
@@ -118,6 +120,15 @@ const STATES: Record<string, (one: Page) => Promise<void>> = {
   "a list the engine cannot read": async ({ asks, fails }) => {
     await asks();
     await fails("manuscript-guard: review.models: no provider called 'nobody'.\n");
+  },
+  "the list of a paper above": async ({ asks, lists }) => {
+    await asks();
+    await lists(ALL, ABOVE);
+  },
+  "another paper than the one shown": async ({ shows, press, lists }) => {
+    await shows([LARGE]);
+    await press(words("models.remove_for", { model: LARGE.reader }));
+    await lists(ALL, ABOVE);
   },
   "nothing filled in": async ({ shows, press }) => {
     await shows();
@@ -381,6 +392,46 @@ test("what is being typed stays, as the list is read again and as another is wri
   await lists(ALL);
   expect(screen.getByText(/^Added to the paper’s list/)).toHaveTextContent("mistral/small");
   expect(screen.getByLabelText(/^Model/)).toHaveValue("small-next");
+});
+
+const NEAREST = /nearest folder that has a paper.yaml/;
+
+test.each([FOLDER, "c:\\Papers\\論文"])(
+  "the paper the list is of is named: %s",
+  async (project) => {
+    const { asks, lists } = await page();
+    await asks();
+    await lists([LARGE], project);
+    expect(screen.getByText(project).parentElement).toHaveTextContent(/^The paper in this folder:/);
+    expect(screen.queryByText(NEAREST)).not.toBeInTheDocument();
+  },
+);
+
+test("a list of a paper in another folder than the one given says how that comes", async () => {
+  const { asks, lists } = await page();
+  await asks();
+  await lists([LARGE], ABOVE);
+  expect(screen.getByText(ABOVE)).toBeInTheDocument();
+  expect(screen.getByText(NEAREST)).toBeInTheDocument();
+});
+
+test("a change is not made to another paper than the one that was shown", async () => {
+  const { shows, names, press, lists, runs } = await page();
+  await shows([LARGE]);
+  await names("Mistral", "small");
+  await press("Add this model");
+  // The folder's own paper.yaml has gone in the meantime.
+  await lists([SMALL], ABOVE);
+  expect(runs().map((one) => one.params.command)).toEqual(["review", "review"]);
+  expect(screen.getByRole("alert")).toHaveTextContent("Nothing was changed.");
+  expect(screen.getByText(ABOVE)).toBeInTheDocument();
+  expect(listed()).toHaveLength(1);
+  expect(listed()[0]).toContain("ollama/a:8b");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small");
+  // Asked again, with that list on the page, it is made.
+  await press("Add this model");
+  await lists([SMALL], ABOVE);
+  expect(runs().at(-1).params).toEqual(writes("ollama/a:8b", "mistral/small"));
 });
 
 test("the list of one paper is not shown for another, and no folder is no paper", async () => {

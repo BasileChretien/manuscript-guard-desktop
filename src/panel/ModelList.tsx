@@ -59,6 +59,17 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
       </p>
       {list?.kind === "no-paper" && <p role="alert">{t("models.no_paper")}</p>}
       {list?.kind === "unread" && <Not title={t("models.unread")} done={list} />}
+      {change?.kind === "other-paper" && (
+        <p role="alert" className="wrong">
+          {t("models.other_paper")}
+        </p>
+      )}
+      {list?.kind === "read" && (
+        <p>
+          {t("panel.of")} <PersonText>{list.paper.project}</PersonText>
+          {plain(list.paper.project) !== plain(folder) && <> {t("models.nearest")}</>}
+        </p>
+      )}
       {list?.kind === "read" && list.paper.models.length > 0 && (
         <ul aria-labelledby="models">
           {list.paper.models.map((one) => (
@@ -102,6 +113,10 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
     </section>
   );
 }
+
+/** A folder as it can be compared: Windows takes both slashes, and any case. */
+const plain = (folder: string | null) =>
+  folder?.replaceAll("/", "\\").replace(/\\+$/, "").toLowerCase();
 
 interface StatusGiven {
   list: List | null;

@@ -22,6 +22,8 @@ export interface NotDone {
 export type Change = { reader: string; adds: boolean } & (
   | { kind: "writing" }
   | { kind: "written" }
+  /** Not made, since the engine finds another paper for the folder than the one that was shown. */
+  | { kind: "other-paper" }
   | ({ kind: "refused" } & NotDone)
 );
 
@@ -82,6 +84,10 @@ export class Models extends Store<ModelsState> {
     }
     if (now.kind !== "read") {
       this.become({ list: now, change: null });
+      return false;
+    }
+    if (now.paper.project !== list.paper.project) {
+      this.become({ list: now, change: { kind: "other-paper", reader, adds } });
       return false;
     }
     const had = now.paper.models.map((one) => one.reader);

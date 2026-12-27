@@ -1,7 +1,7 @@
 // What the app takes for granted of the list of a panel's models: that the engine says it, writes
 // one line of the paper's settings and keeps the rest, and refuses what no panel could be read by.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
@@ -47,7 +47,10 @@ test("the list is read with where each model runs, and the providers with the pa
   expect(providers.find((one) => one.name === "ollama")).toMatchObject({ builtin: true });
 });
 
-test("a model is added and taken off, and every other line of the settings is kept", async () => {
+/** Every line of the settings but the one the list is on. */
+const others = (text: string) => text.split("\n").filter((one) => !one.startsWith("  models:"));
+
+test("a model is added, and every other line of the settings is kept", async () => {
   lab.settings("# What the authors wrote for themselves.");
   const before = settings();
   await models.look(lab.folder);
@@ -56,10 +59,14 @@ test("a model is added and taken off, and every other line of the settings is ke
     ["lab/a-model", "this-machine"],
     ["ollama/b:cloud", "passed-on"],
   ]);
-  const others = (text: string) => text.split("\n").filter((one) => !one.startsWith("  models:"));
   expect(others(settings())).toEqual(others(before));
+});
+
+test("the last model is taken off, and every other line of the settings is kept", async () => {
+  lab.settings("# What the authors wrote for themselves.");
+  const before = settings();
+  await models.look(lab.folder);
   await models.remove("lab/a-model");
-  await models.remove("ollama/b:cloud");
   expect(readers()).toEqual([]);
   expect(settings()).toContain("  models: []");
   expect(others(settings())).toEqual(others(before));
@@ -75,6 +82,26 @@ test("one no panel could be read by is refused in words, and the file kept", asy
   });
   expect(settings()).toBe(before);
   expect(readers()).toHaveLength(1);
+});
+
+test("a folder inside a paper has that paper's list, and one of its own keeps the other's as it is", async () => {
+  const inside = join(lab.folder, "new");
+  mkdirSync(inside);
+  await models.look(inside);
+  expect(models.state.list).toMatchObject({ kind: "read", paper: { project: lab.folder } });
+  expect(await models.add("ollama/b:8b")).toBe(true);
+  const above = settings();
+  expect(above).toContain("ollama/b:8b");
+
+  const own = join(inside, "paper.yaml");
+  writeFileSync(own, "title: Another paper\n");
+  await models.look(inside);
+  expect(models.state.list).toMatchObject({ paper: { project: inside, models: [] } });
+  rmSync(own);
+  expect(await models.add("ollama/c:8b")).toBe(false);
+  expect(models.state.change).toMatchObject({ kind: "other-paper" });
+  expect(settings()).toBe(above);
+  expect(readers()).toHaveLength(2);
 });
 
 test("a folder with no paper is said to have none, and a list it cannot read says why", async () => {
