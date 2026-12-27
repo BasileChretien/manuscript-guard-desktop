@@ -419,6 +419,7 @@
     "added": "Added to the paper’s list:",
     "removed": "Taken off the paper’s list:",
     "here": "runs on this computer",
+    "unsure": "The app does not know whether it runs on this computer",
     "remove": "Remove",
     "remove_for": "Remove {{model}}",
     "add_title": "Add a model",

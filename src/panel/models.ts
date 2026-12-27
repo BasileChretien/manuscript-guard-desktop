@@ -7,7 +7,6 @@ import { Store } from "../settings/store.ts";
 /** What the engine says of the list, for one folder. */
 export type List =
   | { kind: "none" }
-  | { kind: "reading"; folder: string }
   | { kind: "read"; folder: string; paper: PaperReaders }
   /** The folder is in no paper. */
   | { kind: "no-paper"; folder: string }
@@ -27,7 +26,10 @@ export type Change = { reader: string; adds: boolean } & (
 );
 
 export interface ModelsState {
+  /** The last the engine said, which is shown until it says another. */
   list: List;
+  /** The folder whose list it is reading, where it is. */
+  reading: string | null;
   change: Change | null;
 }
 
@@ -37,20 +39,20 @@ export class Models extends Store<ModelsState> {
 
   /** `changes` is called as the list begins to change. */
   constructor(engine: Pick<EngineClient, "run">, changes: () => void) {
-    super({ list: { kind: "none" }, change: null });
+    super({ list: { kind: "none" }, reading: null, change: null });
     this.#engine = engine;
     this.#changes = changes;
   }
 
   get busy(): boolean {
-    const { list, change } = this.state;
-    return list.kind === "reading" || change?.kind === "writing";
+    const { reading, change } = this.state;
+    return reading !== null || change?.kind === "writing";
   }
 
   async look(folder: string): Promise<void> {
     if (this.busy) return;
-    this.become({ list: { kind: "reading", folder }, change: null });
-    this.become({ list: await this.#read(folder) });
+    this.become({ reading: folder, change: null });
+    this.become({ list: await this.#read(folder), reading: null });
   }
 
   /** Adds a model, named as the provider, a slash and the model, and answers whether it is there. */
@@ -73,6 +75,11 @@ export class Models extends Store<ModelsState> {
     this.become({ change: { kind: "writing", reader, adds } });
     this.#changes();
     const now = await this.#read(folder);
+    if (now.kind === "unread") {
+      const { outcome, said } = now;
+      this.become({ change: { kind: "refused", reader, adds, outcome, said } });
+      return false;
+    }
     if (now.kind !== "read") {
       this.become({ list: now, change: null });
       return false;

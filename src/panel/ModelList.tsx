@@ -23,7 +23,7 @@ import { EngineText, PersonText } from "../quoted.tsx";
 import type { OllamaModel, Providers } from "../settings/providers.ts";
 import { eachOnce, OnThisComputer } from "../settings/Settings.tsx";
 import { Trains } from "../settings/TermsOf.tsx";
-import type { Models, ModelsState, NotDone } from "./models.ts";
+import type { Change, List, Models, NotDone } from "./models.ts";
 import { NotRun } from "./NotRun.tsx";
 import { Added } from "./Statement.tsx";
 
@@ -43,11 +43,11 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
   const list = state.list.kind !== "none" && state.list.folder === folder ? state.list : null;
   const change = list && state.change;
   const title = useRef<HTMLHeadingElement>(null);
-  const takenOff = change?.kind === "written" && !change.adds;
+  const over = change !== null && change.kind !== "writing";
   useEffect(() => {
-    // The button that was pressed has gone with its model, and the focus with it.
-    if (takenOff && document.activeElement === document.body) title.current?.focus();
-  }, [takenOff]);
+    // What was pressed can have gone with the change, and the focus with it.
+    if (over && document.activeElement === document.body) title.current?.focus();
+  }, [over]);
   return (
     <section className="models" aria-labelledby="models">
       <h2 id="models" ref={title} tabIndex={-1}>
@@ -55,7 +55,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
       </h2>
       <p>{t("models.says")}</p>
       <p role="status" className="status">
-        {list && <Status list={list} change={change} />}
+        <Status list={list} change={change} reading={state.reading === folder} />
       </p>
       {list?.kind === "no-paper" && <p role="alert">{t("models.no_paper")}</p>}
       {list?.kind === "unread" && <Not title={t("models.unread")} done={list} />}
@@ -103,12 +103,17 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
   );
 }
 
-function Status({ list, change }: ModelsState) {
+interface StatusGiven {
+  list: List | null;
+  change: Change | null;
+  reading: boolean;
+}
+
+function Status({ list, change, reading }: StatusGiven) {
   const { t } = useTranslation();
-  if (list.kind === "reading") return t("models.reading");
+  if (reading) return t("models.reading");
   if (change?.kind === "writing") return t("models.writing");
-  if (list.kind !== "read") return null;
-  const count = list.paper.models.length;
+  const count = list?.kind === "read" ? list.paper.models.length : null;
   return (
     <>
       {change?.kind === "written" && (
@@ -117,7 +122,11 @@ function Status({ list, change }: ModelsState) {
           <PersonText>{change.reader}</PersonText>
         </span>
       )}
-      <span className="said">{count === 0 ? t("models.none") : t("models.count", { count })}</span>
+      {count !== null && (
+        <span className="said">
+          {count === 0 ? t("models.none") : t("models.count", { count })}
+        </span>
+      )}
     </>
   );
 }
@@ -172,6 +181,9 @@ function useOllama(providers: Providers): readonly OllamaModel[] {
   return (ollama.kind === "found" && ollama.ollama?.models) || [];
 }
 
+/** The name of a model as Ollama lists it: in any case, and with the tag it has where none is given. */
+const tagged = (name: string) => (name.includes(":") ? name : `${name}:latest`).toLowerCase();
+
 /** Whether a text stays on this computer, and if it does not, what is done with it. */
 function Goes({
   model,
@@ -185,10 +197,18 @@ function Goes({
   const { t } = useTranslation();
   const found = useOllama(providers);
   if (!isOllama(by)) return <Trains terms={by?.terms ?? null} />;
-  // The engine goes by the name, and a person can give a model of Ollama's servers another.
-  const elsewhere = found.some((one) => one.name === model.model && one.elsewhere !== null);
-  if (model.goes === "this-machine" && !elsewhere) {
+  // The engine goes by the name, and a person can give a model of Ollama's servers another. So only
+  // Ollama can say that one runs here.
+  const its = found.find((one) => tagged(one.name) === tagged(model.model));
+  if (model.goes === "this-machine" && its?.elsewhere === null) {
     return <span className="chip">{t("models.here")}</span>;
+  }
+  if (model.goes === "this-machine" && !its) {
+    return (
+      <span className="chip" data-trains="unknown">
+        {t("models.unsure")}
+      </span>
+    );
   }
   return (
     <>
@@ -216,6 +236,9 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
   const known = paper.providers.filter((one) => one.builtin);
   const offered = [...eachOnce(known), ...paper.providers.filter((one) => !one.builtin)];
   const by = offered.find((one) => one.name === chosen);
+  const has = isOllama(by) && found.length > 0;
+  // One typed before Ollama said what it has is not on the page any more.
+  const named = !has || found.some((one) => one.name === name) ? name.trim() : "";
   const missing = t("wrong.missing");
   const fill = (text: string) => {
     setTried(false);
@@ -224,11 +247,13 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    const model = name.trim();
-    if (held || !by || model === "") return;
-    if (await add(`${by.name}/${model}`)) fill("");
+    if (held || !by || named === "") return;
+    if (!(await add(`${by.name}/${named}`))) return;
+    setTried(false);
+    // The next one can be typed already.
+    setName((now) => (now.trim() === named ? "" : now));
   };
-  const wrong = tried && name.trim() === "" ? missing : null;
+  const wrong = tried && named === "" ? missing : null;
   return (
     <form onSubmit={submit} noValidate aria-labelledby="add-model">
       <h3 id="add-model">{t("models.add_title")}</h3>
@@ -253,11 +278,11 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
           <Added to={by} />
         </p>
       )}
-      {isOllama(by) && found.length > 0 ? (
+      {has ? (
         <Pick
           label={t("models.model")}
           help={t("models.here_help")}
-          value={name || null}
+          value={named || null}
           pick={fill}
           wrong={wrong}
           options={found.map((one) => ({
@@ -286,13 +311,33 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
   );
 }
 
+interface Offered {
+  id: string;
+  says: string;
+  aside?: string | null;
+}
+
+function Option({ says, aside = null }: Offered) {
+  return (
+    <>
+      <EngineText>{says}</EngineText>
+      {aside !== null && (
+        <>
+          {" "}
+          <span>{aside}</span>
+        </>
+      )}
+    </>
+  );
+}
+
 interface PickGiven {
   label: string;
   help: string;
   value: string | null;
   pick: (id: string) => void;
   wrong: string | null;
-  options: { id: string; says: string; aside?: string | null }[];
+  options: Offered[];
 }
 
 function Pick({ label, help, value, pick, wrong, options }: PickGiven) {
@@ -307,21 +352,15 @@ function Pick({ label, help, value, pick, wrong, options }: PickGiven) {
     >
       <Label>{label}</Label>
       <Button className="choice">
-        <SelectValue>{now ? <EngineText>{now.says}</EngineText> : t("models.choose")}</SelectValue>
+        <SelectValue>{now ? <Option {...now} /> : t("models.choose")}</SelectValue>
       </Button>
       <Text slot="description">{help}</Text>
       <FieldError>{wrong}</FieldError>
       <Popover className="popover">
         <ListBox>
-          {options.map(({ id, says, aside = null }) => (
-            <ListBoxItem key={id} id={id} textValue={says}>
-              <EngineText>{says}</EngineText>
-              {aside !== null && (
-                <>
-                  {" "}
-                  <span>{aside}</span>
-                </>
-              )}
+          {options.map((one) => (
+            <ListBoxItem key={one.id} id={one.id} textValue={one.says}>
+              <Option {...one} />
             </ListBoxItem>
           ))}
         </ListBox>

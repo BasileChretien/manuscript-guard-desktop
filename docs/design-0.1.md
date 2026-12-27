@@ -476,8 +476,9 @@ means beyond its frame, but for the one it puts a job's keys in ([below](#settin
   (`set review.models`), which keeps every other line and sends nothing. The engine writes the whole
   list, so the app reads it again just before, and changes what it holds by then. The app has no
   catalogue of a provider's models, since asking for one would send the provider the key: the person
-  types the name, or chooses one that Ollama has on this computer. What was shown of the last list is
-  taken away.
+  types the name, or chooses one that Ollama has on this computer. That a model of Ollama runs on this
+  computer is said only where Ollama says so: a person can give a model of its servers any name. What
+  was shown of the last list is taken away.
 - **A paper can come from somebody else, and its settings with it.** A provider the paper adds is at an
   address its author chose. The page and the question say so and give the address, and the question
   has it last, beside its buttons. The author chose the name of its key's variable too, which could be

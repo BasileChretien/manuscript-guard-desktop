@@ -54,7 +54,8 @@ const withOllama = () => {
     models: [
       { name: "a:8b", elsewhere: null },
       { name: "c:8b", elsewhere: null },
-      { name: "a-copy", elsewhere: "https://ollama.com" },
+      // A copy a person made of a model of Ollama's servers, as Ollama names it.
+      { name: "a-copy:latest", elsewhere: "https://ollama.com" },
     ],
   };
   return keys;
@@ -190,6 +191,29 @@ test("a model that Ollama passes on under another name is not said to run here",
   expect(listed()[0]).not.toContain("runs on this computer");
 });
 
+const NOT_KNOWN = "The app does not know whether it runs on this computer";
+const failing = () => {
+  const keys = new StandInKeys();
+  keys.failures.ollama = { code: "no-look", quoted: "no socket" };
+  return keys;
+};
+const looking = () => {
+  const keys = withOllama();
+  keys.holds.ollama = new Promise(() => {});
+  return keys;
+};
+test.each([
+  ["is not running", () => new StandInKeys(), SMALL],
+  ["could not be asked", failing, SMALL],
+  ["has not answered yet", looking, SMALL],
+  ["does not have it", withOllama, { ...SMALL, reader: "ollama/z", model: "z" }],
+])("where Ollama %s, a model is not said to run here", async (_, keys, model) => {
+  const { shows } = await page(keys());
+  await shows([model]);
+  expect(screen.getByText(NOT_KNOWN)).toBeInTheDocument();
+  expect(screen.queryByText("runs on this computer")).not.toBeInTheDocument();
+});
+
 test("a model is added to the list as it is by then, not as it was shown", async () => {
   const { shows, names, press, runs, lists, wrote } = await page();
   await shows([LARGE]);
@@ -279,7 +303,7 @@ test("of Ollama, the models there are on this computer are offered", async () =>
   await picks("Provider", "Ollama");
   await user.click(screen.getByRole("button", { name: /^Model|Model$/ }));
   const offered = (await screen.findAllByRole("option")).map((one) => one.textContent);
-  expect(offered).toEqual(["a:8b", "c:8b", "a-copy runs on Ollama’s servers"]);
+  expect(offered).toEqual(["a:8b", "c:8b", "a-copy:latest runs on Ollama’s servers"]);
   await user.click(screen.getByRole("option", { name: "c:8b" }));
   await press("Add this model");
   await lists([]);
@@ -294,6 +318,69 @@ test("where Ollama is not running, that is said, and a model can still be named"
   await press("Add this model");
   await lists([]);
   expect(runs()[2].params).toEqual(writes("ollama/a:8b"));
+});
+
+test("one that Ollama passes on is still marked once it is chosen", async () => {
+  const { shows, picks } = await page();
+  await shows();
+  await picks("Provider", "Ollama");
+  await picks("^Model|Model$", /^a-copy:latest/);
+  const form = within(screen.getByRole("form", { name: "Add a model" }));
+  expect(form.getByText("runs on Ollama’s servers")).toBeInTheDocument();
+});
+
+test("a name that is no longer on the page is not written", async () => {
+  const keys = new StandInKeys();
+  const { shows, names, press, runs } = await page(keys);
+  await shows([]);
+  await names("Ollama", "typed");
+  // Ollama is started, and the field gives way to the models it has.
+  keys.found = withOllama().found;
+  await press("Look again");
+  expect(await screen.findByRole("button", { name: /^Model|Model$/ })).toBeInTheDocument();
+  await press("Add this model");
+  expect(runs()).toHaveLength(1);
+  expect(screen.getByText("This is needed.")).toBeInTheDocument();
+});
+
+test("a change that could not begin is said not to be made, and the list stays", async () => {
+  const { shows, press, answers, runs } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await answers({ error: { code: -32001, message: "busy", data: { command: "build" } } });
+  expect(screen.getByRole("alert")).toHaveTextContent("The paper’s list was not changed.");
+  expect(screen.getByRole("alert")).toHaveTextContent("build still runs");
+  expect(listed()).toHaveLength(2);
+  expect(document.body).not.toHaveFocus();
+  expect(runs()).toHaveLength(2);
+});
+
+test("a change that was made is said to be, where the list cannot be read after it", async () => {
+  const { shows, press, lists, wrote, answers } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await wrote();
+  await answers({ error: { code: -32001, message: "busy", data: { command: "build" } } });
+  expect(screen.getByText(/^Taken off the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.getByRole("alert")).toHaveTextContent("could not read the paper’s list");
+  expect(document.body).not.toHaveFocus();
+});
+
+test("what is being typed stays, as the list is read again and as another is written", async () => {
+  const { shows, names, press, lists, wrote, user } = await page();
+  await shows();
+  await names("Mistral", "small");
+  await press("Read the list again");
+  await lists(ALL);
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small");
+  await press("Add this model");
+  await user.type(screen.getByLabelText(/^Model/), "-next");
+  await lists(ALL);
+  await wrote();
+  await lists(ALL);
+  expect(screen.getByText(/^Added to the paper’s list/)).toHaveTextContent("mistral/small");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small-next");
 });
 
 test("the list of one paper is not shown for another, and no folder is no paper", async () => {
