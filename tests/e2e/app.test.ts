@@ -523,7 +523,7 @@ test(
       );
       assert.ok(copies.every(({ kept }) => kept >= before && kept <= Date.now()));
       await ask(app, "unsaved_drop", { project, file: "main.md" });
-      assert.deepEqual(await ask(app, "unsaved_held"), { copies: [], unread: 0 });
+      assert.deepEqual(await ask(app, "unsaved_held"), { copies: [], unread: 0, busy: 0 });
       // It stays when the text is saved.
       const aside = (await ask(app, "aside_held")) as Aside;
       assert.deepEqual(

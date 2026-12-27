@@ -25,5 +25,7 @@ export interface Aside {
 
 /** The safety copies, with those of before this start of the app. */
 export interface HeldCopies extends Copies {
-  held: () => Promise<{ copies: Copy[]; unread: number }>;
+  /** `unread` counts those that are damaged, and `busy` those that another program has at this moment,
+   * which are given once it has done. */
+  held: () => Promise<{ copies: Copy[]; unread: number; busy: number }>;
 }

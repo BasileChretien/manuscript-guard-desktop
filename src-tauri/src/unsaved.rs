@@ -55,8 +55,11 @@ pub struct Copy {
 #[derive(Debug, Default, Serialize)]
 pub struct Held {
     copies: Vec<Copy>,
-    /// How many there are that cannot be read. They are left where they are.
+    /// How many there are that are damaged. They are left where they are.
     unread: usize,
+    /// How many another program has at this moment. Asked again once it has done, they are given; the
+    /// next copy of the same file, or its drop, would take them away before anybody saw them.
+    busy: usize,
 }
 
 /// Every copy there is, of every paper: one whose folder was moved is still somebody's text.
@@ -140,7 +143,7 @@ fn numbers(folder: &Path) -> Done<BTreeMap<PathBuf, Vec<u64>>> {
 fn held(folder: &Path) -> Done<Held> {
     let mut held = Held::default();
     for (path, numbers) in numbers(folder)? {
-        let (mut whole, mut unread) = (None, 0);
+        let (mut whole, mut busy) = (None, 0);
         // From the newest to the oldest, up to the first that is whole.
         for number in numbers.into_iter().rev() {
             match fs::read(numbered(&path, number)) {
@@ -149,13 +152,14 @@ fn held(folder: &Path) -> Done<Held> {
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
                 // Another program has it, or this app where it runs a second time. An older one may be
                 // given, and that there is this one is said.
-                Err(_) => unread += 1,
+                Err(_) => busy += 1,
             }
             if whole.is_some() {
                 break;
             }
         }
-        held.unread += if whole.is_none() { unread.max(1) } else { unread };
+        held.unread += usize::from(whole.is_none() && busy == 0);
+        held.busy += busy;
         held.copies.extend(whole);
     }
     Ok(held)
@@ -246,7 +250,7 @@ mod tests {
             "text": typed,
             "kept": 1_798_329_600_000_u64,
         });
-        assert_eq!(told, json!({ "copies": [one], "unread": 0 }));
+        assert_eq!(told, json!({ "copies": [one], "unread": 0, "busy": 0 }));
         // Nothing is left beside it.
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
     }
@@ -360,11 +364,20 @@ mod tests {
         one(&folder, "newest").unwrap();
         let scanner = open_elsewhere(&numbered(&its_path(&folder), 1), REMOVE_IT);
         assert_eq!(texts(&folder), ["old"]);
-        // Nobody is to take the old one back without being told that there is another.
-        assert_eq!(held(&folder).unwrap().unread, 1);
+        // Nobody is to take the old one back without being told that there is another. It is not damaged:
+        // it is there to be had once the other program has done.
+        let Held { busy, unread, .. } = held(&folder).unwrap();
+        assert_eq!((busy, unread), (1, 0));
         drop((backup, scanner));
         assert_eq!(texts(&folder), ["newest"]);
-        assert_eq!(held(&folder).unwrap().unread, 0);
+        assert_eq!(held(&folder).unwrap().busy, 0);
+        // And so where it stands alone.
+        one(&folder, "alone").unwrap();
+        let scanner = open_elsewhere(&numbered(&its_path(&folder), 2), REMOVE_IT);
+        let Held { copies, busy, unread } = held(&folder).unwrap();
+        assert_eq!((copies.len(), busy, unread), (0, 1, 0));
+        drop(scanner);
+        assert_eq!(texts(&folder), ["alone"]);
     }
 
     #[test]
@@ -453,7 +466,7 @@ mod tests {
                 }
                 let held = held(&folder).unwrap();
                 let given = held.copies.first().map(|copy| copy.typed.text.clone());
-                assert!(given == newest || held.unread > 0, "{given:?} for {newest:?}");
+                assert!(given == newest || held.busy > 0, "{given:?} for {newest:?}");
             }
             elsewhere.clear();
             let held = held(&folder).unwrap();

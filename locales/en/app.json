@@ -331,6 +331,12 @@
       "go": "Go to the text",
       "unread_one": "The app cannot read {{count, number}} copy of text that was not saved. It may be of another paper.",
       "unread_other": "The app cannot read {{count, number}} copies of text that was not saved. They may be of other papers.",
+      "busy_one": "The app cannot read {{count, number}} copy of text that was not saved, because another program has it open. It may be of this paper, or of another.",
+      "busy_other": "The app cannot read {{count, number}} copies of text that was not saved, because another program has them open. They may be of this paper, or of others.",
+      "busy_what": "This is often an antivirus or a backup, and is soon over. Then look again. If you open the text without waiting, what is in the copy can be lost.",
+      "look_again": "Look again",
+      "looking": "The app is looking again.",
+      "go_on": "Open the text without it",
       "fault": "The app could not look for text that was not saved when it ended. What was said:"
     }
   },

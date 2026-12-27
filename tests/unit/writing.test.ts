@@ -48,6 +48,17 @@ async function writing({ files = {}, copies = [] as ReturnType<typeof left>[] } 
   return { engine, folder, one, paper, at, shown, made, settled, soon };
 }
 
+/** The app as it starts while another program has a copy, and the person comes to the page. */
+async function held({ copies = [] as ReturnType<typeof left>[] } = {}) {
+  const folder = new StandInFolder();
+  Object.assign(folder, { copies, busy: 1 });
+  const one = new Writing(new StandInTexts(), folder.unsaved, folder.aside, editors().edit);
+  const paper = one.of(ROOT);
+  void paper.enter();
+  await vi.advanceTimersByTimeAsync(0);
+  return { folder, one, paper };
+}
+
 test("the first file is on the screen, and all of it is saved", async () => {
   const { paper, at, shown } = await writing();
   expect(paper.state.files?.files.map((one) => one.file)).toEqual([MAIN, MORE]);
@@ -527,7 +538,7 @@ test("text of another file waits until that is opened, and of one that is gone i
   await paper.open(MORE);
   expect(at().two?.mine).toBe("# More!\n");
   const [gone] = paper.before;
-  if (gone) paper.dropBefore(gone);
+  if (gone) await paper.dropBefore(gone);
   expect(paper.before).toEqual([]);
   await settled();
   expect(folder.texts.copies).toEqual(["# More!\n"]);
@@ -550,17 +561,73 @@ test("no file is opened before it is known what was typed in it before the app e
   expect(folder.texts.copies).toEqual([TYPED]);
 });
 
+test("a copy that another program has at the start is asked for again, and the text opens with it", async () => {
+  const { folder, one, paper } = await held({ copies: [left("Older.\n", AT_FIRST)] });
+  await vi.advanceTimersByTimeAsync(2000);
+  // An older one is there, and is not all there is.
+  expect(paper.state).toMatchObject({ at: null, opening: MAIN });
+  expect(one.before.busy).toBe(0);
+  Object.assign(folder, { copies: [left(TYPED, AT_FIRST)], busy: 0 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(paper.state.at?.state.found?.text).toBe(TYPED);
+  expect(folder.texts.copies).toEqual([TYPED]);
+});
+
+test("while another program has a copy, no file opens until the person says so", async () => {
+  const { folder, one, paper } = await held();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(paper.state.at).toBeNull();
+  expect(one.before).toMatchObject({ busy: 1, looking: false });
+  one.lookAgain();
+  expect(one.before).toMatchObject({ busy: 1, looking: true });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(paper.state.at).toBeNull();
+  one.lookAgain();
+  Object.assign(folder, { copies: [left(TYPED, AT_FIRST)], busy: 0 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(one.before).toMatchObject({ busy: 0, looking: false });
+  expect(paper.state.at?.state.found?.text).toBe(TYPED);
+});
+
+test("the person can open the text without a copy that another program has", async () => {
+  const { folder, one, paper } = await held();
+  await vi.advanceTimersByTimeAsync(60_000);
+  one.lookAgain();
+  one.goOn();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(paper.state.at?.state).toMatchObject({ found: null, unsaved: false });
+  // What the look finds after that comes too late to be put beside what is typed now.
+  Object.assign(folder, { copies: [left(TYPED, AT_FIRST)], busy: 0 });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(one.before).toMatchObject({ busy: 0, looking: false });
+  expect(paper.unsaved).toEqual([]);
+});
+
+test("text of before is not dropped where a newer one turns up", async () => {
+  const gone = "manuscript/gone.md";
+  const { folder, paper } = await held({ copies: [left("Older.\n", "", gone)] });
+  const [older] = paper.before;
+  if (!older) throw new Error("it was not found");
+  void paper.dropBefore(older);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(folder.texts.copies).toEqual(["Older.\n"]);
+  Object.assign(folder, { copies: [left("Newer.\n", "", gone)], busy: 0 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(folder.texts.copies).toEqual(["Newer.\n"]);
+  expect(paper.before.map((one) => one.text)).toEqual(["Newer.\n"]);
+});
+
 test("copies that cannot be read, or not given at all, are said", async () => {
   const folder = new StandInFolder();
   folder.unread = 2;
   const { edit } = editors();
   const some = new Writing(new StandInTexts(), folder.unsaved, folder.aside, edit);
   await vi.advanceTimersByTimeAsync(0);
-  expect(some.before).toEqual({ unread: 2, fault: null });
+  expect(some.before).toMatchObject({ unread: 2, fault: null });
   folder.failure = { code: "not-kept", quoted: "no access" };
   const none = new Writing(new StandInTexts(), folder.unsaved, folder.aside, edit);
   await none.of(ROOT).enter();
-  expect(none.before).toEqual({ unread: 0, fault: "no access" });
+  expect(none.before).toMatchObject({ unread: 0, fault: "no access" });
   // The text can be written all the same.
   expect(none.of(ROOT).state).toMatchObject({ fault: "no access", at: { of: { file: MAIN } } });
 });

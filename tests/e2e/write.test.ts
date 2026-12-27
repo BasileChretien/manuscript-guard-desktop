@@ -2,11 +2,12 @@
 // save it, and nothing that somebody typed is lost to a co-author or to a crash.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { RunningApp, until } from "../support/app.ts";
+import { holding } from "../support/holding.ts";
 import { readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
@@ -145,9 +146,24 @@ describe("the page for writing", () => {
       await app.crash();
       const theirs = "# 結果\n\nTheirs.\n";
       writeFileSync(manuscript, theirs);
-      await start();
-      await app.page.getByRole("button", { name: "Your project" }).first().waitFor(LONG);
-      await open();
+      // Another program has the copy as the app starts, and for longer than the app waits by itself.
+      const [copy = "", ...others] = readdirSync(join(settings, "unsaved"));
+      assert.deepEqual(others, []);
+      const letGo = await holding(join(settings, "unsaved", copy));
+      try {
+        await start();
+        await app.page.getByRole("button", { name: "Your project" }).first().waitFor(LONG);
+        await open();
+        await press("Write");
+        await says(/because another program has it open/);
+        await readable(app.page, "a copy that another program has");
+        assert.equal(await app.page.getByRole("textbox").count(), 0);
+      } finally {
+        await letGo();
+      }
+      await press("Look again");
+      await heading("Text you had not saved, and a file that changed since").waitFor(LONG);
+      await press("Back to the project");
       await says(/^Text you typed is not saved/);
       await readable(app.page, "a project with text from before a crash");
       await press("Go to the text");

@@ -149,6 +149,8 @@ export class StandInFolder {
   copies: Copy[] = [];
   versions: Version[] = [];
   unread = 0;
+  /** How many copies another program has, so that they are not among those given. */
+  busy = 0;
   /** Why nothing can be kept or given, where that is so. */
   failure: unknown;
   /** What the copies of before are given after. */
@@ -158,7 +160,7 @@ export class StandInFolder {
     held: async () => {
       await this.waits;
       this.#fails();
-      return { copies: this.copies, unread: this.unread };
+      return { copies: this.copies, unread: this.unread, busy: this.busy };
     },
     keep: async (typed) => {
       this.#fails();

@@ -175,10 +175,14 @@ export class Paper {
     if (this.#state.fault === null) await this.lookAside();
   }
 
-  /** Drops what was typed before the app ended in a file that is no longer there to be opened. */
-  dropBefore(copy: Copy): void {
-    this.#parts.safety({ project: this.root, file: copy.file }).settled();
-    this.#parts.before.forget(copy);
+  /** Drops what was typed before the app ended in a file that is no longer there to be opened. Where a
+   * newer copy of it turns up, that one is shown in its place, and stays. */
+  async dropBefore({ file, text }: Copy): Promise<void> {
+    await this.#parts.before.known;
+    const now = this.before.find((one) => isFile(one, file));
+    if (now?.text !== text) return;
+    this.#parts.safety({ project: this.root, file }).settled();
+    this.#parts.before.forget(now);
   }
 
   async #asks(what: () => Promise<void>): Promise<void> {

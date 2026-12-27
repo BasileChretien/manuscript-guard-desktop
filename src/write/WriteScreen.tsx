@@ -9,6 +9,7 @@ import type { Failure } from "../engine/texts.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { FilesOfText } from "./FilesOfText.tsx";
 import { KeptVersions } from "./KeptVersions.tsx";
+import { CopyElsewhere } from "./NotSaved.tsx";
 import { TextOnScreen } from "./TextOnScreen.tsx";
 import type { Writing } from "./writing.ts";
 
@@ -73,6 +74,10 @@ export function WriteScreen({ writing, root, back }: Given) {
           />
         )}
         <div className="write-text">
+          {/* The button that had the focus goes, and the text takes it. */}
+          {opening !== null && (
+            <CopyElsewhere writing={writing} decided={() => setChosen(opening)} />
+          )}
           <p role="status" className="status">
             {opening !== null && t("write.opening")}
             {files === null && failed === null && t("write.listing")}

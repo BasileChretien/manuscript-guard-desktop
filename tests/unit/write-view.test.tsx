@@ -357,6 +357,49 @@ test("text from before the app ended is said on the project's page, and offered 
   await waitFor(() => expect(screen.queryByText(/kept for you/)).toBeNull());
 });
 
+test("while another program has a copy, the person is asked before the text is opened", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+  try {
+    const folder = new StandInFolder();
+    folder.busy = 1;
+    const app = await opened(folder);
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(screen.getByText(/because another program has it open/)).toBeInTheDocument();
+    await app.press("Write");
+    const asks = (await screen.findByText(/^This is often an antivirus/)).closest("[role=alert]");
+    expect(asks).toHaveTextContent(/what is in the copy can be lost/);
+    expect(app.made).toHaveLength(0);
+    await readable(app.view.container);
+    await app.press("Look again");
+    expect(screen.getByText("The app is looking again.")).toBeInTheDocument();
+    Object.assign(folder, { copies: [left(TYPED, AT_FIRST)], busy: 0 });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Text you had not saved" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/because another program has/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the text can be opened without a copy that another program has, and takes the focus", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+  try {
+    const folder = new StandInFolder();
+    folder.busy = 2;
+    const app = await opened(folder);
+    await app.press("Write");
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    await app.press("Open the text without it");
+    await waitFor(() => expect(app.made).toHaveLength(1));
+    expect(app.editor().focused).toBe(1);
+    expect(screen.queryByText(/because another program has/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("where no copy can be kept, that is said while something is unsaved", async () => {
   const folder = new StandInFolder();
   const app = await writing(folder);

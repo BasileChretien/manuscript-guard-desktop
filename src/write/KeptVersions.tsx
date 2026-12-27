@@ -30,7 +30,12 @@ export function KeptVersions({ paper }: { paper: Paper }) {
           <p>{t("write.kept.says")}</p>
           <ul className="kept">
             {homeless.map((copy) => (
-              <Kept key={copy.file} copy={copy} whose="lost" drop={() => paper.dropBefore(copy)} />
+              <Kept
+                key={copy.file}
+                copy={copy}
+                whose="lost"
+                drop={() => void paper.dropBefore(copy)}
+              />
             ))}
             {versions.map((one) => (
               <Kept

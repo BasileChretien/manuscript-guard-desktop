@@ -11,20 +11,43 @@ import type { Edit } from "./open-text.ts";
 import { Paper, type PaperParts } from "./paper.ts";
 import { safetyCopies } from "./unsaved.ts";
 
+/** For how long a copy that another program has is asked for again by itself, and how often, in
+ * milliseconds. An antivirus or a backup is done with it before that. */
+const ASKED_FOR = 5000;
+const EACH = 250;
+
+/** What is known of the text that was not saved before this start of the app. */
+export interface Before {
+  /** How many copies of it are damaged. */
+  unread: number;
+  /** How many another program still had when they were asked for long enough. No text is opened then
+   * until the person says so: to type on it would take away what nobody has seen. */
+  busy: number;
+  /** Whether they are being asked for again. */
+  looking: boolean;
+  /** Why none could be had. */
+  fault: string | null;
+}
+
 export class Writing {
   readonly #parts: PaperParts;
+  readonly #copies: HeldCopies;
   readonly #told = new Set<() => void>();
   #papers: readonly Paper[] = [];
   #before: readonly Copy[] = [];
-  #state = { unread: 0, fault: null as string | null };
+  #state: Before = { unread: 0, busy: 0, looking: false, fault: null };
+  /** Settled once all there is of before is known, or the person goes on without. */
+  readonly #known = Promise.withResolvers<void>();
+  #isKnown = false;
   #changes = 0;
   /** The project whose page for writing the person is at. The window can lose its pages with the
    * engine, and comes back to this one. */
   on: string | null = null;
 
   constructor(engine: Pick<EngineClient, "text">, copies: HeldCopies, aside: Aside, edit: Edit) {
+    this.#copies = copies;
     const before = {
-      known: this.#find(copies),
+      known: this.#known.promise,
       of: (project: string) => this.#before.filter((one) => samePath(one.project, project)),
       forget: (copy: Copy) => {
         this.#before = this.#before.filter((one) => one !== copy);
@@ -32,6 +55,7 @@ export class Writing {
       },
     };
     this.#parts = { texts: new Texts(engine), safety: safetyCopies(copies), aside, edit, before };
+    this.lookAgain();
   }
 
   /** Counts what has changed, for who draws from it. */
@@ -42,9 +66,18 @@ export class Writing {
     return () => this.#told.delete(told);
   };
 
-  /** How many safety copies of before cannot be read, or why none could be. */
-  get before(): { unread: number; fault: string | null } {
+  get before(): Before {
     return this.#state;
+  }
+
+  /** Asks for the copies of before, and again while another program has one, for a while. */
+  lookAgain(): void {
+    if (!this.#state.looking && !this.#isKnown) void this.#look();
+  }
+
+  /** The person wants the text without the copies that another program has. */
+  goOn(): void {
+    this.#know({ ...this.#state, busy: 0, looking: false });
   }
 
   /** The text of the project in this folder, the same as long as the app runs. */
@@ -71,14 +104,33 @@ export class Writing {
     });
   }
 
-  async #find(copies: HeldCopies): Promise<void> {
+  async #look(): Promise<void> {
+    this.#state = { ...this.#state, looking: true };
+    this.#tell();
+    const until = Date.now() + ASKED_FOR;
     try {
-      const { copies: before, unread } = await copies.held();
-      this.#before = before;
-      this.#state = { unread, fault: null };
+      for (;;) {
+        const { copies, unread, busy } = await this.#copies.held();
+        // The person went on meanwhile, and what is typed since is not to be held to this.
+        if (this.#isKnown) return;
+        this.#before = copies;
+        if (busy === 0) return this.#know({ unread, busy, looking: false, fault: null });
+        if (Date.now() >= until) {
+          this.#state = { unread, busy, looking: false, fault: null };
+          return this.#tell();
+        }
+        this.#tell();
+        await new Promise((resolve) => setTimeout(resolve, EACH));
+      }
     } catch (error) {
-      this.#state = { unread: 0, fault: saidOf(error) };
+      this.#know({ unread: 0, busy: 0, looking: false, fault: saidOf(error) });
     }
+  }
+
+  #know(state: Before): void {
+    this.#state = state;
+    this.#isKnown = true;
+    this.#known.resolve();
     this.#tell();
   }
 
