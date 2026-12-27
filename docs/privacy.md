@@ -20,7 +20,8 @@ each time, and nothing goes before your yes.
   same review run from All tools asks first too, but shows none of this: use Review panel for an
   unpublished paper, above all if somebody else wrote its settings. A model that runs on your own
   computer, with Ollama, sends nothing out. Ollama also has models that run on its own servers: the app
-  marks them, and your text goes there.
+  marks them, and your text goes there. Where Ollama does not say which of the two a model is, for
+  instance because it is not running, the app says so and sends nothing.
 - **OpenRouter's sign-in.** When you press its button in Settings, OpenRouter's page opens in your
   browser. If you say yes there, the app asks OpenRouter for a key. Nothing of a paper goes with it.
 - **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,

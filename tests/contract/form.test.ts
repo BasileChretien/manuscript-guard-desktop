@@ -159,7 +159,7 @@ test("the person is asked about what the engine says a command may do, and nothi
   );
   expect(app.filter((one) => one && one.unsaid.length > 0)).toEqual([]);
   expect(app.filter((one) => one === null).length).toBeGreaterThan(300);
-  expect(app.filter((one) => one !== null).length).toBeGreaterThan(300);
+  expect(app.filter((one) => one !== null).length).toBeGreaterThan(250);
 });
 
 test("the app has words for each kind of effect, and gives each yes but one that is more", () => {

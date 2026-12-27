@@ -456,7 +456,7 @@ blockquote {
   overflow-wrap: anywhere;
 }
 
-.provider > :is(.buttons, form) {
+:is(.provider, .statement) > :is(.buttons, form) {
   margin-bottom: 0.75rem;
 }
 

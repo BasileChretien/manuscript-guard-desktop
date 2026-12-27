@@ -53,7 +53,13 @@ test("the engine says all that the page shows, and sends nothing", async () => {
       for (const inner of Object.keys(value)) expect(sending, part).toHaveProperty([part, inner]);
     }
   }
-  expect(sending.calls[0]).toMatchObject({ reviewer: expect.any(String), reader: "lab/a-model" });
+  expect(sending.calls[0]).toEqual(
+    expect.objectContaining({
+      reviewer: expect.any(String),
+      reader: "lab/a-model",
+      goes: "this-machine",
+    }),
+  );
   const [recipient] = sending.to;
   for (const part of Object.keys(SENDING.to[0] ?? {})) expect(recipient).toHaveProperty(part);
   expect(recipient).toMatchObject({ builtin: false, base_url: lab.address, terms: null });
@@ -108,6 +114,37 @@ test("two names of a paper's for one service are given its key once", async () =
   expect(to).toHaveLength(2);
   await one.send();
   expect(lab.calls).toHaveLength(size.calls);
+});
+
+test("where Ollama has not said where one model runs, what would go is shown, and a run sends nothing", async () => {
+  lab.reads("lab/a-model", "ollama/b:8b");
+  const { keys, panel: one } = panel();
+  await keys.keep(place, KEY);
+  await one.look(lab.folder);
+  const sending = shown(one);
+  expect(sending.to.map(({ provider, goes }) => [provider, goes])).toEqual([
+    ["lab", "this-machine"],
+    ["ollama", "not-known"],
+  ]);
+  expect(new Set(sending.calls.map(({ reader, goes }) => `${reader} ${goes}`))).toEqual(
+    new Set(["lab/a-model this-machine", "ollama/b:8b not-known"]),
+  );
+  expect(sending.to[1]?.where).toMatch(/not known whether/);
+  expect(sending.stops).toEqual([expect.stringContaining("not known")]);
+  await one.send();
+  expect(one.state.phase.kind).toBe("shown");
+  // Nor does the engine send it to those it knows the place of, were it asked to.
+  const { fingerprint: agreed, round } = sending;
+  const values = { run: true, yes: true, agreed, round };
+  const job = { command: "review", values, folder: lab.folder, keys: [{ ...place, key: KEY }] };
+  let said = "";
+  const outcome = await engine.client.run(job, (event) => {
+    if (event.kind === "output") said += event.text;
+  }).ended;
+  expect(outcome).toMatchObject({ kind: "done" });
+  expect(outcome).not.toMatchObject({ exit: 0 });
+  expect(said).toMatch(/Ollama was not asked/);
+  expect(lab.calls).toEqual([]);
 });
 
 test("a paper that would write what is sent somewhere else is not even prepared", async () => {
