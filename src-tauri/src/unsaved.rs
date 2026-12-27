@@ -182,7 +182,7 @@ fn keep(folder: &Path, copy: &Copy) -> Done<()> {
 
 /// Writes a file that is not there yet, and that no other program can write or remove meanwhile, this
 /// app among them where it runs a second time.
-fn write(path: &Path, text: &[u8]) -> Done<()> {
+pub fn write(path: &Path, text: &[u8]) -> Done<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).share_mode(0).open(path)?;
     file.write_all(text)?;
     file.sync_all()
