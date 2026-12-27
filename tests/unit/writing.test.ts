@@ -187,6 +187,22 @@ test("a change to a file with unsaved text changes nothing, and nothing is saved
   expect(folder.copies).toMatchObject([{ text: TYPED, digest: digestOf(AT_FIRST) }]);
 });
 
+test("while the person has two versions before them, a save does not even ask the engine", async () => {
+  const { engine, paper, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  // It is again what this was typed on, which the page does not know yet: the engine would save.
+  engine.files.set(MAIN, AT_FIRST);
+  expect(await at().save()).toBe(false);
+  expect(engine.asked).not.toContain("save");
+  expect(engine.files.get(MAIN)).toBe(AT_FIRST);
+  await paper.look();
+  expect(at().state.other).toBeNull();
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(TYPED);
+});
+
 test("a save finds such a change by itself, where the folder is not watched", async () => {
   const { engine, at, shown } = await writing();
   shown().type(TYPED);
