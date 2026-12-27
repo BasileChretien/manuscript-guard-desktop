@@ -396,15 +396,15 @@ test("of a model of Ollama to add, nothing is promised before the engine has sai
 });
 
 test("a name that is no longer on the page is not written", async () => {
-  const keys = new StandInKeys();
-  const { shows, names, press, runs, lists } = await page(keys);
+  const keys = withOllama();
+  const { shows, picks, press, runs, lists } = await page(keys);
   await shows([]);
-  await names("Ollama", "typed");
-  // Ollama is started, and the field gives way to the models it has.
-  keys.found = withOllama().found;
-  await press("Look again");
+  await picks("Provider", "Ollama");
+  await picks("^Model|Model$", "c:8b");
+  // Ollama has it no more.
+  keys.found = { version: "0.40.1", models: [{ name: "a:8b", elsewhere: null }] };
+  await press("Read the list again");
   await lists([]);
-  expect(await screen.findByRole("button", { name: /^Model|Model$/ })).toBeInTheDocument();
   await press("Add this model");
   expect(runs()).toHaveLength(2);
   expect(screen.getByText("This is needed.")).toBeInTheDocument();
@@ -629,6 +629,75 @@ test.each(Object.entries(READ_AGAIN))(
     ).toEqual([READS, writes("ollama/a:8b", "ollama/b:8b")]);
   },
 );
+
+const STARTED: typeof READ_AGAIN = {
+  ...READ_AGAIN,
+  "See what would be sent": async ({ press, answers }) => {
+    await press("See what would be sent");
+    await answers(answered(sendingTo(UNTOLD)));
+  },
+};
+test.each(Object.entries(STARTED))(
+  "%s: a name that is typed stays, with what Ollama has once it is started",
+  async (_, again) => {
+    const keys = new StandInKeys();
+    const one = await page(keys);
+    const { shows, names, press, lists, runs, user } = one;
+    await shows([UNTOLD]);
+    await names("Ollama", "mine");
+    keys.found = withOllama().found;
+    await again(one);
+    const form = within(screen.getByRole("form", { name: "Add a model" }));
+    expect(await form.findByText(/is running on this computer, with these/)).toBeInTheDocument();
+    expect(form.getByText("c:8b")).toBeInTheDocument();
+    // Nor does more of it go that is typed before the engine has answered.
+    await user.type(form.getByLabelText(/^Model/), "-too");
+    await lists([UNTOLD]);
+    expect(form.getByLabelText(/^Model/)).toHaveValue("mine-too");
+    await press("Add this model");
+    await lists([]);
+    expect(runs().at(-1).params).toEqual(writes("ollama/mine-too"));
+  },
+);
+
+test("the field that stayed is there for the next name, and gives way with another provider", async () => {
+  const keys = new StandInKeys();
+  const { shows, names, picks, press, lists, wrote, user } = await page(keys);
+  await shows([]);
+  await names("Ollama", "mine");
+  keys.found = withOllama().found;
+  await press("Look again");
+  await lists([]);
+  await user.type(screen.getByLabelText(/^Model/), "{Enter}");
+  await lists([]);
+  await wrote();
+  await lists([]);
+  expect(screen.getByText(/^Added to the paper’s list/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("");
+  expect(screen.getByLabelText(/^Model/)).toHaveFocus();
+  await picks("Provider", "Mistral");
+  await picks("Provider", "Ollama");
+  await picks("^Model|Model$", "c:8b");
+});
+
+test("a list that could not be read is read again once what would be sent is known", async () => {
+  const keys = new StandInKeys();
+  const { shows, picks, press, answers, lists, runs } = await page(keys);
+  await shows([UNTOLD]);
+  await picks("Provider", "Ollama");
+  await press("Read the list again");
+  await answers(BUSY);
+  expect(screen.getByText(/build still runs/)).toBeInTheDocument();
+  keys.found = withOllama().found;
+  await press("See what would be sent");
+  const stays = { ...UNTOLD, goes: "this-machine", where: STAYS } as const;
+  await answers(answered(sendingTo(stays)));
+  expect(runs().at(-1).params).toEqual(READS);
+  await lists([stays]);
+  expect(screen.queryByText(/build still runs/)).not.toBeInTheDocument();
+  expect(listed()[0]).toContain(RUNS_HERE);
+  await waitFor(() => expect(screen.queryByText(/^Ollama is not running/)).not.toBeInTheDocument());
+});
 
 test("the form that stayed adds nothing to another paper", async () => {
   const { shows, names, press, answers, lists, runs } = await page();

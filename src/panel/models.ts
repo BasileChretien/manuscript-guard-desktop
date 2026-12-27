@@ -67,10 +67,12 @@ export class Models extends Store<ModelsState> {
   }
 
   /** Whether the list is to be read again, since what would be sent, which was asked for later, says
-   * something else of a model. So it is where a place is not known: the reason can be another by then. */
+   * something else of a model. So it is where a place is not known, since the reason can be another by
+   * then, and where the list could not be read. */
   isBehind(folder: string, { calls }: Sending): boolean {
     const { list } = this.state;
-    if (list.kind !== "read" || list.folder !== folder) return false;
+    if (list.kind === "none" || list.folder !== folder) return false;
+    if (list.kind !== "read") return true;
     const said = new Map(list.paper.models.map((one) => [one.reader, one.goes]));
     return calls.some(({ reader, goes }) => goes === "not-known" || said.get(reader) !== goes);
   }

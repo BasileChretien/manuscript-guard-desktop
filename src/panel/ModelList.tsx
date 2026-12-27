@@ -240,13 +240,16 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState("");
+  // The field a name is typed in stays, whatever Ollama is found to have since. So it does once the
+  // model is added: the focus can be in it.
+  const [typing, setTyping] = useState(false);
   const [tried, setTried] = useState(false);
   const found = useOllama(providers);
   const known = paper.providers.filter((one) => one.builtin);
   const offered = [...eachOnce(known), ...paper.providers.filter((one) => !one.builtin)];
   const by = offered.find((one) => one.name === chosen);
-  const has = isOllama(by) && found.length > 0;
-  // One typed before Ollama said what it has is not on the page any more.
+  const has = isOllama(by) && found.length > 0 && !typing;
+  // One that was chosen, and that Ollama has no more, is not on the page any more.
   const named = !has || found.some((one) => one.name === name) ? name.trim() : "";
   const missing = t("wrong.missing");
   const fill = (text: string) => {
@@ -272,6 +275,7 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
         value={chosen}
         pick={(one) => {
           setChosen(one);
+          setTyping(false);
           fill("");
         }}
         wrong={tried && !by ? missing : null}
@@ -303,7 +307,10 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
             label={t("models.model")}
             help={t("models.model_help")}
             value={name}
-            change={fill}
+            change={(text) => {
+              setTyping(true);
+              fill(text);
+            }}
             wrong={wrong}
           />
         </>
