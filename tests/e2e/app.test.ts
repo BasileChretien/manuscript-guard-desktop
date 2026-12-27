@@ -31,6 +31,12 @@ interface Held {
   unread: number;
 }
 
+/** And of the versions the person did not take. */
+interface Aside {
+  versions: (Held["copies"][number] & { whose: string })[];
+  unread: number;
+}
+
 /** What the app remembers goes here, and not among what the app of whoever runs the tests does. */
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
 process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
@@ -493,7 +499,7 @@ test(
 );
 
 test(
-  "text that was not saved is there after a crash, and text that was saved is not",
+  "after a crash the text that was not saved is there, and so is a version that was not taken",
   LONG,
   async () => {
     const project = "C:\\papers\\論文";
@@ -512,6 +518,8 @@ test(
     await ask(crashed, "unsaved_keep", { typed: typed("main.md") });
     await ask(crashed, "unsaved_keep", { typed: typed("supplement.md") });
     await ask(crashed, "unsaved_drop", { project, file: "supplement.md" });
+    await ask(crashed, "aside_keep", { typed: typed("main.md"), whose: "mine" });
+    await ask(crashed, "aside_keep", { typed: typed("main.md"), whose: "file" });
     await crashed.crash();
     const app = await RunningApp.start();
     try {
@@ -524,6 +532,19 @@ test(
       assert.ok(copies.every(({ kept }) => kept >= before && kept <= Date.now()));
       await ask(app, "unsaved_drop", { project, file: "main.md" });
       assert.deepEqual(await ask(app, "unsaved_held"), { copies: [], unread: 0 });
+      // It stays when the text is saved.
+      const aside = (await ask(app, "aside_held")) as Aside;
+      assert.deepEqual(
+        aside.versions.map(({ kept, ...version }) => version),
+        ["file", "mine"].map((whose) => ({ ...typed("main.md"), whose })),
+      );
+      const [{ kept } = { kept: 0 }] = aside.versions;
+      await ask(app, "aside_drop", { project, file: "main.md", kept });
+      const { versions } = (await ask(app, "aside_held")) as Aside;
+      assert.deepEqual(
+        versions.map(({ whose }) => whose),
+        ["mine"],
+      );
     } finally {
       await app.crash();
     }

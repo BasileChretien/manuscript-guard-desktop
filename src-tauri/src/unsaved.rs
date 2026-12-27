@@ -27,7 +27,8 @@ const FOLDER: &str = "unsaved";
 pub struct Unsaved(Mutex<()>);
 
 impl Unsaved {
-    fn turn(&self) -> MutexGuard<'_, ()> {
+    /// Held while the copies are read or written, or the versions not taken (`aside`).
+    pub fn turn(&self) -> MutexGuard<'_, ()> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -36,8 +37,8 @@ impl Unsaved {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Typed {
     /// The folder of the paper, and the file as the engine names it there.
-    project: String,
-    file: String,
+    pub project: String,
+    pub file: String,
     /// What the engine gave as the digest of the file when it was read.
     digest: String,
     text: String,
@@ -73,9 +74,7 @@ pub fn unsaved_keep(
     typed: Typed,
 ) -> Result<(), Fault> {
     let _turn = unsaved.turn();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    let kept = u64::try_from(now.as_millis()).unwrap_or(u64::MAX);
-    keep(&folder(&app)?, &Copy { typed, kept }).map_err(not_kept)
+    keep(&folder(&app)?, &Copy { typed, kept: now() }).map_err(not_kept)
 }
 
 /// The text was saved, or the person wants none of it.
@@ -94,13 +93,19 @@ fn folder(app: &AppHandle) -> Result<PathBuf, Fault> {
     Ok(settings::folder(app)?.join(FOLDER))
 }
 
-fn not_kept(why: impl ToString) -> Fault {
+/// Now, in milliseconds since 1970.
+pub fn now() -> u64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    u64::try_from(now.as_millis()).unwrap_or(u64::MAX)
+}
+
+pub fn not_kept(why: impl ToString) -> Fault {
     Fault::new("not-kept", Some(why.to_string()))
 }
 
 /// Where the copy of this file is, without the number that ends its name. It is the same one however the
 /// paths are written: Windows takes capitals and small letters for the same, and both slashes.
-fn called(folder: &Path, project: &str, file: &str) -> PathBuf {
+pub fn called(folder: &Path, project: &str, file: &str) -> PathBuf {
     let plain = |path: &str| path.replace('/', "\\").trim_end_matches('\\').to_lowercase();
     // No path holds this character, so no two pairs give the same.
     let digest = Sha256::digest(format!("{}\0{}", plain(project), plain(file)));
@@ -177,7 +182,7 @@ fn keep(folder: &Path, copy: &Copy) -> Done<()> {
 
 /// Writes a file that is not there yet, and that no other program can write or remove meanwhile, this
 /// app among them where it runs a second time.
-fn write(path: &Path, text: &[u8]) -> Done<()> {
+pub fn write(path: &Path, text: &[u8]) -> Done<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).share_mode(0).open(path)?;
     file.write_all(text)?;
     file.sync_all()
