@@ -84,8 +84,11 @@ export const MISTRAL = provider(
   terms("Mistral", "depends", "Look at the switch before the first run."),
 );
 
+/** The terms of whoever Ollama passes a request on to. */
+export const ELSEWHERE = terms("Elsewhere", "no");
+
 export const PROVIDERS = {
-  schema: "manuscript-guard/review-providers/1",
+  schema: "manuscript-guard/review-providers/2",
   tool_version: "9.9.9",
   project: null,
   models: [],
@@ -107,7 +110,7 @@ export const PROVIDERS = {
         pages: [],
       }),
       key: null,
-      terms_passed_on: terms("Elsewhere", "no"),
+      terms_passed_on: ELSEWHERE,
     },
   ],
 };

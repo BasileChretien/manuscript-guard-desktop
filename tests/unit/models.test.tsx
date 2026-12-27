@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import type { Provider, Reader } from "../../src/engine/providers.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { PROVIDERS, StandInKeys } from "../support/keys.ts";
+import { ELSEWHERE, MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
 import { FOLDER, LAB, opened, words } from "../support/panel-page.tsx";
 import { SENDING } from "../support/sending.ts";
 
@@ -16,24 +16,43 @@ const LARGE: Reader = {
   provider: "mistral",
   model: "large",
   goes: "third-party",
+  where: "a third party",
+  terms: MISTRAL.terms,
 };
+/** What the engine says of a model that stays, and of one the paper adds on this computer. */
+const STAYS = "this machine; nothing leaves it unless the server there passes it on";
 const SMALL: Reader = {
   reader: "ollama/a:8b",
   provider: "ollama",
   model: "a:8b",
   goes: "this-machine",
+  where: STAYS,
+  terms: PROVIDERS.providers.at(-1)?.terms ?? null,
 };
 const CLOUD: Reader = {
   reader: "ollama/b:cloud",
   provider: "ollama",
   model: "b:cloud",
   goes: "passed-on",
+  where: "leaves this machine through Ollama's servers",
+  terms: ELSEWHERE,
 };
 const OF_THE_LAB: Reader = {
   reader: "lab/a-model",
   provider: "lab",
   model: "a-model",
   goes: "this-machine",
+  where: STAYS,
+  terms: null,
+};
+/** One that Ollama did not say the place of. */
+const UNTOLD: Reader = {
+  reader: "ollama/z:8b",
+  provider: "ollama",
+  model: "z:8b",
+  goes: "not-known",
+  where: "not known whether it stays on this machine: Ollama did not answer",
+  terms: ELSEWHERE,
 };
 /** One the paper adds, on this computer, which can pass on what it is sent. */
 const ADDED: Provider = {
@@ -45,7 +64,7 @@ const ADDED: Provider = {
   terms: null,
   terms_passed_on: null,
 };
-const ALL = [LARGE, SMALL, CLOUD, OF_THE_LAB];
+const ALL = [LARGE, SMALL, CLOUD, OF_THE_LAB, UNTOLD];
 /** The folder the paper's is in, which can have a paper of its own. */
 const ABOVE = "C:\\papers";
 
@@ -98,10 +117,9 @@ async function page(keys = withOllama()) {
 }
 
 type Page = Awaited<ReturnType<typeof page>>;
-const listed = () =>
-  within(screen.getByRole("list", { name: words("models.title") }))
-    .getAllByRole("listitem")
-    .map((one) => one.textContent);
+const items = () =>
+  within(screen.getByRole("list", { name: words("models.title") })).getAllByRole("listitem");
+const listed = () => items().map((one) => one.textContent);
 const READS = { command: "review", values: { providers: true, json: true }, folder: FOLDER };
 const writes = (...value: string[]) => ({
   command: "set",
@@ -160,6 +178,9 @@ const STATES: Record<string, (one: Page) => Promise<void>> = {
   },
 };
 
+const NOT_KNOWN = "The app does not know whether it runs on this computer";
+const ELSEWHERE_SAID = "does not run on this computer";
+
 afterEach(() => i18n.changeLanguage("en"));
 
 describe.each(Object.entries(STATES))("%s", (_, reach) => {
@@ -184,45 +205,50 @@ test("the list is the paper's, with what each model does with a text, and nothin
   await shows();
   expect(runs().map((one) => one.params)).toEqual([READS]);
   expect(shell.keyed).toEqual([]);
-  const [large, small, cloud, lab] = listed();
+  const [large, small, cloud, lab, untold] = listed();
   expect(large).toContain("mistral/large");
   expect(large).toContain("May train on your text");
   expect(small).toContain("runs on this computer");
-  expect(cloud).toContain("runs on Ollama’s servers");
-  expect(cloud).not.toContain("runs on this computer");
+  expect(cloud).toContain("does not run on this computer");
+  expect(cloud).toContain("leaves this machine through Ollama's servers");
+  expect(cloud).toContain("Says it does not train on your text");
+  expect(untold).toContain(NOT_KNOWN);
+  expect(untold).toContain("Ollama did not answer");
+  // What the servers it may go to say of a text would pass for what is done with this one.
+  expect(untold).not.toContain("Says it does not train");
   // It has an address on this computer, and can pass a text on from there.
   expect(lab).toContain("The app does not know its terms");
   expect(lab).not.toContain("runs on this computer");
 });
 
-test("a model that Ollama passes on under another name is not said to run here", async () => {
-  const { shows } = await page();
-  await shows([{ ...SMALL, reader: "ollama/a-copy", model: "a-copy" }]);
-  await waitFor(() => expect(listed()[0]).toContain("runs on Ollama’s servers"));
-  expect(listed()[0]).not.toContain("runs on this computer");
-});
-
-const NOT_KNOWN = "The app does not know whether it runs on this computer";
+const HERE = "runs on this computer";
 const failing = () => {
   const keys = new StandInKeys();
   keys.failures.ollama = { code: "no-look", quoted: "no socket" };
   return keys;
 };
-const looking = () => {
-  const keys = withOllama();
-  keys.holds.ollama = new Promise(() => {});
-  return keys;
-};
+// The engine asks Ollama too, and what it was told is what a panel is made from.
 test.each([
-  ["is not running", () => new StandInKeys(), SMALL],
-  ["could not be asked", failing, SMALL],
-  ["has not answered yet", looking, SMALL],
-  ["does not have it", withOllama, { ...SMALL, reader: "ollama/z", model: "z" }],
-])("where Ollama %s, a model is not said to run here", async (_, keys, model) => {
-  const { shows } = await page(keys());
-  await shows([model]);
-  expect(screen.getByText(NOT_KNOWN)).toBeInTheDocument();
-  expect(screen.queryByText("runs on this computer")).not.toBeInTheDocument();
+  ["does not stay", { ...SMALL, goes: "passed-on", terms: ELSEWHERE }, withOllama, ELSEWHERE_SAID],
+  ["may not stay", { ...SMALL, goes: "not-known" }, withOllama, NOT_KNOWN],
+  ["stays", SMALL, failing, HERE],
+] as const)("where the engine says a model %s, the page does too", async (_, one, made, said) => {
+  const keys = made();
+  const { shows } = await page(keys);
+  await shows([one]);
+  // What the app has found of Ollama by itself changes nothing of it.
+  await waitFor(() => expect(keys.asked).toContain("ollama"));
+  expect(items()[0]?.querySelector(".chip")?.textContent).toBe(said);
+});
+
+test("a model that Ollama passes on to somebody else is not given the terms of Ollama's servers", async () => {
+  const { shows } = await page();
+  const where = "leaves this machine through models.example.org";
+  await shows([{ ...CLOUD, where, terms: null }]);
+  expect(listed()[0]).toContain("does not run on this computer");
+  expect(listed()[0]).toContain("models.example.org");
+  expect(listed()[0]).toContain("The app does not know its terms");
+  expect(listed()[0]).not.toMatch(/does not train|Ollama’s/);
 });
 
 test("a model is added to the list as it is by then, not as it was shown", async () => {
@@ -314,7 +340,7 @@ test("of Ollama, the models there are on this computer are offered", async () =>
   await picks("Provider", "Ollama");
   await user.click(screen.getByRole("button", { name: /^Model|Model$/ }));
   const offered = (await screen.findAllByRole("option")).map((one) => one.textContent);
-  expect(offered).toEqual(["a:8b", "c:8b", "a-copy:latest runs on Ollama’s servers"]);
+  expect(offered).toEqual(["a:8b", "c:8b", "a-copy:latest does not run on this computer"]);
   await user.click(screen.getByRole("option", { name: "c:8b" }));
   await press("Add this model");
   await lists([]);
@@ -337,7 +363,22 @@ test("one that Ollama passes on is still marked once it is chosen", async () => 
   await picks("Provider", "Ollama");
   await picks("^Model|Model$", /^a-copy:latest/);
   const form = within(screen.getByRole("form", { name: "Add a model" }));
-  expect(form.getByText("runs on Ollama’s servers")).toBeInTheDocument();
+  expect(form.getByText("does not run on this computer")).toBeInTheDocument();
+});
+
+test("of a model of Ollama to add, nothing is promised before the engine has said where it runs", async () => {
+  const { shows, picks } = await page();
+  await shows([]);
+  await picks("Provider", "Ollama");
+  const form = within(screen.getByRole("form", { name: "Add a model" }));
+  for (const model of ["c:8b", /^a-copy:latest/]) {
+    expect(form.getByText(/^A model of Ollama runs on this computer, or/)).toBeInTheDocument();
+    expect(form.queryByText(/does not train on your text/)).not.toBeInTheDocument();
+    await picks("^Model|Model$", model);
+  }
+  await picks("Provider", "Mistral");
+  expect(form.queryByText(/^A model of Ollama runs/)).not.toBeInTheDocument();
+  expect(form.getByText("May train on your text")).toBeInTheDocument();
 });
 
 test("a name that is no longer on the page is not written", async () => {

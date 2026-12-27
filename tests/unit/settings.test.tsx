@@ -320,7 +320,7 @@ test("Ollama's models are named, with those that run elsewhere, and it can be lo
   const models = of("Ollama").getAllByRole("listitem").slice(0, 2);
   expect(models.map((one) => one.textContent?.trim())).toEqual([
     "a:8b",
-    "b:cloud runs on Ollama’s servers",
+    "b:cloud does not run on this computer",
   ]);
   keys.found = { version: "0.40.1", models: [] };
   await press("Look again");
@@ -408,6 +408,6 @@ test("a provider of a paper's own is not in Settings", async () => {
 
 test("another document than the one asked for is not read as a list", async () => {
   const { lists } = await opened();
-  await lists({ ...PROVIDERS, schema: "manuscript-guard/review-providers/2" });
+  await lists({ ...PROVIDERS, schema: "manuscript-guard/review-providers/3" });
   expect(screen.getByRole("alert")).toHaveTextContent("did not say which providers");
 });

@@ -35,7 +35,14 @@ const readers = () => {
 test("the list is read with where each model runs, and the providers with the paper's own", async () => {
   await models.look(lab.folder);
   expect(readers()).toEqual([
-    { reader: "lab/a-model", provider: "lab", model: "a-model", goes: "this-machine" },
+    {
+      reader: "lab/a-model",
+      provider: "lab",
+      model: "a-model",
+      goes: "this-machine",
+      where: expect.stringMatching(/^this machine/),
+      terms: null,
+    },
   ]);
   const { list } = models.state;
   const providers = list.kind === "read" ? list.paper.providers : [];
@@ -45,6 +52,21 @@ test("the list is read with where each model runs, and the providers with the pa
     terms: null,
   });
   expect(providers.find((one) => one.name === "ollama")).toMatchObject({ builtin: true });
+});
+
+test("where Ollama has not said it, a model is not said to run here, and the reason is given", async () => {
+  await models.look(lab.folder);
+  await models.add("ollama/b:8b");
+  await models.add("ollama/b:cloud");
+  const [, untold, cloud] = readers();
+  const { list } = models.state;
+  const ollama =
+    list.kind === "read" ? list.paper.providers.find((one) => one.name === "ollama") : undefined;
+  expect(ollama?.terms_passed_on?.who).toEqual(expect.any(String));
+  expect(untold).toMatchObject({ goes: "not-known", terms: ollama?.terms_passed_on });
+  expect(untold?.where).toMatch(/not known whether it stays.*Ollama was not asked/);
+  expect(cloud).toMatchObject({ goes: "passed-on", terms: ollama?.terms_passed_on });
+  expect(cloud?.where).toMatch(/leaves this machine/);
 });
 
 /** Every line of the settings but the one the list is on. */

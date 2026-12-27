@@ -489,6 +489,9 @@
     "calls_one_each_one": "Round {{round, number}}: {{count, number}} call, with one model at most for each reviewer. Reviewers: {{reviewers, number}}. Models: {{models, number}}.",
     "calls_one_each_other": "Round {{round, number}}: {{count, number}} calls, with one model at most for each reviewer. Reviewers: {{reviewers, number}}. Models: {{models, number}}.",
     "stops": "Nothing can be sent as things stand:",
+    "again": "See again what would be sent",
+    "unsure": "The app does not know whether this stays on this computer",
+    "may_read": "If it leaves this computer: what {{who}} says it does with your text",
     "filed_one": "{{count, number}} reading is there already, and is not asked for again.",
     "filed_other": "{{count, number}} readings are there already, and are not asked for again.",
     "files": "In every call",
@@ -544,6 +547,7 @@
     "model": "Model",
     "model_help": "Its name as the provider’s own pages write it. The app cannot check it: if there is no such model, the provider says so once it is asked.",
     "here_help": "The models Ollama has on this computer.",
+    "of_ollama": "A model of Ollama runs on this computer, or on servers that your text would go to. The list says which, once the model is on it.",
     "add": "Add this model",
     "no_paper": "There is no paper.yaml in this folder, nor in one it is in, so it is not yet a project of manuscript-guard.",
     "unread": "The engine could not read the paper’s list.",
@@ -598,7 +602,7 @@
     "unlisted": "Ollama {{version}} is running on this computer. It did not say which models it has.",
     "none": "Ollama is not running on this computer. It is a free program that runs AI models here, so that your text stays on this computer. If you have it, start it.",
     "unknown": "The app does not know whether Ollama is on this computer.",
-    "elsewhere": "runs on Ollama’s servers",
+    "elsewhere": "does not run on this computer",
     "again": "Look again"
   },
   "keys": {

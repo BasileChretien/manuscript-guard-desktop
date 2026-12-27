@@ -48,7 +48,7 @@ export interface Sending {
   };
   to: Recipient[];
   size: { calls: number; largest_tokens: number; bytes: number };
-  calls: Pairing[];
+  calls: (Pairing & { goes: Goes })[];
   /** The requests laid out for a person to read: a file of the project. */
   as_text: string | null;
   reply: { said: string[] };
@@ -60,7 +60,7 @@ export interface Sending {
 
 /** Exit status 1 is a document too: nothing is left to send, and the round waits for somebody. */
 export const sendingOf = (outcome: Outcome) =>
-  documentOf<Sending>(outcome, "manuscript-guard/review-sending/1", [0, 1]);
+  documentOf<Sending>(outcome, "manuscript-guard/review-sending/2", [0, 1]);
 
 /** Those a yes would send something to. Last is what a person has most to look at: one the engine
  * does not know, whose name and address the paper's author chose. */
@@ -68,6 +68,10 @@ export function askedOf({ to }: Sending): Recipient[] {
   const asked = to.filter((one) => one.calls > 0);
   return [...asked.filter((one) => one.builtin), ...asked.filter((one) => !one.builtin)];
 }
+
+/** Whether Ollama has yet to say where one of the models runs. The engine then sends nothing at all. */
+export const isUntold = ({ calls }: Sending): boolean =>
+  calls.some((one) => one.goes === "not-known");
 
 /** The models of a provider that would be asked, as the paper names them. */
 export function modelsOf({ calls }: Sending, { provider }: Recipient): string[] {

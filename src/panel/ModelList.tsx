@@ -25,7 +25,7 @@ import { eachOnce, OnThisComputer } from "../settings/Settings.tsx";
 import { Trains } from "../settings/TermsOf.tsx";
 import type { Change, List, Models, NotDone } from "./models.ts";
 import { NotRun } from "./NotRun.tsx";
-import { Added } from "./Statement.tsx";
+import { Added, Aside } from "./Statement.tsx";
 
 interface Given {
   models: Models;
@@ -77,7 +77,6 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
               key={one.reader}
               model={one}
               paper={list.paper}
-              providers={providers}
               held={held}
               remove={() => void models.remove(one.reader)}
             />
@@ -103,7 +102,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           onPress={() => {
             if (held) return;
             show();
-            // Where a model runs is Ollama's to say.
+            // The models it has are offered below.
             void providers.lookForOllama();
           }}
         >
@@ -165,17 +164,16 @@ function Not({ title, done: { outcome, said } }: { title: string; done: NotDone 
 interface OneGiven {
   model: Reader;
   paper: PaperReaders;
-  providers: Providers;
   held: boolean;
   remove: () => void;
 }
 
-function One({ model, paper, providers, held, remove }: OneGiven) {
+function One({ model, paper, held, remove }: OneGiven) {
   const { t } = useTranslation();
   const by = paper.providers.find((one) => one.name === model.provider);
   return (
     <li>
-      <PersonText>{model.reader}</PersonText> <Goes model={model} by={by} providers={providers} />{" "}
+      <PersonText>{model.reader}</PersonText> <Goes model={model} by={by} />{" "}
       <Button
         className="quiet-button"
         aria-disabled={held}
@@ -196,39 +194,27 @@ function useOllama(providers: Providers): readonly OllamaModel[] {
   return (ollama.kind === "found" && ollama.ollama?.models) || [];
 }
 
-/** The name of a model as Ollama lists it: in any case, and with the tag it has where none is given. */
-const tagged = (name: string) => (name.includes(":") ? name : `${name}:latest`).toLowerCase();
-
-/** Whether a text stays on this computer, and if it does not, what is done with it. */
-function Goes({
-  model,
-  by,
-  providers,
-}: {
-  model: Reader;
-  by: Provider | undefined;
-  providers: Providers;
-}) {
+/** Whether a text stays on this computer, and if it does not, what is done with it. A person can give
+ * a model of Ollama's servers any name, so of Ollama's the engine asks Ollama. */
+function Goes({ model, by }: { model: Reader; by: Provider | undefined }) {
   const { t } = useTranslation();
-  const found = useOllama(providers);
-  if (!isOllama(by)) return <Trains terms={by?.terms ?? null} />;
-  // The engine goes by the name, and a person can give a model of Ollama's servers another. So only
-  // Ollama can say that one runs here.
-  const its = found.find((one) => tagged(one.name) === tagged(model.model));
-  if (model.goes === "this-machine" && its?.elsewhere === null) {
-    return <span className="chip">{t("models.here")}</span>;
-  }
-  if (model.goes === "this-machine" && !its) {
+  const { goes, where, terms } = model;
+  if (!isOllama(by)) return <Trains terms={terms} />;
+  if (goes === "this-machine") return <span className="chip">{t("models.here")}</span>;
+  if (goes === "not-known") {
     return (
-      <span className="chip" data-trains="unknown">
-        {t("models.unsure")}
-      </span>
+      <>
+        <span className="chip" data-trains="unknown">
+          {t("models.unsure")}
+        </span>{" "}
+        <Aside>{where}</Aside>
+      </>
     );
   }
   return (
     <>
-      <span className="chip">{t("ollama.elsewhere")}</span>{" "}
-      <Trains terms={by?.terms_passed_on ?? null} />
+      <span className="chip">{t("ollama.elsewhere")}</span> <Aside>{where}</Aside>{" "}
+      <Trains terms={terms} />
     </>
   );
 }
@@ -283,11 +269,7 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
         wrong={tried && !by ? missing : null}
         options={offered.map((one) => ({ id: one.name, says: one.terms?.who ?? one.name }))}
       />
-      {by && (
-        <p>
-          <Trains terms={by.terms} />
-        </p>
-      )}
+      {by && <p>{isOllama(by) ? t("models.of_ollama") : <Trains terms={by.terms} />}</p>}
       {by && !by.builtin && (
         <p className="wrong">
           <Added to={by} />
