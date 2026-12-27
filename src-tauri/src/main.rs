@@ -4,6 +4,7 @@
 // No console window beside the app's own, in a build made for a person.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod aside;
 mod audit_files;
 mod documents;
 mod dropped;
@@ -56,6 +57,9 @@ fn main() -> tauri::Result<()> {
             unsaved::unsaved_held,
             unsaved::unsaved_keep,
             unsaved::unsaved_drop,
+            aside::aside_held,
+            aside::aside_keep,
+            aside::aside_drop,
             dropped::drops_tell,
             documents::document_open,
             documents::document_show

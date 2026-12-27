@@ -35,9 +35,9 @@ which installs the pinned engine in `engine/.venv`.
   sign-in in `src/openrouter.rs`, the look for Ollama in `src/ollama.rs`, those for the files of an
   audit in `src/audit_files.rs`, those that watch a project's folder in `src/watch.rs`, those for what
   the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
-  `src/unsaved.rs`, those that open what was built in `src/documents.rs` and the one for what is dropped
-  on the window in `src/dropped.rs`; `capabilities/` says who may call them, and which pages the window
-  may open.
+  `src/unsaved.rs`, those for the versions a person did not take in `src/aside.rs`, those that open what
+  was built in `src/documents.rs` and the one for what is dropped on the window in `src/dropped.rs`;
+  `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/audit/`: "Audit a paper".
 - `src/build/`: "Build the paper", a page of the project that is open.
