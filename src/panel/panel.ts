@@ -75,6 +75,12 @@ export class Panel extends Store<PanelState> {
     });
     const sending = sendingOf(outcome);
     if (!sending) return this.become({ phase: { kind: "unshown", folder, outcome, said } });
+    // Before it is shown, so that the page says one thing, and the engine is free for a yes.
+    if (this.models.isBehind(folder, sending)) {
+      // Ollama can have been started or stopped since. The form to add a model says whether it runs.
+      void this.#providers.lookForOllama();
+      await this.models.look(folder);
+    }
     this.become({ phase: { kind: "shown", folder, sending } });
     await this.#providers.lookForKeys(placesOf(sending.to));
   }

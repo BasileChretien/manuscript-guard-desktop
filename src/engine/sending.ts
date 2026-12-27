@@ -73,11 +73,18 @@ export function askedOf({ to }: Sending): Recipient[] {
 export const isUntold = ({ calls }: Sending): boolean =>
   calls.some((one) => one.goes === "not-known");
 
+const callsOf = ({ calls }: Sending, { provider }: Recipient) =>
+  calls.filter((one) => one.reader.startsWith(`${provider}/`));
+
+/** The same of the models of one provider. The provider's own `goes` does not say it where another of
+ * its models leaves: the engine then says of the provider that it passes on. */
+export const isUntoldOf = (sending: Sending, to: Recipient): boolean =>
+  callsOf(sending, to).some((one) => one.goes === "not-known");
+
 /** The models of a provider that would be asked, as the paper names them. */
-export function modelsOf({ calls }: Sending, { provider }: Recipient): string[] {
-  const readers = calls.map((one) => one.reader).filter((one) => one.startsWith(`${provider}/`));
-  return [...new Set(readers)];
-}
+export const modelsOf = (sending: Sending, to: Recipient): string[] => [
+  ...new Set(callsOf(sending, to).map((one) => one.reader)),
+];
 
 /** The key a provider takes. What the engine's environment holds counts only for a provider the
  * engine knows: the paper's author chose the variable of any other, and it can be one that holds

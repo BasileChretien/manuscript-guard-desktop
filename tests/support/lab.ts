@@ -40,7 +40,8 @@ export class Lab {
     const providers = [...names].map(
       (name) => `    ${name}: {base_url: "${this.address}", key_env: ${VARIABLE}}`,
     );
-    const review = `review:\n  models: [${this.#models}]\n  providers:\n${providers.join("\n")}\n`;
+    const added = providers.length > 0 ? `  providers:\n${providers.join("\n")}\n` : "";
+    const review = `review:\n  models: [${this.#models}]\n${added}`;
     const settings = `schema: manuscript-guard/paper/1\ntitle: A paper\n${review}${this.#more}`;
     writeFileSync(join(this.folder, "paper.yaml"), settings);
   }
