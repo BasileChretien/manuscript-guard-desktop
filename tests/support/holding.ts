@@ -3,12 +3,16 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
-/** Holds the file until what this gives is called. */
-export async function holding(path: string): Promise<() => Promise<void>> {
-  const script =
-    "$file = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'; [void][Console]::In.ReadLine(); $file.Dispose()";
+const OPENS = "$file = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None')";
+const WRITES =
+  "$file = [IO.File]::Open($env:HELD, 'Create', 'Write', 'None'); $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:SAYS); $file.Write($bytes, 0, $bytes.Length); $file.Flush()";
+
+/** Holds the file until what this gives is called. With a text, it writes that file first, as a synced
+ * folder does, and is never seen without holding it. */
+export async function holding(path: string, says?: string): Promise<() => Promise<void>> {
+  const script = `${says === undefined ? OPENS : WRITES}; 'held'; [void][Console]::In.ReadLine(); $file.Dispose()`;
   const program = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    env: { ...process.env, HELD: path },
+    env: { ...process.env, HELD: path, SAYS: says ?? "" },
     stdio: ["pipe", "pipe", "inherit"],
     windowsHide: true,
   });

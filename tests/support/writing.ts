@@ -30,6 +30,8 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
   ]);
   leftOut: object[] = [];
   namedBy: string | null = null;
+  /** The files that another program holds, so that none can be read. */
+  readonly held = new Set<string>();
   /** What is asked, in order. */
   readonly asked: string[] = [];
   /** What the next request of a kind is answered instead, once. */
@@ -48,6 +50,7 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
     const now = this.files.get(file);
     if (method === "text/read") {
       if (now === undefined) return refused(-32602, `'${file}' is not a file of the paper's text`);
+      if (this.held.has(file)) return refused(-32603, `${file} is held by another program`);
       return { kind: "given", value: { file, text: now, digest: digestOf(now) } };
     }
     if (now === undefined || digestOf(now) !== digest) {
@@ -63,7 +66,7 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
       file,
       part: file === MAIN ? "main" : "supplement",
       format: "markdown",
-      digest: digestOf(text),
+      digest: this.held.has(file) ? null : digestOf(text),
       named_by: file === MAIN ? this.namedBy : null,
     }));
     return { files, left_out: this.leftOut };
