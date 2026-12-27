@@ -3,8 +3,10 @@
 
 import { samePath } from "../commands/paths.ts";
 import type { EngineClient } from "../engine/client.ts";
+import type { LiveChecks } from "../engine/live.ts";
 import { Texts } from "../engine/texts.ts";
-import type { Project } from "../project/project.ts";
+import type { Finding } from "../findings/findings.ts";
+import type { Project, ProjectState } from "../project/project.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Copy, HeldCopies } from "./aside.ts";
 import type { Edit } from "./open-text.ts";
@@ -30,6 +32,8 @@ export interface Before {
 }
 
 export class Writing {
+  /** What reads the text as it is typed. */
+  readonly live: LiveChecks;
   readonly #parts: PaperParts;
   readonly #copies: HeldCopies;
   readonly #told = new Set<() => void>();
@@ -40,11 +44,20 @@ export class Writing {
   readonly #known = Promise.withResolvers<void>();
   #isKnown = false;
   #changes = 0;
+  /** What the check found in the project that is open, in its files as they are now. */
+  #found: { root: string; findings: readonly Finding[] } | null = null;
   /** The project whose page for writing the person is at. The window can lose its pages with the
    * engine, and comes back to this one. */
   on: string | null = null;
 
-  constructor(engine: Pick<EngineClient, "text">, copies: HeldCopies, aside: Aside, edit: Edit) {
+  constructor(
+    engine: Pick<EngineClient, "text">,
+    copies: HeldCopies,
+    aside: Aside,
+    live: LiveChecks,
+    edit: Edit,
+  ) {
+    this.live = live;
     this.#copies = copies;
     const before = {
       known: this.#known.promise,
@@ -54,7 +67,8 @@ export class Writing {
         this.#tell();
       },
     };
-    this.#parts = { texts: new Texts(engine), safety: safetyCopies(copies), aside, edit, before };
+    const safety = safetyCopies(copies);
+    this.#parts = { texts: new Texts(engine), safety, aside, live, edit, before };
     this.lookAgain();
   }
 
@@ -91,24 +105,47 @@ export class Writing {
     if (known) return known;
     const paper = new Paper(root, this.#parts);
     paper.subscribe(this.#tell);
+    if (this.#found && samePath(this.#found.root, root)) paper.checked(this.#found.findings);
     this.#papers = [...this.#papers, paper];
     return paper;
   }
 
-  /** Looks at the text of the project that is open each time something in its folder has changed. */
+  /** The person comes to the page for writing of the project in this folder. */
+  enter(root: string): void {
+    this.on = root;
+    this.live.begin(root);
+  }
+
+  /** Looks at the text of the project that is open each time something in its folder has changed, and has
+   * what the check finds in it stand in the text. */
   follow(project: Pick<Project, "state" | "subscribe">): () => void {
     let heard = project.state.changes;
+    this.#hold(project.state);
     return project.subscribe(() => {
+      this.#hold(project.state);
       const { changes, changing, next } = project.state;
       if (changing || changes === heard) return;
       heard = changes;
       const root = next?.root;
       if (!root) return;
+      this.live.changed();
       const paper = this.#papers.find((one) => samePath(one.root, root));
       if (paper?.state.files) void paper.look();
       // The page has shown why there is no list, and what was wrong may have been put right.
       else if (paper?.state.failed) void paper.enter();
     });
+  }
+
+  #hold({ folder, next, report, old }: ProjectState): void {
+    const root = folder === null ? null : (next?.root ?? folder);
+    const { project } = this.live;
+    if (project !== null && (root === null || !samePath(root, project))) this.live.leave();
+    if (root === null) this.#found = null;
+    else {
+      const findings = report && !old.check ? report.findings : null;
+      this.#found = findings && { root, findings };
+      this.#papers.find((one) => samePath(one.root, root))?.checked(findings);
+    }
   }
 
   async #look(): Promise<void> {

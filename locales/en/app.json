@@ -343,6 +343,24 @@
       "go_on": "Open the text without it",
       "fault": "The app could not look for text that was not saved when it ended. What was said:",
       "fault_what": "Look again first. If you open the text without it, what you had typed and not saved then can be lost."
+    },
+    "live": {
+      "starting": "The live checks are starting.",
+      "on": "The live checks read your numbers as you type. The rest is checked each time you save.",
+      "latex": "The live checks do not read a LaTeX file. It is checked each time you save.",
+      "stopped": "The live checks have stopped. You can still type and save, and the text is still checked each time you save.",
+      "start": "Start them again",
+      "why": "Why they stopped"
+    },
+    "found": {
+      "title": "Findings in this text",
+      "keys": "F8 goes to the next one, and Shift+F8 to the one before.",
+      "go": "Go to it in the text",
+      "led": "Finding {{number, number}} of {{count, number}}.",
+      "nowhere": "There is no finding to go to in this text.",
+      "nothing": "The engine found nothing in this text. That does not say that it is right.",
+      "failed": "The paper could not be checked, so the findings of the last check may be missing here. The page of the project says why.",
+      "last": "This is from before the last change. The engine checks the paper again."
     }
   },
   "build": {

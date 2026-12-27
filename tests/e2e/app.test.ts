@@ -67,33 +67,46 @@ describe("the app", () => {
     assert.match(said, new RegExp(`${map.commands.length} commands`));
   });
 
-  /** Starts the engine's language server from the window, as a page of the app will, and gives what it
-   * first answers: what it can do. */
+  /** Starts the engine's language server from the window, as the page for writing does, and gives its
+   * number and what it first answers: what it can do. */
   const startLanguageServer = async () => {
     const answer = await app.page.evaluate(`new Promise((resolve, reject) => {
       const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      let server;
       const heard = ({ message }) => {
-        if (message?.kind === "message") resolve(message.text);
+        if (message?.kind === "message") resolve({ server, said: message.text });
         if (message?.kind === "ended") reject(new Error(JSON.stringify(message)));
       };
       const events = "__CHANNEL__:" + transformCallback(heard);
       const params = { processId: null, rootUri: null, capabilities: {} };
       const message = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params });
-      invoke("language_start", { events })
-        .then(() => invoke("language_send", { message }))
+      invoke("language_page")
+        .then((page) => invoke("language_start", { page, events }))
+        .then((number) => {
+          server = number;
+          return invoke("language_send", { server, message });
+        })
         .catch(reject);
     })`);
-    return JSON.parse(String(answer));
+    const { server, said } = answer as { server: number; said: string };
+    return { server, result: JSON.parse(said).result };
   };
 
   test("the language server runs beside the engine, and ends without it", LONG, async () => {
     const engine = app.engine();
-    const { result } = await startLanguageServer();
+    const { server, result } = await startLanguageServer();
     assert.equal(result.serverInfo.name, "manuscript-guard");
     const language = app.engine().filter((id) => !engine.includes(id));
     assert.notEqual(language.length, 0);
     assert.deepEqual(alive(engine), engine);
-    await app.page.evaluate("window.__TAURI_INTERNALS__.invoke('language_stop')");
+    const stop = (server: number) =>
+      app.page.evaluate(
+        `window.__TAURI_INTERNALS__.invoke('language_stop', { server: ${server} })`,
+      );
+    // One that is not the one that runs is no longer there to stop.
+    await stop(server - 1);
+    assert.deepEqual(alive(language), language);
+    await stop(server);
     assert.deepEqual(alive(language), []);
     assert.deepEqual(alive(engine), engine);
   });
@@ -105,6 +118,25 @@ describe("the app", () => {
     await app.page.reload();
     await heading(/ready/i).waitFor(LONG);
     assert.deepEqual(alive(first), []);
+  });
+
+  test("a page that is left as it starts language servers leaves none", LONG, async () => {
+    const { length } = app.engine();
+    // Nothing is waited for: the shell has some of these calls before the page is gone, and some after.
+    await app.page.evaluate(`(async () => {
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      const page = await invoke("language_page");
+      for (let time = 0; time < 40; time++) {
+        const events = "__CHANNEL__:" + transformCallback(() => {});
+        void invoke("language_start", { page, events }).catch(() => {});
+      }
+      setTimeout(() => location.reload());
+    })()`);
+    await heading(/ready/i).waitFor(LONG);
+    await until("only the engine runs", () => app.engine().length === length || undefined);
+    // And none that was slow to start comes after.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    assert.equal(app.engine().length, length);
   });
 
   /** Whether everyone can read and use what the window shows now, in light and in dark. */

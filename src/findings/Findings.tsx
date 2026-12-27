@@ -1,7 +1,6 @@
 // What a check, an audit or a comparison found: what must be fixed first, where it is and what to do
 // about it. It says of no paper that it is right, and shows what the engine says of its own checks.
 
-import type { TFunction } from "i18next";
 import { Fragment, type ReactNode, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Label } from "react-aria-components/Label";
@@ -12,20 +11,18 @@ import { ToggleButton } from "react-aria-components/ToggleButton";
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
-import { type Capabilities, type Command, routeOf } from "../engine/capabilities.ts";
-import { EngineText, PersonText } from "../quoted.tsx";
+import type { Capabilities, Command } from "../engine/capabilities.ts";
+import { EngineText } from "../quoted.tsx";
 import {
   compared,
   type Finding,
   filtered,
   mustFix,
-  type Part,
-  type Place,
-  placed,
   type Report,
   SEVERITIES,
   type Severity,
 } from "./findings.ts";
+import { Answer, GateName, gateWords, OneFinding, Parts, Where } from "./OneFinding.tsx";
 
 interface Given {
   report: Report;
@@ -80,16 +77,16 @@ export function Findings(given: Given) {
             // Two findings can share a key.
             // biome-ignore lint/suspicious/noArrayIndexKey: the key and the place tell them apart
             <li key={`${one.key} ${at}`} data-severity={one.severity}>
-              <One
+              <OneFinding
                 finding={one}
                 folder={folder}
-                fresh={change?.fresh ?? NONE}
+                fresh={change?.fresh}
                 from={
                   one.section === null ? named(one.gate) : <EngineText>{one.section}</EngineText>
                 }
               >
                 <Answer finding={one} capabilities={capabilities} tool={tool} open={open} />
-              </One>
+              </OneFinding>
             </li>
           ))}
         </ul>
@@ -98,7 +95,7 @@ export function Findings(given: Given) {
         <details>
           <summary>{t("findings.gone", { count: change.gone.length })}</summary>
           <p>{t("findings.why_gone")}</p>
-          <Parts parts={change.gone} folder={folder} fresh={NONE} />
+          <Parts parts={change.gone} where={(part) => <Where part={part} folder={folder} />} />
         </details>
       )}
       {counts.length > 0 && (
@@ -129,8 +126,6 @@ export function Findings(given: Given) {
 
 const ALL = "all";
 
-const NONE: ReadonlySet<Part> = new Set();
-
 function Grave({
   findings,
   chosen,
@@ -160,23 +155,6 @@ function Grave({
       ))}
     </ToggleButtonGroup>
   );
-}
-
-/** What a gate is about, in the engine's words. A command that has findings of its own gives its name
- * for their gate. */
-function gateWords(t: TFunction, id: string, { gates, commands }: Capabilities) {
-  const says = gates.find((one) => one.id === id)?.says;
-  if (says !== undefined) return { says: `${id}: ${says}`, by: "engine" } as const;
-  if (commands.some((one) => one.name === id)) {
-    return { says: t("findings.own", { command: id }), by: "app" } as const;
-  }
-  return { says: id, by: "engine" } as const;
-}
-
-function GateName({ id, capabilities }: { id: string; capabilities: Capabilities }) {
-  const { t } = useTranslation();
-  const { says, by } = gateWords(t, id, capabilities);
-  return by === "app" ? says : <EngineText>{says}</EngineText>;
 }
 
 function Gates({
@@ -217,155 +195,5 @@ function Gates({
         </ListBox>
       </Popover>
     </Select>
-  );
-}
-
-function One({
-  finding,
-  folder,
-  fresh,
-  from,
-  children,
-}: {
-  finding: Finding;
-  folder: string;
-  /** Those that were not there before, findings and places. */
-  fresh: ReadonlySet<Part>;
-  /** The check it comes from. */
-  from: ReactNode;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const { severity, question, mark, message, hint, parts } = finding;
-  // The message of a finding on one place says it, so the place is not shown again by itself.
-  const [only, ...more] = parts;
-  const isFresh = fresh.has(finding) || (only && more.length === 0 && fresh.has(only));
-  return (
-    <>
-      <p className="chips">
-        <span className="chip" data-severity={severity}>
-          {t(`findings.${severity}`)}
-        </span>
-        {question && <span className="chip">{t("findings.question")}</span>}
-        {isFresh && <Fresh />}
-        {mark && (
-          <span className="chip">
-            <EngineText>{mark}</EngineText>
-          </span>
-        )}
-        <span className="from">{from}</span>
-      </p>
-      <p className="finding-says">
-        <EngineText>{message}</EngineText>
-      </p>
-      <Where part={finding} folder={folder} />
-      {more.length > 0 && <Parts parts={parts} folder={folder} fresh={fresh} />}
-      {hint && (
-        <p>
-          {t("findings.hint")} <EngineText>{hint}</EngineText>
-        </p>
-      )}
-      {children}
-    </>
-  );
-}
-
-function Fresh() {
-  const { t } = useTranslation();
-  return <span className="chip">{t("findings.fresh")}</span>;
-}
-
-/** Where it is, and the words of the paper there. */
-function Where({ part: { path, place, context }, folder }: { part: Part; folder: string }) {
-  return (
-    <>
-      {path !== null && (
-        <p className="where">
-          <PersonText>{placed(path, folder)}</PersonText> {place && <At place={place} />}
-        </p>
-      )}
-      {context !== null && (
-        <blockquote>
-          <PersonText>{context}</PersonText>
-        </blockquote>
-      )}
-    </>
-  );
-}
-
-function At({ place }: { place: Place }) {
-  const { t } = useTranslation();
-  if (place.kind === "line") return t("findings.line", place);
-  if (place.kind === "page") {
-    const { page, line, printed } = place;
-    return printed === null
-      ? t("findings.page", { page, line })
-      : t("findings.page_numbered", { page, line, printed });
-  }
-  const { heading, paragraph } = place;
-  if (heading === null) return t("findings.no_heading", { paragraph });
-  return (
-    <>
-      <PersonText>{heading}</PersonText>{" "}
-      {paragraph === 0 ? t("findings.heading") : t("findings.paragraph", { paragraph })}
-    </>
-  );
-}
-
-function Parts({
-  parts,
-  folder,
-  fresh,
-}: {
-  parts: readonly Part[];
-  folder: string;
-  fresh: ReadonlySet<Part>;
-}) {
-  return (
-    <ul className="parts">
-      {parts.map((one, at) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: they are never moved
-        <li key={at}>
-          <EngineText>{one.message}</EngineText> {fresh.has(one) && <Fresh />}
-          <Where part={one} folder={folder} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** What answers this finding, where the engine says it: a tool, which opens, and a skill, by its name.
- * What it says of the finding goes first, also where that is that nothing answers it. */
-function Answer({
-  finding: { code, route: own },
-  capabilities,
-  tool,
-  open,
-}: {
-  finding: Finding;
-  capabilities: Capabilities;
-  tool: string;
-  open: (command: Command) => void;
-}) {
-  const { t } = useTranslation();
-  const route = own === undefined ? routeOf(code, capabilities) : own;
-  // The tool these were found with is open: it is run again, and not opened.
-  const other = capabilities.commands.find(
-    (one) => one.name === route?.command?.[0] && one.name !== tool,
-  );
-  return (
-    <>
-      {route?.skill && (
-        <p>
-          {t(route.who === "author" ? "findings.skill_author" : "findings.skill")}{" "}
-          <EngineText>{route.skill}</EngineText>
-        </p>
-      )}
-      {other && (
-        <Button className="quiet-button" onPress={() => open(other)}>
-          {t("findings.tool", { command: other.name })}
-        </Button>
-      )}
-    </>
   );
 }

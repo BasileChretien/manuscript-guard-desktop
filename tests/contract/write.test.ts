@@ -16,7 +16,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { type Got, Texts } from "../../src/engine/texts.ts";
 import { Writing } from "../../src/write/writing.ts";
-import { editors, StandInFolder } from "../support/writing.ts";
+import { editors, noChecks, StandInFolder } from "../support/writing.ts";
 
 const MAIN = "manuscript/main.md";
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
@@ -138,7 +138,7 @@ test("the page saves what is typed, half a character among it, and takes a chang
   writeFileSync(path(MAIN), "One.\r\n\r\nTwo.\r\n");
   const { unsaved, aside } = new StandInFolder();
   const { edit, made } = editors();
-  const written = new Writing(engine.client, unsaved, aside, edit).of(paper);
+  const written = new Writing(engine.client, unsaved, aside, noChecks(), edit).of(paper);
   await written.enter();
   const { at } = written.state;
   at?.show({ dataset: {} } as HTMLElement, "The text");

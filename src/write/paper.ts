@@ -2,7 +2,9 @@
 // them outside the paper. It outlives the page, so that going to another and back loses nothing.
 
 import { samePath } from "../commands/paths.ts";
+import type { LiveChecks } from "../engine/live.ts";
 import type { Failure, TextFile, TextFiles, Texts } from "../engine/texts.ts";
+import type { Finding } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Copy, Version } from "./aside.ts";
 import { type Edit, OpenText } from "./open-text.ts";
@@ -29,6 +31,7 @@ export interface PaperParts {
   texts: Texts;
   aside: Aside;
   safety: SafetyCopies;
+  live: LiveChecks;
   edit: Edit;
   /** Where it is told what was not saved before the app ended, once that is known. */
   before: BeforeThis;
@@ -52,6 +55,8 @@ export class Paper {
   #next: Promise<void> | null = null;
   /** Whether the person comes to the page for text from before the app ended, and not for the first. */
   #forBefore = false;
+  /** What the check of the paper found, in the files as they are now. `null` while that is not known. */
+  #found: readonly Finding[] | null = null;
   #state: PaperState = {
     files: null,
     failed: null,
@@ -110,6 +115,8 @@ export class Paper {
         const now = this.#listed(text.of.file);
         if (now) await text.meets(now.digest);
         else text.lose();
+        // The check may have ended first, of what is known of the file only now.
+        if (this.#found) text.checked(this.#found);
       }
     });
     return this.#next;
@@ -138,12 +145,21 @@ export class Paper {
     if (found) this.#parts.before.forget(found);
     // It was saved, and the app ended before the copy went.
     if (found?.text === got.value.text) copy.settled();
-    const { texts, edit } = this.#parts;
-    const parts = { texts, aside: { keep: this.#keep }, edit, copy, inTurn: this.#inTurn };
+    const { texts, edit, live } = this.#parts;
+    const parts = { texts, aside: { keep: this.#keep }, live, edit, copy, inTurn: this.#inTurn };
     const isIn = found === undefined || found.text === got.value.text;
     const text = new OpenText(of, format, got.value, parts, isIn ? null : found);
     text.subscribe(this.#tell);
+    if (this.#found) text.checked(this.#found);
     this.#become({ open: [...this.#state.open, text], at: text, opening: null });
+  }
+
+  /** The check of the paper found this, in the files as they are now, or they have changed since. */
+  checked(findings: readonly Finding[] | null): void {
+    if (findings === this.#found) return;
+    this.#found = findings;
+    // What was found before stays with the words it is about until more is known.
+    if (findings) for (const text of this.#state.open) text.checked(findings);
   }
 
   /** Closes a text whose file is gone. What it says is kept among the versions not taken. */

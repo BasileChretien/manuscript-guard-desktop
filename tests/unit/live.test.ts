@@ -1,0 +1,267 @@
+import "vscode-jsonrpc/node";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { END_AWAITED } from "../../src/engine/heard.ts";
+import { LiveChecks, READ_WITHIN, type Reading } from "../../src/engine/live.ts";
+import { StandInLive } from "../support/live.ts";
+import { MAIN, MORE, ROOT } from "../support/writing.ts";
+
+const TEXT = "# 結果\n\nOf 120 patients, 45 improved.\n";
+const URI = `file:///C:/papers/${encodeURIComponent("論文")}/manuscript/main.md`;
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+/** Has all happen that waits for nothing. */
+const settle = () => vi.advanceTimersByTimeAsync(20);
+
+/** The live checks of a project, with one text of it that is open and saved. */
+async function begun(change: (shell: StandInLive) => void = () => {}, text = TEXT) {
+  const shell = new StandInLive();
+  change(shell);
+  const live = new LiveChecks(shell);
+  const heard: (Reading | null)[] = [];
+  const follow = (file: string, project = ROOT) =>
+    live.follow({ project, file, format: "markdown", heard: (one) => heard.push(one) });
+  live.begin(ROOT);
+  const main = follow(MAIN);
+  main.now(text, text);
+  await settle();
+  return { shell, live, heard, follow, main };
+}
+
+test("a text is told as it is, and what is found in it is read with its place", async () => {
+  const { shell, live, heard } = await begun();
+  expect(live.state).toEqual({ kind: "on" });
+  // Told first that the app makes the check of the whole paper.
+  expect(shell.sent[0]).toMatchObject({
+    method: "initialize",
+    params: { initializationOptions: { wholeCheck: false } },
+  });
+  expect(shell.asked).toEqual(["start", "initialize", "initialized", "didOpen"]);
+  expect(shell.sent[2]?.params.textDocument).toEqual({
+    uri: URI,
+    version: 1,
+    languageId: "markdown",
+    text: TEXT,
+  });
+  expect(heard).toHaveLength(1);
+  expect(heard[0]?.text).toBe(TEXT);
+  expect(heard[0]?.findings).toMatchObject([
+    {
+      ...{ gate: "G2", code: "unclassified-number", severity: "fail", route: null },
+      message: "'120' is not bound to any source",
+      hint: "bind it to a result",
+      path: "C:\\papers\\論文\\manuscript\\main.md",
+      place: { kind: "line", line: 3, first: 4, last: 6 },
+    },
+    { place: { first: 18, last: 19 } },
+  ]);
+});
+
+test("what is typed is told whole, and of what is typed meanwhile only the last", async () => {
+  const { shell, heard, main } = await begun();
+  let sent = () => {};
+  const send = shell.send.bind(shell);
+  shell.send = async (message) => {
+    await new Promise<void>((done) => {
+      sent = done;
+    });
+    await send(message);
+  };
+  for (const typed of ["1", "12", "123"]) main.now(`${TEXT}${typed}`, TEXT);
+  sent();
+  await settle();
+  sent();
+  await settle();
+  expect(shell.told).toEqual([TEXT, `${TEXT}1`, `${TEXT}123`]);
+  expect(shell.sent.at(-1)?.params.textDocument).toEqual({ uri: URI, version: 3 });
+  expect(heard.at(-1)?.text).toBe(`${TEXT}123`);
+});
+
+test("what is said of a text that was changed since is left", async () => {
+  const { shell, heard, main } = await begun();
+  shell.reads = false;
+  main.now(`${TEXT}99`, TEXT);
+  await settle();
+  shell.read(URI, undefined, 1);
+  await settle();
+  expect(heard).toHaveLength(1);
+  shell.read(URI);
+  await settle();
+  expect(heard).toHaveLength(2);
+});
+
+test("what is typed after a save waits until the text that was saved is read", async () => {
+  const { shell, heard, main } = await begun();
+  shell.reads = false;
+  const saved = `${TEXT}Then 99.`;
+  main.now(saved, saved);
+  main.saved();
+  main.now(`${saved} And 77.`, saved);
+  await settle();
+  expect(shell.told.at(-1)).toBe(saved);
+  shell.read(URI);
+  await settle();
+  expect(heard.at(-1)?.text).toBe(saved);
+  expect(shell.told.at(-1)).toBe(`${saved} And 77.`);
+  expect(shell.asked.slice(-3)).toEqual(["didChange", "didChange", "didSave"]);
+});
+
+test("one that says nothing of it holds up what is typed for a moment only", async () => {
+  const { shell, main } = await begun((one) => {
+    one.reads = false;
+  });
+  main.now(`${TEXT}99`, TEXT);
+  await vi.advanceTimersByTimeAsync(READ_WITHIN - 100);
+  expect(shell.told).toEqual([TEXT]);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(shell.told).toEqual([TEXT, `${TEXT}99`]);
+});
+
+test("a save of a text that did not change is told too", async () => {
+  const { shell, main } = await begun();
+  main.now(TEXT, TEXT);
+  main.saved();
+  await settle();
+  expect(shell.asked.slice(-2)).toEqual(["didOpen", "didSave"]);
+});
+
+test("a change of the project's files is told, and the text is read again", async () => {
+  const { shell, live, heard } = await begun();
+  live.changed();
+  await settle();
+  const uri = URI.replace("manuscript/main.md", "paper.yaml");
+  expect(shell.sent.at(-1)?.params).toEqual({ changes: [{ uri, type: 2 }] });
+  expect(heard).toHaveLength(2);
+});
+
+test("a text that is no longer open is closed there, and no other project's is told", async () => {
+  const { shell, follow, main } = await begun();
+  const more = follow(MORE);
+  more.now("# More\n", "# More\n");
+  follow(MAIN, "C:\\other").now("Of 77.", "Of 77.");
+  await settle();
+  expect(shell.told).toEqual([TEXT, "# More\n"]);
+  main.end();
+  main.now(TEXT, TEXT);
+  await settle();
+  expect(shell.asked.at(-1)).toBe("didOpen");
+  more.end();
+  await settle();
+  expect(shell.asked.at(-1)).toBe("didClose");
+});
+
+test("it ends with the project, and begins with the next one", async () => {
+  const { shell, live, heard, follow } = await begun();
+  live.begin(ROOT.toUpperCase());
+  await settle();
+  expect(shell.asked).not.toContain("stop");
+  live.leave();
+  live.leave();
+  await settle();
+  expect(live.state).toEqual({ kind: "off" });
+  expect(heard.at(-1)).toBeNull();
+  expect(shell.asked.slice(4)).toEqual(["stop"]);
+  live.changed();
+  live.begin("C:\\other");
+  follow(MAIN, "C:\\other").now("Of 77.", "Of 77.");
+  await settle();
+  expect(shell.asked.slice(5)).toEqual(["start", "initialize", "initialized", "didOpen"]);
+  expect(shell.told.at(-1)).toBe("Of 77.");
+});
+
+test("the shell is asked for one thing after the other, and a start that is of no more use is not made", async () => {
+  const shell = new StandInLive();
+  let started = () => {};
+  shell.starting = new Promise<void>((done) => {
+    started = done;
+  });
+  const live = new LiveChecks(shell);
+  live.begin(ROOT);
+  live.leave();
+  live.begin(ROOT);
+  live.leave();
+  live.begin("C:\\other");
+  await settle();
+  // The first had been asked for already, or was not yet: it is stopped before the next in any case.
+  started();
+  await settle();
+  const asked = shell.asked.filter((one) => one === "start" || one === "stop");
+  expect(asked.at(-1)).toBe("start");
+  expect(asked.filter((one) => one === "start")).toHaveLength(1);
+  expect(live.state).toEqual({ kind: "on" });
+});
+
+test("one that stops says why, and is started again with the texts that are open", async () => {
+  const { shell, live, heard, main } = await begun();
+  shell.event({ kind: "log", line: "MemoryError" });
+  shell.event({ kind: "ended", status: 3, broken: null });
+  await settle();
+  expect(live.state).toEqual({ kind: "stopped", reason: { status: 3 }, log: ["MemoryError"] });
+  expect(heard.at(-1)).toBeNull();
+  // What it left running is ended.
+  expect(shell.asked.at(-1)).toBe("stop");
+  // The text can still be typed, and the page comes back without starting it.
+  main.now(`${TEXT}99`, TEXT);
+  live.begin(ROOT);
+  await settle();
+  expect(live.state.kind).toBe("stopped");
+  live.start();
+  expect(live.state).toEqual({ kind: "starting" });
+  await settle();
+  expect(live.state).toEqual({ kind: "on" });
+  expect(heard.at(-1)?.text).toBe(`${TEXT}99`);
+  expect(shell.asked.filter((one) => one === "stop")).toHaveLength(1);
+});
+
+test("one that cannot be started, or answers what is no answer, is said", async () => {
+  const fault = { code: "not-started", quoted: "python.exe: not found" };
+  const { live } = await begun((shell) => {
+    shell.failure = fault;
+  });
+  expect(live.state).toMatchObject({ kind: "stopped", reason: { fault } });
+  const other = await begun((shell) => {
+    shell.greets = false;
+  });
+  expect(other.live.state).toEqual({ kind: "starting" });
+  other.shell.says({ jsonrpc: "2.0", id: 0, error: { code: -32603, message: "it failed" } });
+  await settle();
+  expect(other.live.state).toMatchObject({ kind: "stopped", reason: { said: "it failed" } });
+});
+
+test("a finding that cannot be read stops it, and is not left out unsaid", async () => {
+  for (const found of [[{ message: "odd" }], "none"]) {
+    const { shell, live, heard } = await begun();
+    shell.read(URI, found);
+    await settle();
+    expect(live.state).toMatchObject({ kind: "stopped", reason: { part: "diagnostics" } });
+    expect(heard).toEqual([expect.anything(), null]);
+  }
+});
+
+test("one that takes no message is waited for, and then said to have gone", async () => {
+  const { shell, live, main } = await begun();
+  shell.unsent = { code: "gone", quoted: null };
+  main.now(`${TEXT}99`, TEXT);
+  await vi.advanceTimersByTimeAsync(END_AWAITED - 100);
+  expect(live.state).toEqual({ kind: "on" });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(live.state).toMatchObject({ reason: { fault: { code: "gone" } } });
+  // Where the shell says how it ended, that is what is said.
+  const other = await begun();
+  other.shell.unsent = { code: "gone", quoted: null };
+  other.main.now(`${TEXT}99`, TEXT);
+  other.shell.event({ kind: "ended", status: 7, broken: null });
+  await vi.advanceTimersByTimeAsync(END_AWAITED + 100);
+  expect(other.live.state).toMatchObject({ reason: { status: 7 } });
+});
+
+test("its state is told to who asks for it, until they no longer do", async () => {
+  const { live } = await begun();
+  const told = vi.fn();
+  const leave = live.subscribe(told);
+  live.leave();
+  expect(told).toHaveBeenCalledTimes(1);
+  leave();
+  live.begin(ROOT);
+  expect(told).toHaveBeenCalledTimes(1);
+});

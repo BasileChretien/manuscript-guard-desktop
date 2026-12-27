@@ -1,12 +1,7 @@
 import "vscode-jsonrpc/node";
 import { afterEach, expect, test, vi } from "vitest";
-import {
-  END_AWAITED,
-  LOG_KEPT,
-  Session,
-  type SessionState,
-  SLOW,
-} from "../../src/engine/session.ts";
+import { END_AWAITED, LOG_KEPT } from "../../src/engine/heard.ts";
+import { Session, type SessionState, SLOW } from "../../src/engine/session.ts";
 import { DOCUMENT, StandInShell } from "../support/shell.ts";
 
 const ENDED = { kind: "ended", status: 3, broken: null } as const;

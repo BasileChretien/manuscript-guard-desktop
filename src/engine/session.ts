@@ -13,31 +13,13 @@ import {
   type TextRequest,
   type Written,
 } from "./client.ts";
-import { asFault, type Fault } from "./fault.ts";
-import { type EngineEvent, type Shell, ShellReader, ShellWriter } from "./shell.ts";
-
-/** How many of the last lines of the engine's log are kept, to be shown if it stops. */
-export const LOG_KEPT = 200;
-
-/** How long, in milliseconds, the end of an engine that takes no message is waited for: the shell
- * says it, with the engine's last lines, about a second after. */
-export const END_AWAITED = 3000;
+import { asFault } from "./fault.ts";
+import { END_AWAITED, Heard, type Reason, type Stop, type Why } from "./heard.ts";
+import { type Shell, ShellReader, ShellWriter } from "./shell.ts";
 
 /** How long, in milliseconds, an engine may take to answer before the app says it is slow. On a busy
  * computer it took 34 seconds. */
 export const SLOW = 60_000;
-
-/** How much of a message that is no JSON is quoted. */
-const QUOTED = 80;
-
-/** Why it stopped: it did not start, it ended by itself, it wrote what is no message, or it gave an
- * answer of a shape the app cannot read. */
-export type Why = "start" | "ended" | "broken" | "answer";
-
-/** What is known of it: the exit status, the part of the answer that has another shape, what the
- * engine answered in its own words, or a fault the app has words for. */
-export type Reason =
-  { status: number | null } | { part: string } | { said: string } | { fault: Fault };
 
 export type SessionState =
   | { kind: "starting" }
@@ -46,8 +28,6 @@ export type SessionState =
   | { kind: "ready"; capabilities: Capabilities }
   | { kind: "refused"; engine: string | null; version: number | null }
   | { kind: "stopped"; why: Why; reason: Reason; log: readonly string[] };
-
-type Stop = (why: Why, reason: Reason) => void;
 
 export class Session {
   #state: SessionState = { kind: "starting" };
@@ -82,30 +62,23 @@ export class Session {
     const reader = new ShellReader();
     const writer = new ShellWriter(this.#shell);
     const client = connect(reader, writer);
-    let log: readonly string[] = [];
     const stop: Stop = (why, reason) => {
       if (run !== this.#run || this.#isOver()) return;
       client.dispose();
-      this.#become({ kind: "stopped", why, reason, log });
+      this.#become({ kind: "stopped", why, reason, log: heard.log });
       this.#end();
     };
-    const on = (event: EngineEvent) => {
-      if (event.kind === "log") {
-        log = [...log, event.line].slice(-LOG_KEPT);
-        if (run === this.#run && this.#state.kind === "slow") this.#become({ kind: "slow", log });
-      } else if (event.kind === "message") {
-        if (reader.take(event.text)) return;
-        stop("broken", { fault: { code: "not-json", quoted: event.text.slice(0, QUOTED) } });
-      } else if (event.broken) stop("broken", { fault: event.broken });
-      else stop("ended", { status: event.status });
-    };
+    const heard = new Heard(reader, stop, () => {
+      if (run !== this.#run || this.#state.kind !== "slow") return;
+      this.#become({ kind: "slow", log: heard.log });
+    });
     this.#client = client;
     this.#become({ kind: "starting" });
-    this.#slow = setTimeout(() => this.#become({ kind: "slow", log }), SLOW);
+    this.#slow = setTimeout(() => this.#become({ kind: "slow", log: heard.log }), SLOW);
     this.#next(async () => {
       if (run !== this.#run) return;
       try {
-        await this.#shell.start(on);
+        await this.#shell.start(heard.on);
       } catch (error) {
         stop("start", { fault: asFault(error) });
         return;

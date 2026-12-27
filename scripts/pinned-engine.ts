@@ -4,14 +4,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import {
-  createMessageConnection,
-  type MessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-jsonrpc/node";
+import { StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node";
 import launch from "../engine/launch.json" with { type: "json" };
 import { connect, type EngineClient } from "../src/engine/client.ts";
+import type { LiveShell } from "../src/engine/live.ts";
+import type { EngineEvent } from "../src/engine/shell.ts";
 
 const VENV = join(import.meta.dirname, "../engine/.venv");
 const PYTHON = [join(VENV, "Scripts/python.exe"), join(VENV, "bin/python")].find(existsSync);
@@ -21,11 +18,33 @@ export interface PinnedEngine {
   stop: () => Promise<void>;
 }
 
-/** The engine's language server, which speaks the protocol editors know. */
-export interface PinnedLanguageServer {
-  connection: MessageConnection;
-  process: ReturnType<typeof startPython>;
-  stop: () => Promise<void>;
+/** The engine's language server, behind the calls the window has of the shell. */
+export class PinnedLanguageServer implements LiveShell {
+  /** All it said. */
+  readonly said: string[] = [];
+  process: ReturnType<typeof startPython> | undefined;
+  #writer: StreamMessageWriter | undefined;
+
+  async start(on: (event: EngineEvent) => void): Promise<void> {
+    const child = startPython([...launch.args, ...launch.language]);
+    this.process = child;
+    child.stderr.on("data", (line) => on({ kind: "log", line: String(line) }));
+    child.once("exit", (status) => on({ kind: "ended", status, broken: null }));
+    this.#writer = new StreamMessageWriter(child.stdin);
+    new StreamMessageReader(child.stdout).listen((message) => {
+      const text = JSON.stringify(message);
+      this.said.push(text);
+      on({ kind: "message", text });
+    });
+  }
+
+  async send(message: string): Promise<void> {
+    await this.#writer?.write(JSON.parse(message));
+  }
+
+  async stop(): Promise<void> {
+    if (this.process) await ended(this.process);
+  }
 }
 
 /** Starts the engine's Python as the shell does, with `args` where they are not the shell's own. */
@@ -50,17 +69,6 @@ export function startPinnedEngine(): PinnedEngine {
     new StreamMessageWriter(child.stdin),
   );
   return { client, stop: () => ended(child) };
-}
-
-export function startPinnedLanguageServer(): PinnedLanguageServer {
-  const child = startPython([...launch.args, ...launch.language]);
-  child.stderr.pipe(process.stderr);
-  const connection = createMessageConnection(
-    new StreamMessageReader(child.stdout),
-    new StreamMessageWriter(child.stdin),
-  );
-  connection.listen();
-  return { connection, process: child, stop: () => ended(child) };
 }
 
 /** Closes the engine's input, as the shell does, on which it ends. */

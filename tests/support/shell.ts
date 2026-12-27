@@ -10,7 +10,7 @@ import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
-import { editors, StandInFolder, StandInTexts } from "./writing.ts";
+import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
 
 /** A command that takes a paper, a stage and a flag. */
 export function command(name: string, help: string): Command {
@@ -150,5 +150,5 @@ export const BUILDS = new Builds(
 /** Of a test in which nothing is written. */
 export const noWriting = (): Writing => {
   const { unsaved, aside } = new StandInFolder();
-  return new Writing(new StandInTexts(), unsaved, aside, editors().edit);
+  return new Writing(new StandInTexts(), unsaved, aside, noChecks(), editors().edit);
 };

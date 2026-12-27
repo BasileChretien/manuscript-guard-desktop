@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import map from "../engine/app-map.json" with { type: "json" };
 import { AuditScreen } from "./audit/AuditScreen.tsx";
 import type { Audit } from "./audit/audit.ts";
-import { Box } from "./box.tsx";
 import type { Builds } from "./build/build.ts";
 import { Card } from "./card.tsx";
 import type { Desk } from "./commands/desk.ts";
@@ -13,17 +12,17 @@ import { Tools } from "./commands/Tools.tsx";
 import { DropHere, useDrops } from "./dropped/dropping.tsx";
 import { type Drops, landing, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
-import type { Reason, Session, SessionState } from "./engine/session.ts";
+import type { Session, SessionState } from "./engine/session.ts";
 import type { Panel } from "./panel/panel.ts";
 import { ReviewPanel } from "./panel/ReviewPanel.tsx";
 import { ProjectScreen } from "./project/ProjectScreen.tsx";
 import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
-import { EngineText, OutsideText } from "./quoted.tsx";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
+import { Because, Log } from "./stopped.tsx";
 import type { Writing } from "./write/writing.ts";
 
 type Page = "start" | "project" | "audit" | "panel" | "tools" | "settings";
@@ -280,19 +279,6 @@ function Again({ again }: { again: () => void }) {
   );
 }
 
-function Log({ log }: { log: readonly string[] }) {
-  const { t } = useTranslation();
-  if (log.length === 0) return null;
-  return (
-    <>
-      <h2>{t("log")}</h2>
-      <Box label={t("log")}>
-        <EngineText>{log.join("\n")}</EngineText>
-      </Box>
-    </>
-  );
-}
-
 interface Begin {
   /** What a person can begin with. */
   ways: readonly Way[];
@@ -357,32 +343,5 @@ function Stopped({ state, again }: { state: StoppedState; again: () => void }) {
       <Because reason={reason} />
       <Log log={log} />
     </Card>
-  );
-}
-
-function Because({ reason }: { reason: Reason }) {
-  const { t } = useTranslation();
-  if ("said" in reason) {
-    return (
-      <p>
-        <EngineText>{reason.said}</EngineText>
-      </p>
-    );
-  }
-  if ("part" in reason) return <p>{t("stopped.part", { part: reason.part })}</p>;
-  if ("status" in reason) {
-    const { status } = reason;
-    return <p>{status === null ? t("stopped.no_status") : t("stopped.status", { status })}</p>;
-  }
-  const { code, quoted } = reason.fault;
-  return (
-    <>
-      <p>{t(`stopped.faults.${code}`)}</p>
-      {quoted !== null && (
-        <Box label={t("stopped.reason")}>
-          <OutsideText>{quoted}</OutsideText>
-        </Box>
-      )}
-    </>
   );
 }

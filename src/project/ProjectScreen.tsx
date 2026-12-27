@@ -83,7 +83,16 @@ export function ProjectScreen({
     setBeside(null);
   };
   if (beside === "write") {
-    return <WriteScreen writing={writing} root={root} back={toProject} />;
+    return (
+      <WriteScreen
+        writing={writing}
+        project={state}
+        root={root}
+        capabilities={capabilities}
+        back={toProject}
+        open={(tool) => open(tool, root)}
+      />
+    );
   }
   if (beside === "build" && command) {
     return (

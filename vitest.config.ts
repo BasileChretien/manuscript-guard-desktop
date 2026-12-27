@@ -53,6 +53,7 @@ export default defineConfig({
         "src/main.tsx",
         "src/shell/**",
         "src/write/editor.ts",
+        "src/write/marks.ts",
         "scripts/map.ts",
         "scripts/pinned-engine.ts",
         "scripts/engine-bundle.ts",

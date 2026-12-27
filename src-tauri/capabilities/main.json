@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, and the same for its language server; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; to keep the files of an audit until the person saves them where Windows asks; to say when something in the folder of the project that is open has changed; to keep the list of the projects opened last; to keep a copy of text that is typed and not saved yet, until it is saved; to keep for 30 days a version of a text that the person did not take; to say what is dropped on the window; to say when the person closes it, and to let it go then; to open a Word or PDF document that was built, or show it in its folder; and to open in the person's browser one of the pages in which a provider says what it does with what it is sent.",
+  "description": "All that the app's window can ask of the shell: to start the engine, to pass it a message and to stop it, and the same for its language server, for which the page is given a number; to keep a key, to say whether there is one, to take it out and to send a run with it, but never to give one back; OpenRouter's sign-in and the look for Ollama; to have Windows ask for the name of a file or a folder; to keep the files of an audit until the person saves them where Windows asks; to say when something in the folder of the project that is open has changed; to keep the list of the projects opened last; to keep a copy of text that is typed and not saved yet, until it is saved; to keep for 30 days a version of a text that the person did not take; to say what is dropped on the window; to say when the person closes it, and to let it go then; to open a Word or PDF document that was built, or show it in its folder; and to open in the person's browser one of the pages in which a provider says what it does with what it is sent.",
   "windows": ["main"],
   "permissions": [
     "allow-engine-start",
     "allow-engine-send",
     "allow-engine-stop",
+    "allow-language-page",
     "allow-language-start",
     "allow-language-send",
     "allow-language-stop",

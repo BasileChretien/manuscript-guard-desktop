@@ -61,7 +61,7 @@ type Found = Partial<Pick<ProjectState, "next" | "report" | "failed">>;
 /** Whether a run came to its end and gave nothing that can be read. */
 const gaveNothing = ({ failed }: Found): boolean => failed?.outcome.kind === "done";
 
-const CLOSED: ProjectState = {
+export const CLOSED: ProjectState = {
   folder: null,
   doing: null,
   waiting: false,

@@ -5,6 +5,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Documents } from "../build/build.ts";
 import type { Drag, Drops } from "../dropped/landing.ts";
+import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
@@ -22,6 +23,21 @@ export const tauriShell: Shell = {
   send: (message) => invoke("engine_send", { message }),
   sendWithKeys: (message) => invoke("engine_run_with_keys", { message }),
   stop: () => invoke("engine_stop"),
+};
+
+/** Asked as the page begins: the shell starts nothing for one that is gone. */
+const page = invoke<number>("language_page");
+/** The language server that was started last, by its number. */
+let server = 0;
+
+export const tauriLive: LiveShell = {
+  start: async (on) => {
+    const events = new Channel<EngineEvent>();
+    events.onmessage = on;
+    server = await invoke("language_start", { page: await page, events });
+  },
+  send: (message) => invoke("language_send", { server, message }),
+  stop: () => invoke("language_stop", { server }),
 };
 
 export const tauriKeys: KeyShell = {

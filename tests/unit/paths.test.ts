@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { folderOf, nameOf, pathFrom, samePath, shown } from "../../src/commands/paths.ts";
+import {
+  fileUri,
+  folderOf,
+  inFolder,
+  nameOf,
+  pathFrom,
+  samePath,
+  shown,
+} from "../../src/commands/paths.ts";
 
 test("the quotation marks Windows copies a path with are no part of it", () => {
   expect(pathFrom(' "C:\\papers\\my paper.docx" ')).toBe("C:\\papers\\my paper.docx");
@@ -55,4 +63,17 @@ test.each([
   ["/", "/", true],
 ])("%s and %s are the same folder: %s", (one, other, same) => {
   expect(samePath(one, other)).toBe(same);
+});
+
+test("a file is named from its folder, and has the address other programs know it by", () => {
+  expect(inFolder("C:/papers/one/", "manuscript/main.md")).toBe(
+    "C:\\papers\\one\\manuscript\\main.md",
+  );
+  expect(fileUri("C:\\my papers\\論文 #1\\100%.md")).toBe(
+    "file:///C:/my%20papers/%E8%AB%96%E6%96%87%20%231/100%25.md",
+  );
+  expect(fileUri("\\\\server\\share\\one.md")).toBe("file://server/share/one.md");
+  expect(fileUri("/home/one two.md")).toBe("file:///home/one%20two.md");
+  // Windows lets a name have half of a character, which no address can.
+  expect(fileUri("C:\\\ud83d.md")).toBe("file:///C:/%EF%BF%BD.md");
 });

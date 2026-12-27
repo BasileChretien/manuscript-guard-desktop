@@ -41,7 +41,8 @@ which installs the pinned engine in `engine/.venv`.
   was built in `src/documents.rs`, the one for what is dropped on the window in `src/dropped.rs` and those
   that have the last words kept as it closes in `src/closing.rs`;
   `capabilities/` says who may call them, and which pages the window may open.
-- `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
+- `src/engine/`: the protocol's client, the capabilities document, the session the screens read, and the
+  live checks (`live.ts`), which are the engine's language server.
 - `src/audit/`: "Audit a paper".
 - `src/build/`: "Build the paper", a page of the project that is open.
 - `src/dropped/`: what is dropped on the window, and where it goes.
@@ -54,7 +55,8 @@ which installs the pinned engine in `engine/.venv`.
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.
 - `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
-  was not saved, `open-text.ts` one file of it, and only `editor.ts` and `differences.ts` name CodeMirror.
+  was not saved, `open-text.ts` one file of it, `found-in-text.ts` what was found in it, and only
+  `editor.ts`, `marks.ts` and `differences.ts` name CodeMirror.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `editor` (in Edge), `e2e` (the built app),
   `support`.

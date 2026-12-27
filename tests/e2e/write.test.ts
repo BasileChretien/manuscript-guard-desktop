@@ -27,6 +27,9 @@ describe("the page for writing", () => {
   const faults: string[] = [];
   const kept = process.env.MANUSCRIPT_GUARD_SETTINGS;
 
+  /** What was found in the text, beside it. */
+  const found = () => app.page.getByRole("region", { name: "Findings in this text" });
+  const saying = (what: RegExp) => found().getByRole("listitem").filter({ hasText: what });
   /** "Save" is also in the name of each file that is not saved. */
   const press = (name: string) => app.page.getByRole("button", { name, exact: true }).click();
   const heading = (name: RegExp | string) => app.page.getByRole("heading", { name });
@@ -93,6 +96,86 @@ describe("the page for writing", () => {
       assert.equal(await app.page.getByText(/^This file was changed outside/).count(), 0);
     },
   );
+
+  test(
+    "a number is found as it is typed, while a word is written with an input method",
+    LONG,
+    async () => {
+      await found()
+        .getByText(/^The live checks read your numbers/)
+        .waitFor();
+      await saying(/'120'/).waitFor();
+      await text().click();
+      await app.page.keyboard.press("Control+End");
+      await app.page.keyboard.insertText("Of 4711 more,");
+      // Its finding comes while the word is being written, and more than once.
+      const input = await app.page.context().newCDPSession(app.page);
+      for (const step of ["ｓ", "さ", "さい", "歳"]) {
+        const [selectionStart, selectionEnd] = [step.length, step.length];
+        await input.send("Input.imeSetComposition", { text: step, selectionStart, selectionEnd });
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+      await saying(/'4711'/).waitFor();
+      assert.equal(inFile(), `${FIRST}女性は半数。`);
+      await input.send("Input.insertText", { text: "歳" });
+      await input.detach();
+      assert.match(await text().innerText(), /女性は半数。Of 4711 more,歳$/);
+      const underlined = () => text().locator(".cm-found").allInnerTexts();
+      // The whole check has the heading too, once it has ended: it is in Japanese.
+      await until("each is underlined", async () =>
+        /^(# 結果,)?120,4711$/.test((await underlined()).join()) ? true : undefined,
+      );
+      await readable(app.page, "a text with what was found in it");
+    },
+  );
+
+  test("F8 leads from one to the next, and a button to its own", LONG, async () => {
+    // Of the whole check, so that nothing comes in between.
+    await saying(/script the gates do not read/).waitFor(LONG);
+    await app.page.keyboard.press("Control+Home");
+    for (const says of [
+      /^Finding 1 of 3\..*Han/,
+      /^Finding 2 of 3\..*120/,
+      /^Finding 3 of 3\..*4711/,
+    ]) {
+      await app.page.keyboard.press("F8");
+      await found().getByText(says).waitFor();
+    }
+    // The list is drawn after what the person waits for.
+    const current = found().locator("li[aria-current=true]").filter({ hasText: "'4711'" });
+    await current.waitFor();
+    // The last of the three is far down in the list, which follows the person to it.
+    await until("it is in view in the list", async () => {
+      const [list, one] = [await found().boundingBox(), await current.boundingBox()];
+      return (list && one && one.y >= list.y - 1 && one.y < list.y + list.height) || undefined;
+    });
+    await saying(/'120'/).getByRole("button", { name: "Go to it in the text" }).click();
+    // Beside the text, and not under it where nobody sees it.
+    const [panel, sheet] = [await found().boundingBox(), await text().boundingBox()];
+    assert.ok(panel && sheet && panel.x >= sheet.x + sheet.width, JSON.stringify({ panel, sheet }));
+    // The person is there, and goes on from it.
+    await app.page.keyboard.insertText("over ");
+    assert.match(await text().innerText(), /Of over 120 patients/);
+    await readable(app.page, "a text with the finding the cursor is at");
+  });
+
+  test("after a save the whole check says the rest, once", LONG, async () => {
+    await app.page.keyboard.press("Control+s");
+    await says(SAVED);
+    await found()
+      .getByText(/^This is from before the last change/)
+      .waitFor();
+    await found()
+      .getByText(/^This is from before/)
+      .waitFor({ ...LONG, state: "hidden" });
+    // What both find is there once.
+    assert.equal(await saying(/'120'/).count(), 1);
+    assert.equal(await saying(/'4711'/).count(), 1);
+    await readable(app.page, "a text with what the whole check found");
+    // As it was, for what comes after.
+    writeFileSync(manuscript, `${FIRST}女性は半数。`);
+    await press("I have seen it");
+  });
 
   test(
     "a change from outside is shown, and with unsaved text the person chooses",
@@ -207,6 +290,13 @@ describe("the page for writing", () => {
       await says(SAVED);
       assert.match(inFile(), /The last words\.\nTyped before the crash\.\n$/);
       await says(/^3 versions kept for you/);
+      await until("the text is read again", async () =>
+        (await found()
+          .getByText(/^The live checks read/)
+          .count()) > 0
+          ? true
+          : undefined,
+      );
       await until(
         "the copy goes",
         async () => (await app.page.evaluate(copies)) === 0 || undefined,

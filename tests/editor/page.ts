@@ -3,7 +3,9 @@
 import "../../src/styles/tokens.css";
 import "./page.css";
 import type { Format } from "../../src/engine/texts.ts";
+import { SEVERITIES } from "../../src/findings/findings.ts";
 import { Editor } from "../../src/write/editor.ts";
+import type { Mark } from "../../src/write/found-in-text.ts";
 
 declare global {
   interface Window {
@@ -16,6 +18,10 @@ export interface Trial {
   /** How often the person changed the text, and asked for it to be saved. */
   typed: number;
   saved: number;
+  /** The finding the cursor is at. */
+  at: Mark | null;
+  /** Has every number of two figures or more be a finding, as the live checks do in their own time. */
+  find: () => void;
   /** What the content policy refused. */
   refused: string[];
   /** Puts another text in the editor's place, as a page that opens another file does. */
@@ -61,6 +67,9 @@ const begin = (text: string, format: Format): Editor => {
       trial.saved += 1;
       at("said").textContent = `Save was asked for (${trial.saved}).`;
     },
+    at: (mark) => {
+      trial.at = mark;
+    },
   });
   editor.place(at("host"));
   return editor;
@@ -75,6 +84,16 @@ const trial: Trial = {
   editor: begin(latex ? LATEX : MARKDOWN, latex ? "latex" : "markdown"),
   typed: 0,
   saved: 0,
+  at: null,
+  find: () => {
+    const { text } = trial.editor;
+    const marks = [...text.matchAll(/\d{2,}/g)].map((one, at) => ({
+      from: one.index,
+      to: one.index + one[0].length,
+      severity: SEVERITIES[at % SEVERITIES.length] ?? "fail",
+    }));
+    trial.editor.mark(text, marks);
+  },
   refused,
   open: (text, format = "markdown") => {
     trial.editor.end();

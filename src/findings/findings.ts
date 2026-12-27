@@ -2,6 +2,7 @@
 // checked here, and against the pinned engine in `tests/contract`.
 
 import type { Route } from "../engine/capabilities.ts";
+import type { Lines, OnLine } from "./lines.ts";
 
 /** What must be fixed now, what to look at, and what is only said. The first is the gravest. */
 export const SEVERITIES = ["fail", "warn", "info"] as const;
@@ -10,7 +11,7 @@ export type Severity = (typeof SEVERITIES)[number];
 /** Where in a file: at a line of a text, at a line of a PDF's page, which the PDF may number
  * otherwise, or at a paragraph of a Word file under its heading, where 0 is the heading itself. */
 export type Place =
-  | { kind: "line"; line: number }
+  | ({ kind: "line" } & OnLine)
   | { kind: "page"; page: number; line: number; printed: number | null }
   | { kind: "paragraph"; heading: string | null; paragraph: number };
 
@@ -149,16 +150,44 @@ function readPart(one: unknown): Part | null {
   };
 }
 
-function readPlace({ line, page, printed_line, heading, paragraph }: Record<string, unknown>) {
-  if (isNumber(paragraph)) return { kind: "paragraph", heading: text(heading), paragraph } as const;
+function readPlace(one: Record<string, unknown>): Place | null {
+  const { line, page, printed_line, heading, paragraph, col, last_col } = one;
+  if (isNumber(paragraph)) return { kind: "paragraph", heading: text(heading), paragraph };
   if (!isNumber(line)) return null;
-  if (!isNumber(page)) return { kind: "line", line } as const;
+  if (!isNumber(page)) {
+    const [first, last] = [col, last_col].map((each) => (isNumber(each) ? each : null));
+    return { kind: "line", line, first: first ?? null, last: last ?? null };
+  }
   return {
     kind: "page",
     page,
     line,
     printed: isNumber(printed_line) ? printed_line : null,
-  } as const;
+  };
+}
+
+/** The language server's grades, by their numbers. Any other is only said. */
+const GRADES: Partial<Record<number, Severity>> = { 1: "fail", 2: "warn" };
+
+/** One finding of the language server, as `check` would give it of the same text, which is that of the
+ * file at `path`. It gives what is wrong and what to do as one message, on two lines. */
+export function readDiagnostic(one: unknown, path: string, lines: Lines): Finding | null {
+  if (!isObject(one) || !isText(one.message) || !isObject(one.data)) return null;
+  const { code, severity } = one;
+  const { gate, key, route } = one.data;
+  const [start, end] = isObject(one.range) ? [one.range.start, one.range.end] : [];
+  if (!isObject(start) || !isObject(end)) return null;
+  if (!isNumber(start.line) || !isNumber(start.character) || !isNumber(end.character)) return null;
+  if (!isText(gate) || !isText(code) || !isText(key)) return null;
+  const [message = "", ...hint] = one.message.split("\n");
+  return {
+    ...{ gate, code, key, message, path },
+    severity: (isNumber(severity) && GRADES[severity]) || "info",
+    place: { kind: "line", ...lines.onLine(start.line, start.character, end.character) },
+    hint: text(hint.join("\n")),
+    ...{ context: null, section: null, question: false, mark: null, parts: [] },
+    route: route === undefined ? undefined : readRoute(route),
+  };
 }
 
 export const isObject = (one: unknown): one is Record<string, unknown> =>

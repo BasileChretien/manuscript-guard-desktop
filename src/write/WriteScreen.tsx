@@ -5,7 +5,9 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Card } from "../card.tsx";
+import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Failure } from "../engine/texts.ts";
+import type { ProjectState } from "../project/project.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { FilesOfText } from "./FilesOfText.tsx";
 import { KeptVersions } from "./KeptVersions.tsx";
@@ -15,13 +17,17 @@ import type { Writing } from "./writing.ts";
 
 interface Given {
   writing: Writing;
-  /** The project's own folder. */
+  /** The project, and its own folder. */
+  project: ProjectState;
   root: string;
+  capabilities: Capabilities;
   /** Leads to the project. */
   back: () => void;
+  /** Opens a tool, to work in this project. */
+  open: (command: Command) => void;
 }
 
-export function WriteScreen({ writing, root, back }: Given) {
+export function WriteScreen({ writing, project, root, capabilities, back, open }: Given) {
   const { t } = useTranslation();
   const paper = writing.of(root);
   useSyncExternalStore(writing.subscribe, writing.changes);
@@ -29,7 +35,7 @@ export function WriteScreen({ writing, root, back }: Given) {
   // A file the person went to by its name takes the focus to its text, and the first one does not.
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => {
-    writing.on = root;
+    writing.enter(root);
     void paper.enter();
   }, [writing, paper, root]);
   const press = useEffectEvent((event: KeyboardEvent) => {
@@ -43,19 +49,22 @@ export function WriteScreen({ writing, root, back }: Given) {
     document.addEventListener("keydown", hear);
     return () => document.removeEventListener("keydown", hear);
   }, []);
+  const leave = (to: () => void) => {
+    writing.on = null;
+    to();
+  };
+  const given = {
+    live: writing.live,
+    ...{ project, root, capabilities },
+    open: (command: Command) => leave(() => open(command)),
+  };
   return (
     <Card title={t("write.title")} focused>
       <p>
         <PersonText>{root}</PersonText>
       </p>
       <div className="buttons">
-        <Button
-          className="quiet-button"
-          onPress={() => {
-            writing.on = null;
-            back();
-          }}
-        >
+        <Button className="quiet-button" onPress={() => leave(back)}>
           {t("write.back")}
         </Button>
       </div>
@@ -94,6 +103,7 @@ export function WriteScreen({ writing, root, back }: Given) {
               close={() => void paper.close(at)}
               look={() => void paper.look()}
               focused={chosen === at.of.file}
+              given={given}
             />
           )}
         </div>
