@@ -162,6 +162,30 @@ describe("what differs", { timeout: 30_000 }, () => {
     }
   });
 
+  test("is found at once where one long line became many, or many became one", () => {
+    const next = chance(19);
+    // Of as many letters as a text in Japanese has, so that hardly two lines have none in common.
+    const letter = () => String.fromCodePoint(0x4e00 + next(600));
+    for (const [many, long] of [
+      [150, 40],
+      [500, 30],
+      [1000, 30],
+    ] as const) {
+      const lines = Array.from({ length: many }, () =>
+        Array.from({ length: long }, letter).join(""),
+      );
+      const [one, wrapped] = [`${lines.join("")}\n`, `${lines.join("\n")}\n`];
+      for (const [was, now] of [
+        [one, wrapped],
+        [wrapped, one],
+      ] as const) {
+        const { pieces, cost } = timed(was, now);
+        expect(cost, `${many} lines`).toBeLessThan(2000);
+        expect(made(was, pieces)).toBe(now);
+      }
+    }
+  });
+
   test("is the whole paragraph, where another one that says something else took its place", () => {
     const [first, last] = ["First.\n\n", "\nLast.\n"];
     const old = "Their mean age was 54 years, and most of them were women.\n";

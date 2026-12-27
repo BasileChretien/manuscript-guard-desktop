@@ -17,6 +17,9 @@ const COMPARED = { scanLimit: 250 };
 /** How many pairs of lines are held against each other between two that stayed. Where there are more,
  * it is another text, and only its letters are compared. */
 const MOST_PAIRS = 5000;
+/** How much is held against each other to find lines that were cut or joined, by 32 pieces at a time. It
+ * is more where another program wrapped a text that was one line, and its letters say that best. */
+const MOST_HELD = 2_000_000;
 /** From how much alike two lines are the one is the other, changed. */
 const ALIKE = 0.3;
 /** How much of what a line adds to those before it must be from the one line they are held against, for
@@ -113,8 +116,9 @@ function once(lines: Line[]): Map<string, number> {
 function between(before: Line[], after: Line[], place: { from: number; to: number }): Difference[] {
   if (before.length === 0 && after.length === 0) return [];
   const byLetters = letters(textOf(before), textOf(after), place.from);
-  if (before.length * after.length > MOST_PAIRS) return byLetters;
-  const byLines = linesBetween(before, after, place);
+  const became = before.length * after.length > MOST_PAIRS ? null : changed(before, after);
+  if (became === null) return byLetters;
+  const byLines = linesBetween(before, after, place, became);
   return changesOf(byLetters) < FAR_LESS * changesOf(byLines) ? byLetters : byLines;
 }
 
@@ -123,12 +127,17 @@ const changesOf = (found: Difference[]): number =>
   found.reduce((sum, { from, to, insert }) => sum + to - from + insert.length + PLACE, 0);
 
 /** Lines that came or went, whole, and what changed within those that are still the same. */
-function linesBetween(before: Line[], after: Line[], { from, to }: { from: number; to: number }) {
+function linesBetween(
+  before: Line[],
+  after: Line[],
+  { from, to }: { from: number; to: number },
+  became: Became[],
+): Difference[] {
   const was = textOf(before);
   const found: Difference[] = [];
   let next: Pair = { one: 0, other: 0 };
   const end = { one: before.length, other: after.length, ones: 0, others: 0 };
-  for (const { one, other, ones, others } of [...changed(before, after), end]) {
+  for (const { one, other, ones, others } of [...became, end]) {
     const lines = { from: before[next.one]?.at ?? to, to: before[one]?.at ?? to };
     const insert = textOf(after.slice(next.other, other));
     if (lines.from !== lines.to || insert !== "") found.push(withoutEnd(was, from, lines, insert));
@@ -174,8 +183,9 @@ interface Became extends Pair {
 }
 
 /** Which lines became which, in the same order in both: those that have the most in common in all. A
- * long paragraph counts for more than a short one. */
-function changed(before: Line[], after: Line[]): Became[] {
+ * long paragraph counts for more than a short one. `null` where that is too much to find out. */
+function changed(before: Line[], after: Line[]): Became[] | null {
+  const left = { toHold: MOST_HELD };
   const { ones, others } = piecesOf(before, after);
   // From these two lines on: the most there can be in common, and what to take first for it.
   const most = Array.from({ length: ones.length + 1 }, () => Array(others.length + 1).fill(0));
@@ -184,7 +194,9 @@ function changed(before: Line[], after: Line[]): Became[] {
   for (let one = ones.length - 1; one >= 0; one--) {
     for (let other = others.length - 1; other >= 0; other--) {
       let best = Math.max(from(one + 1, other), from(one, other + 1));
-      for (const { much, ...sizes } of waysOf(ones, others, { one, other })) {
+      const ways = waysOf(ones, others, { one, other }, left);
+      if (left.toHold < 0) return null;
+      for (const { much, ...sizes } of ways) {
         const all = much + from(one + sizes.ones, other + sizes.others);
         // Of lines that are the same, as empty ones are, the first: what was put after them stays there.
         const isMore = first[one]?.[other] ? all > best : all >= best;
@@ -209,6 +221,11 @@ function changed(before: Line[], after: Line[]): Became[] {
   return taken;
 }
 
+/** How much more may be held against each other, which is counted down. */
+interface Left {
+  toHold: number;
+}
+
 interface Way {
   ones: number;
   others: number;
@@ -217,7 +234,7 @@ interface Way {
 }
 
 /** The ways in which the lines from these two on can be the same ones, changed. */
-function waysOf(ones: Pieces[], others: Pieces[], { one, other }: Pair): Way[] {
+function waysOf(ones: Pieces[], others: Pieces[], { one, other }: Pair, left: Left): Way[] {
   const [its, theirs] = [ones[one], others[other]];
   if (!its || !theirs) return [];
   if (its.size === 0 || theirs.size === 0) {
@@ -227,12 +244,12 @@ function waysOf(ones: Pieces[], others: Pieces[], { one, other }: Pair): Way[] {
   const much = beyondChance(both, its, theirs);
   return [
     ...(much > 0 ? [{ ones: 1, others: 1, much }] : []),
-    ...cut(its, others, { at: other, both }).map(({ count, much }) => ({
+    ...cut(its, others, { at: other, both, left }).map(({ count, much }) => ({
       ones: 1,
       others: count,
       much,
     })),
-    ...cut(theirs, ones, { at: one, both }).map(({ count, much }) => ({
+    ...cut(theirs, ones, { at: one, both, left }).map(({ count, much }) => ({
       ones: count,
       others: 1,
       much,
@@ -246,13 +263,15 @@ function waysOf(ones: Pieces[], others: Pieces[], { one, other }: Pair): Way[] {
 function cut(
   whole: Pieces,
   parts: Pieces[],
-  { at, both }: { at: number; both: number },
+  { at, both, left }: { at: number; both: number; left: Left },
 ): { count: number; much: number }[] {
   const ways: { count: number; much: number }[] = [];
   let before = parts[at] as Pieces;
   if (both < CUT * before.size) return ways;
   for (let end = at + 1; end < parts.length; end++) {
     const part = parts[end] as Pieces;
+    left.toHold -= whole.bits.length;
+    if (left.toHold < 0) break;
     if (part.size === 0) continue;
     if (!adds(part, before, whole) || (ways.length === 0 && !adds(before, part, whole))) break;
     before = together(before, part);
