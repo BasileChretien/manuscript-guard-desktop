@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "react-aria-components/Button";
+import { useTranslation } from "react-i18next";
+import { OutsideText, PersonText } from "../quoted.tsx";
+import type { OpenText } from "./open-text.ts";
+import { ChooseVersion, WhatChanged } from "./Versions.tsx";
+import { Why } from "./WriteScreen.tsx";
+
+interface Given {
+  text: OpenText;
+  /** A script that names the file, and may write it. */
+  namedBy: string | null;
+  /** Closes a text whose file is gone. */
+  close: () => void;
+  /** Whether the person asked for this file. */
+  focused: boolean;
+}
+
+/** The text that is open, what is to be known of it, and whether it is saved. */
+export function TextOnScreen({ text, namedBy, close, focused }: Given) {
+  const { t } = useTranslation();
+  const state = useSyncExternalStore(text.subscribe, () => text.state);
+  const [choosing, setChoosing] = useState(false);
+  // What had the focus goes once the person has chosen, or goes back.
+  const [came, setCame] = useState(focused);
+  const { found, other, told, trouble, unkept, unsaved, saving } = state;
+  const { two } = text;
+  const chooses = two !== null && (found !== null || choosing);
+  const toText = () => {
+    setCame(true);
+    setChoosing(false);
+  };
+  return (
+    <>
+      <h2>
+        <PersonText>{text.of.file}</PersonText>
+      </h2>
+      {namedBy !== null && <p className="note">{t("write.named_by", { script: namedBy })}</p>}
+      <NoCopy text={text} />
+      {other?.kind === "changed" && !chooses && (
+        <div role="alert" className="note">
+          <p>{t("write.changed")}</p>
+          <Button className="main-button" onPress={() => setChoosing(true)}>
+            {t("write.see_both")}
+          </Button>
+        </div>
+      )}
+      {other?.kind === "gone" && (
+        <div role="alert" className="note">
+          <p>{t("write.gone")}</p>
+          <Button className="quiet-button" onPress={close}>
+            {t("write.close")}
+          </Button>
+        </div>
+      )}
+      {told && !chooses && (
+        <WhatChanged
+          told={told}
+          seen={() => {
+            text.focus();
+            text.seen();
+          }}
+        />
+      )}
+      {trouble && <Why says={t("write.failed.save")} why={trouble} />}
+      {unkept !== null && (
+        <p role="alert" className="wrong">
+          {t("write.unkept")} <OutsideText>{unkept}</OutsideText>
+        </p>
+      )}
+      {two && chooses ? (
+        <ChooseVersion
+          two={two}
+          found={found}
+          choose={async (now) => {
+            if (await text.choose(now)) toText();
+          }}
+          back={found ? null : toText}
+        />
+      ) : (
+        <Sheet text={text} label={t("write.text_of", { file: text.of.file })} focused={came} />
+      )}
+      <div className="buttons">
+        <Button
+          className="main-button"
+          aria-disabled={!unsaved || two !== null || other !== null}
+          onPress={() => void text.save()}
+        >
+          {t("write.save")}
+        </Button>
+        <p role="status" className="write-state">
+          {t(`write.state.${stateOf(saving, unsaved, two !== null || other !== null)}`)}
+        </p>
+      </div>
+    </>
+  );
+}
+
+const stateOf = (saving: boolean, unsaved: boolean, waits: boolean) => {
+  if (saving) return "saving";
+  if (waits) return "waits";
+  return unsaved ? "unsaved" : "saved";
+};
+
+/** Said where a crash would lose what is typed. */
+function NoCopy({ text: { copy } }: { text: OpenText }) {
+  const { t } = useTranslation();
+  const fault = useSyncExternalStore(copy.subscribe, () => copy.fault);
+  if (fault === null) return null;
+  return (
+    <p role="alert" className="note">
+      {t("write.no_copy")} <OutsideText>{fault}</OutsideText>
+    </p>
+  );
+}
+
+/** Where the editor is. It is taken off the page and kept, with what can be undone. */
+function Sheet({ text, label, focused }: { text: OpenText; label: string; focused: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (host.current) text.show(host.current, label);
+    if (focused) text.focus();
+    return () => text.hide();
+  }, [text, label, focused]);
+  return <div className="sheet" ref={host} />;
+}

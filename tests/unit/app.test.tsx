@@ -15,7 +15,16 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
+import {
+  BUILDS,
+  command,
+  DOCUMENT,
+  FILES,
+  KEPT,
+  noWriting,
+  StandInShell,
+  WATCHER,
+} from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -59,6 +68,7 @@ async function drawn(name: keyof typeof STATES) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={NO_CHOICE}

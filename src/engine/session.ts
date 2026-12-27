@@ -2,6 +2,7 @@
 
 import { accept, type Capabilities } from "./capabilities.ts";
 import {
+  type Answer,
   type Call,
   connect,
   type EngineClient,
@@ -9,6 +10,7 @@ import {
   type JobEvent,
   type Outcome,
   type RunningJob,
+  type TextRequest,
   type Written,
 } from "./client.ts";
 import { asFault, type Fault } from "./fault.ts";
@@ -121,6 +123,12 @@ export class Session {
   /** The line of a command, from the engine that is ready, or `null` with none. */
   readonly line = async (call: Call): Promise<Written | null> =>
     this.#client && this.#state.kind === "ready" ? this.#client.line(call) : null;
+
+  /** Asks the engine that is ready about the paper's text. */
+  readonly text = async (request: TextRequest, params: object): Promise<Answer> =>
+    this.#client && this.#state.kind === "ready"
+      ? this.#client.text(request, params)
+      : { kind: "lost" };
 
   /** Asks what the engine can do, and takes the answer only if the app knows its number. */
   async #ask(client: EngineClient, writer: ShellWriter, run: number, stop: Stop) {

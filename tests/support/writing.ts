@@ -1,0 +1,213 @@
+// A paper whose files are in the test's hands, an engine that lists, reads and saves them as the real
+// one does, an editor that is a plain string, and the app's own folder.
+
+import { createHash } from "node:crypto";
+import type { Answer, EngineClient } from "../../src/engine/client.ts";
+import type { Aside, Copy, HeldCopies, Version } from "../../src/write/aside.ts";
+import type { Given } from "../../src/write/editor.ts";
+import type { Edit, Edited } from "../../src/write/open-text.ts";
+import type { Typed } from "../../src/write/unsaved.ts";
+
+export const ROOT = "C:\\papers\\論文";
+export const MAIN = "manuscript/main.md";
+export const MORE = "manuscript/supplement.md";
+export const THEN = Date.UTC(2026, 11, 27, 5);
+
+export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+const refused = (code: number, said: string, data: unknown = null): Answer => ({
+  kind: "refused",
+  code,
+  said,
+  data,
+});
+
+/** The three requests of the engine, over files that are only here. */
+export class StandInTexts implements Pick<EngineClient, "text"> {
+  readonly files = new Map([
+    [MAIN, "# Methods\n\nWe counted.\n"],
+    [MORE, "# More\n"],
+  ]);
+  leftOut: object[] = [];
+  namedBy: string | null = null;
+  /** What is asked, in order. */
+  readonly asked: string[] = [];
+  /** What the next request of a kind is answered instead, once. */
+  readonly instead = new Map<string, Answer>();
+  /** What a request of a kind waits for. */
+  readonly holds = new Map<string, Promise<unknown>>();
+
+  readonly text = async (method: string, params: object): Promise<Answer> => {
+    this.asked.push(method.replace("text/", ""));
+    await this.holds.get(method);
+    const instead = this.instead.get(method);
+    this.instead.delete(method);
+    if (instead) return instead;
+    const { file = "", text = "", digest } = params as Record<string, string | undefined>;
+    if (method === "text/files") return { kind: "given", value: this.#list() };
+    const now = this.files.get(file);
+    if (method === "text/read") {
+      if (now === undefined) return refused(-32602, `'${file}' is not a file of the paper's text`);
+      return { kind: "given", value: { file, text: now, digest: digestOf(now) } };
+    }
+    if (now === undefined || digestOf(now) !== digest) {
+      const data = { file, digest: now === undefined ? null : digestOf(now) };
+      return refused(-32003, `${file} changed since it was read`, data);
+    }
+    this.files.set(file, text);
+    return { kind: "given", value: { file, digest: digestOf(text) } };
+  };
+
+  #list() {
+    const files = [...this.files].map(([file, text]) => ({
+      file,
+      part: file === MAIN ? "main" : "supplement",
+      format: "markdown",
+      digest: digestOf(text),
+      named_by: file === MAIN ? this.namedBy : null,
+    }));
+    return { files, left_out: this.leftOut };
+  }
+}
+
+/** An editor that is told what the person types. */
+export class StandInEditor implements Edited {
+  readonly given: Given;
+  /** What is on the screen, and the end of it that is a word still being written. */
+  #text: string;
+  #word = "";
+  host: HTMLElement | null = null;
+  focused = 0;
+  ended = false;
+
+  constructor(given: Given) {
+    this.given = given;
+    this.#text = given.text;
+  }
+
+  get text(): string {
+    return this.#text + this.#word;
+  }
+
+  get accepted(): string {
+    return this.#text;
+  }
+
+  type(text: string): void {
+    this.#text = text;
+    this.given.typed();
+  }
+
+  /** Writes a word with an input method, and ends it with none. */
+  compose(word: string): void {
+    this.#word = word;
+    this.given.typed();
+  }
+
+  accept(): void {
+    this.#text += this.#word;
+    this.#word = "";
+    this.given.typed();
+  }
+
+  replace(text: string): void {
+    this.#text = text;
+  }
+
+  place(host: HTMLElement): void {
+    this.host = host;
+    host.textContent = this.text;
+    host.dataset.from = "person";
+  }
+
+  leave(): void {
+    this.host = null;
+  }
+
+  focus(): void {
+    this.focused += 1;
+  }
+
+  end(): void {
+    this.ended = true;
+  }
+}
+
+/** Makes such editors, and has them all. */
+export function editors(): { edit: Edit; made: StandInEditor[] } {
+  const made: StandInEditor[] = [];
+  const edit = (given: Given) => {
+    const one = new StandInEditor(given);
+    made.push(one);
+    return one;
+  };
+  return { edit, made };
+}
+
+/** The safety copies and the versions not taken, as the shell keeps them. */
+export class StandInFolder {
+  copies: Copy[] = [];
+  versions: Version[] = [];
+  unread = 0;
+  /** Why nothing can be kept or given, where that is so. */
+  failure: unknown;
+  /** What the copies of before are given after. */
+  waits: Promise<unknown> | undefined;
+
+  readonly unsaved: HeldCopies = {
+    held: async () => {
+      await this.waits;
+      this.#fails();
+      return { copies: this.copies, unread: this.unread };
+    },
+    keep: async (typed) => {
+      this.#fails();
+      this.copies = [...this.#without(typed), { ...typed, kept: Date.now() }];
+    },
+    drop: async (project, file) => {
+      this.#fails();
+      this.copies = this.#without({ project, file });
+    },
+  };
+
+  readonly aside: Aside = {
+    held: async () => {
+      this.#fails();
+      return { versions: this.versions, unread: 0 };
+    },
+    keep: async (typed, whose) => {
+      this.#fails();
+      const kept = THEN + this.versions.length;
+      this.versions = [{ ...typed, whose, kept }, ...this.versions];
+    },
+    drop: async ({ kept }) => {
+      this.#fails();
+      this.versions = this.versions.filter((one) => one.kept !== kept);
+    },
+  };
+
+  /** The texts that are kept, and those of the versions not taken with whose they are. */
+  get texts() {
+    return {
+      copies: this.copies.map(({ text }) => text),
+      versions: this.versions.map(({ whose, text }) => [whose, text]),
+    };
+  }
+
+  #without({ project, file }: Pick<Typed, "project" | "file">): Copy[] {
+    return this.copies.filter((one) => one.project !== project || one.file !== file);
+  }
+
+  #fails(): void {
+    if (this.failure !== undefined) throw this.failure;
+  }
+}
+
+/** A text that was typed on `on` and not saved, when the app ended. */
+export const left = (text: string, on: string, file = MAIN): Copy => ({
+  project: ROOT,
+  file,
+  digest: digestOf(on),
+  text,
+  kept: THEN,
+});

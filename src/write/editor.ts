@@ -20,10 +20,8 @@ import { ChangeSet, EditorState, type Text, Transaction } from "@codemirror/stat
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
+import type { Format } from "../engine/texts.ts";
 import { differences } from "./differences.ts";
-
-/** What the text of a paper can be written in. */
-export type Format = "markdown" | "latex";
 
 export interface Given {
   /** Its lines end with `\n`, as the engine gives them. Another line end is kept, but what is typed
@@ -74,9 +72,11 @@ export class Editor {
   /** What somebody else changed meanwhile, in the text before the word. */
   #waiting: ChangeSet | null = null;
 
-  constructor(host: HTMLElement, { text, format, label, typed, save }: Given) {
+  /** Where the text is scrolled to while it is off the page, which forgets it. */
+  #held: ReturnType<EditorView["scrollSnapshot"]> | null = null;
+
+  constructor({ text, format, label, typed, save }: Given) {
     this.#box.style.height = "100%";
-    host.append(this.#box);
     // The window's content policy refuses the styles CodeMirror adds to a page. In a shadow root it
     // adds them in another way, which the policy allows.
     const root = this.#box.attachShadow({ mode: "open" });
@@ -180,15 +180,34 @@ export class Editor {
     this.#word = null;
     if (changes === null) return;
     const { state } = this.#view;
-    // By itself, CodeMirror does not hold the words in their place once it has measured every line. It
-    // is given the place before the change, and takes it through the change.
-    const held = state.update({ effects: this.#view.scrollSnapshot() });
-    const changed = held.state.update({
+    const change = {
       changes,
       selection: state.selection.map(changes, sideOfCursor(state, changes)),
       annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
-    });
-    this.#view.dispatch([held, changed]);
+    };
+    if (this.#held) {
+      this.#view.dispatch(change);
+      this.#held = this.#held.map(changes) ?? null;
+      return;
+    }
+    // By itself, CodeMirror does not hold the words in their place once it has measured every line. It
+    // is given the place before the change, and takes it through the change.
+    const held = state.update({ effects: this.#view.scrollSnapshot() });
+    this.#view.dispatch([held, held.state.update(change)]);
+  }
+
+  /** Puts the text in this part of the page. */
+  place(host: HTMLElement): void {
+    host.append(this.#box);
+    if (this.#held) this.#view.dispatch({ effects: this.#held });
+    this.#held = null;
+  }
+
+  /** Takes it off the page, with all that can be undone. */
+  leave(): void {
+    if (!this.#box.isConnected) return;
+    this.#held = this.#view.scrollSnapshot();
+    this.#box.remove();
   }
 
   focus(): void {

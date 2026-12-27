@@ -9,6 +9,7 @@ import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
 import type { KeyShell } from "../settings/providers.ts";
+import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
 
@@ -62,6 +63,18 @@ export const tauriWatcher: Watcher = {
 export const tauriRecent: Kept = {
   read: () => invoke("projects_recent"),
   write: (projects) => invoke("projects_keep", { projects }),
+};
+
+export const tauriCopies: HeldCopies = {
+  held: () => invoke("unsaved_held"),
+  keep: (typed) => invoke("unsaved_keep", { typed }),
+  drop: (project, file) => invoke("unsaved_drop", { project, file }),
+};
+
+export const tauriAside: Aside = {
+  held: () => invoke("aside_held"),
+  keep: (typed, whose) => invoke("aside_keep", { typed, whose }),
+  drop: ({ project, file, kept }) => invoke("aside_drop", { project, file, kept }),
 };
 
 export const tauriDrops: Drops = (tell) => {

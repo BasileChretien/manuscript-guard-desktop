@@ -17,7 +17,16 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { BUILDS, command, DOCUMENT, FILES, KEPT, StandInShell, WATCHER } from "../support/shell.ts";
+import {
+  BUILDS,
+  command,
+  DOCUMENT,
+  FILES,
+  KEPT,
+  noWriting,
+  StandInShell,
+  WATCHER,
+} from "../support/shell.ts";
 
 const SERVE = command("serve", "wait for an editor");
 
@@ -86,6 +95,7 @@ async function ready(document: unknown = WITH_SERVE) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       providers={providers}

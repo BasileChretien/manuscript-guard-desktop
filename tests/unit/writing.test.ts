@@ -1,0 +1,558 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ProjectState } from "../../src/project/project.ts";
+import type { OpenText } from "../../src/write/open-text.ts";
+import { PAUSE } from "../../src/write/unsaved.ts";
+import { Writing } from "../../src/write/writing.ts";
+import {
+  digestOf,
+  editors,
+  left,
+  MAIN,
+  MORE,
+  ROOT,
+  StandInFolder,
+  StandInTexts,
+} from "../support/writing.ts";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const AT_FIRST = "# Methods\n\nWe counted.\n";
+const TYPED = `${AT_FIRST}\nThen we asked.\n`;
+const THEIRS = `# Introduction\n\n${AT_FIRST}`;
+const HOST = { dataset: {} } as HTMLElement;
+
+/** The page as the person comes to it, with the first file on the screen. */
+async function writing({ files = {}, copies = [] as ReturnType<typeof left>[] } = {}) {
+  const engine = new StandInTexts();
+  for (const [file, text] of Object.entries(files)) engine.files.set(file, String(text));
+  const folder = new StandInFolder();
+  folder.copies = copies;
+  const { edit, made } = editors();
+  const one = new Writing(engine, folder.unsaved, folder.aside, edit);
+  const paper = one.of(ROOT);
+  await paper.enter();
+  const at = (): OpenText => {
+    if (!paper.state.at) throw new Error("no file is open");
+    return paper.state.at;
+  };
+  const shown = () => {
+    at().show({ dataset: {} } as HTMLElement, "The text");
+    const last = made.at(-1);
+    if (!last) throw new Error("no editor was made");
+    return last;
+  };
+  const settled = () => vi.advanceTimersByTimeAsync(PAUSE);
+  /** All that waits for nothing else is done. */
+  const soon = () => vi.advanceTimersByTimeAsync(0);
+  return { engine, folder, one, paper, at, shown, made, settled, soon };
+}
+
+test("the first file is on the screen, and all of it is saved", async () => {
+  const { paper, at, shown } = await writing();
+  expect(paper.state.files?.files.map((one) => one.file)).toEqual([MAIN, MORE]);
+  expect(at().of).toEqual({ project: ROOT, file: MAIN });
+  expect(shown().text).toBe(AT_FIRST);
+  expect(at().state).toMatchObject({ unsaved: false, saving: false, other: null, found: null });
+  expect(paper.unsaved).toEqual([]);
+});
+
+test("what is typed is in the file once it is saved, and not before", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  shown().type(TYPED);
+  expect(paper.unsaved).toEqual([MAIN]);
+  await settled();
+  expect(folder.texts.copies).toEqual([TYPED]);
+  expect(engine.files.get(MAIN)).toBe(AT_FIRST);
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(TYPED);
+  expect(at().state).toMatchObject({ unsaved: false, saving: false, trouble: null });
+  await settled();
+  expect(folder.texts.copies).toEqual([]);
+  // And again, over what it saved itself.
+  shown().type(AT_FIRST);
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(AT_FIRST);
+});
+
+test("with nothing to save, the engine is not asked", async () => {
+  const { engine, at, shown } = await writing();
+  shown().type(TYPED);
+  shown().type(AT_FIRST);
+  expect(at().state.unsaved).toBe(false);
+  expect(await at().save()).toBe(true);
+  expect(engine.asked).not.toContain("save");
+});
+
+test("what is typed while a save runs stays unsaved, and has its copy", async () => {
+  const { engine, folder, at, shown, settled } = await writing();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  engine.holds.set("text/save", promise);
+  shown().type(TYPED);
+  const saving = at().save();
+  await settled();
+  expect(at().state.saving).toBe(true);
+  shown().type(`${TYPED}\nMore.\n`);
+  resolve();
+  expect(await saving).toBe(false);
+  expect(engine.files.get(MAIN)).toBe(TYPED);
+  expect(at().state).toMatchObject({ unsaved: true, saving: false });
+  await settled();
+  expect(folder.copies).toMatchObject([{ text: `${TYPED}\nMore.\n`, digest: digestOf(TYPED) }]);
+  expect(await at().save()).toBe(true);
+});
+
+test("half a word is not saved, and is not in the way of a save", async () => {
+  const { engine, folder, at, shown, settled } = await writing();
+  const editor = shown();
+  editor.type(TYPED);
+  editor.compose("かんj");
+  expect(await at().save()).toBe(false);
+  expect(engine.files.get(MAIN)).toBe(TYPED);
+  await settled();
+  // The copy has it all the same: a crash is to cost no more than it must.
+  expect(folder.texts.copies).toEqual([`${TYPED}かんj`]);
+  editor.accept();
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(`${TYPED}かんj`);
+});
+
+test("a text with half a character in it is saved with the rest whole", async () => {
+  const { engine, at, shown } = await writing();
+  shown().type("One \ud83d and more.\n");
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe("One \ufffd and more.\n");
+});
+
+test("why a save did nothing is said, the text stays unsaved, and it can be tried again", async () => {
+  const { engine, at, shown } = await writing();
+  shown().type(TYPED);
+  const held = { kind: "refused", code: -32004, said: "Word has it", data: null } as const;
+  engine.instead.set("text/save", held);
+  expect(await at().save()).toBe(false);
+  expect(at().state).toMatchObject({
+    unsaved: true,
+    trouble: { kind: "held", said: "Word has it" },
+  });
+  engine.instead.set("text/save", { kind: "lost" });
+  await at().save();
+  expect(at().state).toMatchObject({ unsaved: true, trouble: { kind: "lost" } });
+  engine.instead.set("text/save", { kind: "given", value: { digest: 5 } });
+  await at().save();
+  expect(at().state).toMatchObject({ unsaved: true, trouble: { kind: "unread" } });
+  expect(await at().save()).toBe(true);
+  expect(at().state.trouble).toBeNull();
+});
+
+test("a save the engine made and could not tell of is known for one", async () => {
+  const { engine, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.set(MAIN, TYPED);
+  expect(await at().save()).toBe(true);
+  expect(at().state.other).toBeNull();
+});
+
+test("somebody else's change is shown and said where nothing is unsaved", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  const editor = shown();
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  expect(editor.text).toBe(THEIRS);
+  expect(at().state).toMatchObject({ unsaved: false, told: { before: AT_FIRST, now: THEIRS } });
+  // A second one before the person has looked is said with the first.
+  engine.files.set(MAIN, `${THEIRS}\nEnd.\n`);
+  await paper.look();
+  expect(at().state.told).toEqual({ before: AT_FIRST, now: `${THEIRS}\nEnd.\n` });
+  at().seen();
+  expect(at().state.told).toBeNull();
+  await settled();
+  expect(folder.texts).toEqual({ copies: [], versions: [] });
+  // What is typed on it is saved over it.
+  editor.type(TYPED);
+  expect(await at().save()).toBe(true);
+});
+
+test("a change to a file with unsaved text changes nothing, and nothing is saved over it", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  const editor = shown();
+  editor.type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  expect(editor.text).toBe(TYPED);
+  expect(at().two).toEqual({ mine: TYPED, theirs: THEIRS, same: false });
+  expect(await at().save()).toBe(false);
+  expect(engine.files.get(MAIN)).toBe(THEIRS);
+  await settled();
+  // The copy still says which file it was typed on.
+  expect(folder.copies).toMatchObject([{ text: TYPED, digest: digestOf(AT_FIRST) }]);
+});
+
+test("a save finds such a change by itself, where the folder is not watched", async () => {
+  const { engine, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  expect(await at().save()).toBe(false);
+  expect(engine.files.get(MAIN)).toBe(THEIRS);
+  expect(at().state.other).toMatchObject({ kind: "changed", text: THEIRS });
+});
+
+test.each([
+  ["mine", TYPED, [["file", THEIRS]]],
+  ["the file’s", THEIRS, [["mine", TYPED]]],
+  [
+    "some of each",
+    "# Both\n",
+    [
+      ["file", THEIRS],
+      ["mine", TYPED],
+    ],
+  ],
+])("of two versions, %s is taken and what is not taken is kept", async (_name, text, versions) => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  const editor = shown();
+  editor.type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  expect(await at().choose(text)).toBe(true);
+  expect(folder.texts.versions).toEqual(versions);
+  expect(editor.text).toBe(text);
+  expect(at().two).toBeNull();
+  // It is not in the file by that. The person saves it, over the version they have seen.
+  expect(engine.files.get(MAIN)).toBe(THEIRS);
+  expect(at().state.unsaved).toBe(text !== THEIRS);
+  await settled();
+  expect(folder.texts.copies).toEqual(text === THEIRS ? [] : [text]);
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(text);
+});
+
+test("where the other version cannot be kept, none is taken", async () => {
+  const { engine, folder, paper, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  folder.failure = { code: "not-kept", quoted: "the disk is full" };
+  expect(await at().choose(THEIRS)).toBe(false);
+  expect(at().state.unkept).toBe("the disk is full");
+  expect(at().text).toBe(TYPED);
+  folder.failure = undefined;
+  expect(await at().choose(THEIRS)).toBe(true);
+  expect(at().state.unkept).toBeNull();
+});
+
+test("a file that changes again while the person chooses is put to them again", async () => {
+  const { engine, folder, paper, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  const keeps = folder.aside.keep;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  folder.aside.keep = async (...given) => {
+    await promise;
+    await keeps(...given);
+  };
+  const choosing = at().choose(TYPED);
+  engine.files.set(MAIN, "# Another\n");
+  await paper.look();
+  resolve();
+  expect(await choosing).toBe(false);
+  expect(at().two).toMatchObject({ mine: TYPED, theirs: "# Another\n" });
+});
+
+test("a change that is taken back, or that is the same as what was typed, leaves nothing to choose", async () => {
+  const { engine, paper, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  engine.files.set(MAIN, AT_FIRST);
+  await paper.look();
+  expect(at().state).toMatchObject({ other: null, unsaved: true });
+  engine.files.set(MAIN, TYPED);
+  await paper.look();
+  expect(at().state).toMatchObject({ other: null, unsaved: false });
+});
+
+test("text whose file is gone stays, is kept, and is saved once the file is back", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  const editor = shown();
+  engine.files.delete(MAIN);
+  await paper.look();
+  expect(at().state).toMatchObject({ unsaved: true, other: { kind: "gone" } });
+  expect(editor.text).toBe(AT_FIRST);
+  await settled();
+  expect(folder.texts.copies).toEqual([AT_FIRST]);
+  expect(await at().save()).toBe(false);
+  engine.files.set(MAIN, AT_FIRST);
+  await paper.look();
+  expect(at().state).toMatchObject({ unsaved: false, other: null });
+  await settled();
+  expect(folder.texts.copies).toEqual([]);
+});
+
+test("a save to a file that went says so", async () => {
+  const { engine, at, shown } = await writing();
+  shown().type(TYPED);
+  engine.files.delete(MAIN);
+  expect(await at().save()).toBe(false);
+  expect(at().state.other).toEqual({ kind: "gone" });
+});
+
+test("text whose file is gone can be closed, and is among what is kept", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  const editor = shown();
+  editor.type(TYPED);
+  engine.files.delete(MAIN);
+  await paper.look();
+  folder.failure = new Error("no room");
+  await paper.close(at());
+  expect(paper.state.open).toHaveLength(1);
+  folder.failure = undefined;
+  await paper.close(at());
+  expect(paper.state).toMatchObject({ open: [], at: null, versions: [{ text: TYPED }] });
+  expect(editor.ended).toBe(true);
+  await settled();
+  expect(folder.texts.copies).toEqual([]);
+  await paper.drop(paper.state.versions[0] as (typeof paper.state.versions)[number]);
+  expect(paper.state.versions).toEqual([]);
+});
+
+test("a file that cannot be read at this moment is as it was", async () => {
+  const { engine, paper, at, shown } = await writing();
+  const editor = shown();
+  editor.type(TYPED);
+  const files = [{ file: MAIN, part: "main", format: "markdown", digest: null, named_by: null }];
+  engine.instead.set("text/files", { kind: "given", value: { files, left_out: [] } });
+  await paper.look();
+  expect(at().state).toMatchObject({ other: null, unsaved: true });
+});
+
+test("a list that cannot be had says why, and leaves what is open", async () => {
+  const { engine, paper, at } = await writing();
+  const said = "paper.yaml, line 3: a value is missing";
+  engine.instead.set("text/files", { kind: "refused", code: -32602, said, data: null });
+  await paper.look();
+  expect(paper.state).toMatchObject({ failed: { kind: "refused", said }, files: { leftOut: [] } });
+  expect(at().state.other).toBeNull();
+  engine.instead.set("text/files", {
+    kind: "given",
+    value: { files: [{ file: 3 }], left_out: [] },
+  });
+  await paper.look();
+  expect(paper.state.failed).toEqual({ kind: "unread" });
+  await paper.look();
+  expect(paper.state.failed).toBeNull();
+});
+
+test("what a look finds is held to the save before it", async () => {
+  const { engine, paper, at, shown } = await writing();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  engine.holds.set("text/save", promise);
+  shown().type(TYPED);
+  const saving = at().save();
+  // The folder is said to have changed by the save itself, before its answer is here.
+  const looking = paper.look();
+  void paper.look();
+  await vi.advanceTimersByTimeAsync(0);
+  shown().type(`${TYPED}\nMore.\n`);
+  resolve();
+  await Promise.all([saving, looking]);
+  expect(at().state).toMatchObject({ other: null, told: null, unsaved: true });
+  expect(engine.asked.filter((one) => one === "files")).toHaveLength(2);
+});
+
+test("another file has its own text, and going back loses nothing of the first", async () => {
+  const { engine, paper, at, shown, made } = await writing();
+  shown().type(TYPED);
+  await paper.open(MORE);
+  expect(at().of.file).toBe(MORE);
+  shown().type("# More and more\n");
+  expect(paper.unsaved).toEqual([MAIN, MORE]);
+  await paper.open(MAIN);
+  expect(at().text).toBe(TYPED);
+  shown();
+  expect(made).toHaveLength(2);
+  expect(await paper.save()).toBe(true);
+  expect([...engine.files.values()]).toEqual([TYPED, "# More and more\n"]);
+});
+
+test("of two files asked for one after the other, the last is shown, though the first comes later", async () => {
+  const third = "manuscript/third.md";
+  const { engine, paper, at, soon } = await writing({ files: { [third]: "3\n" } });
+  const [slow, fast] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  engine.holds.set("text/read", slow.promise);
+  const first = paper.open(MORE);
+  await soon();
+  engine.holds.set("text/read", fast.promise);
+  const last = paper.open(third);
+  await soon();
+  expect(paper.state.opening).toBe(third);
+  fast.resolve();
+  await last;
+  expect(at().of.file).toBe(third);
+  slow.resolve();
+  await first;
+  expect(at().of.file).toBe(third);
+  expect(paper.state).toMatchObject({ opening: null, unopened: null });
+});
+
+test("a file that cannot be opened says why, and the one that was open stays", async () => {
+  const { engine, paper, at } = await writing();
+  const said = `${MORE} is not UTF-8 text`;
+  engine.instead.set("text/read", { kind: "refused", code: -32602, said, data: null });
+  await paper.open(MORE);
+  expect(paper.state).toMatchObject({ unopened: { file: MORE, why: { said } }, opening: null });
+  expect(at().of.file).toBe(MAIN);
+  await paper.open(MORE);
+  expect(paper.state.unopened).toBeNull();
+});
+
+test("the project's text is the same one when the person comes back to it", async () => {
+  const { one, paper, shown } = await writing();
+  shown().type(TYPED);
+  expect(one.of("c:/papers/論文/")).toBe(paper);
+  expect(one.of("C:\\papers\\other")).not.toBe(paper);
+  await paper.enter();
+  expect(paper.unsaved).toEqual([MAIN]);
+});
+
+test("it looks again each time the folder has changed and is still", async () => {
+  const { engine, one, paper, soon } = await writing();
+  const state = { changes: 0, changing: false, next: { root: ROOT } } as unknown as ProjectState;
+  let told = () => {};
+  const subscribe = (hear: () => void) => {
+    told = hear;
+    return () => {};
+  };
+  one.follow({ state, subscribe });
+  const looks = () => engine.asked.filter((what) => what === "files").length;
+  const before = looks();
+  const says = async (change: Partial<ProjectState>) => {
+    Object.assign(state, change);
+    told();
+    await soon();
+    return looks() - before;
+  };
+  expect(await says({ changes: 1, changing: true })).toBe(0);
+  expect(await says({ changes: 2, changing: false })).toBe(1);
+  // Something else of the project, such as a check that has ended.
+  expect(await says({})).toBe(1);
+  engine.files.set(MAIN, THEIRS);
+  expect(await says({ changes: 3 })).toBe(2);
+  expect(paper.state.at?.text).toBe(THEIRS);
+});
+
+test("text from before the app ended waits for the person, and is typed on by nobody meanwhile", async () => {
+  const { folder, paper, at, settled } = await writing({ copies: [left(TYPED, AT_FIRST)] });
+  expect(at().two).toEqual({ mine: TYPED, theirs: AT_FIRST, same: true });
+  expect(at().state.found?.kept).toBeGreaterThan(0);
+  expect(paper.unsaved).toEqual([MAIN]);
+  expect(await at().save()).toBe(false);
+  await settled();
+  expect(folder.texts.copies).toEqual([TYPED]);
+});
+
+test("taken back, it is unsaved text, and the file it was typed on needs no keeping", async () => {
+  const { engine, folder, at, shown, settled } = await writing({ copies: [left(TYPED, AT_FIRST)] });
+  expect(await at().choose(TYPED)).toBe(true);
+  expect(shown().text).toBe(TYPED);
+  expect(at().state).toMatchObject({ found: null, unsaved: true });
+  await settled();
+  expect(folder.texts).toEqual({ copies: [TYPED], versions: [] });
+  expect(await at().save()).toBe(true);
+  expect(engine.files.get(MAIN)).toBe(TYPED);
+});
+
+test("dropped, it goes, and is among what is kept for a while", async () => {
+  const { folder, at, shown, settled } = await writing({ copies: [left(TYPED, AT_FIRST)] });
+  expect(await at().choose(AT_FIRST)).toBe(true);
+  expect(shown().text).toBe(AT_FIRST);
+  await settled();
+  expect(folder.texts).toEqual({ copies: [], versions: [["mine", TYPED]] });
+  expect(at().state.unsaved).toBe(false);
+});
+
+test("typed on another version than the file is now, neither is lost", async () => {
+  const { folder, at } = await writing({
+    files: { [MAIN]: THEIRS },
+    copies: [left(TYPED, AT_FIRST)],
+  });
+  expect(at().two).toEqual({ mine: TYPED, theirs: THEIRS, same: false });
+  await at().choose(TYPED);
+  expect(folder.texts.versions).toEqual([["file", THEIRS]]);
+});
+
+test("a file that changes while such a text waits is the one it is held against", async () => {
+  const { engine, paper, at } = await writing({ copies: [left(TYPED, AT_FIRST)] });
+  engine.files.set(MAIN, THEIRS);
+  await paper.look();
+  expect(at().two).toEqual({ mine: TYPED, theirs: THEIRS, same: false });
+  engine.files.delete(MAIN);
+  await paper.look();
+  // There is nothing to choose from any more, and what was typed is what is left.
+  expect(at().two).toBeNull();
+  expect(at().text).toBe(TYPED);
+  expect(at().state).toMatchObject({ unsaved: true, other: { kind: "gone" } });
+});
+
+test("text that was saved before the app ended is not offered, and its copy goes", async () => {
+  const { folder, at, settled } = await writing({ copies: [left(AT_FIRST, "# Before\n")] });
+  expect(at().state).toMatchObject({ found: null, unsaved: false });
+  await settled();
+  expect(folder.texts.copies).toEqual([]);
+});
+
+test("text of another file waits until that is opened, and of one that is gone it can be dropped", async () => {
+  const { folder, paper, at, settled } = await writing({
+    copies: [left("# More!\n", "# More\n", MORE), left("Lost.\n", "", "manuscript/gone.md")],
+  });
+  expect(at().state.found).toBeNull();
+  expect(paper.unsaved).toEqual([MORE, "manuscript/gone.md"]);
+  expect(await paper.save()).toBe(false);
+  await paper.open(MORE);
+  expect(at().two?.mine).toBe("# More!\n");
+  const [gone] = paper.before;
+  if (gone) paper.dropBefore(gone);
+  expect(paper.before).toEqual([]);
+  await settled();
+  expect(folder.texts.copies).toEqual(["# More!\n"]);
+});
+
+test("no file is opened before it is known what was typed in it before the app ended", async () => {
+  const folder = new StandInFolder();
+  folder.copies = [left(TYPED, AT_FIRST)];
+  const { promise, resolve } = Promise.withResolvers<void>();
+  folder.waits = promise;
+  const { edit } = editors();
+  const paper = new Writing(new StandInTexts(), folder.unsaved, folder.aside, edit).of(ROOT);
+  const entered = paper.enter();
+  await vi.advanceTimersByTimeAsync(PAUSE);
+  // Typed on, it would take the place of what is not known yet.
+  expect(paper.state).toMatchObject({ at: null, opening: MAIN });
+  resolve();
+  await entered;
+  expect(paper.state.at?.state.found?.text).toBe(TYPED);
+  expect(folder.texts.copies).toEqual([TYPED]);
+});
+
+test("copies that cannot be read, or not given at all, are said", async () => {
+  const folder = new StandInFolder();
+  folder.unread = 2;
+  const { edit } = editors();
+  const some = new Writing(new StandInTexts(), folder.unsaved, folder.aside, edit);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(some.before).toEqual({ unread: 2, fault: null });
+  folder.failure = { code: "not-kept", quoted: "no access" };
+  const none = new Writing(new StandInTexts(), folder.unsaved, folder.aside, edit);
+  await none.of(ROOT).enter();
+  expect(none.before).toEqual({ unread: 0, fault: "no access" });
+  // The text can be written all the same.
+  expect(none.of(ROOT).state).toMatchObject({ fault: "no access", at: { of: { file: MAIN } } });
+});
+
+test("taken off the page and put back, the text has the same editor", async () => {
+  const { at, shown, made } = await writing();
+  shown().type(TYPED);
+  at().hide();
+  at().show(HOST, "The text");
+  expect(made).toHaveLength(1);
+});

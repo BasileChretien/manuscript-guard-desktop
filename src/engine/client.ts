@@ -58,6 +58,16 @@ export type Outcome =
 /** The command line of a job, after the program's name, or why the engine would not run it. */
 export type Written = { line: string[] } | { said: string };
 
+/** The requests about the paper's text. `texts.ts` reads what they give. */
+export type TextRequest = "text/files" | "text/read" | "text/save";
+
+/** What the engine gave, or why it did not. */
+export type Answer =
+  | { kind: "given"; value: unknown }
+  | { kind: "refused"; code: number; said: string; data: unknown }
+  /** The engine stopped. */
+  | { kind: "lost" };
+
 export interface RunningJob {
   ended: Promise<Outcome>;
   /** Asks the engine to stop it, which `ended` tells once it is done. */
@@ -73,6 +83,8 @@ export interface EngineClient {
    * asked for as a form is filled in, so no folder is: the engine would look at it before all else,
    * and does nothing meanwhile, which takes most of a minute where its computer is away. */
   line: (call: Call) => Promise<Written | null>;
+  /** Asks about the paper's text. No job is waited for, but by a save while one writes the text. */
+  text: (request: TextRequest, params: object) => Promise<Answer>;
   /** Stops listening, and refuses the requests still waiting for an answer. */
   dispose: () => void;
 }
@@ -128,6 +140,14 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
       connection.sendRequest<{ line: string[] }>("line", call).then(
         ({ line }) => ({ line }),
         (error) => (isAnswer(error) ? { said: error.message } : null),
+      ),
+    text: (request, params) =>
+      connection.sendRequest<unknown>(request, params).then(
+        (value): Answer => ({ kind: "given", value }),
+        (error): Answer =>
+          isAnswer(error)
+            ? { kind: "refused", code: error.code, said: error.message, data: error.data }
+            : { kind: "lost" },
       ),
     dispose: () => connection.dispose(),
   };

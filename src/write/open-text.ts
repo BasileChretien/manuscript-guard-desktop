@@ -1,0 +1,304 @@
+// One file of the paper's text that is open: what is typed, what was read of the file, whether the two
+// are the same, and what to do where somebody else changed the file meanwhile. The app never joins two
+// versions by itself, and saves over no version the person has not seen.
+
+import type { Failure, Format, ReadText, Saved, Texts } from "../engine/texts.ts";
+import { saidOf } from "../shell/audit-files.ts";
+import type { Aside, Whose } from "./aside.ts";
+import type { Given } from "./editor.ts";
+import type { Of, SafetyCopy } from "./unsaved.ts";
+
+/** What is asked of the editor (`editor.ts`). */
+export interface Edited {
+  readonly text: string;
+  readonly accepted: string;
+  replace: (text: string) => void;
+  /** Puts it in this part of the page. Off it, it keeps all it had. */
+  place: (host: HTMLElement) => void;
+  leave: () => void;
+  focus: () => void;
+  end: () => void;
+}
+export type Edit = (given: Given) => Edited;
+
+/** What was typed before the app ended, and in no file since. */
+export interface Found {
+  text: string;
+  /** When its copy was made, in milliseconds since 1970. */
+  kept: number;
+  /** The digest of the file it was typed on. */
+  digest: string;
+}
+
+export interface TextState {
+  /** Whether something of it is in no file. */
+  unsaved: boolean;
+  saving: boolean;
+  /** Why the last save did nothing. */
+  trouble: Failure | Extract<Saved, { kind: "held" }> | null;
+  /** The file, where somebody else left it otherwise than this was typed on: what it says now, or that
+   * the engine lists it no more. Nothing is saved until the person has chosen. */
+  other: ({ kind: "changed" } & ReadText) | { kind: "gone" } | null;
+  /** What was found from before the app ended, until the person takes it back or drops it. */
+  found: Found | null;
+  /** What somebody else changed that is shown already, as nothing was unsaved. */
+  told: { before: string; now: string } | null;
+  /** Why the version that is not taken could not be kept, so that none was taken. */
+  unkept: string | null;
+}
+
+/** The two versions the person chooses from. */
+export interface Two {
+  mine: string;
+  theirs: string;
+  /** Whether the file is the one that mine was typed on, and so has nothing of somebody else's. */
+  same: boolean;
+}
+
+export interface Parts {
+  texts: Pick<Texts, "read" | "save">;
+  copy: SafetyCopy;
+  aside: Pick<Aside, "keep">;
+  edit: Edit;
+  /** Does what asks the engine for this paper's text one after the other: what a look finds is held to
+   * what was saved before it. */
+  inTurn: <Result>(what: () => Promise<Result>) => Promise<Result>;
+}
+
+const AT_FIRST: TextState = {
+  unsaved: false,
+  saving: false,
+  trouble: null,
+  other: null,
+  found: null,
+  told: null,
+  unkept: null,
+};
+
+export class OpenText {
+  readonly of: Of;
+  readonly format: Format;
+  readonly #parts: Parts;
+  readonly #told = new Set<() => void>();
+  #state = AT_FIRST;
+  /** The file as it was read or saved last. */
+  #file: ReadText;
+  /** The text, until there is an editor for it. */
+  #text: string;
+  #editor: Edited | null = null;
+  #saves = 0;
+
+  constructor(of: Of, format: Format, file: ReadText, parts: Parts, found: Found | null = null) {
+    this.of = of;
+    this.format = format;
+    this.#file = file;
+    this.#text = file.text;
+    this.#parts = parts;
+    if (found) this.#state = { ...AT_FIRST, unsaved: true, found };
+  }
+
+  get state(): TextState {
+    return this.#state;
+  }
+
+  readonly subscribe = (told: () => void): (() => void) => {
+    this.#told.add(told);
+    return () => this.#told.delete(told);
+  };
+
+  /** Why there is no copy of what is unsaved, where one could not be made. */
+  get copy(): Pick<SafetyCopy, "fault" | "subscribe"> {
+    return this.#parts.copy;
+  }
+
+  /** All that is typed, with a word that is still being written. */
+  get text(): string {
+    return this.#editor?.text ?? this.#text;
+  }
+
+  get #accepted(): string {
+    return this.#editor?.accepted ?? this.#text;
+  }
+
+  /** The two versions, where there are two. */
+  get two(): Two | null {
+    const { found, other } = this.#state;
+    if (found) {
+      const same = found.digest === this.#file.digest;
+      return { mine: found.text, theirs: this.#file.text, same };
+    }
+    if (other?.kind !== "changed") return null;
+    return { mine: this.#accepted, theirs: other.text, same: false };
+  }
+
+  /** Shows the text there, for the person to type in. */
+  show(host: HTMLElement, label: string): void {
+    this.#editor ??= this.#parts.edit({
+      text: this.#text,
+      format: this.format,
+      label,
+      typed: () => this.#typed(),
+      save: () => void this.save(),
+    });
+    this.#editor.place(host);
+  }
+
+  hide(): void {
+    this.#editor?.leave();
+  }
+
+  focus(): void {
+    this.#editor?.focus();
+  }
+
+  end(): void {
+    this.#editor?.end();
+    this.#editor = null;
+  }
+
+  /** Saves it, and says whether all of it is in the file now. */
+  async save(): Promise<boolean> {
+    this.#saves += 1;
+    this.#become({ saving: true });
+    await this.#parts.inTurn(() => this.#save());
+    this.#saves -= 1;
+    this.#become({ saving: this.#saves > 0 });
+    return !this.#state.unsaved;
+  }
+
+  async #save(again = true): Promise<void> {
+    const { found, other, unsaved } = this.#state;
+    if (found || other) return;
+    if (!unsaved) return this.#become({ trouble: null });
+    const { of } = this;
+    // A word that is still being written is not in it, and stays unsaved.
+    const text = this.#accepted;
+    const { digest } = this.#file;
+    // The engine takes no text with half a character in it, and the rest is not to wait for that.
+    const typed = { text: text.toWellFormed(), digest };
+    const saved = await this.#parts.texts.save(of.project, of.file, typed);
+    if (saved.kind === "saved") {
+      this.#file = { text, digest: saved.digest };
+      return this.#settle({ trouble: null });
+    }
+    if (saved.kind !== "changed") return this.#become({ trouble: saved });
+    if (saved.digest === null) return this.lose();
+    await this.#read();
+    // It says the same as before, with another line end for one.
+    if (again && this.#state.other === null && this.#state.trouble === null)
+      await this.#save(false);
+  }
+
+  /** The engine lists this file with this digest now, `null` where it cannot be read at this moment.
+   * This is for whoever has the turn. */
+  async meets(digest: string | null): Promise<void> {
+    const { other } = this.#state;
+    if (digest === null || (other?.kind === "changed" && other.digest === digest)) return;
+    if (digest !== this.#file.digest) return this.#read();
+    // It is again what this was typed on.
+    if (other) this.#settle({ other: null });
+  }
+
+  /** The engine lists this file no more. What is on the screen is then in no file. */
+  lose(): void {
+    const { found, other } = this.#state;
+    if (other?.kind === "gone") return;
+    if (found) this.#text = found.text;
+    this.#settle({ other: { kind: "gone" }, found: null });
+  }
+
+  async #read(): Promise<void> {
+    const got = await this.#parts.texts.read(this.of.project, this.of.file);
+    if (got.kind !== "given") return this.#become({ trouble: got });
+    const now = got.value;
+    const { text: before } = this.#file;
+    const typed = this.#accepted;
+    if (this.#state.found) {
+      this.#file = now;
+      this.#text = now.text;
+      this.#become({ trouble: null, other: null, found: { ...this.#state.found } });
+    } else if (now.text === before || now.text === typed) {
+      this.#file = now;
+      this.#settle({ trouble: null, other: null });
+    } else if (typed === before) {
+      const { told } = this.#state;
+      this.#file = now;
+      this.#put(now.text);
+      // What the person has not looked at yet is still said, from before the first change.
+      const first = told?.now === before ? told.before : before;
+      this.#settle({ trouble: null, other: null, told: { before: first, now: now.text } });
+    } else this.#become({ trouble: null, other: { kind: "changed", ...now } });
+  }
+
+  /** The person has seen what somebody else changed. */
+  seen(): void {
+    this.#become({ told: null });
+  }
+
+  /** Of the two versions, this is what the text is to be. It is not saved by that. Each version that
+   * would be lost is kept first, and where that cannot be, nothing is chosen. */
+  async choose(text: string): Promise<boolean> {
+    const { two } = this;
+    if (!two) return false;
+    const { found, other } = this.#state;
+    const file =
+      other?.kind === "changed" ? { text: other.text, digest: other.digest } : this.#file;
+    const mine = { text: two.mine, digest: found?.digest ?? this.#file.digest };
+    const lost: [ReadText, Whose][] = [];
+    if (text !== two.mine) lost.push([mine, "mine"]);
+    if (text !== two.theirs && !two.same) lost.push([file, "file"]);
+    if (!(await this.#aside(lost))) return false;
+    // The file changed again meanwhile, and the person has not seen that.
+    if (this.two?.theirs !== two.theirs) return false;
+    this.#file = file;
+    this.#put(text);
+    this.#settle({ found: null, other: null, trouble: null });
+    return true;
+  }
+
+  /** Keeps what is on the screen among the versions not taken, before the text is closed. */
+  async putAside(): Promise<boolean> {
+    if (!(await this.#aside([[{ text: this.text, digest: this.#file.digest }, "mine"]])))
+      return false;
+    this.#parts.copy.settled();
+    return true;
+  }
+
+  async #aside(versions: readonly [ReadText, Whose][]): Promise<boolean> {
+    try {
+      for (const [{ text, digest }, whose] of versions) {
+        await this.#parts.aside.keep({ ...this.of, digest, text: text.toWellFormed() }, whose);
+      }
+      this.#become({ unkept: null });
+      return true;
+    } catch (error) {
+      this.#become({ unkept: saidOf(error) });
+      return false;
+    }
+  }
+
+  #typed(): void {
+    this.#settle({});
+  }
+
+  #put(text: string): void {
+    this.#text = text;
+    this.#editor?.replace(text);
+  }
+
+  /** Makes a copy of what is in no file, or has the copy go. */
+  #settle(change: Partial<TextState>): void {
+    const other = change.other === undefined ? this.#state.other : change.other;
+    const unsaved = other?.kind === "gone" || this.text !== this.#file.text;
+    if (unsaved) this.#parts.copy.typed(this.#file.digest, this.text);
+    else this.#parts.copy.settled();
+    this.#become({ ...change, unsaved });
+  }
+
+  #become(change: Partial<TextState>): void {
+    const names = Object.keys(change) as (keyof TextState)[];
+    if (names.every((name) => change[name] === this.#state[name])) return;
+    this.#state = { ...this.#state, ...change };
+    for (const told of this.#told) told();
+  }
+}

@@ -46,15 +46,22 @@ reports, such as how many people installed it and how it crashed.
 
 ## What is kept on your computer
 
-| What                                                         | Where                          | When the app is removed |
-| ------------------------------------------------------------ | ------------------------------ | ----------------------- |
-| Your papers, and the records the checks keep beside them     | the paper's own folder         | they stay               |
-| The app's settings, the engine's cache and its crash reports | the app's private folder       | Windows removes them    |
-| The keys you gave for AI providers                           | the Windows Credential Manager | **they stay**           |
-| What a script of a paper wrote, or a program you installed   | where it put it                | it stays                |
+| What                                                           | Where                          | When the app is removed |
+| -------------------------------------------------------------- | ------------------------------ | ----------------------- |
+| Your papers, and the records the checks keep beside them       | the paper's own folder         | they stay               |
+| The app's settings, the engine's cache and its crash reports   | the app's private folder       | Windows removes them    |
+| Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
+| The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
+| What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
 The app's settings hold the folders of the last ten projects you opened, and nothing else about them. You
 can take each off the list in the app.
+
+Text you type and have not saved is copied to the app's private folder within ten seconds, so that a crash
+does not lose it. The copy goes when you save the text or drop it. Where a file changed while you typed,
+you choose between two versions, and the one you do not take is kept there for 30 days. Write lists each
+of these and deletes it when you say so. A copy has the words themselves, the folder of the paper and the
+name of the file, and any program that runs as you can read it.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

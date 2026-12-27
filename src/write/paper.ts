@@ -1,0 +1,213 @@
+// The text of one paper: its files as the engine lists them, those that are open, and what is kept of
+// them outside the paper. It outlives the page, so that going to another and back loses nothing.
+
+import { samePath } from "../commands/paths.ts";
+import type { Failure, TextFile, TextFiles, Texts } from "../engine/texts.ts";
+import { saidOf } from "../shell/audit-files.ts";
+import type { Aside, Copy, Version } from "./aside.ts";
+import { type Edit, OpenText } from "./open-text.ts";
+import type { safetyCopies } from "./unsaved.ts";
+
+export interface PaperState {
+  files: TextFiles | null;
+  /** Why the engine did not list them the last time. */
+  failed: Failure | null;
+  /** The one on the screen. */
+  at: OpenText | null;
+  /** The file that is being read, and the last that could not be, with why. */
+  opening: string | null;
+  unopened: { file: string; why: Failure } | null;
+  open: readonly OpenText[];
+  /** The versions that were not taken, and how many of any paper cannot be read. */
+  versions: readonly Version[];
+  unread: number;
+  /** What the shell said where it could not give them, or take one away. */
+  fault: string | null;
+}
+
+export interface PaperParts {
+  texts: Texts;
+  aside: Aside;
+  safety: ReturnType<typeof safetyCopies>;
+  edit: Edit;
+  /** Where it is told what was not saved before the app ended, once that is known. */
+  before: BeforeThis;
+}
+
+/** What was typed and not saved before this start of the app. */
+export interface BeforeThis {
+  known: Promise<void>;
+  /** That of this paper which nobody has opened yet. */
+  of: (project: string) => readonly Copy[];
+  /** It is with the open text now, or is nobody's any more. */
+  forget: (copy: Copy) => void;
+}
+
+export class Paper {
+  readonly root: string;
+  readonly #parts: PaperParts;
+  readonly #told = new Set<() => void>();
+  #turn: Promise<unknown> = Promise.resolve();
+  /** The look that waits for its turn. One that comes meanwhile would find the same. */
+  #next: Promise<void> | null = null;
+  #state: PaperState = {
+    files: null,
+    failed: null,
+    at: null,
+    opening: null,
+    unopened: null,
+    open: [],
+    versions: [],
+    unread: 0,
+    fault: null,
+  };
+
+  constructor(root: string, parts: PaperParts) {
+    this.root = root;
+    this.#parts = parts;
+  }
+
+  get state(): PaperState {
+    return this.#state;
+  }
+
+  readonly subscribe = (told: () => void): (() => void) => {
+    this.#told.add(told);
+    return () => this.#told.delete(told);
+  };
+
+  /** Comes to the page: with nothing open yet, the first file is. */
+  async enter(): Promise<void> {
+    await Promise.all([this.look(), this.lookAside()]);
+    const [first] = this.#state.files?.files ?? [];
+    if (first && this.#state.at === null && this.#state.opening === null)
+      await this.open(first.file);
+  }
+
+  /** Has the engine list the files again, and holds each open one to what it says. */
+  look(): Promise<void> {
+    this.#next ??= this.#inTurn(async () => {
+      this.#next = null;
+      const got = await this.#parts.texts.files(this.root);
+      if (got.kind !== "given") return this.#become({ failed: got });
+      this.#become({ files: got.value, failed: null });
+      for (const text of this.#state.open) {
+        const now = this.#listed(text.of.file);
+        if (now) await text.meets(now.digest);
+        else text.lose();
+      }
+    });
+    return this.#next;
+  }
+
+  /** Shows a file. Of two asked for one after the other, the last. */
+  async open(file: string): Promise<void> {
+    const open = this.#state.open.find((one) => one.of.file === file);
+    if (open) return this.#become({ at: open, opening: null, unopened: null });
+    if (this.#state.opening === file) return;
+    const format = this.#listed(file)?.format;
+    if (!format) return;
+    this.#become({ opening: file, unopened: null });
+    // Before anything is typed on it: the two have one place in the app's folder.
+    await this.#parts.before.known;
+    const got = await this.#parts.texts.read(this.root, file);
+    const isLast = this.#state.opening === file;
+    if (got.kind !== "given") {
+      if (isLast) this.#become({ opening: null, unopened: { file, why: got } });
+      return;
+    }
+    if (!isLast) return;
+    const of = { project: this.root, file };
+    const copy = this.#parts.safety(of);
+    const found = this.before.find((one) => isFile(one, file));
+    if (found) this.#parts.before.forget(found);
+    // It was saved, and the app ended before the copy went.
+    if (found?.text === got.value.text) copy.settled();
+    const { texts, edit } = this.#parts;
+    const parts = { texts, aside: { keep: this.#keep }, edit, copy, inTurn: this.#inTurn };
+    const isIn = found === undefined || found.text === got.value.text;
+    const text = new OpenText(of, format, got.value, parts, isIn ? null : found);
+    text.subscribe(this.#tell);
+    this.#become({ open: [...this.#state.open, text], at: text, opening: null });
+  }
+
+  /** Closes a text whose file is gone. What it says is kept among the versions not taken. */
+  async close(text: OpenText): Promise<void> {
+    if (!(await text.putAside())) return;
+    text.end();
+    const open = this.#state.open.filter((one) => one !== text);
+    this.#become({ open, at: this.#state.at === text ? null : this.#state.at });
+  }
+
+  /** What was typed before the app ended, in files nobody has opened since. */
+  get before(): readonly Copy[] {
+    return this.#parts.before.of(this.root);
+  }
+
+  /** The files with text that is in none of them. */
+  get unsaved(): string[] {
+    const open = this.#state.open.filter((one) => one.state.unsaved);
+    return [...open.map((one) => one.of.file), ...this.before.map((one) => one.file)];
+  }
+
+  /** Saves all there is to save, and says whether nothing is left. */
+  async save(): Promise<boolean> {
+    for (const one of this.#state.open) if (one.state.unsaved) await one.save();
+    return this.unsaved.length === 0;
+  }
+
+  async lookAside(): Promise<void> {
+    await this.#asks(async () => {
+      const { versions, unread } = await this.#parts.aside.held();
+      const own = versions.filter((one) => samePath(one.project, this.root));
+      this.#become({ versions: own, unread, fault: null });
+    });
+  }
+
+  /** Keeps a version that was not taken, which is then among those the page shows. */
+  readonly #keep: Aside["keep"] = async (typed, whose) => {
+    await this.#parts.aside.keep(typed, whose);
+    await this.lookAside();
+  };
+
+  async drop(version: Version): Promise<void> {
+    await this.#asks(() => this.#parts.aside.drop(version));
+    if (this.#state.fault === null) await this.lookAside();
+  }
+
+  /** Drops what was typed before the app ended in a file that is no longer there to be opened. */
+  dropBefore(copy: Copy): void {
+    this.#parts.safety({ project: this.root, file: copy.file }).settled();
+    this.#parts.before.forget(copy);
+  }
+
+  async #asks(what: () => Promise<void>): Promise<void> {
+    try {
+      await what();
+    } catch (error) {
+      this.#become({ fault: saidOf(error) });
+    }
+  }
+
+  #listed(file: string): TextFile | undefined {
+    return this.#state.files?.files.find((one) => one.file === file);
+  }
+
+  readonly #inTurn = <Result>(what: () => Promise<Result>): Promise<Result> => {
+    const done = this.#turn.then(what, what);
+    this.#turn = done;
+    return done;
+  };
+
+  readonly #tell = (): void => {
+    for (const told of this.#told) told();
+  };
+
+  #become(change: Partial<PaperState>): void {
+    this.#state = { ...this.#state, ...change };
+    this.#tell();
+  }
+}
+
+const isFile = (copy: Copy, file: string): boolean =>
+  copy.file.toLowerCase() === file.toLowerCase();

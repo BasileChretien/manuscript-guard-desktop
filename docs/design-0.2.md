@@ -188,10 +188,14 @@ engine for the digest of the open file.
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nothing is unsaved                    | It shows the new text, keeps the cursor's place, and says what changed, with a button that shows it.                                                                        |
 | There is unsaved text                 | It changes nothing. It says that the file changed, and shows the two versions with their differences, to accept or refuse one by one. Saving is refused until that is done. |
-| The file is gone, or has another name | The text stays on the screen. Saving asks first whether to make the file again.                                                                                             |
+| The file is gone, or has another name | The text stays on the screen, unsaved, until the file is back under its name. Or the person closes it, and it is kept for 30 days (see below).                              |
 
-The app never joins two versions by itself. "Keep mine" and "Take the file's" are both there, and the
-version that is not taken is kept for 30 days with the unsaved text, below.
+The app never joins two versions by itself. "Take all I typed" and "Take all of the file" are both there,
+and the version that is not taken is kept for 30 days with the unsaved text, below.
+
+This page first said that saving would ask whether to make a file that is gone again. The engine writes
+only over a file that is there, so it cannot (2026-12-27). Once it has a request for that, the question
+takes the place of the last line of the table.
 
 ### If the app dies
 
