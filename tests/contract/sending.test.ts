@@ -147,6 +147,29 @@ test("where Ollama has not said where one model runs, what would go is shown, an
   expect(lab.calls).toEqual([]);
 });
 
+test("of a model that leaves and one not known, both Ollama's, only each call says which it is", async () => {
+  lab.reads("ollama/b:8b", "ollama/b:cloud");
+  const { panel: one } = panel();
+  await one.look(lab.folder);
+  const { to, calls, stops } = shown(one);
+  expect(to.map(({ provider, goes }) => [provider, goes])).toEqual([["ollama", "passed-on"]]);
+  expect(new Set(calls.map(({ reader, goes }) => `${reader} ${goes}`))).toEqual(
+    new Set(["ollama/b:8b not-known", "ollama/b:cloud passed-on"]),
+  );
+  expect(stops).toEqual([expect.stringContaining("not known")]);
+});
+
+test("the list names a model as the calls do, so what is said of it can be compared", async () => {
+  lab.reads("lab/a-model", "ollama/b:8b", "ollama/b:cloud");
+  const { panel: one } = panel();
+  await one.models.look(lab.folder);
+  const { list } = one.models.state;
+  await one.look(lab.folder);
+  const goes = (each: readonly { reader: string; goes: string }[]) =>
+    new Map(each.map((of) => [of.reader, of.goes]));
+  expect(list.kind === "read" && goes(list.paper.models)).toEqual(goes(shown(one).calls));
+});
+
 test("a paper that would write what is sent somewhere else is not even prepared", async () => {
   lab.settings("paths: {build: ../elsewhere-of-the-author}");
   const { panel: one } = panel();

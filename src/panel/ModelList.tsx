@@ -23,7 +23,7 @@ import { EngineText, PersonText } from "../quoted.tsx";
 import type { OllamaModel, Providers } from "../settings/providers.ts";
 import { eachOnce, OnThisComputer } from "../settings/Settings.tsx";
 import { Trains } from "../settings/TermsOf.tsx";
-import type { Change, List, Models, NotDone } from "./models.ts";
+import { type Change, knownOf, type List, type Models, type NotDone } from "./models.ts";
 import { NotRun } from "./NotRun.tsx";
 import { Added, Aside } from "./Statement.tsx";
 
@@ -42,7 +42,15 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
   const state = useSyncExternalStore(models.subscribe, () => models.state);
   const list = state.list.kind !== "none" && state.list.folder === folder ? state.list : null;
   const change = list && state.change;
+  // What a person fills in outlasts a list that cannot be read again. What was said of each model does
+  // not: it may not hold any more.
+  const paper = list && knownOf(list);
   const title = useRef<HTMLHeadingElement>(null);
+  /** The list, and the models that Ollama has, which are offered below it. */
+  const again = () => {
+    if (!held) show();
+    void providers.lookForOllama();
+  };
   const over = change !== null && change.kind !== "writing";
   useEffect(() => {
     // What was pressed can have gone with the change, and the focus with it.
@@ -64,10 +72,10 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           {t("models.other_paper")}
         </p>
       )}
-      {list?.kind === "read" && (
+      {paper && (
         <p>
-          {t("panel.of")} <PersonText>{list.paper.project}</PersonText>
-          {plain(list.paper.project) !== plain(folder) && <> {t("models.nearest")}</>}
+          {t("panel.of")} <PersonText>{paper.project}</PersonText>
+          {plain(paper.project) !== plain(folder) && <> {t("models.nearest")}</>}
         </p>
       )}
       {list?.kind === "read" && list.paper.models.length > 0 && (
@@ -83,11 +91,12 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           ))}
         </ul>
       )}
-      {list?.kind === "read" && (
+      {paper && (
         <Add
           key={folder}
-          paper={list.paper}
+          paper={paper}
           providers={providers}
+          again={again}
           held={held}
           add={models.add}
           refused={
@@ -100,10 +109,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           className="quiet-button"
           aria-disabled={held}
           onPress={() => {
-            if (held) return;
-            show();
-            // The models it has are offered below.
-            void providers.lookForOllama();
+            if (!held) again();
           }}
         >
           {t(list ? "models.again" : "models.show")}
@@ -222,23 +228,28 @@ function Goes({ model, by }: { model: Reader; by: Provider | undefined }) {
 interface AddGiven {
   paper: PaperReaders;
   providers: Providers;
+  /** Looks for Ollama again, and reads the list again with it. */
+  again: () => void;
   held: boolean;
   add: (reader: string) => Promise<boolean>;
   /** Why the last change was not written, where it was not. */
   refused: ReactNode;
 }
 
-function Add({ paper, providers, held, add, refused }: AddGiven) {
+function Add({ paper, providers, again, held, add, refused }: AddGiven) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState("");
+  // The field a name is typed in stays, whatever Ollama is found to have since. So it does once the
+  // model is added: the focus can be in it.
+  const [typing, setTyping] = useState(false);
   const [tried, setTried] = useState(false);
   const found = useOllama(providers);
   const known = paper.providers.filter((one) => one.builtin);
   const offered = [...eachOnce(known), ...paper.providers.filter((one) => !one.builtin)];
   const by = offered.find((one) => one.name === chosen);
-  const has = isOllama(by) && found.length > 0;
-  // One typed before Ollama said what it has is not on the page any more.
+  const has = isOllama(by) && found.length > 0 && !typing;
+  // One that was chosen, and that Ollama has no more, is not on the page any more.
   const named = !has || found.some((one) => one.name === name) ? name.trim() : "";
   const missing = t("wrong.missing");
   const fill = (text: string) => {
@@ -264,6 +275,7 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
         value={chosen}
         pick={(one) => {
           setChosen(one);
+          setTyping(false);
           fill("");
         }}
         wrong={tried && !by ? missing : null}
@@ -290,12 +302,15 @@ function Add({ paper, providers, held, add, refused }: AddGiven) {
         />
       ) : (
         <>
-          {isOllama(by) && <OnThisComputer providers={providers} />}
+          {isOllama(by) && <OnThisComputer providers={providers} again={again} />}
           <TextInput
             label={t("models.model")}
             help={t("models.model_help")}
             value={name}
-            change={fill}
+            change={(text) => {
+              setTyping(true);
+              fill(text);
+            }}
             wrong={wrong}
           />
         </>

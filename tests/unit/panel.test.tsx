@@ -44,12 +44,25 @@ const OFF: Partial<Sending> = {
   stops: ["Ollama did not answer, so it is not known where a:8b runs. Start Ollama and ask again."],
 };
 
+/** And where it has one model of its servers besides, which the engine says by the name alone. It then
+ * says of Ollama that it passes on what it is sent. */
+const PARTLY: Partial<Sending> = {
+  ...OFF,
+  to: [{ ...ollama, where: "it is not known whether 1 stays (a:8b); 1 leaves (gpt-oss:cloud)" }],
+  models: ["ollama/a:8b", "ollama/gpt-oss:cloud"],
+  calls: [
+    { reviewer: "statistics", reader: "ollama/a:8b", goes: "not-known" },
+    { reviewer: "statistics", reader: "ollama/gpt-oss:cloud", goes: "passed-on" },
+  ],
+};
+
 const STATES: Record<string, (page: Opened) => Promise<void>> = {
   "the form": async () => {},
   "no folder": async ({ press }) => press(words("panel.look")),
   "what would be sent": ({ shows }) => shows(),
   "nothing that can be sent": ({ shows }) => shows({ stops: ["the custodian says no"] }),
   "Ollama that did not say where a model runs": ({ shows }) => shows(OFF),
+  "Ollama that did not say it of one model": ({ shows }) => shows(PARTLY),
   "nothing left to send": ({ shows }) => shows(NOTHING, 1),
   "the question": async ({ shows, press }) => {
     await shows();
@@ -311,6 +324,32 @@ test("where Ollama did not say where a model runs, that is said, and nothing can
   await press("Send it to be read");
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(runs()).toHaveLength(1);
+});
+
+test("where one model leaves and of another it is not known, neither is said of both", async () => {
+  const { shows } = await opened();
+  await shows(PARTLY);
+  const to = within(screen.getByRole("region", { name: "ollama" }));
+  expect(screen.queryByRole("region", { name: "Elsewhere" })).not.toBeInTheDocument();
+  expect(
+    to.getByText(
+      "Some of this leaves this computer, and for some the app does not know whether it does",
+    ),
+  ).toBeInTheDocument();
+  expect(to.queryByText("Says it does not train on your text")).not.toBeInTheDocument();
+  // Whoever some of it goes to is known, with what they say of it, and that they charge for it.
+  expect(to.getByText("What Elsewhere says it does with your text")).toBeInTheDocument();
+  expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
+});
+
+test("what is not known of one provider's models is not said of another's", async () => {
+  const { shows } = await opened();
+  const [mistral] = SENDING.to as [Recipient];
+  const calls = [...(PARTLY.calls ?? []), ...SENDING.calls.slice(0, 1)];
+  await shows({ ...PARTLY, to: [mistral, ...(PARTLY.to ?? [])], calls });
+  const to = within(screen.getByRole("region", { name: "Mistral" }));
+  expect(to.getByText("May train on your text")).toBeInTheDocument();
+  expect(to.queryByText(/does not know whether/)).not.toBeInTheDocument();
 });
 
 test("once Ollama is started, what would be sent is asked for again from there", async () => {

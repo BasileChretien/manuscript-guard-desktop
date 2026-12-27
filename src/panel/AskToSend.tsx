@@ -40,7 +40,7 @@ export function AskToSend({ sending, open, answer }: Given) {
         {askedOf(sending).map((one) => (
           <div key={one.provider}>
             <dt>
-              <EngineText>{whoIs(one)}</EngineText>
+              <EngineText>{whoIs(sending, one)}</EngineText>
             </dt>
             <dd>
               {t("panel.calls_to", { count: one.calls, size: kilobytes(one.bytes) })}{" "}
