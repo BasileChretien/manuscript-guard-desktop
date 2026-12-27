@@ -198,6 +198,10 @@ engine for the digest of the open file.
 The app never joins two versions by itself. "Take all I typed" and "Take all of the file" are both there,
 and the version that is not taken is kept for 30 days with the unsaved text, below.
 
+Somebody who types is never taken from the text. The page says what happened, and the two versions come
+up when the person asks for them. That holds too for text from before a crash, once the person has typed
+on it (2026-12-28).
+
 This page first said that saving would ask whether to make a file that is gone again. The engine writes
 only over a file that is there, so it cannot (2026-12-27). Once it has a request for that, the question
 takes the place of the last line of the table.
@@ -208,9 +212,9 @@ The shell keeps the unsaved text in the app's private folder: two seconds after 
 ten seconds while someone types on. **So at most the last ten seconds of typing are lost.** The undo
 history and the conversation with the assistant are lost too.
 
-When the person closes the window, it waits for the copy of what they typed last, for five seconds at
-most, and asks nothing (added on 2026-12-28). Windows waits for nothing when it ends the session, so there
-the ten seconds stand.
+When the person closes the window, it waits for a save that runs and for the copy of what they typed
+last, for five seconds at most, and asks nothing (added on 2026-12-28). Windows waits for nothing when
+it ends the session, so there the ten seconds stand.
 
 The copy keeps the digest of the file it was typed on. When the project is next opened, the page says
 that there is unsaved text, from which day and hour, and shows how it differs from the file. The person

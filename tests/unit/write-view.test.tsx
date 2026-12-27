@@ -249,6 +249,24 @@ test("where such a file is back, somebody who writes on is not taken from the te
   expect(app.editor().host).not.toBeNull();
 });
 
+test("where the file of text from before is back, somebody who types on it stays in the text", async () => {
+  const folder = new StandInFolder();
+  folder.copies = [left(TYPED, AT_FIRST)];
+  const app = await writing(folder);
+  await screen.findByRole("heading", { name: "Text you had not saved" });
+  await app.changes({ [MAIN]: null });
+  await screen.findByText(/^This file is no longer there/);
+  await app.type(`${TYPED}And more.\n`);
+  await app.changes({ [MAIN]: THEIRS });
+  const see = await app.button("See the two versions");
+  expect(app.editor().host).not.toBeNull();
+  await app.user.click(see);
+  await screen.findByRole("heading", { name: "Two versions of this text" });
+  await app.press("Go on writing, and choose later");
+  expect(app.editor().host).not.toBeNull();
+  expect(app.editor().text).toBe(`${TYPED}And more.\n`);
+});
+
 test("text whose file has another name now is in the list, and both pages lead to it", async () => {
   const app = await writing();
   await app.user.click(file(MORE));
@@ -307,6 +325,56 @@ test("a change that cannot be read is no save that failed, and the page does not
   expect(await screen.findByText(SAVED)).toBeInTheDocument();
   expect(app.editor().text).toBe(THEIRS);
   expect(screen.queryByText(/cannot be read/)).toBeNull();
+});
+
+test("looked at again, a file that cannot be read yet is said to be that, and one that can leads to the text", async () => {
+  const app = await writing();
+  app.shell.texts.held.add(MAIN);
+  app.shell.texts.files.delete(MAIN);
+  await app.changes({ [MAIN]: null });
+  await app.changes({ [MAIN]: THEIRS });
+  await screen.findByText(/^This file was changed outside the app, and/);
+  const still = "The app has looked again. The file still cannot be read.";
+  expect(screen.queryByText(still)).toBeNull();
+  let look = () => {};
+  const hold = () =>
+    app.shell.texts.holds.set("text/files", new Promise<void>((done) => (look = done)));
+  for (let time = 0; time < 2; time++) {
+    hold();
+    await app.press("Look again");
+    // Said anew each time, or nobody who listens would hear it the second time.
+    expect(await screen.findByText("The app is looking again.")).toHaveRole("status");
+    expect(screen.queryByText(still)).toBeNull();
+    await act(async () => look());
+    expect(await screen.findByText(still)).toHaveRole("status");
+    expect(await app.button("Look again")).toHaveFocus();
+  }
+  await readable(app.view.container);
+  app.shell.texts.held.clear();
+  expect(app.editor().focused).toBe(0);
+  hold();
+  await app.press("Look again");
+  await act(async () => look());
+  await waitFor(() => expect(screen.queryByText(/cannot be read/)).toBeNull());
+  expect(app.editor().focused).toBe(1);
+});
+
+test("somebody who has gone elsewhere while the app looks again is not taken to the text", async () => {
+  const app = await writing();
+  app.shell.texts.held.add(MAIN);
+  await app.changes({ [MAIN]: null });
+  await app.changes({ [MAIN]: THEIRS });
+  await screen.findByText(/^This file was changed outside the app, and/);
+  app.shell.texts.held.clear();
+  let look = () => {};
+  app.shell.texts.holds.set("text/files", new Promise<void>((done) => (look = done)));
+  await app.press("Look again");
+  const back = await app.button("Back to the project");
+  act(() => back.focus());
+  await act(async () => look());
+  await waitFor(() => expect(screen.queryByText(/cannot be read/)).toBeNull());
+  expect(back).toHaveFocus();
+  expect(app.editor().focused).toBe(0);
 });
 
 test("what is said of a change stays true once more is typed", async () => {

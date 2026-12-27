@@ -196,6 +196,11 @@ export class Paper {
     return this.unsaved.length === 0;
   }
 
+  /** Is over once no save runs. */
+  async saved(): Promise<void> {
+    if (this.#state.open.some((one) => one.state.saving)) await this.#inTurn(async () => {});
+  }
+
   async lookAside(): Promise<void> {
     await this.#asks(async () => {
       const { versions, unread } = await this.#parts.aside.held();

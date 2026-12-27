@@ -50,8 +50,9 @@ export interface TextState {
   trouble: Failure | Extract<Saved, { kind: "held" }> | null;
   /** Nothing is saved while this is so. */
   other: Other | null;
-  /** What was found from before the app ended, until the person takes it back or drops it. While the
-   * file is away (`isAway`) there is nothing to choose from, and the person can type on it. */
+  /** What was found from before the app ended, until the person takes it back or drops it. That is what
+   * they are asked where `other` is `null`. Where it is not, this text is on the screen, and they can
+   * type on it. */
   found: Found | null;
   /** What somebody else changed that is shown already, as nothing was unsaved. */
   told: { before: string; now: string } | null;
@@ -90,9 +91,6 @@ const AT_FIRST: TextState = {
   unkept: null,
 };
 
-/** Whether there is nothing to be read of the file at this moment. */
-const isAway = (other: Other | null): boolean => other?.kind === "gone" || other?.kind === "unread";
-
 export class OpenText {
   readonly of: Of;
   readonly format: Format;
@@ -107,6 +105,8 @@ export class OpenText {
   #text: string;
   #editor: Edited | null = null;
   #saves = 0;
+  /** Whether the person typed on what was found, as they can while its file is away. */
+  #isTypedOn = false;
 
   constructor(of: Of, format: Format, file: ReadText, parts: Parts, found: Found | null = null) {
     this.of = of;
@@ -145,13 +145,12 @@ export class OpenText {
   /** The two versions, where there are two. */
   get two(): Two | null {
     const { found, other } = this.#state;
-    if (isAway(other)) return null;
-    if (found) {
-      const same = found.digest === this.#file.digest;
-      return { mine: found.text, theirs: this.#file.text, same };
+    if (other?.kind === "changed") {
+      return { mine: this.#accepted, theirs: other.text, same: false };
     }
-    if (other?.kind !== "changed") return null;
-    return { mine: this.#accepted, theirs: other.text, same: false };
+    if (other || !found) return null;
+    const same = found.digest === this.#file.digest;
+    return { mine: found.text, theirs: this.#file.text, same };
   }
 
   /** Shows the text there, for the person to type in. */
@@ -229,7 +228,12 @@ export class OpenText {
    * This is for whoever has the turn. */
   async meets(digest: string | null): Promise<void> {
     const { other } = this.#state;
-    if (digest === null || (other?.kind === "changed" && other.digest === digest)) return;
+    if (digest === null) {
+      // It is back, and why it cannot be read is what there is to say of it.
+      if (other?.kind === "gone") await this.#read();
+      return;
+    }
+    if (other?.kind === "changed" && other.digest === digest) return;
     if (digest !== this.#file.digest) return this.#read();
     // It is again what was read of it last.
     if (other) this.#comes(this.#file);
@@ -244,7 +248,8 @@ export class OpenText {
   #goes(other: Other): void {
     const { found } = this.#state;
     if (found) {
-      if (!isAway(this.#state.other)) this.#put(found.text);
+      // The person was asked about it, and has it on the screen now.
+      if (this.#state.other === null) this.#put(found.text);
       // Its copy is there already, and says which file it was typed on.
       this.#become({ trouble: null, other });
     } else this.#settle({ trouble: null, other });
@@ -258,22 +263,16 @@ export class OpenText {
 
   /** This is what the file says now. */
   #comes(now: ReadText): void {
+    const { found, told } = this.#state;
     const { text: before } = this.#file;
     const typed = this.#accepted;
-    const { found, other } = this.#state;
-    if (found) {
-      // With what was typed on it while the file was away.
-      const text = isAway(other) ? this.text : found.text;
+    // Of the file that what was found was typed on, there is only the digest.
+    const isBefore = found ? now.digest === found.digest : now.text === before;
+    if (found && !this.#isTypedOn) this.#holds(found.text, now);
+    else if (isBefore || now.text === typed) {
       this.#file = now;
-      if (text === now.text) {
-        this.#put(text);
-        this.#settle({ trouble: null, other: null, found: null });
-      } else this.#become({ trouble: null, other: null, found: { ...found, text } });
-    } else if (now.text === before || now.text === typed) {
-      this.#file = now;
-      this.#settle({ trouble: null, other: null });
-    } else if (typed === before) {
-      const { told } = this.#state;
+      this.#settle({ trouble: null, other: null, found: null });
+    } else if (!found && typed === before) {
       this.#file = now;
       this.#put(now.text);
       // What the person has not looked at yet is still said, from before the first change.
@@ -282,12 +281,21 @@ export class OpenText {
     } else this.#become({ trouble: null, other: { kind: "changed", ...now } });
   }
 
+  /** What was found, and nobody typed on, is held to what the file says now. */
+  #holds(text: string, now: ReadText): void {
+    this.#file = now;
+    if (text === now.text) {
+      this.#put(text);
+      this.#settle({ trouble: null, other: null, found: null });
+    } else this.#become({ trouble: null, other: null });
+  }
+
   /** The check of the paper found these, in the files as they are now. */
   checked(findings: readonly Finding[]): void {
     const { other } = this.#state;
     // Of what the file says, the app has nothing to hold them to.
-    if (isAway(other)) return;
-    this.findings.checked(findings, other?.kind === "changed" ? other.text : this.#file.text);
+    if (other !== null && other.kind !== "changed") return;
+    this.findings.checked(findings, other?.text ?? this.#file.text);
   }
 
   /** The person has seen what somebody else changed. */
@@ -342,6 +350,7 @@ export class OpenText {
   }
 
   #typed(): void {
+    this.#isTypedOn = true;
     this.#settle({});
   }
 
@@ -355,7 +364,7 @@ export class OpenText {
   #settle(change: Partial<TextState>): void {
     this.findings.now(this.text, this.#file.text);
     const { found, other } = { ...this.#state, ...change };
-    // What waits from before the app ended is in no file, whatever the one that is away said last.
+    // What is from before the app ended is in no file, whatever the one read last says.
     const unsaved = found !== null || other?.kind === "gone" || this.text !== this.#file.text;
     if (unsaved) this.#parts.copy.typed(found?.digest ?? this.#file.digest, this.text);
     else this.#parts.copy.settled();

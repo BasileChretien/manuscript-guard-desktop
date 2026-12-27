@@ -101,7 +101,7 @@ export function WriteScreen({ writing, project, root, capabilities, back, open }
               text={at}
               namedBy={files?.files.find((one) => one.file === at.of.file)?.namedBy ?? null}
               close={() => void paper.close(at)}
-              look={() => void paper.look()}
+              look={() => paper.look()}
               focused={chosen === at.of.file}
               given={given}
             />

@@ -96,9 +96,13 @@ export class Writing {
     this.#know({ ...this.#state, busy: 0, fault: null, looking: false });
   }
 
-  /** Has at once a copy made of all that is typed and in none: the window is about to close. */
-  keepNow(): Promise<void> {
-    return this.#parts.safety.now();
+  /** Has at once a copy made of all that is typed and in none: the window is about to close. A save that
+   * runs then changes what is in no file, and which file it was typed on. The engine may never end it,
+   * so it is waited for with the copies made. */
+  async keepNow(): Promise<void> {
+    await this.#parts.safety.now();
+    await Promise.all(this.#papers.map((one) => one.saved()));
+    await this.#parts.safety.now();
   }
 
   /** The text of the project in this folder, the same as long as the app runs. */

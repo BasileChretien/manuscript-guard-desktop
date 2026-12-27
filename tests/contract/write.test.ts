@@ -16,6 +16,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { type Got, Texts } from "../../src/engine/texts.ts";
 import { Writing } from "../../src/write/writing.ts";
+import { holding } from "../support/holding.ts";
 import { editors, noChecks, StandInFolder } from "../support/writing.ts";
 
 const MAIN = "manuscript/main.md";
@@ -113,6 +114,29 @@ test("one that Windows does not let be written is said to be so, in words", asyn
   } finally {
     chmodSync(path(MAIN), 0o666);
   }
+});
+
+test("one that another program has as it comes back is listed, and is read once it is let go", async () => {
+  const back = "manuscript/zz-back.md";
+  writeFileSync(path(back), "One.\n");
+  const { unsaved, aside } = new StandInFolder();
+  const written = new Writing(engine.client, unsaved, aside, noChecks(), editors().edit).of(paper);
+  await written.enter();
+  await written.open(back);
+  rmSync(path(back));
+  await written.look();
+  expect(written.gone).toHaveLength(1);
+  const letGo = await holding(path(back), "One.\n");
+  try {
+    await written.look();
+    expect(written.gone).toEqual([]);
+    expect(written.state.at?.state.other).toMatchObject({ kind: "unread" });
+  } finally {
+    await letGo();
+  }
+  await written.look();
+  expect(written.state.at?.state).toMatchObject({ other: null, unsaved: false });
+  rmSync(path(back));
 });
 
 test("no name leads out of the paper", async () => {

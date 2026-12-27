@@ -283,12 +283,43 @@ describe("the page for writing", () => {
       await heading("Text you had not saved, and a file that changed since").waitFor(LONG);
       await readable(app.page, "text from before a crash");
       assert.equal(inFile(), theirs);
+      // The file goes for a while, as in a folder that is synced, and the person types on.
+      rmSync(manuscript);
+      await says(/^This file is no longer there/);
+      await text().click();
+      await app.page.keyboard.press("Control+End");
+      await app.page.keyboard.insertText("And typed on. ");
+      const again = app.page.getByRole("button", { name: "Look again" });
+      const both = app.page.getByRole("button", { name: "See the two versions" });
+      const synced = await holding(manuscript, `${theirs}And more of theirs.\n`);
+      try {
+        await says(/and it cannot be read as it is now/);
+        // They are where they were, and what they type next is in the text.
+        await app.page.keyboard.insertText("Still here.\n");
+        assert.match(await text().innerText(), /And typed on\. Still here\./);
+        await again.click();
+        await says(/^The app has looked again/);
+        await readable(app.page, "a file that still cannot be read");
+      } finally {
+        await synced();
+      }
+      await until("the file is read", async () => {
+        // The app may have heard of it already.
+        if (await again.isVisible()) await again.click({ timeout: 1000 }).catch(() => {});
+        return (await both.isVisible()) || undefined;
+      });
+      assert.match(await text().innerText(), /And typed on\. Still here\./);
+      await both.click();
+      await heading("Two versions of this text").waitFor();
       await press("Take all I typed");
       await says(UNSAVED);
       assert.match(await text().innerText(), /Typed before the crash\./);
       await press("Save");
       await says(SAVED);
-      assert.match(inFile(), /The last words\.\nTyped before the crash\.\n$/);
+      assert.match(
+        inFile(),
+        /The last words\.\nTyped before the crash\.\nAnd typed on\. Still here\.\n$/,
+      );
       await says(/^3 versions kept for you/);
       await until("the text is read again", async () =>
         (await found()
