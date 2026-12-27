@@ -38,7 +38,8 @@ which installs the pinned engine in `engine/.venv`.
   audit in `src/audit_files.rs`, those that watch a project's folder in `src/watch.rs`, those for what
   the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
   `src/unsaved.rs`, those for the versions a person did not take in `src/aside.rs`, those that open what
-  was built in `src/documents.rs` and the one for what is dropped on the window in `src/dropped.rs`;
+  was built in `src/documents.rs`, the one for what is dropped on the window in `src/dropped.rs` and those
+  that have the last words kept as it closes in `src/closing.rs`;
   `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read.
 - `src/audit/`: "Audit a paper".

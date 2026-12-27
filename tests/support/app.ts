@@ -2,6 +2,7 @@
 // what it keeps goes to a folder of the test's own.
 
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -93,12 +94,29 @@ export class RunningApp {
 
   /** Asks the window to close, as a click on its cross does. */
   async close(): Promise<void> {
+    const close = await this.readyToClose();
+    await close();
+  }
+
+  /** The same, for a test in which the moment counts: what this gives closes the window at once. */
+  async readyToClose(): Promise<() => Promise<void>> {
     const script = join(import.meta.dirname, "close-window.ps1");
     const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
-    execFileSync("powershell.exe", [...shell, "-Id", String(this.#process.pid)]);
-    await this.#ended().catch((error) => {
-      throw new Error(`${error.message}. Still there: ${this.#left()}`);
+    const program = spawn("powershell.exe", [...shell, "-Id", String(this.#process.pid)], {
+      stdio: ["pipe", "pipe", "inherit"],
+      windowsHide: true,
     });
+    const ended = once(program, "exit");
+    const first = await Promise.race([once(program.stdout, "data"), ended.then(() => null)]);
+    if (first === null) throw new Error("the script that closes the window did not start");
+    return async () => {
+      program.stdin.end("\n");
+      const [code] = await ended;
+      if (code !== 0) throw new Error("the window could not be asked to close");
+      await this.#ended().catch((error) => {
+        throw new Error(`${error.message}. Still there: ${this.#left()}`);
+      });
+    };
   }
 
   /** The app and what it started, where they still run, and whether its window answers. */

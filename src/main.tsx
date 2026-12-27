@@ -19,6 +19,7 @@ import {
   tauriAside,
   tauriAuditFiles,
   tauriChoose,
+  tauriClosing,
   tauriCopies,
   tauriDocuments,
   tauriDrops,
@@ -44,6 +45,7 @@ const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
 const writing = new Writing(session, tauriCopies, tauriAside, (given) => new Editor(given));
+tauriClosing(() => writing.keepNow());
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(

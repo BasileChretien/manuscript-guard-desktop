@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { RunningApp, until } from "../support/app.ts";
+import { alive, RunningApp, until } from "../support/app.ts";
 import { holding } from "../support/holding.ts";
 import { ownFolder } from "../support/own-folder.ts";
 import { readable } from "../support/readable.ts";
@@ -131,6 +131,34 @@ describe("the page for writing", () => {
   );
 
   test(
+    "what is typed right before the window is closed is there when the app starts again",
+    LONG,
+    async () => {
+      // The page asks for this once it was told that the window closes, and for nothing else.
+      await app.page.evaluate("window.__TAURI_INTERNALS__.invoke('closing_done')");
+      await text().click();
+      await app.page.keyboard.press("Control+End");
+      const close = await app.readyToClose();
+      const engine = app.engine();
+      assert.notEqual(engine.length, 0);
+      await app.page.keyboard.insertText("The last words.\n");
+      await close();
+      assert.deepEqual(alive(engine), []);
+      assert.doesNotMatch(inFile(), /The last words/);
+      await start();
+      await app.page.getByRole("button", { name: "Your project" }).first().waitFor(LONG);
+      await open();
+      await press("Go to the text");
+      await heading("Text you had not saved").waitFor(LONG);
+      await press("Take back all I typed");
+      await says(UNSAVED);
+      await press("Save");
+      await says(SAVED);
+      assert.match(inFile(), /Mine\.\nThe last words\.\n$/);
+    },
+  );
+
+  test(
     "after a crash the text is there, and a co-author's version is not lost to it",
     LONG,
     async () => {
@@ -166,7 +194,7 @@ describe("the page for writing", () => {
       await press("Look again");
       await heading("Text you had not saved, and a file that changed since").waitFor(LONG);
       await press("Back to the project");
-      await says(/^Text you typed is not saved/);
+      await says(/^Not all of the text is saved/);
       await readable(app.page, "a project with text from before a crash");
       await press("Go to the text");
       await heading("Text you had not saved, and a file that changed since").waitFor(LONG);
@@ -177,7 +205,7 @@ describe("the page for writing", () => {
       assert.match(await text().innerText(), /Typed before the crash\./);
       await press("Save");
       await says(SAVED);
-      assert.match(inFile(), /Mine\.\nTyped before the crash\.\n$/);
+      assert.match(inFile(), /The last words\.\nTyped before the crash\.\n$/);
       await says(/^3 versions kept for you/);
       await until(
         "the copy goes",
@@ -185,6 +213,11 @@ describe("the page for writing", () => {
       );
     },
   );
+
+  test("a page that stands still keeps no window open", LONG, async () => {
+    await app.page.evaluate("setTimeout(() => { for (;;); }) && null");
+    await app.close();
+  });
 
   test("no page of it broke a rule of the window", () => assert.deepEqual(faults, []));
 });

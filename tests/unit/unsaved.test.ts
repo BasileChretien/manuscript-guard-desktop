@@ -23,7 +23,7 @@ const second = 1000;
 
 test("it is made once nobody has typed for two seconds, with the file it was typed on", async () => {
   const copies = disk();
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "O");
   await vi.advanceTimersByTimeAsync(PAUSE - 1);
   copy.typed("d1", "Of");
@@ -38,7 +38,7 @@ test("it is made once nobody has typed for two seconds, with the file it was typ
 
 test("while someone types on, no more than ten seconds of it are in no copy", async () => {
   const copies = disk();
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   const typed: number[] = [];
   for (let at = 0; at < 60 * second; at += second) {
     copy.typed("d1", "x".repeat(typed.push(at)));
@@ -52,7 +52,7 @@ test("while someone types on, no more than ten seconds of it are in no copy", as
 
 test("text that was saved leaves no copy, not even of what was typed just before", async () => {
   const copies = disk();
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One");
   await vi.advanceTimersByTimeAsync(PAUSE);
   copy.typed("d1", "One two");
@@ -70,7 +70,7 @@ test("a copy that is being made when the text is saved does not outlive it", asy
     await promise;
     copies.kept.text = text;
   });
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One");
   await vi.advanceTimersByTimeAsync(PAUSE);
   copy.settled();
@@ -84,7 +84,7 @@ test("a copy that is being made when the text is saved does not outlive it", asy
 
 test("what is typed after a save has a copy again, on the file as it was saved", async () => {
   const copies = disk();
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One");
   copy.settled();
   copy.typed("d2", "One two");
@@ -100,7 +100,7 @@ test("one takes its time, and the text typed meanwhile comes after it, never bef
     await promise;
     copies.kept.text = text;
   });
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One");
   await vi.advanceTimersByTimeAsync(PAUSE);
   copy.typed("d1", "One two");
@@ -114,7 +114,7 @@ test("one takes its time, and the text typed meanwhile comes after it, never bef
 test("where it cannot be made that is said, and it is tried again though nobody types", async () => {
   const copies = disk();
   copies.keep.mockRejectedValueOnce({ code: "not-kept", quoted: "The disk is full." });
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   const told = vi.fn();
   const leave = copy.subscribe(told);
   copy.typed("d1", "One");
@@ -136,7 +136,7 @@ test("one that fails while someone types on does not put off the next", async ()
   const copies = disk();
   const { promise, reject } = Promise.withResolvers<void>();
   copies.keep.mockReturnValueOnce(promise);
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One");
   await vi.advanceTimersByTimeAsync(PAUSE);
   copy.typed("d1", "One two");
@@ -149,7 +149,7 @@ test("one that fails while someone types on does not put off the next", async ()
 test("one that could not go when the text was saved goes later", async () => {
   const copies = disk();
   copies.drop.mockRejectedValueOnce({ code: "not-kept", quoted: "Another program holds it." });
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One");
   await vi.advanceTimersByTimeAsync(PAUSE);
   copy.settled();
@@ -163,7 +163,7 @@ test("one that could not go when the text was saved goes later", async () => {
 
 test("half a character, which no file can hold, costs that character alone", async () => {
   const copies = disk();
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "One \ud83d two 😀");
   await vi.advanceTimersByTimeAsync(PAUSE);
   expect(copies.kept.text).toBe("One \ufffd two 😀");
@@ -172,7 +172,7 @@ test("half a character, which no file can hold, costs that character alone", asy
 // Somebody leaves the page while the shell could not do what it was asked, and comes back to it.
 test("a file has one, so what could not go for the page before takes nothing from the next", async () => {
   const copies = disk();
-  const copyOf = safetyCopies(copies);
+  const copyOf = safetyCopies(copies).of;
   const before = copyOf(of);
   before.typed("d1", "Saved");
   await vi.advanceTimersByTimeAsync(PAUSE);
@@ -188,7 +188,7 @@ test("a file has one, so what could not go for the page before takes nothing fro
 
 test("nor is an older text that could not be kept for that page written over the next", async () => {
   const copies = disk();
-  const copyOf = safetyCopies(copies);
+  const copyOf = safetyCopies(copies).of;
   copies.keep.mockRejectedValueOnce({ code: "not-kept", quoted: "The disk is full." });
   copyOf(of).typed("d1", "Older");
   await vi.advanceTimersByTimeAsync(PAUSE);
@@ -202,7 +202,7 @@ test("nor is an older text that could not be kept for that page written over the
 
 test("two files, and the same one of two papers, each have their own", async () => {
   const copies = disk();
-  const copyOf = safetyCopies(copies);
+  const copyOf = safetyCopies(copies).of;
   const other = [
     { ...of, file: "manuscript/supplement.md" },
     { ...of, project: "C:\\papers\\other" },
@@ -216,7 +216,7 @@ test("two files, and the same one of two papers, each have their own", async () 
 
 test("what is typed while a save runs has a copy again once it is given again", async () => {
   const copies = disk();
-  const copy = safetyCopies(copies)(of);
+  const copy = safetyCopies(copies).of(of);
   copy.typed("d1", "A");
   await vi.advanceTimersByTimeAsync(PAUSE);
   copy.typed("d1", "AB");
@@ -226,4 +226,53 @@ test("what is typed while a save runs has a copy again once it is given again", 
   await vi.advanceTimersByTimeAsync(PAUSE);
   expect(copies.kept.text).toBe("AB");
   expect(copies.drop).not.toHaveBeenCalled();
+});
+
+test("as the window closes, what is in no copy yet has one at once, and nothing else is asked for", async () => {
+  const copies = disk();
+  const all = safetyCopies(copies);
+  await all.now();
+  const copy = all.of(of);
+  await all.now();
+  expect(copies.keep).not.toHaveBeenCalled();
+  copy.typed("d1", "The last words");
+  await all.now();
+  expect(copies.kept.text).toBe("The last words");
+  await all.now();
+  await vi.advanceTimersByTimeAsync(10 * AT_MOST);
+  expect(copies.keep).toHaveBeenCalledTimes(1);
+  copy.settled();
+  await all.now();
+  expect(copies.kept.text).toBeNull();
+});
+
+test("where a copy is being made then, the one after it is waited for too", async () => {
+  const copies = disk();
+  const all = safetyCopies(copies);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  copies.keep.mockImplementationOnce(async (typed: Typed) => {
+    await promise;
+    copies.kept.text = typed.text;
+  });
+  const copy = all.of(of);
+  copy.typed("d1", "One");
+  await vi.advanceTimersByTimeAsync(PAUSE);
+  const over: string[] = [];
+  const first = all.now().then(() => over.push("first"));
+  copy.typed("d1", "One two");
+  const last = all.now().then(() => over.push("last"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).toEqual([]);
+  resolve();
+  await Promise.all([first, last]);
+  expect(copies.kept.text).toBe("One two");
+});
+
+test("one that cannot be made does not hold the window", async () => {
+  const copies = disk();
+  const all = safetyCopies(copies);
+  copies.keep.mockRejectedValue(new Error("the disk is full"));
+  all.of(of).typed("d1", "One");
+  await all.now();
+  expect(all.of(of).fault).toBe("the disk is full");
 });

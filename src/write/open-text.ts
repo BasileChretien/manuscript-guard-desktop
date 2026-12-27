@@ -30,16 +30,25 @@ export interface Found {
   digest: string;
 }
 
+/** The file, where somebody else left it otherwise than this text was typed on. */
+export type Other =
+  /** What it says now. */
+  | ({ kind: "changed" } & ReadText)
+  /** The engine cannot read what it says now, and why. */
+  | { kind: "unread"; why: Failure }
+  /** The engine lists it no more. */
+  | { kind: "gone" };
+
 export interface TextState {
   /** Whether something of it is in no file. */
   unsaved: boolean;
   saving: boolean;
   /** Why the last save did nothing. */
   trouble: Failure | Extract<Saved, { kind: "held" }> | null;
-  /** The file, where somebody else left it otherwise than this was typed on: what it says now, or that
-   * the engine lists it no more. Nothing is saved until the person has chosen. */
-  other: ({ kind: "changed" } & ReadText) | { kind: "gone" } | null;
-  /** What was found from before the app ended, until the person takes it back or drops it. */
+  /** Nothing is saved while this is so. */
+  other: Other | null;
+  /** What was found from before the app ended, until the person takes it back or drops it. While the
+   * file is away (`isAway`) there is nothing to choose from, and the person can type on it. */
   found: Found | null;
   /** What somebody else changed that is shown already, as nothing was unsaved. */
   told: { before: string; now: string } | null;
@@ -74,6 +83,9 @@ const AT_FIRST: TextState = {
   told: null,
   unkept: null,
 };
+
+/** Whether there is nothing to be read of the file at this moment. */
+const isAway = (other: Other | null): boolean => other?.kind === "gone" || other?.kind === "unread";
 
 export class OpenText {
   readonly of: Of;
@@ -123,6 +135,7 @@ export class OpenText {
   /** The two versions, where there are two. */
   get two(): Two | null {
     const { found, other } = this.#state;
+    if (isAway(other)) return null;
     if (found) {
       const same = found.digest === this.#file.digest;
       return { mine: found.text, theirs: this.#file.text, same };
@@ -185,8 +198,7 @@ export class OpenText {
     if (saved.digest === null) return this.lose();
     await this.#read();
     // It says the same as before, with another line end for one.
-    if (again && this.#state.other === null && this.#state.trouble === null)
-      await this.#save(false);
+    if (again && this.#state.other === null) await this.#save(false);
   }
 
   /** The engine lists this file with this digest now, `null` where it cannot be read at this moment.
@@ -195,28 +207,44 @@ export class OpenText {
     const { other } = this.#state;
     if (digest === null || (other?.kind === "changed" && other.digest === digest)) return;
     if (digest !== this.#file.digest) return this.#read();
-    // It is again what this was typed on.
-    if (other) this.#settle({ other: null });
+    // It is again what was read of it last.
+    if (other) this.#comes(this.#file);
   }
 
   /** The engine lists this file no more. What is on the screen is then in no file. */
   lose(): void {
-    const { found, other } = this.#state;
-    if (other?.kind === "gone") return;
-    if (found) this.#text = found.text;
-    this.#settle({ other: { kind: "gone" }, found: null });
+    if (this.#state.other?.kind !== "gone") this.#goes({ kind: "gone" });
+  }
+
+  /** There is nothing to be read of the file now, for a moment or for good. */
+  #goes(other: Other): void {
+    const { found } = this.#state;
+    if (found) {
+      if (!isAway(this.#state.other)) this.#put(found.text);
+      // Its copy is there already, and says which file it was typed on.
+      this.#become({ trouble: null, other });
+    } else this.#settle({ trouble: null, other });
   }
 
   async #read(): Promise<void> {
     const got = await this.#parts.texts.read(this.of.project, this.of.file);
-    if (got.kind !== "given") return this.#become({ trouble: got });
-    const now = got.value;
+    if (got.kind === "given") this.#comes(got.value);
+    else this.#goes({ kind: "unread", why: got });
+  }
+
+  /** This is what the file says now. */
+  #comes(now: ReadText): void {
     const { text: before } = this.#file;
     const typed = this.#accepted;
-    if (this.#state.found) {
+    const { found, other } = this.#state;
+    if (found) {
+      // With what was typed on it while the file was away.
+      const text = isAway(other) ? this.text : found.text;
       this.#file = now;
-      this.#text = now.text;
-      this.#become({ trouble: null, other: null, found: { ...this.#state.found } });
+      if (text === now.text) {
+        this.#put(text);
+        this.#settle({ trouble: null, other: null, found: null });
+      } else this.#become({ trouble: null, other: null, found: { ...found, text } });
     } else if (now.text === before || now.text === typed) {
       this.#file = now;
       this.#settle({ trouble: null, other: null });
@@ -240,10 +268,10 @@ export class OpenText {
   async choose(text: string): Promise<boolean> {
     const { two } = this;
     if (!two) return false;
-    const { found, other } = this.#state;
+    const { other } = this.#state;
     const file =
       other?.kind === "changed" ? { text: other.text, digest: other.digest } : this.#file;
-    const mine = { text: two.mine, digest: found?.digest ?? this.#file.digest };
+    const mine = { text: two.mine, digest: this.#typedOn };
     const lost: [ReadText, Whose][] = [];
     if (text !== two.mine) lost.push([mine, "mine"]);
     if (text !== two.theirs && !two.same) lost.push([file, "file"]);
@@ -258,8 +286,7 @@ export class OpenText {
 
   /** Keeps what is on the screen among the versions not taken, before the text is closed. */
   async putAside(): Promise<boolean> {
-    if (!(await this.#aside([[{ text: this.text, digest: this.#file.digest }, "mine"]])))
-      return false;
+    if (!(await this.#aside([[{ text: this.text, digest: this.#typedOn }, "mine"]]))) return false;
     this.#parts.copy.settled();
     return true;
   }
@@ -277,6 +304,11 @@ export class OpenText {
     }
   }
 
+  /** The digest of the file that what is on the screen was typed on. */
+  get #typedOn(): string {
+    return this.#state.found?.digest ?? this.#file.digest;
+  }
+
   #typed(): void {
     this.#settle({});
   }
@@ -288,9 +320,10 @@ export class OpenText {
 
   /** Makes a copy of what is in no file, or has the copy go. */
   #settle(change: Partial<TextState>): void {
-    const other = change.other === undefined ? this.#state.other : change.other;
-    const unsaved = other?.kind === "gone" || this.text !== this.#file.text;
-    if (unsaved) this.#parts.copy.typed(this.#file.digest, this.text);
+    const { found, other } = { ...this.#state, ...change };
+    // What waits from before the app ended is in no file, whatever the one that is away said last.
+    const unsaved = found !== null || other?.kind === "gone" || this.text !== this.#file.text;
+    if (unsaved) this.#parts.copy.typed(found?.digest ?? this.#file.digest, this.text);
     else this.#parts.copy.settled();
     this.#become({ ...change, unsaved });
   }

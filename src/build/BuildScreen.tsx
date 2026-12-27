@@ -112,7 +112,13 @@ export function BuildScreen({
       {kept && unsaved && (
         <div role="alert">
           <p className="wrong">{t("build.not_saved")}</p>
-          <Button className="quiet-button" onPress={write}>
+          <Button
+            className="quiet-button"
+            onPress={() => {
+              text.toUnsaved();
+              write();
+            }}
+          >
             {t("build.to_text")}
           </Button>
         </div>

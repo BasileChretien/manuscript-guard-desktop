@@ -238,7 +238,8 @@
     "files": "The files of the paper’s text",
     "parts": {
       "main": "The paper",
-      "supplement": "The supplement"
+      "supplement": "The supplement",
+      "gone": "Open here, and no longer in the paper’s text"
     },
     "not_saved": "Not saved",
     "left_out_one": "{{count, number}} file that is not edited here",
@@ -255,13 +256,16 @@
       "saved": "All of this text is saved.",
       "unsaved": "Not saved yet. Press Ctrl+S, or the button.",
       "saving": "Saving.",
-      "waits": "Nothing is saved until you have answered what is asked above."
+      "waits": "Nothing is saved until you have answered what is asked above.",
+      "unreadable": "Nothing is saved while the file cannot be read."
     },
     "changed": "This file was changed outside the app while you had text that is not saved. Nothing was changed here, and nothing is saved until you have looked at both versions.",
     "see_both": "See the two versions",
     "gone": "This file is no longer there, or no longer one of the paper’s text. Your text stays here and is not saved. Put the file back, under the name it had, and it can be saved again. If you close the text, the app keeps it for 30 days, under the text on this page.",
     "close": "Close this text",
-    "told": "This file was changed outside the app. You had nothing unsaved, so the text here is now what the file says.",
+    "unreadable": "This file was changed outside the app, and it cannot be read as it is now. The text here is not what the file says. Nothing is saved over the file until it can be read.",
+    "look_again": "Look again",
+    "told": "This file was changed outside the app. You had nothing unsaved, so the text here was replaced by what the file said then.",
     "show_changes": "Show what changed",
     "hide_changes": "Hide what changed",
     "seen": "I have seen it",
@@ -327,7 +331,7 @@
       "fault": "The app could not read or change the versions it keeps. What was said:"
     },
     "unsaved": {
-      "title": "Text you typed is not saved",
+      "title": "Not all of the text is saved",
       "go": "Go to the text",
       "unread_one": "The app cannot read {{count, number}} copy of text that was not saved. It may be of another paper.",
       "unread_other": "The app cannot read {{count, number}} copies of text that was not saved. They may be of other papers.",
@@ -337,7 +341,8 @@
       "look_again": "Look again",
       "looking": "The app is looking again.",
       "go_on": "Open the text without it",
-      "fault": "The app could not look for text that was not saved when it ended. What was said:"
+      "fault": "The app could not look for text that was not saved when it ended. What was said:",
+      "fault_what": "Look again first. If you open the text without it, what you had typed and not saved then can be lost."
     }
   },
   "build": {

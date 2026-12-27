@@ -13,13 +13,14 @@ export function NotSaved({
 }: {
   writing: Writing;
   root: string;
-  /** Leads to the text. */
+  /** Leads to where the text is written. */
   write: () => void;
 }) {
   const { t } = useTranslation();
   useSyncExternalStore(writing.subscribe, writing.changes);
   const { unread, busy, fault } = writing.before;
-  const { unsaved } = writing.of(root);
+  const paper = writing.of(root);
+  const { unsaved } = paper;
   return (
     <>
       {unsaved.length > 0 && (
@@ -32,7 +33,13 @@ export function NotSaved({
               </li>
             ))}
           </ul>
-          <Button className="quiet-button" onPress={write}>
+          <Button
+            className="quiet-button"
+            onPress={() => {
+              paper.toUnsaved();
+              write();
+            }}
+          >
             {t("write.unsaved.go")}
           </Button>
         </div>
@@ -48,16 +55,27 @@ export function NotSaved({
   );
 }
 
-/** Asks what to do while another program has a copy of text from before the app ended. No text is opened
- * until then, since to type on it could take the copy away. */
+/** Asks what to do while the copies of text from before the app ended cannot all be had, as where another
+ * program has one. No text is opened until then, since to type on it could take a copy away. */
 export function CopyElsewhere({ writing, decided }: { writing: Writing; decided: () => void }) {
   const { t } = useTranslation();
-  const { busy, looking } = writing.before;
-  if (busy === 0) return null;
+  const { busy, fault, looking } = writing.before;
+  if (busy === 0 && fault === null) return null;
   return (
     <div role="alert" className="note">
-      <p>{t("write.unsaved.busy", { count: busy })}</p>
-      <p>{t("write.unsaved.busy_what")}</p>
+      {fault === null ? (
+        <>
+          <p>{t("write.unsaved.busy", { count: busy })}</p>
+          <p>{t("write.unsaved.busy_what")}</p>
+        </>
+      ) : (
+        <>
+          <p>
+            {t("write.unsaved.fault")} <OutsideText>{fault}</OutsideText>
+          </p>
+          <p>{t("write.unsaved.fault_what")}</p>
+        </>
+      )}
       <div className="buttons">
         <Button
           className="main-button"

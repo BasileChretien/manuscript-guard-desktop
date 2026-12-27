@@ -174,7 +174,7 @@ test("what is typed is there when the person comes back, and the project says th
   await app.type(TYPED);
   await app.press("Back to the project");
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-  const note = screen.getByText("Text you typed is not saved").closest(".note");
+  const note = screen.getByText("Not all of the text is saved").closest(".note");
   expect(note).toHaveTextContent(MAIN);
   await app.press("All tools");
   await app.press("Your project");
@@ -333,12 +333,95 @@ test("text whose file is gone stays, and can be closed and kept", async () => {
   expect(screen.queryByRole("heading", { level: 2, name: MAIN })).toBeNull();
 });
 
+test("where such a file is back, somebody who writes on is not taken from the text", async () => {
+  const app = await writing();
+  await app.type(TYPED);
+  await app.changes({ [MAIN]: THEIRS });
+  await app.press("See the two versions");
+  await app.changes({ [MAIN]: null });
+  expect(await screen.findByText(/^This file is no longer there/)).toBeInTheDocument();
+  expect(app.editor().host).not.toBeNull();
+  await app.changes({ [MAIN]: THEIRS });
+  expect(await app.button("See the two versions")).toBeInTheDocument();
+  expect(app.editor().host).not.toBeNull();
+});
+
+test("text whose file has another name now is in the list, and both pages lead to it", async () => {
+  const app = await writing();
+  await app.user.click(file(MORE));
+  await screen.findByRole("heading", { level: 2, name: MORE });
+  await app.type("# More of it\n");
+  await app.changes({ [MORE]: null, "manuscript/renamed.md": "# More\n" });
+  await app.user.click(file(MAIN));
+  await screen.findByRole("heading", { level: 2, name: MAIN });
+  const gone = within(
+    screen.getByRole("list", { name: "Open here, and no longer in the paper’s text" }),
+  ).getByRole("button");
+  expect(gone).toHaveAccessibleName(`${MORE} Not saved`);
+  await readable(app.view.container);
+  await app.user.click(gone);
+  await screen.findByRole("heading", { level: 2, name: MORE });
+  expect(app.editor().text).toBe("# More of it\n");
+  await app.user.click(file(MAIN));
+  await app.press("Back to the project");
+  await app.press("Go to the text");
+  expect(await screen.findByRole("heading", { level: 2, name: MORE })).toBeInTheDocument();
+  // A build cannot save it, and leads to it as well.
+  await app.user.click(file(MAIN));
+  await app.press("Back to the project");
+  await app.press("Build the paper");
+  await app.press("Save and build it");
+  await app.press("Go to the text");
+  expect(await screen.findByRole("heading", { level: 2, name: MORE })).toBeInTheDocument();
+  await app.press("Close this text");
+  await waitFor(() =>
+    expect(screen.queryByRole("list", { name: /^Open here, and no longer/ })).toBeNull(),
+  );
+  await app.press("Back to the project");
+  // The checks that followed the change come before it.
+  await app.ends("check", FOUND);
+  await app.ends("next", NEXT);
+  await app.press("Build the paper");
+  await app.press("Build it");
+  await waitFor(() => expect(app.runs().at(-1)?.params.command).toBe("build"));
+});
+
+test("a change that cannot be read is no save that failed, and the page does not say that all is saved", async () => {
+  const app = await writing();
+  const said = "it is not UTF-8";
+  app.shell.texts.instead.set("text/read", { kind: "refused", code: -32602, said, data: null });
+  await app.changes({ [MAIN]: "\ufffd" });
+  const note = (await screen.findByText(/^This file was changed outside the app, and/)).closest(
+    ".note",
+  );
+  expect(within(note as HTMLElement).getByText(said)).toHaveAttribute("data-from", "engine");
+  expect(screen.queryByText(/^The text was not saved/)).toBeNull();
+  expect(screen.queryByText(SAVED)).toBeNull();
+  expect(screen.getByText(/^Nothing is saved while the file cannot be read/)).toHaveRole("status");
+  await readable(app.view.container);
+  app.shell.texts.files.set(MAIN, THEIRS);
+  await app.press("Look again");
+  expect(await screen.findByText(SAVED)).toBeInTheDocument();
+  expect(app.editor().text).toBe(THEIRS);
+  expect(screen.queryByText(/cannot be read/)).toBeNull();
+});
+
+test("what is said of a change stays true once more is typed", async () => {
+  const app = await writing();
+  await app.changes({ [MAIN]: THEIRS });
+  await screen.findByText(/^This file was changed outside the app\. You had/);
+  await app.type(`${THEIRS}\nMore.\n`);
+  expect(await screen.findByText(UNSAVED)).toBeInTheDocument();
+  expect(screen.queryByText(/is now what the file says/)).toBeNull();
+  expect(screen.getByText(/was replaced by what the file said then/)).toBeInTheDocument();
+});
+
 test("text from before the app ended is said on the project's page, and offered on its own", async () => {
   const folder = new StandInFolder();
   folder.copies = [left(TYPED, AT_FIRST), left("Lost.\n", "", "manuscript/gone.md")];
   folder.unread = 1;
   const app = await opened(folder);
-  const note = (await screen.findByText("Text you typed is not saved")).closest(".note");
+  const note = (await screen.findByText("Not all of the text is saved")).closest(".note");
   expect(note).toHaveTextContent(MAIN);
   expect(note).toHaveTextContent("manuscript/gone.md");
   expect(screen.getByText(/^The app cannot read 1 copy of text/)).toBeInTheDocument();
@@ -378,6 +461,34 @@ test("while another program has a copy, the person is asked before the text is o
       await screen.findByRole("heading", { level: 1, name: "Text you had not saved" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/because another program has/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("where the copies cannot be had, no text opens until the person says so", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+  try {
+    const folder = new StandInFolder();
+    folder.copies = [left(TYPED, AT_FIRST)];
+    folder.failure = { code: "not-kept", quoted: "no access" };
+    const app = await opened(folder);
+    await app.press("Write");
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    const asks = (await screen.findByText(/^Look again first/)).closest("[role=alert]");
+    expect(within(asks as HTMLElement).getByText("no access")).toHaveAttribute(
+      "data-from",
+      "outside",
+    );
+    expect(app.made).toHaveLength(0);
+    await readable(app.view.container);
+    await app.press("Look again");
+    folder.failure = undefined;
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Text you had not saved" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/could not look for text/)).toBeNull();
   } finally {
     vi.useRealTimers();
   }

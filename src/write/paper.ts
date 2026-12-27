@@ -6,7 +6,7 @@ import type { Failure, TextFile, TextFiles, Texts } from "../engine/texts.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Copy, Version } from "./aside.ts";
 import { type Edit, OpenText } from "./open-text.ts";
-import type { safetyCopies } from "./unsaved.ts";
+import type { SafetyCopies } from "./unsaved.ts";
 
 export interface PaperState {
   files: TextFiles | null;
@@ -28,7 +28,7 @@ export interface PaperState {
 export interface PaperParts {
   texts: Texts;
   aside: Aside;
-  safety: ReturnType<typeof safetyCopies>;
+  safety: SafetyCopies;
   edit: Edit;
   /** Where it is told what was not saved before the app ended, once that is known. */
   before: BeforeThis;
@@ -50,6 +50,8 @@ export class Paper {
   #turn: Promise<unknown> = Promise.resolve();
   /** The look that waits for its turn. One that comes meanwhile would find the same. */
   #next: Promise<void> | null = null;
+  /** Whether the person comes to the page for text from before the app ended, and not for the first. */
+  #forBefore = false;
   #state: PaperState = {
     files: null,
     failed: null,
@@ -78,10 +80,23 @@ export class Paper {
 
   /** Comes to the page: with nothing open yet, the first file is. */
   async enter(): Promise<void> {
+    const forBefore = this.#forBefore;
+    this.#forBefore = false;
     await Promise.all([this.look(), this.lookAside()]);
+    const its = forBefore && this.before.find((one) => this.#listed(one.file));
+    if (its) return this.open(its.file);
     const [first] = this.#state.files?.files ?? [];
     if (first && this.#state.at === null && this.#state.opening === null)
       await this.open(first.file);
+  }
+
+  /** The person goes to text that is not saved. The one on the screen stays, where it is such a text. */
+  toUnsaved(): void {
+    const { at, open } = this.#state;
+    if (at?.state.unsaved) return;
+    const its = open.find((one) => one.state.unsaved);
+    if (its) this.#become({ at: its, opening: null, unopened: null });
+    else this.#forBefore = true;
   }
 
   /** Has the engine list the files again, and holds each open one to what it says. */
@@ -118,7 +133,7 @@ export class Paper {
     }
     if (!isLast) return;
     const of = { project: this.root, file };
-    const copy = this.#parts.safety(of);
+    const copy = this.#parts.safety.of(of);
     const found = this.before.find((one) => isFile(one, file));
     if (found) this.#parts.before.forget(found);
     // It was saved, and the app ended before the copy went.
@@ -142,6 +157,11 @@ export class Paper {
   /** What was typed before the app ended, in files nobody has opened since. */
   get before(): readonly Copy[] {
     return this.#parts.before.of(this.root);
+  }
+
+  /** The open texts whose file the engine lists no more. */
+  get gone(): readonly OpenText[] {
+    return this.#state.open.filter((one) => one.state.other?.kind === "gone");
   }
 
   /** The files with text that is in none of them. */
@@ -171,8 +191,7 @@ export class Paper {
   };
 
   async drop(version: Version): Promise<void> {
-    await this.#asks(() => this.#parts.aside.drop(version));
-    if (this.#state.fault === null) await this.lookAside();
+    if (await this.#asks(() => this.#parts.aside.drop(version))) await this.lookAside();
   }
 
   /** Drops what was typed before the app ended in a file that is no longer there to be opened. Where a
@@ -181,15 +200,18 @@ export class Paper {
     await this.#parts.before.known;
     const now = this.before.find((one) => isFile(one, file));
     if (now?.text !== text) return;
-    this.#parts.safety({ project: this.root, file }).settled();
+    this.#parts.safety.of({ project: this.root, file }).settled();
     this.#parts.before.forget(now);
   }
 
-  async #asks(what: () => Promise<void>): Promise<void> {
+  /** Whether it was done. Why not is said until the versions are had again. */
+  async #asks(what: () => Promise<void>): Promise<boolean> {
     try {
       await what();
+      return true;
     } catch (error) {
       this.#become({ fault: saidOf(error) });
+      return false;
     }
   }
 

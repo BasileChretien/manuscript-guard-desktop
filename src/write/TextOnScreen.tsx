@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { OutsideText, PersonText } from "../quoted.tsx";
-import type { OpenText } from "./open-text.ts";
+import type { OpenText, TextState } from "./open-text.ts";
 import { ChooseVersion, WhatChanged } from "./Versions.tsx";
 import { Why } from "./WriteScreen.tsx";
 
@@ -12,19 +12,23 @@ interface Given {
   namedBy: string | null;
   /** Closes a text whose file is gone. */
   close: () => void;
+  /** Has the engine look at the files again. */
+  look: () => void;
   /** Whether the person asked for this file. */
   focused: boolean;
 }
 
 /** The text that is open, what is to be known of it, and whether it is saved. */
-export function TextOnScreen({ text, namedBy, close, focused }: Given) {
+export function TextOnScreen({ text, namedBy, close, look, focused }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(text.subscribe, () => text.state);
   const [choosing, setChoosing] = useState(false);
   // What had the focus goes once the person has chosen, or goes back.
   const [came, setCame] = useState(focused);
-  const { found, other, told, trouble, unkept, unsaved, saving } = state;
+  const { found, other, told, trouble, unkept, unsaved } = state;
   const { two } = text;
+  // The two became one by themselves. Where they are two again, somebody may be typing.
+  if (choosing && two === null) setChoosing(false);
   const chooses = two !== null && (found !== null || choosing);
   const toText = () => {
     setCame(true);
@@ -50,6 +54,14 @@ export function TextOnScreen({ text, namedBy, close, focused }: Given) {
           <p>{t("write.gone")}</p>
           <Button className="quiet-button" onPress={close}>
             {t("write.close")}
+          </Button>
+        </div>
+      )}
+      {other?.kind === "unread" && (
+        <div className="note">
+          <Why says={t("write.unreadable")} why={other.why} />
+          <Button className="main-button" onPress={look}>
+            {t("write.look_again")}
           </Button>
         </div>
       )}
@@ -89,16 +101,17 @@ export function TextOnScreen({ text, namedBy, close, focused }: Given) {
           {t("write.save")}
         </Button>
         <p role="status" className="write-state">
-          {t(`write.state.${stateOf(saving, unsaved, two !== null || other !== null)}`)}
+          {t(`write.state.${stateOf(state, two !== null)}`)}
         </p>
       </div>
     </>
   );
 }
 
-const stateOf = (saving: boolean, unsaved: boolean, waits: boolean) => {
+const stateOf = ({ saving, unsaved, other }: TextState, isTwo: boolean) => {
   if (saving) return "saving";
-  if (waits) return "waits";
+  if (other?.kind === "unread") return "unreadable";
+  if (isTwo || other) return "waits";
   return unsaved ? "unsaved" : "saved";
 };
 

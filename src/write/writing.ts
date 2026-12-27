@@ -11,8 +11,8 @@ import type { Edit } from "./open-text.ts";
 import { Paper, type PaperParts } from "./paper.ts";
 import { safetyCopies } from "./unsaved.ts";
 
-/** For how long a copy that another program has is asked for again by itself, and how often, in
- * milliseconds. An antivirus or a backup is done with it before that. */
+/** For how long the copies that cannot be had are asked for again by itself, and how often, in
+ * milliseconds. An antivirus or a backup that has one is done with it before that. */
 const ASKED_FOR = 5000;
 const EACH = 250;
 
@@ -20,13 +20,13 @@ const EACH = 250;
 export interface Before {
   /** How many copies of it are damaged. */
   unread: number;
-  /** How many another program still had when they were asked for long enough. No text is opened then
-   * until the person says so: to type on it would take away what nobody has seen. */
+  /** How many another program still had when they were asked for long enough. */
   busy: number;
+  /** Why none could be had, in all that time. While one of these two is so, no text is opened until
+   * the person says so: to type on it would take away what nobody has seen. */
+  fault: string | null;
   /** Whether they are being asked for again. */
   looking: boolean;
-  /** Why none could be had. */
-  fault: string | null;
 }
 
 export class Writing {
@@ -35,7 +35,7 @@ export class Writing {
   readonly #told = new Set<() => void>();
   #papers: readonly Paper[] = [];
   #before: readonly Copy[] = [];
-  #state: Before = { unread: 0, busy: 0, looking: false, fault: null };
+  #state: Before = { unread: 0, busy: 0, fault: null, looking: false };
   /** Settled once all there is of before is known, or the person goes on without. */
   readonly #known = Promise.withResolvers<void>();
   #isKnown = false;
@@ -70,14 +70,19 @@ export class Writing {
     return this.#state;
   }
 
-  /** Asks for the copies of before, and again while another program has one, for a while. */
+  /** Asks for the copies of before, and again while they cannot all be had, for a while. */
   lookAgain(): void {
     if (!this.#state.looking && !this.#isKnown) void this.#look();
   }
 
-  /** The person wants the text without the copies that another program has. */
+  /** The person wants the text without the copies that cannot be had. */
   goOn(): void {
-    this.#know({ ...this.#state, busy: 0, looking: false });
+    this.#know({ ...this.#state, busy: 0, fault: null, looking: false });
+  }
+
+  /** Has at once a copy made of all that is typed and in none: the window is about to close. */
+  keepNow(): Promise<void> {
+    return this.#parts.safety.now();
   }
 
   /** The text of the project in this folder, the same as long as the app runs. */
@@ -101,6 +106,8 @@ export class Writing {
       if (!root) return;
       const paper = this.#papers.find((one) => samePath(one.root, root));
       if (paper?.state.files) void paper.look();
+      // The page has shown why there is no list, and what was wrong may have been put right.
+      else if (paper?.state.failed) void paper.enter();
     });
   }
 
@@ -108,22 +115,28 @@ export class Writing {
     this.#state = { ...this.#state, looking: true };
     this.#tell();
     const until = Date.now() + ASKED_FOR;
-    try {
-      for (;;) {
-        const { copies, unread, busy } = await this.#copies.held();
-        // The person went on meanwhile, and what is typed since is not to be held to this.
-        if (this.#isKnown) return;
-        this.#before = copies;
-        if (busy === 0) return this.#know({ unread, busy, looking: false, fault: null });
-        if (Date.now() >= until) {
-          this.#state = { unread, busy, looking: false, fault: null };
-          return this.#tell();
-        }
-        this.#tell();
-        await new Promise((resolve) => setTimeout(resolve, EACH));
+    for (;;) {
+      const now = await this.#held();
+      // The person went on meanwhile, and what is typed since is not to be held to this.
+      if (this.#isKnown) return;
+      if (now.busy === 0 && now.fault === null) return this.#know(now);
+      if (Date.now() >= until) {
+        this.#state = now;
+        return this.#tell();
       }
+      this.#tell();
+      await new Promise((resolve) => setTimeout(resolve, EACH));
+    }
+  }
+
+  /** Asks for the copies once, and has those that are given. */
+  async #held(): Promise<Before> {
+    try {
+      const { copies, unread, busy } = await this.#copies.held();
+      if (!this.#isKnown) this.#before = copies;
+      return { unread, busy, fault: null, looking: false };
     } catch (error) {
-      this.#know({ unread: 0, busy: 0, looking: false, fault: saidOf(error) });
+      return { unread: 0, busy: 0, fault: saidOf(error), looking: false };
     }
   }
 

@@ -77,6 +77,13 @@ export const tauriAside: Aside = {
   drop: ({ project, file, kept }) => invoke("aside_drop", { project, file, kept }),
 };
 
+/** Has the last of what is typed kept as the window closes, which waits for that. */
+export const tauriClosing = (keep: () => Promise<void>): void => {
+  const asked = new Channel<null>();
+  asked.onmessage = () => void keep().finally(() => invoke("closing_done"));
+  void invoke("closing_tell", { asked });
+};
+
 export const tauriDrops: Drops = (tell) => {
   const drags = new Channel<Drag>();
   drags.onmessage = tell;

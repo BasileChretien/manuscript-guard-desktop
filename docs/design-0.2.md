@@ -188,7 +188,8 @@ engine for the digest of the open file.
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nothing is unsaved                    | It shows the new text, keeps the cursor's place, and says what changed, with a button that shows it.                                                                        |
 | There is unsaved text                 | It changes nothing. It says that the file changed, and shows the two versions with their differences, to accept or refuse one by one. Saving is refused until that is done. |
-| The file is gone, or has another name | The text stays on the screen, unsaved, until the file is back under its name. Or the person closes it, and it is kept for 30 days (see below).                              |
+| The engine cannot read what it says   | It changes nothing. It says so, with what the engine said, and saves nothing over the file until it can be read.                                                            |
+| The file is gone, or has another name | The text stays on the screen, unsaved, until the file is back under its name. The list names it apart. Or the person closes it, and it is kept for 30 days (see below).     |
 
 The app never joins two versions by itself. "Take all I typed" and "Take all of the file" are both there,
 and the version that is not taken is kept for 30 days with the unsaved text, below.
@@ -202,6 +203,10 @@ takes the place of the last line of the table.
 The shell keeps the unsaved text in the app's private folder: two seconds after the last key, and every
 ten seconds while someone types on. **So at most the last ten seconds of typing are lost.** The undo
 history and the conversation with the assistant are lost too.
+
+When the person closes the window, it waits for the copy of what they typed last, for five seconds at
+most, and asks nothing (added on 2026-12-28). Windows waits for nothing when it ends the session, so there
+the ten seconds stand.
 
 The copy keeps the digest of the file it was typed on. When the project is next opened, the page says
 that there is unsaved text, from which day and hour, and shows how it differs from the file. The person

@@ -65,6 +65,7 @@ export function WriteScreen({ writing, root, back }: Given) {
         {files && (
           <FilesOfText
             files={files}
+            gone={paper.gone.map((one) => one.of.file)}
             at={opening ?? at?.of.file ?? null}
             unsaved={paper.unsaved}
             open={(file) => {
@@ -91,6 +92,7 @@ export function WriteScreen({ writing, root, back }: Given) {
               text={at}
               namedBy={files?.files.find((one) => one.file === at.of.file)?.namedBy ?? null}
               close={() => void paper.close(at)}
+              look={() => void paper.look()}
               focused={chosen === at.of.file}
             />
           )}

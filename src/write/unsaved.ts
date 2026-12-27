@@ -38,7 +38,8 @@ class SafetyCopy {
   /** When the first of what is in no copy yet was typed. */
   #since: number | null = null;
   #later: ReturnType<typeof setTimeout> | undefined;
-  #busy = false;
+  /** What the shell is asked now, until it has done it all. */
+  #busy: Promise<void> | null = null;
   /** Whether something else was asked for while the shell was busy. */
   #again = false;
   #fault: string | null = null;
@@ -74,19 +75,35 @@ class SafetyCopy {
     this.#in(0);
   }
 
+  /** Does at once what is still to be done, and is over once that was tried. */
+  async now(): Promise<void> {
+    if (this.#later !== undefined) await this.#put();
+    else await this.#busy;
+  }
+
   #in(time: number): void {
     clearTimeout(this.#later);
     this.#later = setTimeout(() => void this.#put(), time);
   }
 
   /** One after the other, so that the last that was asked for is what stays. */
-  async #put(): Promise<void> {
-    if (this.#busy) {
-      this.#again = true;
-      return;
-    }
-    this.#busy = true;
-    this.#again = false;
+  #put(): Promise<void> {
+    clearTimeout(this.#later);
+    this.#later = undefined;
+    this.#again = this.#busy !== null;
+    this.#busy ??= this.#putAll();
+    return this.#busy;
+  }
+
+  async #putAll(): Promise<void> {
+    do {
+      this.#again = false;
+      await this.#putOne();
+    } while (this.#again);
+    this.#busy = null;
+  }
+
+  async #putOne(): Promise<void> {
     this.#since = null;
     const unsaved = this.#unsaved;
     try {
@@ -98,8 +115,6 @@ class SafetyCopy {
       // Unless more was typed meanwhile, which has its own time.
       if (unsaved === this.#unsaved) this.#in(AT_MOST);
     }
-    this.#busy = false;
-    if (this.#again) await this.#put();
   }
 
   #say(fault: string | null): void {
@@ -111,16 +126,28 @@ class SafetyCopy {
 
 export type { SafetyCopy };
 
-/** Gives the one of each file, the same as long as the app runs. With a second one, as when somebody
- * leaves a page and comes back to it, neither would know what the other still has to try again, and a
- * copy would go, or be written over by an older text. */
-export function safetyCopies(copies: Copies): (of: Of) => SafetyCopy {
+export interface SafetyCopies {
+  /** Gives the one of each file, the same as long as the app runs. With a second one, as when somebody
+   * leaves a page and comes back to it, neither would know what the other still has to try again, and a
+   * copy would go, or be written over by an older text. */
+  of: (of: Of) => SafetyCopy;
+  /** Makes at once each that is still to be made. */
+  now: () => Promise<void>;
+}
+
+export function safetyCopies(copies: Copies): SafetyCopies {
   const made: { of: Of; copy: SafetyCopy }[] = [];
-  return (of) => {
-    const its = made.find((one) => one.of.file === of.file && samePath(one.of.project, of.project));
-    if (its) return its.copy;
-    const copy = new SafetyCopy(copies, of);
-    made.push({ of, copy });
-    return copy;
+  return {
+    of: (of) => {
+      const isIts = (one: Of) => one.file === of.file && samePath(one.project, of.project);
+      const its = made.find((one) => isIts(one.of));
+      if (its) return its.copy;
+      const copy = new SafetyCopy(copies, of);
+      made.push({ of, copy });
+      return copy;
+    },
+    now: async () => {
+      await Promise.all(made.map((one) => one.copy.now()));
+    },
   };
 }
