@@ -43,6 +43,8 @@ which installs the pinned engine in `engine/.venv`.
   `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read, and the
   live checks (`live.ts`), which are the engine's language server.
+- `src/assistant/`: "Ask the assistant", a page of the project that is open. The engine's requests for it,
+  and what it tells meanwhile, are known to `src/engine/assistant.ts` alone.
 - `src/audit/`: "Audit a paper".
 - `src/build/`: "Build the paper", a page of the project that is open.
 - `src/dropped/`: what is dropped on the window, and where it goes.

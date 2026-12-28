@@ -7,8 +7,8 @@ version, and has no account to sign in to. Your papers stay in their own folders
 
 ## What can leave your computer
 
-Some tools ask a service for something, such as whether a reference exists. The app asks you first,
-each time, and nothing goes before your yes.
+Some tools ask a service for something, such as whether a reference exists. The app asks you first, and
+nothing goes before your yes. It asks each time, and for the assistant once for each conversation.
 
 - **References and searches.** Tools that look works up send the DOI, the other identifier or the words
   to search for to public registries such as Crossref, PubMed, OpenAlex and DataCite. Your email address
@@ -22,6 +22,16 @@ each time, and nothing goes before your yes.
   computer, with Ollama, sends nothing out. Ollama also has models that run on its own servers: the app
   marks them, and your text goes there. Where Ollama does not say which of the two a model is, for
   instance because it is not running, the app says so and sends nothing.
+- **The assistant.** You ask an AI model about the paper that is open, and it reads the paper through
+  tools. Before the first message, the page shows the provider and the model, what the provider says it
+  does with a text, and what can go: your messages, the paper, its results, its references, the passages
+  you kept from the works it cites, and the analysis code unless you leave it out. After your yes, what
+  goes depends on what you ask and on what the model then asks to read. Each message sends the whole
+  conversation again, with all that was read in it. The page lists each thing the model was given, and
+  shows all of it when you open its line. The files of your data are not sent, but a value of yours that
+  stands in the text, the results or the code goes with it. A journal's letter and its reviewers'
+  comments go only after a yes of their own, for each round. A model that runs on your own computer, with
+  Ollama, sends nothing out.
 - **OpenRouter's sign-in.** When you press its button in Settings, OpenRouter's page opens in your
   browser. If you say yes there, the app asks OpenRouter for a key. Nothing of a paper goes with it.
 - **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,
@@ -54,6 +64,9 @@ reports, such as how many people installed it and how it crashed.
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
+
+What you and the assistant say is kept in memory, and in no file of the app's. It is gone once you close
+the project or the app.
 
 The app's settings hold the folders of the last ten projects you opened, and nothing else about them. You
 can take each off the list in the app.
