@@ -250,6 +250,7 @@
       "other": "The engine does not let it be edited, for a reason this version of the app has no words for."
     },
     "text_of": "The text of {{file}}",
+    "offers": "What can be put here",
     "named_by": "The script {{script}} names this file. If it writes the file, what you type here is lost at its next run.",
     "save": "Save",
     "state": {

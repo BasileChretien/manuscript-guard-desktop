@@ -10,6 +10,7 @@ import type { Aside, Whose } from "./aside.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
+import { readOffers } from "./offers.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
 import type { UsableNow } from "./usable-now.ts";
 
@@ -25,6 +26,12 @@ export interface Edited extends Marked, Using {
   end: () => void;
 }
 export type Edit = (given: Given) => Edited;
+
+/** What a screen reader calls the text, and the list to choose from in it. */
+export interface Labels {
+  text: string;
+  offers: string;
+}
 
 /** What was typed before the app ended, and in no file since. */
 export interface Found {
@@ -74,7 +81,7 @@ export interface Parts {
   texts: Pick<Texts, "read" | "save">;
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
-  live: Pick<LiveChecks, "follow">;
+  live: Pick<LiveChecks, "follow" | "offered">;
   /** What the text can use. */
   usable: Pick<UsableNow, "state" | "subscribe">;
   /** Is told that a save begins, and gives what is called once it is done. */
@@ -163,12 +170,13 @@ export class OpenText {
   }
 
   /** Shows the text there, for the person to type in. */
-  show(host: HTMLElement, label: string): void {
-    this.#editor ??= this.#edited(label);
+  show(host: HTMLElement, labels: Labels): void {
+    this.#editor ??= this.#edited(labels);
     this.#editor.place(host);
   }
 
-  #edited(label: string): Edited {
+  #edited({ text: label, offers: offersLabel }: Labels): Edited {
+    const { live } = this.#parts;
     const editor = this.#parts.edit({
       text: this.#text,
       format: this.format,
@@ -177,6 +185,8 @@ export class OpenText {
       save: () => void this.save(),
       at: (mark) => this.findings.at(mark),
       names: this.codes.comes,
+      offers: async (text, at) => readOffers(await live.offered(this.of, text, at), text),
+      offersLabel,
     });
     this.codes.shows(editor);
     this.findings.shows(editor);

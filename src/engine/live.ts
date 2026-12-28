@@ -35,14 +35,17 @@ export interface Reading {
   findings: readonly Finding[];
 }
 
-/** The engine's answer of what a text can use, or its refusal. */
+/** The engine's answer, or its refusal. */
 export type Usables = { said: unknown } | { refused: string };
 
-/** A text to be read. */
-export interface Read {
-  /** The project's folder, and the file as the engine names it. */
+/** A file of a project: its folder, and the file as the engine names it. */
+interface Of {
   project: string;
   file: string;
+}
+
+/** A text to be read. */
+export interface Read extends Of {
   format: Format;
   /** Is told each reading, and `null` once there is none to go by. */
   heard: (reading: Reading | null) => void;
@@ -84,6 +87,8 @@ interface Told {
   /** `null` before it was opened there. */
   text: string | null;
   telling: boolean;
+  /** Comes once it was told all there was to tell. */
+  done: Promise<void>;
   /** Whether it is to hear that the text was saved. */
   saved: boolean;
   /** Whether what it read is to be read again, as the project has changed. */
@@ -196,7 +201,7 @@ export class LiveChecks {
     if (run !== this.#run) return;
     this.#link = link;
     this.#become({ kind: "on" });
-    for (const text of this.#texts) void this.#tell(text);
+    for (const text of this.#texts) this.#tell(text);
   }
 
   /** Follows a text for as long as it is open. */
@@ -210,12 +215,12 @@ export class LiveChecks {
         const told = this.#link?.told.get(text);
         if (told?.readLast === inFile) told.readOfFile = inFile;
         this.#texts.add(text);
-        void this.#tell(text);
+        this.#tell(text);
       },
       saved: () => {
         const told = this.#link?.told.get(text);
         if (told) told.saved = true;
-        void this.#tell(text);
+        this.#tell(text);
       },
       end: () => {
         this.#texts.delete(text);
@@ -239,19 +244,40 @@ export class LiveChecks {
       told.readOfFile = null;
       // It reads again by itself the text it has, which is then not that of the file.
       told.again = text.text !== text.inFile;
-      void this.#tell(text);
+      this.#tell(text);
     }
   }
 
   /** What the engine says that a file of the text can use, read now from the files as they are saved: its
    * answer as it is, or why it gives none. `null` where nothing answers. */
   async usable(project: string, file: string): Promise<Usables | null> {
-    const link = this.#link;
-    if (!link || this.#project === null || !samePath(project, this.#project)) return null;
+    if (this.#project === null || !samePath(project, this.#project)) return null;
     const textDocument = { uri: fileUri(inFolder(project, file)) };
+    return this.#ask("manuscript-guard/usable", { textDocument });
+  }
+
+  /** What the engine offers at this place of a text that is open, for the person to choose from: its answer
+   * as it is. `null` where nothing answers, and where the text says something else by now. */
+  async offered({ project, file }: Of, text: string, offset: number): Promise<unknown> {
+    const link = this.#link;
+    const path = inFolder(project, file);
+    const open = [...this.#texts].find((one) => samePath(one.path, path));
+    const told = open && link?.told.get(open);
+    if (!open || !told) return null;
+    // It answers of the text it was told last.
+    if (told.text !== text) await told.done;
+    if (told.text !== text || this.#link !== link) return null;
+    const position = new Lines(text).place(offset);
+    const textDocument = { uri: open.uri };
+    const got = await this.#ask("textDocument/completion", { textDocument, position });
+    return got && "said" in got ? got.said : null;
+  }
+
+  async #ask(method: string, params: object): Promise<Usables | null> {
+    const link = this.#link;
+    if (!link) return null;
     try {
-      const said = await link.connection.sendRequest("manuscript-guard/usable", { textDocument });
-      return { said };
+      return { said: await link.connection.sendRequest(method, params) };
     } catch (error) {
       if (this.#link !== link) return null;
       const isUnsent =
@@ -264,12 +290,15 @@ export class LiveChecks {
 
   /** Tells the server what the text says now, one after the other: of what was typed meanwhile, only the
    * last. The text of its file goes first, where it has not read that. */
-  async #tell(text: Text): Promise<void> {
+  #tell(text: Text): void {
     const link = this.#link;
     if (!link || this.#project === null || !samePath(text.project, this.#project)) return;
     const told = link.told.get(text) ?? AT_FIRST();
     link.told.set(text, told);
-    if (told.telling) return;
+    if (!told.telling) told.done = this.#tellAll(link, text, told);
+  }
+
+  async #tellAll(link: Link, text: Text, told: Told): Promise<void> {
     told.telling = true;
     const goesOn = () => this.#link === link && this.#texts.has(text);
     /** The text of the file that was waited for already, read or not. */
@@ -375,6 +404,7 @@ const AT_FIRST = (): Told => ({
   version: 0,
   text: null,
   telling: false,
+  done: Promise.resolve(),
   saved: false,
   again: false,
   readLast: null,

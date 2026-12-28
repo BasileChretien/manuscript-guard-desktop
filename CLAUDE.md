@@ -56,7 +56,7 @@ which installs the pinned engine in `engine/.venv`.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.
 - `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
   was not saved, `open-text.ts` one file of it, `found-in-text.ts` what was found in it, and only
-  `editor.ts`, `marks.ts`, `values.ts` and `differences.ts` name CodeMirror.
+  `editor.ts`, `marks.ts`, `values.ts`, `offering.ts` and `differences.ts` name CodeMirror.
 - `src/`: the other screens. `locales/en/app.json`: every string they say.
 - `tests/`: `unit`, `contract` (the pinned engine), `editor` (in Edge), `e2e` (the built app),
   `support`.

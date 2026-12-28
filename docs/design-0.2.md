@@ -104,6 +104,19 @@ What was settled as this was built (2026-12-28):
 **Putting one in.** "Put a result here" and "Cite a work" open a list to search. Typing `{{` or `[@`
 opens the same list at the cursor. The list is the engine's.
 
+What was settled as the list at the cursor was built (2026-12-28):
+
+- It opens after `{{` and `@` in Markdown, and in the braces of `\mg` and of a citation in LaTeX. The
+  engine says where, and what a choice writes.
+- What is typed on goes into the text and is searched for: in the name, in what is shown, in the title
+  and in the authors, without regard to capitals and accents. So somebody who knows the name types it,
+  and is not held up: the one of just that name is first, and where nothing of it is left to write, Enter
+  is a new line.
+- The arrow keys pass it, Enter or a press of the mouse takes one, and Escape closes it until another name
+  is begun. Ctrl+Space opens it again. Tab still leaves the text.
+- A row shows what the reader will see, then the name, then the first thing the engine says of it: a
+  title, a unit, or whose interval it is the end of.
+
 **A finding** is underlined where it stands, and listed on the right with the same words, hint and
 button as on the project's page. A number typed by hand was found within a second. What needs the whole
 check comes after a save. What both checks find is shown once. If the live checks stop, all that the last

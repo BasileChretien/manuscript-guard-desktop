@@ -165,7 +165,7 @@ test("the page saves what is typed, half a character among it, and takes a chang
   const written = new Writing(engine.client, unsaved, aside, noChecks(), edit).of(paper);
   await written.enter();
   const { at } = written.state;
-  at?.show({ dataset: {} } as HTMLElement, "The text");
+  at?.show({ dataset: {} } as HTMLElement, { text: "The text", offers: "" });
   expect(made[0]?.text).toBe("One.\n\nTwo.\n");
   made[0]?.type("One \ud83d.\n\nTwo.\n");
   expect(await at?.save()).toBe(true);
