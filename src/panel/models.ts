@@ -40,18 +40,20 @@ export type Change = { reader: string; adds: boolean } & (
   | { kind: "other-paper" }
   /** Not made, since the folder is in no paper any more, as the list says. */
   | { kind: "no-paper" }
-  | ({ kind: "refused" } & NotDone)
+  /** `isJudged` where the engine looked at the list it was to write, and would not have it. */
+  | ({ kind: "refused"; isJudged: boolean } & NotDone)
 );
 
 /** What still holds of the last change once the list is read again, which nobody asked to see: that it
- * was not made, unless that was said of a list that is another by now. */
+ * was not made, unless what it was not made for is over by now. */
 function heldOf(change: Change | null, was: List, now: List): Change | null {
   switch (change?.kind) {
     case "refused":
-      return change;
+      return now.kind !== "read" || change.isJudged ? change : null;
     case "no-paper":
       return now.kind === "read" ? null : change;
     case "other-paper":
+      if (now.kind === "no-paper") return null;
       return knownOf(was)?.project === knownOf(now)?.project ? change : null;
     default:
       return null;
@@ -138,7 +140,8 @@ export class Models extends Store<ModelsState> {
       const { outcome, said } = now;
       // A list that is on the page stays, and one that could not be read either has this reason now.
       const shown = list.kind === "read" ? list : now;
-      this.become({ list: shown, change: { kind: "refused", reader, adds, outcome, said } });
+      const refused = { kind: "refused", isJudged: false, reader, adds, outcome, said } as const;
+      this.become({ list: shown, change: refused });
       return false;
     }
     if (now.kind !== "read") {
@@ -158,14 +161,20 @@ export class Models extends Store<ModelsState> {
     const values = { key: "review.models", value };
     const { outcome, said } = await this.#run("set", values, folder);
     if (outcome.kind === "done" && outcome.exit !== 0) {
-      this.become({ list: now, change: { kind: "refused", reader, adds, outcome, said } });
+      const refused = { kind: "refused", isJudged: true, reader, adds, outcome, said } as const;
+      this.become({ list: now, change: refused });
       return false;
     }
     const after = await this.#read(folder);
-    const written = outcome.kind === "done";
+    // It can have been written with no answer to say so.
+    const holds =
+      after.kind === "read" &&
+      after.paper.project === known.project &&
+      after.paper.models.some((one) => one.reader === reader) === adds;
+    const written = outcome.kind === "done" || holds;
     const change: Change = written
       ? { kind: "written", reader, adds }
-      : { kind: "refused", reader, adds, outcome, said };
+      : { kind: "refused", isJudged: false, reader, adds, outcome, said };
     this.become({ list: after, change });
     return written;
   }

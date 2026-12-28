@@ -76,7 +76,9 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
         <p>
           {t(list?.kind === "read" ? "panel.of" : "models.was_of")}{" "}
           <PersonText>{paper.project}</PersonText>
-          {plain(paper.project) !== plain(folder) && <> {t("models.nearest")}</>}
+          {list?.kind !== "no-paper" && plain(paper.project) !== plain(folder) && (
+            <> {t("models.nearest")}</>
+          )}
         </p>
       )}
       {list?.kind === "read" && list.paper.models.length > 0 && (

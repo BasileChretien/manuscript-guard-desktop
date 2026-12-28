@@ -798,6 +798,17 @@ test("a model that cannot be taken off, since there is no paper any more, is sai
   expect(runs()).toHaveLength(2);
 });
 
+test("where there is no paper any more, a change is not said to be made to one above", async () => {
+  const { asks, press, lists } = await page();
+  await asks();
+  await lists([LARGE], ABOVE);
+  expect(screen.getByText(NEAREST)).toBeInTheDocument();
+  await press("Read the list again");
+  await lists([], null);
+  expect(screen.getByText(ABOVE)).toBeInTheDocument();
+  expect(screen.queryByText(NEAREST)).not.toBeInTheDocument();
+});
+
 test("a folder that was never in a paper has no form", async () => {
   const { asks, lists } = await page();
   await asks();
@@ -827,6 +838,68 @@ test.each(FOLLOWS)("%s: what was said of a change that was not made stays", asyn
   expect(screen.queryByText(TWICE)).not.toBeInTheDocument();
 });
 
+const UNCHANGED = /^The paper’s list was not changed\./;
+const LATE = { error: { code: -32002, message: "late" } };
+/** What stood in the way of a change, other than what the engine says of the list it would write. */
+const IN_THE_WAY: Record<string, (one: Page) => Promise<void>> = {
+  "another command": ({ answers }) => answers(BUSY),
+  "a mistake in paper.yaml": ({ fails }) => fails("manuscript-guard: paper.yaml: a mistake\n"),
+  "the time limit": async ({ lists, answers }) => {
+    await lists([SMALL]);
+    await answers(LATE);
+    await lists([SMALL]);
+  },
+};
+test.each(FOLLOWS.flatMap((what) => Object.keys(IN_THE_WAY).map((way) => [what, way] as const)))(
+  "%s: that %s was in the way is said until the list is read",
+  async (what, way) => {
+    const one = await page(new StandInKeys());
+    const { shows, names, press, lists, answers } = one;
+    await shows([SMALL]);
+    await names("Ollama", "b:8b");
+    await press("Add this model");
+    await IN_THE_WAY[way]?.(one);
+    expect(screen.getByText(UNCHANGED)).toBeInTheDocument();
+    await READ_AGAIN[what]?.(one);
+    await answers(BUSY);
+    expect(screen.getByText(UNCHANGED)).toBeInTheDocument();
+    await press("Look again");
+    await lists([SMALL]);
+    expect(screen.queryByText(UNCHANGED)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Model/)).toHaveValue("b:8b");
+  },
+);
+
+test("a change that was made is said to be, where the engine answers too late", async () => {
+  const { shows, names, press, lists, answers } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await answers(LATE);
+  await lists([SMALL]);
+  expect(screen.getByText(/^Taken off the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await names("Mistral", "large");
+  await press("Add this model");
+  await lists([SMALL]);
+  await answers(LATE);
+  await lists([SMALL, LARGE]);
+  expect(screen.getByText(/^Added to the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("what another paper lists does not say that a change was made", async () => {
+  const { shows, press, lists, answers } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await answers(LATE);
+  await lists([SMALL], ABOVE);
+  expect(screen.queryByText(/^Taken off/)).not.toBeInTheDocument();
+  expect(screen.getByText(UNCHANGED)).toBeInTheDocument();
+});
+
 test.each(FOLLOWS)("%s: that a model was added is not said again", async (what) => {
   const one = await page(new StandInKeys());
   const { shows, names, press, lists, wrote } = one;
@@ -846,6 +919,7 @@ test.each<[string, (one: Page) => Promise<void>, string, number]>([
   ["stays with its list", ({ lists }) => lists([UNTOLD], ABOVE), ABOVE, 1],
   ["stays where that cannot be read", ({ answers }) => answers(BUSY), ABOVE, 1],
   ["goes with it", ({ lists }) => lists([UNTOLD]), FOLDER, 0],
+  ["goes where there is none", ({ lists }) => lists([], null), ABOVE, 0],
 ])("that the engine found another paper %s", async (_, then, project, times) => {
   const one = await page(new StandInKeys());
   const { shows, names, press, lists } = one;
