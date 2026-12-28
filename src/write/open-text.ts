@@ -7,12 +7,14 @@ import type { Failure, Format, ReadText, Saved, Texts } from "../engine/texts.ts
 import type { Finding } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Whose } from "./aside.ts";
+import { CodesInText, type Using } from "./codes-in-text.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
+import type { UsableNow } from "./usable-now.ts";
 
 /** What is asked of the editor (`editor.ts`). */
-export interface Edited extends Marked {
+export interface Edited extends Marked, Using {
   readonly text: string;
   readonly accepted: string;
   replace: (text: string) => void;
@@ -73,6 +75,8 @@ export interface Parts {
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
   live: Pick<LiveChecks, "follow">;
+  /** What the text can use. */
+  usable: Pick<UsableNow, "state" | "subscribe">;
   /** Is told that a save begins, and gives what is called once it is done. */
   saving: () => () => void;
   edit: Edit;
@@ -96,6 +100,8 @@ export class OpenText {
   readonly format: Format;
   /** What was found in it. */
   readonly findings: FoundInText;
+  /** The results and the works it names. */
+  readonly codes: CodesInText;
   readonly #parts: Parts;
   readonly #told = new Set<() => void>();
   #state = AT_FIRST;
@@ -107,6 +113,8 @@ export class OpenText {
   #saves = 0;
   /** Whether the person typed on what was found, as they can while its file is away. */
   #isTypedOn = false;
+  /** Whether the file was gone when it was last looked at, or cannot be read since. */
+  #wasGone = false;
 
   constructor(of: Of, format: Format, file: ReadText, parts: Parts, found: Found | null = null) {
     this.of = of;
@@ -117,6 +125,7 @@ export class OpenText {
     if (found) this.#state = { ...AT_FIRST, unsaved: true, found };
     this.findings = new FoundInText(of, format, parts.live);
     this.findings.now(file.text, file.text);
+    this.codes = new CodesInText(parts.usable);
   }
 
   get state(): TextState {
@@ -167,7 +176,9 @@ export class OpenText {
       typed: () => this.#typed(),
       save: () => void this.save(),
       at: (mark) => this.findings.at(mark),
+      names: this.codes.comes,
     });
+    this.codes.shows(editor);
     this.findings.shows(editor);
     return editor;
   }
@@ -182,6 +193,7 @@ export class OpenText {
 
   end(): void {
     this.findings.end();
+    this.codes.end();
     this.#editor?.end();
     this.#editor = null;
   }
@@ -364,8 +376,10 @@ export class OpenText {
   #settle(change: Partial<TextState>): void {
     this.findings.now(this.text, this.#file.text);
     const { found, other } = { ...this.#state, ...change };
-    // What is from before the app ended is in no file, whatever the one read last says.
-    const unsaved = found !== null || other?.kind === "gone" || this.text !== this.#file.text;
+    // What is from before the app ended is in no file, whatever the one read last says. Nor is a text
+    // whose file was gone, before that can be read again.
+    this.#wasGone = other?.kind === "gone" || (other?.kind === "unread" && this.#wasGone);
+    const unsaved = found !== null || this.#wasGone || this.text !== this.#file.text;
     if (unsaved) this.#parts.copy.typed(found?.digest ?? this.#file.digest, this.text);
     else this.#parts.copy.settled();
     this.#become({ ...change, unsaved });

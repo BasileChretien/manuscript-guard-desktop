@@ -83,6 +83,24 @@ is shown by author and year. With the cursor on one, a card says its name, what 
 gave it. A code that leads nowhere is shown as it is written, with its finding. The value moves, and is
 deleted, as one character, so nobody can change 63.4 to 64.3 by hand.
 
+What was settled as this was built (2026-12-28):
+
+- Of a citation, only the key is replaced. The brackets stay as they are typed, so that a page number or
+  a second work can be added inside them.
+- A table shows its number and its title. A step of the analysis prints nothing, so it shows its name:
+  shown as nothing, it could be deleted by somebody who never saw it.
+- A code stays as it is written while the cursor is inside it, and a citation key while it is typed.
+- The app asks the engine what the codes stand for when a text opens, after each save, and each time a
+  file of the project changes. While files go on changing, as when an analysis runs for long, it asks
+  every five seconds. In a folder that Windows cannot watch, it asks each time the project is looked at
+  again. Where the engine cannot say, or has not answered for ten seconds, the codes are shown as they
+  are written, and the page says so. A number that may be another by now is not shown.
+- The number of a table or a figure goes by its place in the text as last saved. The page says so while
+  there is text that is not saved.
+- A comment is what the engine and pandoc read as one: it goes to the first `-->`, past empty lines too,
+  and what follows it on its line is printed. Codes in a comment stay as they are written.
+- In LaTeX the codes stay as they are written.
+
 **Putting one in.** "Put a result here" and "Cite a work" open a list to search. Typing `{{` or `[@`
 opens the same list at the cursor. The list is the engine's.
 

@@ -9,6 +9,7 @@ import type { Given } from "../../src/write/editor.ts";
 import type { Mark } from "../../src/write/found-in-text.ts";
 import type { Edit, Edited } from "../../src/write/open-text.ts";
 import type { Typed } from "../../src/write/unsaved.ts";
+import type { Usable } from "../../src/write/usable.ts";
 import { StandInLive } from "./live.ts";
 
 export const ROOT = "C:\\papers\\論文";
@@ -89,6 +90,8 @@ export class StandInEditor implements Edited {
   /** The findings it shows, with the text they are of, and the one the person was led to. */
   marked: { text: string; marks: readonly Mark[] } = { text: "", marks: [] };
   led: Mark | null = null;
+  /** What it shows in the place of codes. */
+  usable: Usable | null = null;
 
   constructor(given: Given) {
     this.given = given;
@@ -128,6 +131,16 @@ export class StandInEditor implements Edited {
     this.host = host;
     host.textContent = this.text;
     host.dataset.from = "person";
+  }
+
+  use(usable: Usable | null): void {
+    this.usable = usable;
+  }
+
+  /** The cursor comes to this name in the text, or leaves the one it was at. */
+  comes(name: string | null): void {
+    const { results, works } = this.usable ?? {};
+    this.given.names(name === null ? null : (results?.get(name) ?? works?.get(name) ?? null));
   }
 
   leave(): void {

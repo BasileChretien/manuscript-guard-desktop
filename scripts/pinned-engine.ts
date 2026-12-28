@@ -10,8 +10,11 @@ import { connect, type EngineClient } from "../src/engine/client.ts";
 import type { LiveShell } from "../src/engine/live.ts";
 import type { EngineEvent } from "../src/engine/shell.ts";
 
-const VENV = join(import.meta.dirname, "../engine/.venv");
-const PYTHON = [join(VENV, "Scripts/python.exe"), join(VENV, "bin/python")].find(existsSync);
+const ENGINE = join(import.meta.dirname, "../engine");
+/** The one `npm run engine` installs, or else the one `npm run engine:bundle` lays out for the package. */
+const PYTHON = [".venv/Scripts/python.exe", ".venv/bin/python", "runtime/python/python.exe"]
+  .map((program) => join(ENGINE, program))
+  .find(existsSync);
 
 export interface PinnedEngine {
   client: EngineClient;

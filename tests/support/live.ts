@@ -17,6 +17,9 @@ interface Opened {
   text: string;
 }
 
+/** A paper with no result yet, that cites nothing. */
+const USABLE_NOTHING = { results: [], works: [], why: null };
+
 export class StandInLive implements LiveShell {
   /** What was asked of the shell, and told the server, in order. */
   readonly asked: string[] = [];
@@ -29,6 +32,10 @@ export class StandInLive implements LiveShell {
   /** Why it cannot be started, or told anything, where that is so. */
   failure: unknown;
   unsent: unknown;
+  /** What it answers of what a text can use: this, or that it cannot, or nothing at all. */
+  usable: { says: unknown } | { refuses: string } | null = { says: USABLE_NOTHING };
+  /** The files it was asked that of. */
+  readonly askedUsable: string[] = [];
   /** What each start waits for. */
   starting: Promise<unknown> = Promise.resolve();
   #on: (event: EngineEvent) => void = () => {};
@@ -49,6 +56,7 @@ export class StandInLive implements LiveShell {
     const one: Sent = JSON.parse(message);
     const { id, method, params } = one;
     this.sent.push(one);
+    if (method === "manuscript-guard/usable") return this.#answersUsable(one);
     this.asked.push(method.replace(/^.*\//, ""));
     if (method === "initialize" && this.greets) this.answers(id, { capabilities: {} });
     const { textDocument: of, contentChanges } = params ?? {};
@@ -64,6 +72,16 @@ export class StandInLive implements LiveShell {
     const { text, version: last } = this.texts.get(uri) ?? { text: "", version: 0 };
     const params = { uri, version: version ?? last, diagnostics: found ?? numbersIn(text) };
     this.says({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params });
+  }
+
+  #answersUsable({ id, params }: Sent): void {
+    this.askedUsable.push(decodeURIComponent(params.textDocument.uri));
+    if (this.usable === null) return;
+    if ("says" in this.usable) this.answers(id, this.usable.says);
+    else {
+      const error = { code: -32603, message: this.usable.refuses };
+      this.says({ jsonrpc: "2.0", id, error });
+    }
   }
 
   answers(id: number | undefined, result: unknown): void {

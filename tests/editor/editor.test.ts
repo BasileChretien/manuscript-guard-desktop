@@ -172,6 +172,272 @@ describe("the text", () => {
   });
 });
 
+describe("what a code stands for", () => {
+  const use = (mean?: string | null) => page.evaluate((mean) => window.trial.use(mean), mean);
+  const named = () => page.evaluate(() => window.trial.named);
+  /** Those shown as values. */
+  const values = () => page.locator(".cm-value").allTextContents();
+  const MEAN = "{{results.age.mean}}";
+
+  /** Opens this text with its values shown, and the cursor where `|` stands. */
+  async function openUsed(marked: string) {
+    await open(marked);
+    await use();
+  }
+  /** What a screen reader is given of the text. */
+  async function heard(): Promise<string> {
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    const words = nodes.filter((one) => one.role?.value === "StaticText");
+    return words.map((one) => one.name?.value).join("");
+  }
+
+  test("is shown in its place, and the text is as it was", async () => {
+    const given = `Of ${MEAN} years [@smith2020, p. 4], not {{results.none}} [@nobody].\n`;
+    await open(given);
+    expect(await shown()).toBe(given);
+    await use();
+    expect(await shown()).toBe(
+      "Of 63.4 years [Smith and Ito, 2020, p. 4], not {{results.none}} [@nobody].\n",
+    );
+    expect(await values()).toEqual(["63.4", "Smith and Ito, 2020"]);
+    expect(await text()).toBe(given);
+    expect((await counted()).typed).toBe(0);
+    // Another number once the analysis ran again, and the code where that is not known.
+    await use("64.0");
+    expect(await values()).toEqual(["64.0", "Smith and Ito, 2020"]);
+    await use(null);
+    expect(await shown()).toBe(given);
+  });
+
+  test("is passed with one press of an arrow, from both sides", async () => {
+    await openUsed(`a|${MEAN}b\n`);
+    await press("ArrowRight");
+    expect(await marked()).toBe(`a${MEAN}|b\n`);
+    await press("ArrowLeft");
+    expect(await marked()).toBe(`a|${MEAN}b\n`);
+    // Nor can it be entered to change a figure of it.
+    await press("ArrowRight", "ArrowRight", "ArrowLeft");
+    expect(await marked()).toBe(`a${MEAN}|b\n`);
+  });
+
+  test("is deleted whole with one press, and is back with one undo", async () => {
+    for (const [key, given] of [
+      ["Backspace", `a${MEAN}|b\n`],
+      ["Delete", `a|${MEAN}b\n`],
+    ] as const) {
+      await open(given.replace("|", ""));
+      await use();
+      await press("Control+Home", "ArrowRight");
+      if (key === "Backspace") await press("ArrowRight");
+      await press(key);
+      expect(await text()).toBe("ab\n");
+      await press("Control+z");
+      expect(await text()).toBe(`a${MEAN}b\n`);
+      expect(await values()).toEqual(["63.4"]);
+    }
+  });
+
+  test("is cut and put elsewhere as its code, which stands for the same there", async () => {
+    await openUsed(`a|${MEAN}b\n`);
+    await press("Shift+ArrowRight");
+    const cut = await box().evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      element.dispatchEvent(new ClipboardEvent("cut", { clipboardData, bubbles: true }));
+      return clipboardData.getData("text/plain");
+    });
+    expect(cut).toBe(MEAN);
+    expect(await text()).toBe("ab\n");
+    await press("ArrowRight");
+    await box().evaluate((element, cut) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", cut);
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+    }, cut);
+    expect(await text()).toBe(`ab${MEAN}\n`);
+    expect(await shown()).toBe("ab63.4\n");
+  });
+
+  test("is shown once the code is typed whole, and never closes over the cursor", async () => {
+    await openUsed("a|b\n");
+    await page.keyboard.type("{{results.age.mean}");
+    expect(await values()).toEqual([]);
+    await page.keyboard.type("}");
+    expect(await shown()).toBe("a63.4b\n");
+    // A code that is put right from the inside is shown when the cursor leaves it.
+    await openUsed("a{{results.age.mea|}} b\n");
+    await page.keyboard.type("n");
+    expect(await values()).toEqual([]);
+    expect(await marked()).toBe("a{{results.age.mean|}} b\n");
+    await press("End");
+    expect(await values()).toEqual(["63.4"]);
+  });
+
+  test("waits, for a citation, until the person has typed all of its key", async () => {
+    await openUsed("as before [|]\n");
+    await page.keyboard.type("@smith2020");
+    expect(await values()).toEqual([]);
+    await press("Backspace");
+    expect(await text()).toBe("as before [@smith202]\n");
+    // A slip at its end is put right with as many presses as it has letters.
+    await page.keyboard.type("0xy");
+    await press("Backspace", "Backspace");
+    expect(await text()).toBe("as before [@smith2020]\n");
+    expect(await values()).toEqual([]);
+    await press("Backspace");
+    await page.keyboard.type("0");
+    await page.keyboard.type(",");
+    expect(await shown()).toBe("as before [Smith and Ito, 2020,]\n");
+    // Come to with the arrows, it stays shown.
+    await press("ArrowLeft");
+    expect(await values()).toHaveLength(1);
+    // To delete what follows one that is shown is not to go on with it.
+    await openUsed("[@smith2020 |]\n");
+    await press("Backspace");
+    expect(await text()).toBe("[@smith2020]\n");
+    expect(await values()).toEqual(["Smith and Ito, 2020"]);
+    await openUsed("[|]\n");
+    await page.keyboard.type("@smith2020");
+    await press("ArrowRight");
+    expect(await values()).toEqual(["Smith and Ito, 2020"]);
+  });
+
+  test("is said of the one the cursor is at, on either side", async () => {
+    await openUsed(`a| ${MEAN} [@smith2020]\n`);
+    expect(await named()).toBeNull();
+    await press("ArrowRight");
+    expect(await named()).toBe("results.age.mean");
+    await press("ArrowRight");
+    expect(await named()).toBe("results.age.mean");
+    await press("ArrowRight");
+    expect(await named()).toBeNull();
+    await press("ArrowRight");
+    expect(await named()).toBe("smith2020");
+    await use(null);
+    expect(await named()).toBeNull();
+  });
+
+  test("is what a press of the mouse goes to, and the cursor is beside it", async () => {
+    await openUsed(`|a ${MEAN} b\n`);
+    await page.locator(".cm-value").click();
+    expect(await named()).toBe("results.age.mean");
+    expect(await marked()).toMatch(
+      /^a \|\{\{results.age.mean\}\} b|^a \{\{results.age.mean\}\}\| b/,
+    );
+  });
+
+  test("is not shown in a note to a co-author, nor a citation in a listing", async () => {
+    const given = `<!-- ${MEAN} -->\n\nOf \`${MEAN}\` and \`x @smith2020\` <!-- @smith2020 -->\n`;
+    await open(given);
+    await use();
+    // The engine prints a result in a listing too.
+    expect(await values()).toEqual(["63.4"]);
+    expect(await shown()).toBe(given.replace(`\`${MEAN}\``, "`63.4`"));
+  });
+
+  test("is shown after a note on its line, and not in one that holds an empty line", async () => {
+    await open(`<!-- check --> The mean was ${MEAN}.\n`);
+    await use();
+    expect(await shown()).toBe("<!-- check --> The mean was 63.4.\n");
+    const given = `So <!-- was it\n\n${MEAN}? --> it is.\n`;
+    await open(given);
+    await use();
+    expect(await shown()).toBe(given);
+    // What begins a note in a listing begins none.
+    await open(`Of \`<!--\` ${MEAN} \`-->\`\n`);
+    await use();
+    expect(await values()).toEqual(["63.4"]);
+  });
+
+  test("is shown in each paragraph of a footnote, and not in a listing there", async () => {
+    const note = "[^1]: As was found\nbefore.\n\n    By [@smith2020].\n\n    And [@tanaka2021].\n";
+    await open(note);
+    await use();
+    expect(await values()).toEqual(["Smith and Ito, 2020", "田中, 2021"]);
+    for (const given of [
+      "[^1]: As was found.\n\n        [@smith2020]\n",
+      "As was found.\n\n    [@smith2020]\n",
+      "[^1]: As was found.\n\nAnd so.\n\n    [@smith2020]\n",
+    ]) {
+      await open(given);
+      await use();
+      expect(await values(), given).toEqual([]);
+    }
+  });
+
+  test("leaves the words beside it in their order, where they are read from the right", async () => {
+    await open(`${MEAN} שנים 12\n`);
+    await page.evaluate(() => window.trial.use());
+    const isolated = await page
+      .locator(".cm-value")
+      .evaluate((element) => getComputedStyle(element).unicodeBidi);
+    expect(isolated).toBe("isolate");
+  });
+
+  test("is said as a value by a screen reader, and breaks no rule of the page", async () => {
+    await open(`Of ${MEAN}.{{method.model}} {{table.baseline}} [@smith2020]\n`);
+    await use();
+    expect(await heard()).toContain(
+      "Of 63.4.method.model Table 1: Who took part [Smith and Ito, 2020]",
+    );
+    await page.evaluate(axe.source);
+    const broken = await page.evaluate(() => (window as unknown as { axe: typeof axe }).axe.run());
+    expect(broken.violations).toEqual([]);
+  });
+
+  test("keeps the underline of a finding that has it among its words", async () => {
+    await open(`Of 120 ${MEAN} 45.\n`);
+    await use();
+    await page.evaluate(() => {
+      const { text } = window.trial.editor;
+      window.trial.editor.mark(text, [{ from: 0, to: text.length - 1, severity: "warn" }]);
+    });
+    expect(await page.locator(".cm-found .cm-value").allTextContents()).toEqual(["63.4"]);
+    expect(await shown()).toBe("Of 120 63.4 45.\n");
+  });
+
+  test("is shown on both sides of a word that is written with an input method, exactly", async () => {
+    await openUsed(`${MEAN}|${MEAN}であった。\n`);
+    await compose("ｓ", "さ", "さい");
+    // The analysis ran again meanwhile. What it says now waits for the word.
+    await use("64.0");
+    await compose("歳", "歳で");
+    expect(await values()).toEqual(["63.4", "63.4"]);
+    await accept("歳で");
+    expect(await text()).toBe(`${MEAN}歳で${MEAN}であった。\n`);
+    expect(await shown()).toBe("64.0歳で64.0であった。\n");
+    await compose("k", "かn");
+    await compose("");
+    await page.waitForTimeout(100);
+    expect(await text()).toBe(`${MEAN}歳で${MEAN}であった。\n`);
+  });
+
+  test("changes with the word beside it only once that is written", async () => {
+    // The key takes the letters after it, and is then another.
+    await openUsed("@smith2020| と\n");
+    expect(await values()).toHaveLength(1);
+    await compose("ｓ", "さい");
+    expect(await values()).toHaveLength(1);
+    await accept("歳");
+    expect(await text()).toBe("@smith2020歳 と\n");
+    expect(await values()).toEqual([]);
+    // A code that is made whole by such a word, too.
+    await openUsed("{{results.age.mean} |\n");
+    await press("Backspace");
+    await compose("}");
+    await accept("}");
+    expect(await text()).toBe(`${MEAN}\n`);
+    expect(await values()).toEqual(["63.4"]);
+  });
+
+  test("stays a code in LaTeX", async () => {
+    const given = "Of \\mg{results.age.mean} and {{results.age.mean}}.\n";
+    await open(given, "latex");
+    await use();
+    expect(await shown()).toBe(given);
+    expect(await values()).toEqual([]);
+  });
+});
+
 describe("an input method", () => {
   test("writes Japanese between two parts of a word that is in bold, exactly", async () => {
     await open("# 結果\n\n**平均年齢は|であった。** Of 120.\n");

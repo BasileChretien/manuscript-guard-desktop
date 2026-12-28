@@ -1,0 +1,138 @@
+// What the text of a paper can use, as the pinned engine lists it: the app reads all of it, and shows as
+// a value what the engine resolves, and nothing else.
+
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import {
+  type PinnedEngine,
+  PinnedLanguageServer,
+  startPinnedEngine,
+} from "../../scripts/pinned-engine.ts";
+import { LiveChecks } from "../../src/engine/live.ts";
+import { readReport } from "../../src/findings/findings.ts";
+import { codesIn } from "../../src/write/codes.ts";
+import { readUsable, type Usable } from "../../src/write/usable.ts";
+import { UsableNow } from "../../src/write/usable-now.ts";
+import { analysed } from "../support/analysis.ts";
+
+const FILE = "manuscript/main.md";
+const SLOW = { timeout: 60_000, interval: 50 };
+const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
+const paper = join(home, "論文 #1 100%");
+const TEXT =
+  "Mean {{results.age.mean}} years.\n\n{{table.baseline}}\n\nSee {{ref.table.baseline}}.\n";
+
+let engine: PinnedEngine;
+let shell: PinnedLanguageServer;
+let live: LiveChecks;
+let usable: Usable;
+
+const run = (command: string, values: object) =>
+  engine.client.run({ command, values: { ...values }, folder: paper }, () => {}).ended;
+const write = (text: string) => writeFileSync(join(paper, FILE), text);
+/** Each code the app shows as a value in this text, and what it shows. */
+const shown = (text: string) =>
+  codesIn(text, usable).map(({ from, to, shows }) => [text.slice(from, to), shows]);
+
+beforeAll(async () => {
+  engine = startPinnedEngine();
+  shell = new PinnedLanguageServer();
+  live = new LiveChecks(shell);
+  mkdirSync(paper);
+  expect(await run("init", { title: "An invented paper" })).toMatchObject({ exit: 0 });
+  await analysed(paper);
+  write(TEXT);
+  live.begin(paper);
+  await vi.waitFor(() => expect(live.state.kind).toBe("on"), SLOW);
+  const got = await live.usable(paper, FILE);
+  const read = got && "said" in got ? readUsable(got.said) : null;
+  if (!read) throw new Error(`it cannot be read: ${JSON.stringify(got)}`);
+  usable = read;
+});
+afterAll(async () => {
+  live.leave();
+  await Promise.all([engine.stop(), shell.stop()]);
+  rmSync(home, { recursive: true, force: true });
+});
+
+test("the list has the results with what each is, and the works", () => {
+  expect(usable.why).toBeNull();
+  const file = "results/01_main.json";
+  const script = "analysis/01_main.py";
+  const { results, works } = usable;
+  expect(results.get("results.age.mean")).toMatchObject({
+    ...{ kind: "value", shown: "63.4", unit: "years", file, script },
+  });
+  expect(results.get("results.ror.ci_low")).toMatchObject({
+    ...{ shown: "2.10", bounds: { of: "results.ror.point", end: "low", level: "95%" } },
+  });
+  expect(results.get("table.baseline")).toMatchObject({ kind: "table", title: "Who took part" });
+  expect(results.get("ref.table.baseline")).toMatchObject({ kind: "pointer", shown: "Table 1" });
+  expect(results.get("num.table.baseline")).toMatchObject({ kind: "number", shown: "1" });
+  expect(results.get("method.model")).toMatchObject({ kind: "step", shown: "", script });
+  expect(works.get("smith2020")).toMatchObject({
+    shown: "Smith and Ito, 2020",
+    title: "On visits",
+  });
+  expect(works.get("tanaka2021")?.shown).toBe("Müller et al., 2021");
+});
+
+test("each is shown in the text as the engine says to write it", () => {
+  const all = [...usable.results.values(), ...usable.works.values()];
+  expect(all.length).toBeGreaterThanOrEqual(10);
+  for (const { written, name } of all) {
+    // A citation keeps the brackets around it.
+    const code = written.replace(/^\[(.*)\]$/, "$1");
+    expect(shown(`Of ${written}.`), name).toEqual([[code, expect.stringMatching(/./)]]);
+  }
+});
+
+test("what is shown as a value is what the check resolves, and what stays a code it finds", async () => {
+  const codes = [
+    ...["{{results.age.mean}}", "{{ results.age.mean }}", "{{results.age.meen}}"],
+    ...["{{results.age}}", "{{results.age.mean.}}", "{{results.Age.mean}}", "{{ref.table.other}}"],
+    ...["@smith2020", "[see @smith2020, p. 4]", "[-@tanaka2021]", "@smith2020b", "@smith2020は"],
+    ...["@{smith2020}さん", "@{doi:10.1016/S0140-6736(20)30183-5}", "x@smith2020", "x.@nobody"],
+    ...["so...@smith2020", "so...@nobody", "@smith2020-1", "As in @smith2020.", "@smith2020:"],
+  ];
+  write(`${TEXT}\n${codes.join("\n\n")}\n`);
+  const outcome = await run("check", { json: true });
+  const report = outcome.kind === "done" ? readReport(outcome.json) : null;
+  const first = TEXT.split("\n").length + 1;
+  const wrong =
+    /^(unresolved-binding|malformed-placeholder|ref-number-unknown|citation-unresolved)$/;
+  const lines = new Set(
+    report?.findings
+      .filter((one) => wrong.test(one.code))
+      .flatMap((one) => [one, ...one.parts])
+      .flatMap(({ place }) => (place?.kind === "line" ? [place.line] : [])),
+  );
+  const found = codes.filter((_, at) => lines.has(first + 2 * at));
+  const asWritten = codes.filter((one) => shown(one).length === 0);
+  // An address is no citation, and there is nothing to find in it.
+  const address = ["x@smith2020", "x.@nobody"];
+  expect(asWritten.filter((one) => !address.includes(one))).toEqual(found);
+  write(TEXT);
+});
+
+test("another value of the analysis is listed once the app asks again, and why where it cannot be", async () => {
+  const now = new UsableNow(live, paper);
+  now.opened(FILE);
+  const mean = () => now.state.usable?.results.get("results.age.mean")?.shown;
+  await vi.waitFor(() => expect(mean()).toBe("63.4"), SLOW);
+  const results = join(paper, "results", "01_main.json");
+  const before = readFileSync(results, "utf8");
+  writeFileSync(results, before.replace('"63.4"', '"64.0"').replace("63.42", "64.04"));
+  await now.ask();
+  expect(mean()).toBe("64.0");
+  writeFileSync(results, "{");
+  await now.ask();
+  expect(now.state).toEqual({
+    usable: null,
+    why: { kind: "refused", said: expect.stringContaining("01_main.json") },
+    late: false,
+  });
+  writeFileSync(results, before);
+});
