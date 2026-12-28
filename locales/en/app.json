@@ -601,8 +601,9 @@
     "no_paper": "There is no paper.yaml in this folder, nor in one it is in, so it is not yet a project of manuscript-guard.",
     "unread": "The engine could not read the paper’s list.",
     "unwritten": "The paper’s list was not changed.",
+    "was_of": "The paper in this folder when its list was last read:",
     "nearest": "The engine takes the nearest folder that has a paper.yaml, from the one you gave upwards. A change here is made to that paper.",
-    "other_paper": "Nothing was changed. The engine now finds another paper for this folder than the one that was shown, and this is its list."
+    "other_paper": "Nothing was changed. The engine now finds another paper for this folder than the one that was shown."
   },
   "ask_panel": {
     "title": "Send your paper to these providers?",

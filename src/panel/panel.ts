@@ -79,7 +79,7 @@ export class Panel extends Store<PanelState> {
     if (this.models.isBehind(folder, sending)) {
       // Ollama can have been started or stopped since. The form to add a model says whether it runs.
       void this.#providers.lookForOllama();
-      await this.models.look(folder);
+      await this.models.again();
     }
     this.become({ phase: { kind: "shown", folder, sending } });
     await this.#providers.lookForKeys(placesOf(sending.to));

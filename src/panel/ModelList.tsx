@@ -42,13 +42,13 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
   const state = useSyncExternalStore(models.subscribe, () => models.state);
   const list = state.list.kind !== "none" && state.list.folder === folder ? state.list : null;
   const change = list && state.change;
-  // What a person fills in outlasts a list that cannot be read again. What was said of each model does
-  // not: it may not hold any more.
+  // What a person fills in outlasts a list that cannot be read again, and a paper that is not there.
+  // What was said of each model does not: it may not hold any more.
   const paper = list && knownOf(list);
   const title = useRef<HTMLHeadingElement>(null);
   /** The list, and the models that Ollama has, which are offered below it. */
-  const again = () => {
-    if (!held) show();
+  const both = (read: () => void) => {
+    if (!held) read();
     void providers.lookForOllama();
   };
   const over = change !== null && change.kind !== "writing";
@@ -74,7 +74,8 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
       )}
       {paper && (
         <p>
-          {t("panel.of")} <PersonText>{paper.project}</PersonText>
+          {t(list?.kind === "read" ? "panel.of" : "models.was_of")}{" "}
+          <PersonText>{paper.project}</PersonText>
           {plain(paper.project) !== plain(folder) && <> {t("models.nearest")}</>}
         </p>
       )}
@@ -96,12 +97,10 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           key={folder}
           paper={paper}
           providers={providers}
-          again={again}
+          again={() => both(models.again)}
           held={held}
           add={models.add}
-          refused={
-            change?.kind === "refused" && <Not title={t("models.unwritten")} done={change} />
-          }
+          refused={<Unwritten change={change} />}
         />
       )}
       <div className="buttons">
@@ -109,7 +108,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
           className="quiet-button"
           aria-disabled={held}
           onPress={() => {
-            if (!held) again();
+            if (!held) both(show);
           }}
         >
           {t(list ? "models.again" : "models.show")}
@@ -164,6 +163,19 @@ function Not({ title, done: { outcome, said } }: { title: string; done: NotDone 
         </Box>
       )}
     </div>
+  );
+}
+
+/** That the last change was not written, where it was not. Where there is no paper to write it to, the
+ * list says that. */
+function Unwritten({ change }: { change: Change | null }) {
+  const { t } = useTranslation();
+  if (change?.kind === "refused") return <Not title={t("models.unwritten")} done={change} />;
+  if (change?.kind !== "no-paper") return null;
+  return (
+    <p role="alert" className="wrong">
+      {t("models.unwritten")}
+    </p>
   );
 }
 

@@ -339,7 +339,17 @@ test("where one model leaves and of another it is not known, neither is said of 
   expect(to.queryByText("Says it does not train on your text")).not.toBeInTheDocument();
   // Whoever some of it goes to is known, with what they say of it, and that they charge for it.
   expect(to.getByText("What Elsewhere says it does with your text")).toBeInTheDocument();
+  expect(to.queryByText("The app does not know its terms")).not.toBeInTheDocument();
   expect(screen.getByText(/charges your own account/)).toBeInTheDocument();
+});
+
+test("where some leaves to somebody the engine knows nothing of, that is said too", async () => {
+  const { shows } = await opened();
+  const to = (PARTLY.to ?? []).map((one) => ({ ...one, terms: null }));
+  await shows({ ...PARTLY, to });
+  const ollama = within(screen.getByRole("region", { name: "ollama" }));
+  expect(ollama.getByText(/^Some of this leaves this computer/)).toBeInTheDocument();
+  expect(ollama.getByText("The app does not know its terms")).toBeInTheDocument();
 });
 
 test("what is not known of one provider's models is not said of another's", async () => {
