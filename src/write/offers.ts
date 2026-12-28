@@ -44,9 +44,6 @@ export function readOffers(said: unknown, text: string): Offers | null {
   return { from, to, all, works: first.works };
 }
 
-/** What one is looked for by. */
-type Sought = Pick<Offer, "name" | "shown" | "searched">;
-
 interface Place {
   line: number;
   character: number;
@@ -67,12 +64,12 @@ function readOffer(
 /** Those that have every word of what was typed. First the one that is called just that, or whoever knows
  * a name would be given another that begins with it, then the others that begin with it. Neither capitals
  * nor accents matter: a name is found by whoever cannot type it. */
-export function sought<One extends Sought>(all: readonly One[], typed: string): One[] {
+export function sought(all: readonly Offer[], typed: string): Offer[] {
   const whole = folded(typed);
   const words = whole.split(/\s+/).filter(Boolean);
   const [first] = words;
   if (first === undefined) return [...all];
-  const rank = ({ name, shown }: One): number => {
+  const rank = ({ name, shown }: Offer): number => {
     if (name === typed) return 0;
     if (folded(name) === whole) return 1;
     return [name, shown].some((one) => folded(one).startsWith(first)) ? 2 : 3;

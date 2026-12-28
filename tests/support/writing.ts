@@ -8,7 +8,6 @@ import type { Aside, Copy, HeldCopies, Version } from "../../src/write/aside.ts"
 import type { Given } from "../../src/write/editor.ts";
 import type { Mark } from "../../src/write/found-in-text.ts";
 import type { Edit, Edited } from "../../src/write/open-text.ts";
-import type { Change, Here } from "../../src/write/putting.ts";
 import type { Typed } from "../../src/write/unsaved.ts";
 import type { Usable } from "../../src/write/usable.ts";
 import { StandInLive } from "./live.ts";
@@ -150,22 +149,6 @@ export class StandInEditor implements Edited {
 
   focus(): void {
     this.focused += 1;
-  }
-
-  /** What is selected in it, from one place to another: by itself nothing, at its end. */
-  selected: readonly [number, number] | null = null;
-
-  get here(): Here {
-    const { text } = this;
-    const [from, to] = this.selected ?? [text.length, text.length];
-    return { text, from, to };
-  }
-
-  put({ from, to, text }: Change): void {
-    const { text: before } = this;
-    const at = from + text.length;
-    this.type(before.slice(0, from) + text + before.slice(to));
-    this.selected = [at, at];
   }
 
   /** The words that are underlined. */

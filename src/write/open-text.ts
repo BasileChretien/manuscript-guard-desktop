@@ -10,20 +10,14 @@ import type { Aside, Whose } from "./aside.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
-import { type Offers, readOffers } from "./offers.ts";
-import { type Change, type Here, putting } from "./putting.ts";
+import { readOffers } from "./offers.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
-import type { Result, Work } from "./usable.ts";
-import { type Listed, listed, type UsableNow } from "./usable-now.ts";
+import type { UsableNow } from "./usable-now.ts";
 
 /** What is asked of the editor (`editor.ts`). */
 export interface Edited extends Marked, Using {
   readonly text: string;
   readonly accepted: string;
-  /** The text on the screen, with what is selected in it. */
-  readonly here: Here;
-  /** Writes this in it. */
-  put: (change: Change) => void;
   replace: (text: string) => void;
   /** Puts it in this part of the page. Off it, it keeps all it had. */
   place: (host: HTMLElement) => void;
@@ -57,13 +51,6 @@ export type Other =
   /** The engine lists it no more. */
   | { kind: "gone" };
 
-/** What there is to put in the text, as the engine lists it for this file. */
-export interface ToPut extends Listed {
-  /** Where the person was when it was asked, and what the engine offers there. */
-  here: Here;
-  offers: Offers | null;
-}
-
 export interface TextState {
   /** Whether something of it is in no file. */
   unsaved: boolean;
@@ -94,7 +81,7 @@ export interface Parts {
   texts: Pick<Texts, "read" | "save">;
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
-  live: Pick<LiveChecks, "follow" | "offered" | "usable">;
+  live: Pick<LiveChecks, "follow" | "offered">;
   /** What the text can use. */
   usable: Pick<UsableNow, "state" | "subscribe">;
   /** Is told that a save begins, and gives what is called once it is done. */
@@ -212,32 +199,6 @@ export class OpenText {
 
   focus(): void {
     this.#editor?.focus();
-  }
-
-  /** The text as it is on the screen, with what is selected in it. */
-  get here(): Here {
-    return this.#editor?.here ?? { text: this.#text, from: 0, to: 0 };
-  }
-
-  /** What there is to put where the person is. */
-  async toPut(): Promise<ToPut> {
-    const { live } = this.#parts;
-    const { here } = this;
-    // In the place of what is selected the engine offers nothing.
-    const isAt = here.from === here.to;
-    const [usable, offered] = await Promise.all([
-      live.usable(this.of.project, this.of.file),
-      isAt ? live.offered(this.of, here.text, here.to) : null,
-    ]);
-    return { ...listed(usable), here, offers: readOffers(offered, here.text) };
-  }
-
-  /** Puts this one where the person is. */
-  put(of: Result | Work, { here: then, offers }: ToPut): void {
-    const { here } = this;
-    // What the engine offered is of the text as it was.
-    const isSame = here.text === then.text && here.from === then.from && here.to === then.to;
-    this.#editor?.put(putting(here, of, this.format, isSame ? offers : null));
   }
 
   end(): void {

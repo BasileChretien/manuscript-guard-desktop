@@ -1246,47 +1246,6 @@ test("where a name is typed the editor is given what the engine offers there", a
   expect(server.askedOffers).toEqual([{ text: typed, line: 3, character: 7 }]);
 });
 
-test("what can be put in a text is asked for that file, and where the person is", async () => {
-  const { live, server } = numberChecks();
-  server.usable = { says: USABLE };
-  const { one, paper, at, shown } = await writing({ live });
-  one.enter(ROOT);
-  await paper.open(MORE);
-  await vi.advanceTimersByTimeAsync(10);
-  const typed = `${AT_FIRST}As before [@smi].`;
-  const range = { start: { line: 3, character: 12 }, end: { line: 3, character: 15 } };
-  const item = {
-    ...{ label: "tanaka2021", detail: "田中, 2021", documentation: "", kind: 18 },
-    ...{ filterText: "tanaka2021", textEdit: { range, newText: "tanaka2021" } },
-  };
-  server.offers = { says: { isIncomplete: false, items: [item] } };
-  shown().type(typed);
-  shown().selected = [typed.length - 2, typed.length - 2];
-  const asked = async () => {
-    const got = at().toPut();
-    await vi.advanceTimersByTimeAsync(10);
-    return got;
-  };
-  const got = await asked();
-  expect(server.askedUsable.at(-1)).toMatch(new RegExp(`${MORE}$`));
-  expect(server.askedOffers).toEqual([{ text: typed, line: 3, character: 15 }]);
-  const tanaka = got.usable?.works.get("tanaka2021");
-  if (!tanaka) throw new Error("the work is not listed");
-  // What was typed since makes what the engine offered one for another text.
-  shown().type(`Then. ${typed}`);
-  at().put(tanaka, got);
-  expect(at().text).toBe(`Then. ${typed.slice(0, -8)}[@tanaka2021]${typed.slice(-8)}`);
-  shown().type(typed);
-  shown().selected = [typed.length - 2, typed.length - 2];
-  at().put(tanaka, got);
-  expect(at().text).toBe(`${AT_FIRST}As before [@tanaka2021].`);
-  expect(at().state.unsaved).toBe(true);
-  // For what is selected the engine has no place to offer.
-  shown().selected = [0, 9];
-  expect(await asked()).toMatchObject({ here: { from: 0, to: 9 }, offers: null });
-  expect(server.askedOffers).toHaveLength(1);
-});
-
 /** The page of a paper with results, where the engine says what they are, and its folder. */
 async function withResults() {
   const { live, server } = numberChecks();

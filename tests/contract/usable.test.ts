@@ -15,8 +15,7 @@ import type { Format } from "../../src/engine/texts.ts";
 import { readReport } from "../../src/findings/findings.ts";
 import { codesIn } from "../../src/write/codes.ts";
 import { type Offer, readOffers, sought } from "../../src/write/offers.ts";
-import { putting } from "../../src/write/putting.ts";
-import { type Result, readUsable, type Usable, type Work } from "../../src/write/usable.ts";
+import { readUsable, type Usable } from "../../src/write/usable.ts";
 import { UsableNow } from "../../src/write/usable-now.ts";
 import { analysed } from "../support/analysis.ts";
 
@@ -204,61 +203,4 @@ test("what is typed is found among them by its name, its value, its title and it
   expect(names(results, "took part")).toContain("table.baseline");
   expect(names(works, "muller")).toEqual(["tanaka2021"]);
   expect(names(works, "visits")).toEqual(["smith2020"]);
-});
-
-test("what is put in the text by a button is what the engine resolves, also inside a citation", async () => {
-  const [mean, table] = [
-    usable.results.get("results.age.mean"),
-    usable.results.get("table.baseline"),
-  ];
-  const work = usable.works.get("tanaka2021");
-  if (!mean || !table || !work) throw new Error("the paper has other results");
-  /** The text once this one is put where `|` stands, with what the engine offers there. */
-  const put = async (
-    marked: string,
-    of: Result | Work,
-    file = FILE,
-    format: Format = "markdown",
-  ) => {
-    const at = marked.indexOf("|");
-    const text = marked.replace("|", "");
-    const open = live.follow({ project: paper, file, format, heard: () => {} });
-    open.now(text, text);
-    const offers = readOffers(await live.offered({ project: paper, file }, text, at), text);
-    open.end();
-    const { from, to, text: written } = putting({ text, from: at, to: at }, of, format, offers);
-    return text.slice(0, from) + written + text.slice(to);
-  };
-  const lines = [
-    ...[await put("Aged |.", mean), await put("Aged {{me|}}.", mean), await put("|", table)],
-    ...[await put("As before |.", work), await put("As before [@tan|].", work)],
-    ...[await put("[@smith2020|]", work), await put("[see @smith2020, p. |4]", work)],
-  ];
-  expect(lines).toEqual([
-    ...["Aged {{results.age.mean}}.", "Aged {{results.age.mean}}.", "{{table.baseline}}"],
-    ...["As before [@tanaka2021].", "As before [@tanaka2021]."],
-    ...["[@smith2020; @tanaka2021]", "[see @smith2020, p. 4; @tanaka2021]"],
-  ]);
-  const tex = "manuscript/main.tex";
-  const got = await live.usable(paper, tex);
-  const inTex = got && "said" in got ? readUsable(got.said) : null;
-  const [texMean, texWork] = [inTex?.results.get(mean.name), inTex?.works.get(work.name)];
-  if (!texMean || !texWork) throw new Error("the engine lists something else for LaTeX");
-  for (const [marked, of, after] of [
-    ["Aged |.", texMean, "Aged \\mg{results.age.mean}."],
-    ["Aged \\mg{me|}.", texMean, "Aged \\mg{results.age.mean}."],
-    ["As before |.", texWork, "As before \\cite{tanaka2021}."],
-    ["As before \\cite{smith2020|}.", texWork, "As before \\cite{smith2020,tanaka2021}."],
-    ["As before \\cite{|smith2020}.", texWork, "As before \\cite{tanaka2021,smith2020}."],
-    ["As before \\cite{smith2020,|}.", texWork, "As before \\cite{smith2020,tanaka2021}."],
-  ] as const) {
-    expect(await put(marked, of, tex, "latex"), marked).toBe(after);
-  }
-  // The check resolves all of it.
-  write(`${TEXT}\n${lines.join("\n\n")}\n`);
-  const outcome = await run("check", { json: true });
-  const report = outcome.kind === "done" ? readReport(outcome.json) : null;
-  const wrong = /^(unresolved-binding|malformed-placeholder|citation-unresolved)$/;
-  expect(report?.findings.filter(({ code }) => wrong.test(code))).toEqual([]);
-  write(TEXT);
 });
