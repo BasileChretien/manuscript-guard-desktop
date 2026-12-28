@@ -83,9 +83,10 @@ export function bindingsIn(text: string, format: Format): Binding[] {
 }
 
 /** A number with its sign, the marks between its digits and its power, as either format has it. Japanese
- * and Chinese have it right behind a word. A dash behind a name or another number is no sign. */
+ * and Chinese have it right behind a word. A dash behind a name or another number is no sign. A comma
+ * behind decimals is between two numbers, `63.4,70.2`, but not behind the thousands of `1.234,56`. */
 const NUMBER =
-  /(?<!\p{N})(?:(?<![\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\])}%.–-])[-−])?(?:(?<![\p{L}\p{N}])\.)?\p{Nd}+(?:(?:[.,·．，\u00a0\u2009\u202f]|\\,|\{,\})\p{Nd}+)*(?:[eE][-+−]?\p{Nd}+)?/gu;
+  /(?<!\p{N})(?:(?<![\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\])}%.–-])[-−])?(?:(?<![\p{L}\p{N}])\.)?\p{Nd}+(?:(?:[.·．\u00a0\u2009\u202f]|(?<!(?<!\p{L})[.．](?:\p{Nd}{1,2}|\p{Nd}{4,}|\p{Nd}+(?=[,，]\p{Nd}+[.．]\p{Nd})))[,，]|\\,|\{,\})\p{Nd}+)*(?:[eE][-+−]?\p{Nd}+)?/gu;
 
 /** The numbers of a text, but for those in these parts: the digits of a name are no number, nor is what
  * stands behind them a part of one. */

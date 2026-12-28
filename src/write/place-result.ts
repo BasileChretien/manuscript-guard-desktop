@@ -62,6 +62,6 @@ function apart(text: string, over: Span, bindings: readonly Binding[], before: s
     /[\p{N}.,·]$/u.test(text.slice(Math.max(0, from - 1), from)) ||
     bindings.some((one) => one.to === from);
   const isAhead =
-    /^(?:[.,·]?\p{N}|-?@)/u.test(text.slice(to, to + 2)) || bindings.some((one) => one.from === to);
+    /^(?:[.·]?\p{N}|-?@)/u.test(text.slice(to, to + 2)) || bindings.some((one) => one.from === to);
   return placed(over, "code", before || (isBehind ? " " : ""), isAhead ? " " : "");
 }

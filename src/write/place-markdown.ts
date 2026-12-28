@@ -31,8 +31,9 @@ function keysIn(text: string): Key[] {
   }));
 }
 
-/** What stands in brackets, in one paragraph. With an address or a class after it, it is no citation. */
-const BRACKETS = /(?<![\\^])\[(?:[^[\]\n]|\n(?![ \t]*\n))*\](?![[(]|\{(?!\{))/g;
+/** What stands in brackets, in one paragraph. With an address or a class after it, it is no citation, nor
+ * is the sign of a footnote, `[^1]`. */
+const BRACKETS = /(?<![\\^])\[(?!\^)(?:[^[\]\n]|\n(?![ \t]*\n))*\](?!\(|\{(?!\{))/g;
 
 /** Works that are cited together, in brackets. */
 interface Group {

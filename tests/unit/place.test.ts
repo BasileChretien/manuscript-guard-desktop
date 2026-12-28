@@ -61,6 +61,20 @@ describe("a work in Markdown", () => {
     ]);
   });
 
+  describe("leaves a footnote or other brackets behind a citation as they are", () => {
+    each("markdown", "tanaka2021", [
+      ["As @smith2020|[^1].", "As @smith2020 [@tanaka2021] [^1]."],
+      ["As @smith2020[^1]|.", "As @smith2020[^1] [@tanaka2021]."],
+      ["As @smith2020 [p. 4|][^1].", "As @smith2020 [p. 4; @tanaka2021][^1]."],
+      ["[@smith2020|][^1]", "[@smith2020; @tanaka2021][^1]"],
+      ["[@smith2020]|[^1]", "[@smith2020; @tanaka2021][^1]"],
+      ["[@smith2020][^1]|", "[@smith2020][^1] [@tanaka2021]"],
+      ["|[@smith2020]|[^1]", "[@tanaka2021] [^1]", "[@smith2020]"],
+      ["[@smith2020|][see text]", "[@smith2020; @tanaka2021][see text]"],
+      ["@smith2020 [p. 4|][see text]", "@smith2020 [p. 4; @tanaka2021][see text]"],
+    ]);
+  });
+
   describe("is kept from brackets that would make a link of it, and from a footnote's sign", () => {
     each("markdown", "tanaka2021", [
       ["As before |(see text).", "As before [@tanaka2021] (see text)."],
@@ -280,6 +294,16 @@ describe("a result in Markdown", () => {
       ["{{results.n}}-|5|.2", "{{results.n}}-{{results.age.mean}}", "5.2"],
       ["COVID-|1|9", "COVID-{{results.age.mean}}", "19"],
       ["In |2020|, 5", "In {{results.age.mean}}, 5", "2020"],
+      // Two numbers with no space between them, and one as it is written in many countries.
+      ["(|63|.4,70.2)", "({{results.age.mean}},70.2)", "63.4"],
+      ["(63.4,|70|.2)", "(63.4, {{results.age.mean}})", "70.2"],
+      ["(|0|.012,0.034)", "({{results.age.mean}},0.034)", "0.012"],
+      ["(|63|.4,70)", "({{results.age.mean}},70)", "63.4"],
+      ["（|６３|．４，７０．２）", "（{{results.age.mean}}，７０．２）", "６３．４"],
+      ["(.|05|,0.06)", "({{results.age.mean}},0.06)", ".05"],
+      ["No.|1|,234 of", "No. {{results.age.mean}} of", "1,234"],
+      ["n = |1|.234,56.", "n = {{results.age.mean}}.", "1.234,56"],
+      ["n = |1|,234.56.", "n = {{results.age.mean}}.", "1,234.56"],
       // The digits of a key and those behind it are no number.
       ["@smith2020,5|0|", "@smith2020, {{results.age.mean}}", "50"],
     ]);
