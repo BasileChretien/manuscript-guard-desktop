@@ -85,6 +85,19 @@ test("what is typed is looked for in the name, in what is shown and in the title
   expect(found("age")).toHaveLength(5);
 });
 
+test("the one whose name is typed in full comes before those that begin with it", () => {
+  const all = ["results.n_total", "results.n", "Müller2020a", "Müller2020", "muller2020"].map(
+    (one) => offer(one, "812"),
+  );
+  const first = (typed: string) => sought(all, typed)[0]?.name;
+  expect(first("results.n")).toBe("results.n");
+  expect(first("results.n_")).toBe("results.n_total");
+  // Letter by letter, where there is one, and else without its accents and capitals.
+  expect(first("muller2020")).toBe("muller2020");
+  expect(first("Müller2020")).toBe("Müller2020");
+  expect(first("MULLER2020")).toBe("Müller2020");
+});
+
 test("it is found without its accents and capitals, and by whoever types them wide", () => {
   expect(found("MULLER")).toEqual(["muller2021"]);
   expect(sought([offer("a", "Müller")], "mull")).toHaveLength(1);

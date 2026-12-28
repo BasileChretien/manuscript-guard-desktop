@@ -11,6 +11,7 @@ import {
   insertCompletionText,
   moveCompletionSelection,
   pickedCompletion,
+  selectedCompletion,
   startCompletion,
 } from "@codemirror/autocomplete";
 import { EditorState, type Extension, Prec } from "@codemirror/state";
@@ -27,6 +28,8 @@ const NAME = /^[\p{L}\p{M}\p{N}_.:-]*$/u;
 const NAME_OR_WORDS = /^[\p{L}\p{M}\p{N}_.: -]*$/u;
 
 interface Row extends Completion {
+  /** Whether all it would write is typed already. */
+  isWhole: boolean;
   about: string;
   /** Whether that is its title, which is not in the engine's words, nor in English for that. */
   isTitle: boolean;
@@ -65,7 +68,7 @@ export function offering(ask: AskOffers, label: string): Extension {
         { key: "ArrowUp", run: moveCompletionSelection(false) },
         { key: "PageDown", run: moveCompletionSelection(true, "page") },
         { key: "PageUp", run: moveCompletionSelection(false, "page") },
-        { key: "Enter", run: acceptCompletion },
+        { key: "Enter", run: takes },
         // It leaves the text, and must not come to the list, which the browser would take it to.
         { key: "Tab", run: leaves, shift: leaves },
         {
@@ -99,6 +102,10 @@ const leaves = (view: EditorView): boolean => {
   return false;
 };
 
+/** Enter takes the row, but is what it is in any text where nothing of the name is left to write. */
+const takes = (view: EditorView): boolean =>
+  (selectedCompletion(view.state) as Row | null)?.isWhole ? leaves(view) : acceptCompletion(view);
+
 /** Those that have what is typed there, in the place of that. */
 function listed(
   offers: Offers,
@@ -111,7 +118,7 @@ function listed(
     from,
     to,
     filter: false,
-    options: sought(offers.all, typed).map(rowOf),
+    options: sought(offers.all, typed).map((one) => rowOf(one, typed)),
     update: (_now, start, end, context) => {
       const still = context.state.sliceDoc(start, context.pos);
       if (!(offers.works ? NAME : NAME_OR_WORDS).test(still)) return null;
@@ -120,12 +127,13 @@ function listed(
   };
 }
 
-function rowOf({ name, shown, about, searched, text }: Offer): Row {
+function rowOf({ name, shown, about, searched, text }: Offer, typed: string): Row {
   const [first = ""] = about.split("\n");
   return {
     label: name,
     displayLabel: shown || name,
     ...(shown && { detail: name }),
+    isWhole: text === typed,
     about: first,
     // The title is searched in, and what the engine says of it is not.
     isTitle: searched.endsWith(first),
