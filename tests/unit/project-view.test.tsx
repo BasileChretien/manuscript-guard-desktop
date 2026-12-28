@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
@@ -13,6 +14,7 @@ import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { NOTHING_SAID, READING } from "../support/ai-use.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
@@ -109,6 +111,7 @@ async function ready(document: unknown = CAPABLE, joins = false) {
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
+      aiUses={new AiUses(turns)}
       writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}
@@ -135,8 +138,9 @@ async function ready(document: unknown = CAPABLE, joins = false) {
 }
 
 /** One that is open, with what was found in it. */
-async function opened(...said: string[]) {
-  const app = await ready();
+const opened = (...said: string[]) => openedBy(CAPABLE, ...said);
+async function openedBy(document: unknown, ...said: string[]) {
+  const app = await ready(document);
   await app.press("Open a project");
   await app.press(/^Choose a folder/);
   await app.press("Open the project");
@@ -166,6 +170,29 @@ test("a project is opened from its folder, and says what to do and what was foun
   expect(screen.getByRole("list", { name: "What it found" })).toHaveTextContent(
     "no review is recorded",
   );
+});
+
+test("a project leads to how AI was used for it, and back", async () => {
+  const app = await openedBy({
+    ...CAPABLE,
+    commands: [...CAPABLE.commands, command("declare", "record an author's word")],
+  });
+  await app.press("How AI was used");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("How AI was used");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  await app.ends("review", { schema: "manuscript-guard/ai-use/1", ...NOTHING_SAID });
+  expect(app.runs().at(-1)?.params).toMatchObject({
+    ...{ folder: SHOWN, values: { ai_use: true, json: true } },
+  });
+  expect(screen.getByText(READING.record)).toBeInTheDocument();
+  await app.press("Back to the project");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(i18n.t("project.title"));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+});
+
+test("an engine that records no declaration has no such page", async () => {
+  await opened();
+  expect(screen.queryByRole("button", { name: "How AI was used" })).toBeNull();
 });
 
 test("a folder has to be named, and whole, before anything runs", async () => {

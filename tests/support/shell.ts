@@ -1,6 +1,7 @@
 // A shell of the tests' own, with an engine that answers what the test gives it.
 
 import assert from "node:assert/strict";
+import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
@@ -146,6 +147,12 @@ export const BUILDS = new Builds(
   { open: async () => {}, show: async () => {} },
   { built: () => {} },
 );
+
+/** Of a test in which nobody looks at how AI was used. */
+export const AI_USES = new AiUses({
+  run: () => assert.fail("no test here declares how AI was used"),
+  own: () => assert.fail("no test here looks at how AI was used"),
+});
 
 /** Of a test in which nothing is written. */
 export const noWriting = (): Writing => {

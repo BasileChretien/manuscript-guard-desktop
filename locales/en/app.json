@@ -473,6 +473,101 @@
     "show": "Show {{name}} in its folder",
     "not_opened": "Windows could not open it. This is what it said:"
   },
+  "ai_use": {
+    "title": "How AI was used",
+    "says": "Journals ask authors to say whether they used AI tools, and how. The engine keeps a record of what AI models do in this project. It cannot know of anything else, such as a chat in a browser, so an author declares that here. The statement for the paper is made from the two.",
+    "back": "Back to the project",
+    "look": "Look again",
+    "doing": {
+      "reading": "Reading what is on record.",
+      "declaring": "Writing the declaration."
+    },
+    "written": "The declaration is written in authors.yaml.",
+    "failed": "The engine could not say how AI was used in this paper.",
+    "records": {
+      "title": "What is on record",
+      "none": "There is no record of an AI model’s work in this project.",
+      "empty_one": "{{count, number}} kind of record with nothing in it",
+      "empty_other": "{{count, number}} kinds of record with nothing in them",
+      "damaged": "The engine cannot go by these records. While that is so, what was done is not known in full, and there is no statement:",
+      "later": "This record is whole, but a later version of the engine wrote it. It can be read once the engine is updated.",
+      "answered": "The model that answered:",
+      "taken_one": "{{count, number}} wording it suggested was taken into the text.",
+      "taken_other": "{{count, number}} wordings it suggested were taken into the text.",
+      "changes": "Changes it proposed: {{whole, number}} accepted as they were, {{part, number}} accepted in part, {{changed, number}} accepted with changes by a person, {{refused, number}} refused.",
+      "for": "For:",
+      "unfinished_one": "{{count, number}} of those accepted may not be in the text yet.",
+      "unfinished_other": "{{count, number}} of those accepted may not be in the text yet.",
+      "on": "Day:",
+      "file": "File:"
+    },
+    "declared": {
+      "title": "What no record shows",
+      "says": "Only an author can say this. The app writes it in the name of the author you choose, and only once you have said yes.",
+      "nobody": "No author has declared anything yet.",
+      "by": "Declared by:",
+      "by_nobody": "The declaration does not say who made it.",
+      "none": "No AI tool did anything that the records do not show.",
+      "no_authors": "The file authors.yaml names no author yet, so nobody can declare. Add the authors there first.",
+      "unread": "The file authors.yaml has words about AI use that the engine cannot read as a declaration:",
+      "unread_what": "Give what they say below, one tool at a time. When you declare, these words are taken out of the file.",
+      "change": "Change the declaration",
+      "keep": "Leave it as it is"
+    },
+    "more": {
+      "ask": "Did an AI tool do anything for this paper that is not on record above?",
+      "help": "For example, a chat in a browser that reworded a paragraph, or an assistant that wrote code for the analysis.",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "use": {
+      "title": "Tool {{number}}",
+      "unnamed": "A tool with no name.",
+      "tool": "Name and version",
+      "tool_help": "As the statement is to name it.",
+      "provider": "Who makes it",
+      "provider_help": "You can leave this empty.",
+      "purpose": "What it was used for",
+      "purpose_help": "What fits best. The next field says the rest.",
+      "what": "What it did, and what the authors did with that",
+      "what_help": "The statement prints your words after the name of the tool. For example: suggested shorter wording for the Discussion, which we checked and edited.",
+      "remove": "Remove",
+      "remove_for": "Remove tool {{number}}",
+      "add": "Add another tool"
+    },
+    "reviewed": {
+      "is": "The authors reviewed what the tools produced, edited it as needed, and take full responsibility for the paper.",
+      "help": "The statement says this only if you turn it on. Some journals ask for it.",
+      "was": "It is declared now, and is taken out if this stays off."
+    },
+    "by": {
+      "label": "Who declares this",
+      "help": "Choose yourself. Nobody can declare this for another author."
+    },
+    "declare": "Declare this",
+    "question": {
+      "title": "Declare this in the name of {{name}}?",
+      "says": "Say yes only if this is you.",
+      "declares": "What you declare:",
+      "gone": "This is in authors.yaml now, and is taken out:",
+      "by": "The name of the author who declared before:",
+      "yes": "Yes, I declare this"
+    },
+    "refused": {
+      "engine": "This was not declared, and nothing was written.",
+      "changed": "Nothing was written, since the records or the declaration have changed since this page showed them. The page shows them as they are now. Look at them before you declare.",
+      "not-known": "The app cannot tell whether this was written. Look again to see what is declared now."
+    },
+    "statement": {
+      "title": "The statement for the paper",
+      "cited": "The paper prints this with a reference to manuscript-guard at its end.",
+      "undeclared": "There is none until an author has declared what no record shows.",
+      "why": "There is none. The engine says why:",
+      "placed": "It is printed where these files of the text have it:",
+      "unplaced": "No file of the text has it yet, as the text was last saved. To print the statement, write this where it is to stand:",
+      "write": "Go to the text"
+    }
+  },
   "findings": {
     "title": "What it found",
     "ok": "The engine found nothing that must be fixed now. That does not say that the paper is right.",
