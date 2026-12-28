@@ -86,7 +86,9 @@ function example({ kind, argument }: Field): Entry {
   if (kind === "switch") return true;
   if (kind === "choice") return argument.enum?.at(-1) ?? "";
   if (kind === "number") return String(Math.max(3, argument.minimum ?? 3));
-  if (kind === "list") return Array(argument.minItems ?? 2).fill("論文 one");
+  if (kind === "list") {
+    return Array(argument.minItems ?? 2).fill(argument.items?.enum?.at(-1) ?? "論文 one");
+  }
   if (kind === "optional-text" || kind === "optional-list") return { on: true, text: "論文 one" };
   return "論文 one";
 }

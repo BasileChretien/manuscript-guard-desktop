@@ -118,6 +118,7 @@
     "required": "needed",
     "left_empty": "If left empty:",
     "lines": "One on each line.",
+    "choices": "Each is one of these:",
     "none": "Not chosen",
     "value": "Value for {{field}}",
     "bare": "It can be left empty.",
@@ -136,6 +137,7 @@
     "exactly_one": "This takes {{count, number}} line, no more and no less.",
     "exactly_other": "This takes {{count, number}} lines, no more and no less.",
     "between": "This takes from {{least, number}} to {{most, number}} lines.",
+    "choices": "Each line has to be one of these: {{choices}}.",
     "together": "This cannot be given together with {{others}}."
   },
   "choose": {
