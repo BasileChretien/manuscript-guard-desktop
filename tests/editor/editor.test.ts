@@ -278,12 +278,23 @@ describe("what a code stands for", () => {
     expect(await values()).toEqual([]);
     await press("Backspace");
     expect(await text()).toBe("as before [@smith202]\n");
+    // A slip at its end is put right with as many presses as it has letters.
+    await page.keyboard.type("0xy");
+    await press("Backspace", "Backspace");
+    expect(await text()).toBe("as before [@smith2020]\n");
+    expect(await values()).toEqual([]);
+    await press("Backspace");
     await page.keyboard.type("0");
     await page.keyboard.type(",");
     expect(await shown()).toBe("as before [Smith and Ito, 2020,]\n");
     // Come to with the arrows, it stays shown.
     await press("ArrowLeft");
     expect(await values()).toHaveLength(1);
+    // To delete what follows one that is shown is not to go on with it.
+    await openUsed("[@smith2020 |]\n");
+    await press("Backspace");
+    expect(await text()).toBe("[@smith2020]\n");
+    expect(await values()).toEqual(["Smith and Ito, 2020"]);
     await openUsed("[|]\n");
     await page.keyboard.type("@smith2020");
     await press("ArrowRight");
@@ -321,6 +332,45 @@ describe("what a code stands for", () => {
     // The engine prints a result in a listing too.
     expect(await values()).toEqual(["63.4"]);
     expect(await shown()).toBe(given.replace(`\`${MEAN}\``, "`63.4`"));
+  });
+
+  test("is shown after a note on its line, and not in one that holds an empty line", async () => {
+    await open(`<!-- check --> The mean was ${MEAN}.\n`);
+    await use();
+    expect(await shown()).toBe("<!-- check --> The mean was 63.4.\n");
+    const given = `So <!-- was it\n\n${MEAN}? --> it is.\n`;
+    await open(given);
+    await use();
+    expect(await shown()).toBe(given);
+    // What begins a note in a listing begins none.
+    await open(`Of \`<!--\` ${MEAN} \`-->\`\n`);
+    await use();
+    expect(await values()).toEqual(["63.4"]);
+  });
+
+  test("is shown in each paragraph of a footnote, and not in a listing there", async () => {
+    const note = "[^1]: As was found\nbefore.\n\n    By [@smith2020].\n\n    And [@tanaka2021].\n";
+    await open(note);
+    await use();
+    expect(await values()).toEqual(["Smith and Ito, 2020", "田中, 2021"]);
+    for (const given of [
+      "[^1]: As was found.\n\n        [@smith2020]\n",
+      "As was found.\n\n    [@smith2020]\n",
+      "[^1]: As was found.\n\nAnd so.\n\n    [@smith2020]\n",
+    ]) {
+      await open(given);
+      await use();
+      expect(await values(), given).toEqual([]);
+    }
+  });
+
+  test("leaves the words beside it in their order, where they are read from the right", async () => {
+    await open(`${MEAN} שנים 12\n`);
+    await page.evaluate(() => window.trial.use());
+    const isolated = await page
+      .locator(".cm-value")
+      .evaluate((element) => getComputedStyle(element).unicodeBidi);
+    expect(isolated).toBe("isolate");
   });
 
   test("is said as a value by a screen reader, and breaks no rule of the page", async () => {

@@ -1,7 +1,7 @@
 import "vscode-jsonrpc/node";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LiveChecks } from "../../src/engine/live.ts";
-import { UsableNow } from "../../src/write/usable-now.ts";
+import { UNANSWERED, UsableNow } from "../../src/write/usable-now.ts";
 import { StandInLive } from "../support/live.ts";
 import { USABLE } from "../support/usable.ts";
 import { MAIN, MORE, ROOT } from "../support/writing.ts";
@@ -70,6 +70,41 @@ test("what was listed stands until the next answer, and changes made meanwhile a
   expect(server.askedUsable).toHaveLength(3);
 });
 
+test("a number does not stand for long where nothing answers, however often it is asked", async () => {
+  const { server, now, mean } = await begun();
+  server.usable = null;
+  void now.ask();
+  await vi.advanceTimersByTimeAsync(UNANSWERED / 2);
+  void now.ask();
+  // One that is overtaken is no answer.
+  server.answers(server.sent.at(-1)?.id, after("1.0"));
+  await vi.advanceTimersByTimeAsync(UNANSWERED / 2 - 1);
+  expect(mean()).toBe("63.4");
+  await vi.advanceTimersByTimeAsync(1);
+  expect(now.state).toEqual({ usable: null, why: null, late: true });
+  // It is not given up: what it says at last is shown.
+  server.answers(server.sent.at(-1)?.id, after("64.0"));
+  await settled();
+  expect(mean()).toBe("64.0");
+  expect(now.state.late).toBe(false);
+});
+
+test("while files go on changing it is asked again only once it has answered", async () => {
+  const { server, now, mean } = await begun();
+  server.usable = null;
+  now.askOn();
+  now.askOn();
+  await settled();
+  expect(server.askedUsable).toHaveLength(2);
+  server.answers(server.sent.at(-1)?.id, after("64.0"));
+  await settled();
+  expect(mean()).toBe("64.0");
+  expect(server.askedUsable).toHaveLength(2);
+  now.askOn();
+  await settled();
+  expect(server.askedUsable).toHaveLength(3);
+});
+
 test("where they stop by themselves it stands, until a file changes", async () => {
   const { server, live, now, mean } = await begun();
   server.event({ kind: "ended", status: 1, broken: null });
@@ -78,7 +113,7 @@ test("where they stop by themselves it stands, until a file changes", async () =
   expect(mean()).toBe("63.4");
   void now.ask();
   await settled();
-  expect(now.state).toEqual({ usable: null, why: null });
+  expect(now.state).toEqual({ usable: null, why: null, late: false });
   server.usable = { says: after("64.0") };
   live.start();
   await settled();
@@ -111,10 +146,11 @@ test("why the engine lists nothing is kept, in its words", async () => {
     expect(now.state).toEqual({
       usable: null,
       why: { kind: "refused", said: "paper.yaml: no such stage" },
+      late: false,
     });
   }
   server.usable = { says: "nothing the app can read" };
   await Promise.all([now.ask(), settled()]);
-  expect(now.state).toEqual({ usable: null, why: { kind: "unread" } });
+  expect(now.state).toEqual({ usable: null, why: { kind: "unread" }, late: false });
   expect(told).toHaveBeenCalled();
 });

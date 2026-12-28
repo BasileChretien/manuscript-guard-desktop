@@ -2,7 +2,8 @@
 
 import "vscode-jsonrpc/node";
 import { act, screen, waitFor } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { UNANSWERED } from "../../src/write/usable-now.ts";
 import { USABLE } from "../support/usable.ts";
 import { opened, readable, writing } from "../support/write-page.tsx";
 import { MAIN, numberChecks } from "../support/writing.ts";
@@ -57,6 +58,41 @@ test("each kind of code is said for what it is", async () => {
     await app.comes(name);
     expect(card()).toHaveTextContent(says);
   }
+});
+
+test("the number of a table is said to be that of the last save, while there is more", async () => {
+  const app = await withResults();
+  await waitFor(() => expect(app.editor().usable).not.toBeNull());
+  const OLD = "Its number is that of the text as last saved.";
+  for (const name of ["table.baseline", "ref.table.baseline", "num.table.baseline"]) {
+    await app.comes(name);
+    expect(card()).not.toHaveTextContent(OLD);
+  }
+  await app.type("# Methods\n\nWe counted everybody.\n");
+  for (const name of ["table.baseline", "ref.table.baseline", "num.table.baseline"]) {
+    await app.comes(name);
+    expect(card()).toHaveTextContent(OLD);
+  }
+  // A figure that has none yet, and a value, whose number is that of the analysis.
+  for (const name of ["figure.flow", "results.age.mean"]) {
+    await app.comes(name);
+    expect(card()).not.toHaveTextContent(OLD);
+  }
+});
+
+test("where the engine does not answer, the page says that they are shown as written", async () => {
+  const app = await withResults();
+  await waitFor(() => expect(app.editor().usable).not.toBeNull());
+  app.server.usable = null;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await app.changes({});
+    await act(async () => void (await vi.advanceTimersByTimeAsync(UNANSWERED)));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(await screen.findByText(/^The engine has not said yet what the numbers/)).toBeVisible();
+  expect(app.editor().usable).toBeNull();
 });
 
 test("where the engine cannot say what they stand for, the page says so with its words", async () => {

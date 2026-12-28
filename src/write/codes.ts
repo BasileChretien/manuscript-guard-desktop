@@ -42,6 +42,27 @@ export function codesIn(text: string, { results, works }: Usable): Code[] {
   return [...bound, ...cited].sort((one, other) => one.from - other.from);
 }
 
+/** What can begin a comment, and what a backslash makes a plain letter. */
+const OPENS = /\\[\s\S]|<!--(?!-?>)/g;
+/** Where one ends too early for pandoc, which then prints all of it. */
+const ENDS_EARLY = /--(?:[ \t\n\f\r]+|!)>/;
+
+/** The comments of a text, as the engine and pandoc read them: each to the first `-->`, past empty lines
+ * too. `isCode` says where a listing is, in which none begins. */
+export function commentsIn(text: string, isCode: (at: number) => boolean): Span[] {
+  const found: Span[] = [];
+  let end = 0;
+  for (const { 0: opens, index: from } of text.matchAll(OPENS)) {
+    if (from < end || opens !== "<!--" || isCode(from)) continue;
+    const close = text.indexOf("-->", from + opens.length);
+    if (close < 0) break;
+    if (ENDS_EARLY.test(text.slice(from + opens.length, close))) continue;
+    end = close + "-->".length;
+    found.push({ from, to: end });
+  }
+  return found;
+}
+
 /** What stands for a result in the text, or `null` where nothing can: a table with neither a number yet
  * nor a title. */
 function shownFor({ kind, name, shown, title }: Result): string | null {

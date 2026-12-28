@@ -132,6 +132,7 @@ test("another value of the analysis is listed once the app asks again, and why w
   expect(now.state).toEqual({
     usable: null,
     why: { kind: "refused", said: expect.stringContaining("01_main.json") },
+    late: false,
   });
   writeFileSync(results, before);
 });

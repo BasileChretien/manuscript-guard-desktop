@@ -5,7 +5,8 @@ import { type Finding, readReport } from "../../src/findings/findings.ts";
 import { CLOSED, type ProjectState } from "../../src/project/project.ts";
 import type { OpenText } from "../../src/write/open-text.ts";
 import { PAUSE } from "../../src/write/unsaved.ts";
-import { Writing } from "../../src/write/writing.ts";
+import { MEANWHILE, Writing } from "../../src/write/writing.ts";
+import { USABLE } from "../support/usable.ts";
 import {
   digestOf,
   editors,
@@ -111,13 +112,13 @@ function watched(one: Writing) {
       saves.over += 1;
     };
   };
-  one.follow({ state, subscribe, saving });
+  const leave = one.follow({ state, subscribe, saving });
   const tell = async (change: Partial<ProjectState>) => {
     Object.assign(state, change);
     told();
     await vi.advanceTimersByTimeAsync(0);
   };
-  return Object.assign(tell, { saves });
+  return Object.assign(tell, { saves, leave });
 }
 
 test("the first file is on the screen, and all of it is saved", async () => {
@@ -726,6 +727,19 @@ test("a file that is back and cannot be read yet is listed once, and can be aske
   expect(at().state).toMatchObject({ unsaved: true, other: null });
 });
 
+test("one that is typed on and put back as it was is saved, though its file cannot be read", async () => {
+  const { engine, folder, paper, at, shown, settled } = await writing();
+  shown().type(TYPED);
+  engine.instead.set("text/read", UNREADABLE);
+  engine.files.set(MAIN, "\ufffd");
+  await paper.look();
+  expect(at().state).toMatchObject({ unsaved: true, other: { kind: "unread" } });
+  shown().type(AT_FIRST);
+  expect(at().state).toMatchObject({ unsaved: false, other: { kind: "unread" } });
+  await settled();
+  expect(folder.texts.copies).toEqual([]);
+});
+
 test("a text nobody typed on keeps its copy while its file is gone, and then cannot be read", async () => {
   const { engine, folder, paper, at, settled } = await writing();
   engine.files.delete(MAIN);
@@ -1210,4 +1224,61 @@ test("the live checks end once the project is left, or another is opened", async
   expect(server.asked.filter((one) => one === "start" || one === "stop")).toEqual([
     ...["start", "stop", "start", "stop"],
   ]);
+});
+
+/** The page of a paper with results, where the engine says what they are, and its folder. */
+async function withResults() {
+  const { live, server } = numberChecks();
+  server.usable = { says: USABLE };
+  const { one, paper } = await writing({ live });
+  const tell = watched(one);
+  one.enter(ROOT);
+  await vi.advanceTimersByTimeAsync(10);
+  const mean = () => paper.usable.state.usable?.results.get("results.age.mean")?.shown;
+  expect(mean()).toBe("63.4");
+  const runs = (shown: string) => {
+    const results = USABLE.results.map((one) =>
+      one.name === "results.age.mean" ? { ...one, shown } : one,
+    );
+    server.usable = { says: { ...USABLE, results } };
+  };
+  return { one, server, tell, mean, runs };
+}
+
+test("in a folder nobody can watch, the numbers are those of the last look at it", async () => {
+  const { tell, mean, runs, server } = await withResults();
+  await tell({ unwatched: "it is on a drive that says nothing" });
+  runs("64.0");
+  // Nothing says that a file is another. Only the check of a look is new.
+  await tell({ report: { findings: [] } as unknown as ProjectState["report"] });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(mean()).toBe("64.0");
+  const { length } = server.askedUsable;
+  await tell({ doing: null });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(server.askedUsable).toHaveLength(length);
+});
+
+test("while an analysis goes on writing, its numbers are those it has written so far", async () => {
+  const { tell, mean, runs, server } = await withResults();
+  runs("64.0");
+  await tell({ changes: 1, changing: true });
+  await vi.advanceTimersByTimeAsync(MEANWHILE + 10);
+  expect(mean()).toBe("64.0");
+  // Each file of it is told of, and none puts off when they are asked for.
+  runs("65.1");
+  await vi.advanceTimersByTimeAsync(MEANWHILE / 2);
+  await tell({ changes: 2 });
+  await vi.advanceTimersByTimeAsync(MEANWHILE / 2 + 10);
+  expect(mean()).toBe("65.1");
+  await tell({ changing: false });
+  await vi.advanceTimersByTimeAsync(10);
+  const { length } = server.askedUsable;
+  await vi.advanceTimersByTimeAsync(3 * MEANWHILE);
+  expect(server.askedUsable).toHaveLength(length);
+  // Nor is it asked on for a project that is left while they change.
+  await tell({ changes: 3, changing: true });
+  tell.leave();
+  await vi.advanceTimersByTimeAsync(3 * MEANWHILE);
+  expect(server.askedUsable).toHaveLength(length);
 });

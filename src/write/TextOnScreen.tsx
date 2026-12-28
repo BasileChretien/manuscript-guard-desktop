@@ -109,7 +109,7 @@ export function TextOnScreen({ text, namedBy, close, look, focused, given }: Giv
           </p>
         </div>
         {!chooses && text.format === "markdown" && (
-          <CodeHere codes={text.codes} live={given.live} />
+          <CodeHere codes={text.codes} live={given.live} unsaved={unsaved} />
         )}
       </div>
     </>

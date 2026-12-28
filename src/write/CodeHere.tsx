@@ -8,22 +8,33 @@ import type { CodesInText } from "./codes-in-text.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { Why } from "./WriteScreen.tsx";
 
-export function CodeHere({ codes, live }: { codes: CodesInText; live: LiveChecks }) {
+interface Given {
+  codes: CodesInText;
+  live: LiveChecks;
+  /** Whether there is text the engine has not seen. */
+  unsaved: boolean;
+}
+
+export function CodeHere({ codes, live, unsaved }: Given) {
   const { t } = useTranslation();
   const at = useSyncExternalStore(codes.subscribe, () => codes.at);
-  const { usable, why } = useSyncExternalStore(codes.now.subscribe, () => codes.now.state);
+  const { usable, why, late } = useSyncExternalStore(codes.now.subscribe, () => codes.now.state);
   const { kind } = useSyncExternalStore(live.subscribe, () => live.state);
   return (
     <div className="code-here">
-      <div role="status">{at && usable && <Card at={at} usable={usable} />}</div>
+      <div role="status">{at && usable && <Card at={at} usable={usable} unsaved={unsaved} />}</div>
       {why && <Why says={t("write.code.unread")} why={why} />}
-      {!usable && !why && kind === "stopped" && <p>{t("write.code.stopped")}</p>}
+      {late && <p>{t("write.code.late")}</p>}
+      {!usable && !why && !late && kind === "stopped" && <p>{t("write.code.stopped")}</p>}
     </div>
   );
 }
 
+/** Those whose number is that of a table or a figure, which goes by their order in the text. */
+const NUMBERED = ["table", "figure", "pointer", "number"];
+
 /** What it is, and which file gave it. */
-function Card({ at, usable }: { at: Result | Work; usable: Usable }) {
+function Card({ at, usable, unsaved }: { at: Result | Work; usable: Usable; unsaved: boolean }) {
   const { t } = useTranslation();
   const { name, kind, shown, file, title } = at;
   const script = at.kind === "work" ? null : at.script;
@@ -36,6 +47,7 @@ function Card({ at, usable }: { at: Result | Work; usable: Usable }) {
       </p>
       <p>
         {t(`write.code.kind.${kind}`)} {at.kind !== "work" && <More of={at} usable={usable} />}
+        {unsaved && shown && NUMBERED.includes(kind) && `${t("write.code.numbered")} `}
         {file !== null &&
           t(script ? "write.code.from_script" : "write.code.from", { file, script })}
       </p>

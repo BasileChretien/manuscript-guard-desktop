@@ -4,7 +4,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import { type Code, codesIn } from "./codes.ts";
+import { type Code, codesIn, commentsIn } from "./codes.ts";
 import { moved } from "./differences.ts";
 import type { Usable } from "./usable.ts";
 
@@ -79,7 +79,10 @@ const FIELD = StateField.define<Values>({
     if (isRead && !selection) return values;
     const usable = given ? given.value : values.usable;
     const codes = isRead ? values.codes : codesOf(state, usable);
-    const typing = docChanged ? transaction.isUserEvent("input") : values.typing && !selection;
+    // To take back a letter of it is to go on with it.
+    const isTyped =
+      transaction.isUserEvent("input") || (values.typing && transaction.isUserEvent("delete"));
+    const typing = docChanged ? isTyped : values.typing && !selection;
     return { usable, codes, typing, writing, drawn: drawn(codes, state, typing) };
   },
   provide: (field) => [
@@ -88,23 +91,45 @@ const FIELD = StateField.define<Values>({
   ],
 });
 
-/** What the build does not print, and what it prints as it is written. */
-const COMMENTS = ["Comment", "CommentBlock"];
-const LISTINGS = ["InlineCode", "FencedCode", "CodeBlock"];
+/** What the build prints as it is written. */
+const LISTINGS = ["InlineCode", "FencedCode"];
+const INDENTED = ["CodeBlock"];
 
-/** The codes the reader will see something for. A result is printed in a listing too, and no citation. */
-const codesOf = (state: EditorState, usable: Usable | null): Code[] =>
-  usable === null
-    ? []
-    : codesIn(state.doc.toString(), usable).filter(
-        (one) => !isIn(state, one, one.of.kind === "work" ? [...COMMENTS, ...LISTINGS] : COMMENTS),
-      );
+/** The codes the reader will see something for: none in a comment, which is not printed. A result is
+ * printed in a listing too, and no citation. */
+function codesOf(state: EditorState, usable: Usable | null): Code[] {
+  if (usable === null) return [];
+  const text = state.doc.toString();
+  const comments = commentsIn(text, (at) => isIn(state, at, LISTINGS));
+  return codesIn(text, usable).filter(
+    ({ from, of }) =>
+      !comments.some((one) => one.from < from && from < one.to) &&
+      !(of.kind === "work" && isListed(state, from)),
+  );
+}
 
-function isIn(state: EditorState, { from }: Code, names: readonly string[]): boolean {
-  for (let node = syntaxTree(state).resolveInner(from, 1); ; node = node.parent) {
+const isListed = (state: EditorState, at: number): boolean =>
+  isIn(state, at, LISTINGS) || (isIn(state, at, INDENTED) && !isInFootnote(state, at));
+
+function isIn(state: EditorState, at: number, names: readonly string[]): boolean {
+  for (let node = syntaxTree(state).resolveInner(at, 1); ; node = node.parent) {
     if (names.includes(node.name)) return true;
     if (!node.parent) return false;
   }
+}
+
+const FOOTNOTE = /^ {0,3}\[\^[^\]\s]+\]:/;
+
+/** Whether this is a later paragraph of a footnote, which is indented as a listing is. A listing in one is
+ * indented by as much again. */
+function isInFootnote({ doc }: EditorState, at: number): boolean {
+  let line = doc.lineAt(at);
+  if (/^(?: {4}|\t){2}/.test(line.text)) return false;
+  const above = () => doc.line(line.number - 1);
+  while (line.number > 1 && /^(?:\s*$| {4}|\t)/.test(line.text)) line = above();
+  // Up to where that paragraph begins.
+  while (line.number > 1 && !FOOTNOTE.test(line.text) && above().text.trim()) line = above();
+  return FOOTNOTE.test(line.text);
 }
 
 /** Not the one the person is in the middle of: it would close over the cursor. */
@@ -132,6 +157,8 @@ const LOOK = EditorView.theme({
     borderRadius: "4px",
     background: "var(--teal-soft)",
     color: "var(--ink)",
+    // Beside words that are read from the right, neither takes the other's place.
+    unicodeBidi: "isolate",
   },
   ".cm-value[data-kind=work]": { background: "var(--paper)" },
   ".cm-value[data-kind=step]": { borderStyle: "dashed", fontStyle: "italic" },

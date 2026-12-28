@@ -16,8 +16,9 @@ const LONG = { timeout: 180_000 };
 /** For one step, so that a test that fails says at which. */
 const STEP = 30_000;
 const MAIN = "manuscript/main.md";
-/** How high the window is as the app opens it (`tauri.conf.json`), where the screen has room for it. */
-const HIGH = 780;
+/** The window as the app opens it (`tauri.conf.json`), and a lower one, as on a small screen. */
+const AS_OPENED = { width: 1100, height: 780 };
+const LOWER = { width: 1008, height: 750 };
 const FIRST = "# 結果\r\n\r\nOf 120 patients, most improved.\r\n";
 
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
@@ -194,28 +195,39 @@ describe("the page for writing", () => {
         await text().innerText(),
         /Aged 63\.4 years \[Smith and Ito, 2020\], from 2\.10\./,
       );
-      await press("I have seen it");
       const [save, card] = [
         app.page.getByRole("button", { name: "Save", exact: true }),
         app.page.locator(".code-here"),
       ];
       const top = async () => Math.round((await save.boundingBox())?.y ?? -1);
-      const before = await top();
-      await value("63.4").click();
-      await says(/^A value\. Unit: years\. It comes from results\/01_main\.json/);
-      await value("2.10").click();
-      await says(/^A value\. The low end of the interval of results\.ror\.point\./);
-      // Nothing moves for what is said longest.
-      assert.equal(await top(), before);
-      const { height, scrolled } = await app.page.evaluate(() => ({
-        height: innerHeight,
-        scrolled: scrollY,
-      }));
-      // Both are in view. On a screen too small for the app's window, one may have to scroll.
-      for (const one of height >= HIGH ? [save, card] : []) {
-        const box = await one.boundingBox();
-        assert.ok(box && scrolled + box.y + box.height <= height, JSON.stringify({ box, height }));
+      // The screen of the computer the tests run on may have no room for the window.
+      const screen = await app.page.context().newCDPSession(app.page);
+      const sized = (size: typeof LOWER) =>
+        screen.send("Emulation.setDeviceMetricsOverride", {
+          ...{ ...size, deviceScaleFactor: 0, mobile: false },
+        });
+      await sized(LOWER);
+      await press("I have seen it");
+      for (const size of [LOWER, AS_OPENED]) {
+        await sized(size);
+        await app.page.keyboard.press("Control+Home");
+        await card.getByText(/./).first().waitFor({ state: "detached" });
+        const before = await top();
+        await value("63.4").click();
+        await says(/^A value\. Unit: years\. It comes from results\/01_main\.json/);
+        await value("2.10").click();
+        await says(/^A value\. The low end of the interval of results\.ror\.point\./);
+        // Nothing moves for what is said longest.
+        assert.equal(await top(), before, JSON.stringify(size));
       }
+      // Both are in view in the window as the app opens it.
+      const scrolled = await app.page.evaluate(() => scrollY);
+      for (const one of [save, card]) {
+        const box = await one.boundingBox();
+        assert.ok(box && scrolled + box.y + box.height <= AS_OPENED.height, JSON.stringify(box));
+      }
+      await screen.send("Emulation.clearDeviceMetricsOverride");
+      await screen.detach();
       await readable(app.page, "a text with values, and the cursor on one");
       // A word is written with an input method right before it, and it is deleted whole.
       const input = await app.page.context().newCDPSession(app.page);

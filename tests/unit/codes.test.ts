@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { codesIn } from "../../src/write/codes.ts";
+import { codesIn, commentsIn } from "../../src/write/codes.ts";
 import { readUsable, type Usable } from "../../src/write/usable.ts";
 import { USABLE } from "../support/usable.ts";
 
@@ -77,4 +77,31 @@ test("an address is no citation, nor is a longer key the shorter one", () => {
   }
   // After an ellipsis it is one.
   expect(found("so...@smith2020")).toHaveLength(1);
+});
+
+const hidden = (text: string, isCode: (at: number) => boolean = () => false) =>
+  commentsIn(text, isCode).map(({ from, to }) => text.slice(from, to));
+
+test("a comment goes to its end, past an empty line, and what follows it on its line is none", () => {
+  expect(hidden("<!-- check --> The mean. <!-- a\n\nb --> So.")).toEqual([
+    "<!-- check -->",
+    "<!-- a\n\nb -->",
+  ]);
+  expect(hidden("<!-- `a --> `<!-- b -->")).toEqual(["<!-- `a -->", "<!-- b -->"]);
+  // In one, another begins none.
+  expect(hidden("<!-- a <!-- b --> c -->")).toEqual(["<!-- a <!-- b -->"]);
+});
+
+test("what the build prints is no comment, though it begins like one", () => {
+  for (const text of [
+    ...["<!-- with no end", "\\<!-- a -->", "<!--> a -->", "<!---> a -->"],
+    ...["<!-- a -- > b -->", "<!-- a --!> b -->"],
+  ]) {
+    expect(hidden(text), text).toEqual([]);
+  }
+  expect(hidden("\\\\<!-- a -->")).toEqual(["<!-- a -->"]);
+  const code = "`<!--` is 5. <!-- a -->";
+  expect(hidden(code, (at) => at < 6)).toEqual(["<!-- a -->"]);
+  // One that begins nothing hides no other.
+  expect(hidden("<!-- a --!> <!-- b -->")).toEqual(["<!-- b -->"]);
 });

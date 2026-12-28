@@ -17,6 +17,8 @@ import { safetyCopies } from "./unsaved.ts";
  * milliseconds. An antivirus or a backup that has one is done with it before that. */
 const ASKED_FOR = 5000;
 const EACH = 250;
+/** How often the numbers are asked for while files go on changing. */
+export const MEANWHILE = 5_000;
 
 /** What is known of the text that was not saved before this start of the app. */
 export interface Before {
@@ -126,22 +128,40 @@ export class Writing {
    * what the check finds in it stand in the text. */
   follow(project: Pick<Project, "state" | "subscribe" | "saving">): () => void {
     this.#project = project;
-    let heard = project.state.changes;
+    let { changes: heard, report: read } = project.state;
+    let meanwhile: ReturnType<typeof setInterval> | undefined;
+    const open = () => {
+      const { next } = project.state;
+      return next ? this.#papers.find((one) => samePath(one.root, next.root)) : undefined;
+    };
     this.#hold(project.state);
-    return project.subscribe(() => {
+    const leave = project.subscribe(() => {
       this.#hold(project.state);
-      const { changes, changing, next } = project.state;
-      if (changing || changes === heard) return;
+      const { changes, changing, next, report } = project.state;
+      if (changing) {
+        // An analysis can write its results first, and go on for long.
+        meanwhile ??= setInterval(() => open()?.usable.askOn(), MEANWHILE);
+        return;
+      }
+      clearInterval(meanwhile);
+      meanwhile = undefined;
+      const isChanged = changes !== heard;
+      // In a folder that nobody can watch, a new check is all that says that the files may be others.
+      const isChecked = report !== read;
       heard = changes;
-      const root = next?.root;
-      if (!root) return;
+      read = report;
+      const paper = open();
+      if (isChanged || isChecked) void paper?.usable.ask();
+      if (!isChanged || !next) return;
       this.live.changed();
-      const paper = this.#papers.find((one) => samePath(one.root, root));
-      void paper?.usable.ask();
       if (paper?.state.files) void paper.look();
       // The page has shown why there is no list, and what was wrong may have been put right.
       else if (paper?.state.failed) void paper.enter();
     });
+    return () => {
+      clearInterval(meanwhile);
+      leave();
+    };
   }
 
   #hold({ folder, next, report, old }: ProjectState): void {

@@ -113,6 +113,8 @@ export class OpenText {
   #saves = 0;
   /** Whether the person typed on what was found, as they can while its file is away. */
   #isTypedOn = false;
+  /** Whether the file was gone when it was last looked at, or cannot be read since. */
+  #wasGone = false;
 
   constructor(of: Of, format: Format, file: ReadText, parts: Parts, found: Found | null = null) {
     this.of = of;
@@ -374,11 +376,10 @@ export class OpenText {
   #settle(change: Partial<TextState>): void {
     this.findings.now(this.text, this.#file.text);
     const { found, other } = { ...this.#state, ...change };
-    const { unsaved: was } = this.#state;
     // What is from before the app ended is in no file, whatever the one read last says. Nor is a text
     // whose file was gone, before that can be read again.
-    const isInNone = found !== null || other?.kind === "gone" || (other?.kind === "unread" && was);
-    const unsaved = isInNone || this.text !== this.#file.text;
+    this.#wasGone = other?.kind === "gone" || (other?.kind === "unread" && this.#wasGone);
+    const unsaved = found !== null || this.#wasGone || this.text !== this.#file.text;
     if (unsaved) this.#parts.copy.typed(found?.digest ?? this.#file.digest, this.text);
     else this.#parts.copy.settled();
     this.#become({ ...change, unsaved });

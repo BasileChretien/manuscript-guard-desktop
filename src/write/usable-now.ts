@@ -11,11 +11,17 @@ export interface Listed {
   usable: Usable | null;
   /** Why it could not be read. */
   why: Exclude<Failure, { kind: "lost" }> | null;
+  /** Whether the engine was asked for it and has not answered. */
+  late: boolean;
 }
 
 type Asked = Pick<LiveChecks, "state" | "subscribe" | "project" | "usable">;
 
-const NOTHING: Listed = { usable: null, why: null };
+const NOTHING: Listed = { usable: null, why: null, late: false };
+const LATE: Listed = { ...NOTHING, late: true };
+
+/** How long what was listed stands with no answer. */
+export const UNANSWERED = 10_000;
 
 export class UsableNow {
   readonly #live: Asked;
@@ -57,12 +63,20 @@ export class UsableNow {
     this.#again = true;
     if (this.#asking) return;
     this.#asking = true;
+    const late = setTimeout(() => this.#become(LATE), UNANSWERED);
     while (this.#again) {
       this.#again = false;
       const got = await this.#live.usable(this.#project, this.#file);
       if (!this.#again) this.#become(got === null ? NOTHING : listed(got));
     }
+    clearTimeout(late);
     this.#asking = false;
+  }
+
+  /** Asks again while files go on changing, once what was asked is answered: each answer would be
+   * overtaken by the next question. */
+  askOn(): void {
+    if (!this.#asking) void this.ask();
   }
 
   /** What was listed stands when the server stops by itself: the files are as they were. */
@@ -84,10 +98,10 @@ export class UsableNow {
 
 /** The engine's answer, or its refusal. */
 function listed(got: Usables): Listed {
-  if ("refused" in got) return { usable: null, why: { kind: "refused", said: got.refused } };
+  if ("refused" in got) return { ...NOTHING, why: { kind: "refused", said: got.refused } };
   const usable = readUsable(got.said);
-  if (!usable) return { usable: null, why: { kind: "unread" } };
+  if (!usable) return { ...NOTHING, why: { kind: "unread" } };
   return usable.why === null
-    ? { usable, why: null }
-    : { usable: null, why: { kind: "refused", said: usable.why } };
+    ? { ...NOTHING, usable }
+    : { ...NOTHING, why: { kind: "refused", said: usable.why } };
 }
