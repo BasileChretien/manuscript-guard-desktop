@@ -51,9 +51,7 @@ test("a work is cited, by a press on it", async () => {
   await app.press(WORK);
   await waitFor(() => expect(rows()).toHaveLength(3));
   expect(rows()[0]).toBe("Smith and Ito, 2020 smith2020On visits");
-  expect(rows()[1]).toBe(
-    "田中, 2021 tanaka2021A work that is cited. How it is printed is for the journal’s style to say.",
-  );
+  expect(rows()[1]).toBe("田中, 2021 tanaka2021");
   await readable(document.body);
   await app.user.click(screen.getByRole("option", { name: /田中/ }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -76,7 +74,7 @@ test("closed without a choice, it changes nothing, and the button has the focus 
 test("the person sees where it goes, or what it takes the place of", async () => {
   const app = await withResults();
   await app.press(RESULT);
-  expect(await dialog()).toHaveTextContent("It goes on the empty line where the cursor is.");
+  await screen.findByText("It goes on the empty line where the cursor is.");
   await app.press("Close");
   await app.type("Aged {{results.age.low}} to 63.4 years.\n");
   const from = app.editor().text.indexOf("63.4");
@@ -91,6 +89,7 @@ test("the person sees where it goes, or what it takes the place of", async () =>
   await app.user.keyboard("{Enter}");
   expect(app.editor().text).toBe("Aged {{results.age.low}} to {{results.age.mean}} years.\n");
   await app.press(RESULT);
+  await waitFor(() => expect(rows()).toHaveLength(9));
   expect(await dialog()).toHaveTextContent("It goes where the mark is: Aged 61.9 to 63.4 years.");
   // The mark is said to who does not see it, between the words it stands between.
   const mark = screen.getByRole("img", { name: "here" });
@@ -101,6 +100,50 @@ test("the person sees where it goes, or what it takes the place of", async () =>
   await app.press(RESULT);
   await waitFor(() => expect(rows()).toHaveLength(9));
   expect(screen.getByRole("searchbox")).toHaveValue("");
+});
+
+test("the whole of a number or of a name is shown, and it is what is looked for", async () => {
+  const app = await withResults();
+  const search = () => screen.findByRole("searchbox");
+  // Half of a number is selected: a double-click does that.
+  await app.type("Aged 63.4 years.\n");
+  app.editor().selected = [5, 7];
+  await app.press(RESULT);
+  // Said with the search as well, to somebody who does not see the window.
+  expect(await search()).toHaveAccessibleDescription(
+    "It takes the place of “63.4”: Aged 63.4 years.",
+  );
+  expect(await search()).toHaveValue("63.4");
+  await app.user.keyboard("{Enter}");
+  expect(app.editor().text).toBe("Aged {{results.age.mean}} years.\n");
+  // A name that was begun.
+  await app.type("Aged {{age.me");
+  app.editor().selected = [13, 13];
+  await app.press(RESULT);
+  expect(await search()).toHaveAccessibleDescription(/^It takes the place of “age.me”: Aged/);
+  expect(await search()).toHaveValue("age.me");
+  await app.press("Close");
+  // A name that is whole goes too, and whoever changes it wants another.
+  await app.type("Aged {{results.age.low}} years.\n");
+  app.editor().selected = [22, 22];
+  await app.press(RESULT);
+  expect(await search()).toHaveAccessibleDescription(
+    /^It takes the place of “results.age.low”: Aged/,
+  );
+  expect(await search()).toHaveValue("");
+  await app.press("Close");
+  // A work that is cited stays, and the mark is where the other joins it.
+  await app.type("As before [@smith2020].\n");
+  app.editor().selected = [22, 22];
+  await app.press(WORK);
+  expect(await search()).toHaveAccessibleDescription(/^It goes where the mark is: As before/);
+  const { previousSibling, nextSibling } = screen.getByRole("img", { name: "here" });
+  expect(previousSibling).toHaveTextContent(/^As before \[Smith and Ito, 2020$/);
+  expect(nextSibling).toHaveTextContent(/^\]\.$/);
+  await app.press("Close");
+  app.editor().selected = [12, 21];
+  await app.press(WORK);
+  expect(await search()).toHaveAccessibleDescription(/^It takes the place of “smith2020”/);
 });
 
 test("in LaTeX the line stands as it is written, as in the text itself", async () => {
@@ -142,7 +185,7 @@ test("with nothing to choose from it says why, and with nothing found it says so
 test("it says that the live checks have stopped, and lists once they run again", async () => {
   const app = await withResults();
   await act(async () => app.server.event({ kind: "ended", status: 1, broken: null }));
-  expect(app.live.state.kind).toBe("stopped");
+  await waitFor(() => expect(app.live.state.kind).toBe("stopped"));
   await app.press(RESULT);
   expect(await within(await dialog()).findByRole("alert")).toHaveTextContent(
     /^The live checks have stopped, and the list comes from them./,

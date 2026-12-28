@@ -451,7 +451,8 @@ test("what is put in the text goes over what is selected, and the person is behi
     const here = await page.evaluate(() => {
       const { editor } = window.trial;
       const { here } = editor;
-      editor.put({ from: here.from, to: here.to, text: "{{results.age.mean}}" });
+      const [text, { from, to }] = ["{{results.age.mean}}", here];
+      editor.put({ from, to, text, cursor: from + text.length });
       editor.focus();
       return here;
     });
@@ -470,9 +471,20 @@ test("what is put in the text goes over what is selected, and the person is behi
   await page.evaluate(() => {
     const { editor } = window.trial;
     const { from, to } = editor.here;
-    editor.put({ from, to, text: "; @tanaka2021" });
+    const text = "; @tanaka2021";
+    editor.put({ from, to, text, cursor: from + text.length });
   });
   expect(await page.locator(".cm-value").count()).toBe(2);
+  // Behind the brackets, where the person was, the sentence goes on.
+  await open("As before [@smith2020]|.\n");
+  await page.evaluate(() => {
+    const { editor } = window.trial;
+    const [at, text] = [editor.here.from, "; @tanaka2021"];
+    editor.put({ from: at - 1, to: at - 1, text, cursor: at + text.length });
+    editor.focus();
+  });
+  await page.keyboard.type("!");
+  expect(await text()).toBe("As before [@smith2020; @tanaka2021]!.\n");
 });
 
 describe("the list where a name is typed", () => {

@@ -295,7 +295,21 @@ describe("the page for writing", () => {
       await text().click();
       await app.page.keyboard.press("Control+End");
       await app.page.keyboard.type(" Or 63.4");
-      for (const _letter of "63.4") await app.page.keyboard.press("Shift+ArrowLeft");
+      // A double-click selects what stands before its point alone.
+      const number = await text().evaluate((element) => {
+        const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let last: Node | null = null;
+        while (words.nextNode())
+          if (/ Or 63\.4$/.test(words.currentNode.nodeValue ?? "")) last = words.currentNode;
+        if (!last) throw new Error("the number is not on the screen");
+        const range = document.createRange();
+        const at = (last.nodeValue ?? "").length - "63.4".length;
+        range.setStart(last, at);
+        range.setEnd(last, at + 1);
+        const { x, y, width, height } = range.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      });
+      await app.page.mouse.dblclick(number.x, number.y);
       await press("Put a result here");
       await dialog.getByText("It takes the place of “63.4”:").waitFor();
       // It is looked for by itself.

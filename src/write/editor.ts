@@ -32,7 +32,8 @@ import { differences, placesIn } from "./differences.ts";
 import type { Mark } from "./found-in-text.ts";
 import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
 import { type AskOffers, offering } from "./offering.ts";
-import type { Change, Here } from "./putting.ts";
+import type { Here } from "./place.ts";
+import type { Change } from "./putting.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { codeAt, reading, using, VALUES } from "./values.ts";
 
@@ -183,11 +184,11 @@ export class Editor {
     return { text: doc.toString(), from, to };
   }
 
-  /** Writes this, as if the person had chosen it from the list at the cursor, and goes behind it. */
-  put({ from, to, text }: Change): void {
+  /** Writes this, as if the person had chosen it from the list at the cursor. */
+  put({ from, to, text, cursor }: Change): void {
     this.#view.dispatch({
       changes: { from, to, insert: text },
-      selection: { anchor: from + text.length },
+      selection: { anchor: cursor },
       userEvent: "input.complete",
       scrollIntoView: true,
     });

@@ -3,20 +3,20 @@
 
 import type { Format } from "../engine/texts.ts";
 import type { Span } from "../findings/lines.ts";
-import { codesIn, hasCitation } from "./codes.ts";
-import type { Offers } from "./offers.ts";
+import { codesIn } from "./codes.ts";
+import { type Here, type Place, paragraphsAt } from "./place.ts";
+import { citedInLatex, placeInLatex } from "./place-latex.ts";
+import { citedInMarkdown, placeInMarkdown } from "./place-markdown.ts";
+import { placeOfResult } from "./place-result.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 
 export type What = "result" | "work";
 
-/** The text on the screen, and what is selected in it: nothing, where only the cursor is. */
-export interface Here extends Span {
-  text: string;
-}
-
 /** What is written, and over which part of the text. */
 export interface Change extends Span {
   text: string;
+  /** Where the cursor is then. */
+  cursor: number;
 }
 
 /** One that can be chosen. */
@@ -39,63 +39,33 @@ export function choicesOf({ results, works }: Usable, what: What): Choice[] {
   }));
 }
 
-/** What names this one at the cursor, or in the place of what is selected. `offers` is what the engine
- * offers at that cursor. */
-export function putting(
-  here: Here,
-  of: Result | Work,
-  format: Format,
-  offers: Offers | null,
-): Change {
-  const { from, to } = here;
-  const place = offers?.works === (of.kind === "work") ? offers : null;
-  if (of.kind !== "work") return named(place, of) ?? { from, to, text: of.written };
-  const alone = { from, to, text: of.written };
-  const isWhole = place?.all.some(({ text }) => text === here.text.slice(place.from, place.to));
-  if (format === "latex") return place ? inLatex(here.text, place, of, isWhole === true) : alone;
-  // Half a key is what the person is looking for. A whole one is a work that stays.
-  if (place && !isWhole) return named(place, of) ?? alone;
-  const behind = place ? { from: place.to, to: place.to } : { from, to };
-  return inBrackets(here.text, behind, of) ?? { ...behind, text: of.written };
+/** What one that is chosen takes the place of. It is the same whichever is chosen, so that the person is
+ * shown it before. `usable` says which works there are: one that is cited stays, and the other joins it. */
+export function placeFor(here: Here, what: What, format: Format, { works }: Usable): Place {
+  const isLatex = format === "latex";
+  const { from: start, to: end } = paragraphsAt(here.text, here);
+  const read = { text: here.text.slice(start, end), from: here.from - start, to: here.to - start };
+  const place =
+    what === "result"
+      ? placeOfResult(read, format, (isLatex ? citedInLatex : citedInMarkdown)(read.text))
+      : (isLatex ? placeInLatex : placeInMarkdown)(read, (name) => works.has(name));
+  return {
+    ...place,
+    ...{ from: start + place.from, to: start + place.to },
+    end: Math.max(start + place.end, here.to),
+  };
 }
 
-/** As the engine writes it at the place it offers it for. */
-function named(place: Offers | null, { name }: Result | Work): Change | null {
-  const one = place?.all.find((offer) => offer.name === name);
-  return place && one ? { from: place.from, to: place.to, text: one.text } : null;
+export function putting({ from, to, before, after, as, end }: Place, of: Result | Work): Change {
+  const text = before + writtenAs(as, of) + after;
+  return { from, to, text, cursor: from + text.length + end - to };
 }
 
-/** Among the keys of a citation in LaTeX, which have commas between them. */
-function inLatex(text: string, place: Offers, work: Work, isWhole: boolean): Change {
-  const change = named(place, work) ?? { from: place.from, to: place.to, text: work.name };
-  if (isWhole) return { from: place.to, to: place.to, text: `,${change.text}` };
-  const isBefore = /^\s*[^\s,}]/.test(text.slice(place.to));
-  return isBefore ? { ...change, text: `${change.text},` } : change;
-}
-
-/** What stands in brackets, in one paragraph. With an address after it, it is a link. */
-const BRACKETS = /(?<![\\^])\[(?:[^[\]\n]|\n(?![ \t]*\n))*\](?![[({:])/g;
-
-/** Among the works of a citation in Markdown, which have semicolons between them, or `null` where the
- * cursor is in none. */
-function inBrackets(text: string, { from, to }: Span, { written }: Work): Change | null {
-  const group = [...text.matchAll(BRACKETS)]
-    .map(({ index, 0: all }) => ({ from: index + 1, to: index + all.length - 1 }))
-    .find((one) => one.from <= from && to <= one.to);
-  if (!group || !hasCitation(text.slice(group.from, group.to))) return null;
-  const work = written.slice(1, -1);
-  if (from < to) return { from, to, text: work };
-  // The one the cursor is at, with its page and what stands before it.
-  const start = Math.max(group.from, text.lastIndexOf(";", from - 1) + 1);
-  const next = text.indexOf(";", from);
-  const end = next < 0 ? group.to : Math.min(next, group.to);
-  if (text.slice(start, from).trim()) {
-    const at = start + text.slice(start, end).trimEnd().length;
-    return { from: at, to: at, text: `; ${work}` };
-  }
-  const before = start === from && start > group.from ? " " : "";
-  const after = text.slice(from, end).trim() ? "; " : "";
-  return { from, to, text: `${before}${work}${after}` };
+function writtenAs(as: Place["as"], { kind, name, written }: Result | Work): string {
+  if (as === "code") return written;
+  // The key of `[@smith2020]`, which has braces of its own where a mark is in it. LaTeX has none.
+  if (as === "braced" || kind !== "work" || !written.startsWith("[")) return name;
+  return written.slice(as === "inText" ? 1 : 2, -1);
 }
 
 /** What stands beside the cursor, or is selected, as the reader would see it. */

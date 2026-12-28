@@ -119,12 +119,20 @@ What was settled as the list at the cursor was built (2026-12-28):
 
 What was settled as the two buttons were built (2026-12-28):
 
-- They stand over the text, beside the name of the file. The window they open shows the line the cursor is
-  in, with a mark where the choice goes, and the first hundred of what was looked for.
-- Text that is selected is replaced, and is looked for from the start: a number typed by hand is selected,
-  and its result is the one that is offered.
-- Inside the brackets of a citation, a work is put beside the others, after the one the cursor is at and its
-  page. In LaTeX the same, among the keys of the citation. A name that was only begun is replaced.
+- They stand over the text, beside the name of the file. The window they open shows the line the choice
+  goes in, and the first hundred of what was looked for.
+- What the cursor or the selection is in is read from the text: a name, a number or a citation. It is
+  replaced as a whole, or not at all, since half of a name or of a number would be another one. A
+  double-click takes only a part of each.
+- Whatever goes is shown before the choice, as "It takes the place of", also where nothing was selected and
+  the cursor is in a name. Otherwise a mark shows where the choice goes.
+- What goes is looked for from the start, where that finds anything: a number typed by hand is selected, and
+  its result is the one that is offered.
+- A work joins the citation the cursor is in or right beside, after the work it is at and its page. That holds
+  for one in brackets, one in the sentence (`@smith2020 [p. 4]`) and one in LaTeX. A key that no work of the
+  paper has is replaced.
+- Where two things right against each other would be read as one, a space is put between them: two numbers, a
+  number and a key, or a citation and a bracket, of which pandoc would make a link.
 - The list is asked for each time it is opened, for the file that is open.
 
 **A finding** is underlined where it stands, and listed on the right with the same words, hint and

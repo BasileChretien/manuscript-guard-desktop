@@ -1,6 +1,6 @@
 // "Put a result here" and "Cite a work": all there is to choose, with a search, and where it goes.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
@@ -15,9 +15,11 @@ import type { LiveChecks } from "../engine/live.ts";
 import { PersonText } from "../quoted.tsx";
 import { More } from "./CodeHere.tsx";
 import { sought } from "./offers.ts";
-import type { OpenText, ToPut } from "./open-text.ts";
+import type { OpenText } from "./open-text.ts";
+import type { Here } from "./place.ts";
 import { around, type Choice, choicesOf, type What } from "./putting.ts";
 import type { Usable } from "./usable.ts";
+import type { Listed } from "./usable-now.ts";
 import { Why } from "./WriteScreen.tsx";
 
 /** The most that stand in the list. A person looks through no more, and the window would slow down. */
@@ -35,7 +37,7 @@ interface Given {
 export function PutOne({ text, live, what, close }: Given) {
   const { t } = useTranslation();
   const { kind } = useSyncExternalStore(live.subscribe, () => live.state);
-  const [got, setGot] = useState<ToPut | null>(null);
+  const [got, setGot] = useState<Listed | null>(null);
   // Asked again once the checks run, since the list comes from them.
   useEffect(() => {
     setGot(null);
@@ -54,7 +56,6 @@ export function PutOne({ text, live, what, close }: Given) {
           <Heading slot="title" level={2}>
             {t(`write.put.${what}.title`)}
           </Heading>
-          <Where text={text} usable={got?.usable ?? null} />
           {!got && <p role="status">{t("write.put.asking")}</p>}
           {got?.why && <Why says={t("write.put.unread")} why={got.why} />}
           {got && !got.usable && !got.why && (
@@ -67,16 +68,7 @@ export function PutOne({ text, live, what, close }: Given) {
           )}
           {all?.length === 0 && <p role="alert">{t(`write.put.${what}.none`)}</p>}
           {got?.usable && all && all.length > 0 && (
-            <Choose
-              all={all}
-              usable={got.usable}
-              what={what}
-              first={text.here.text.slice(text.here.from, text.here.to).trim()}
-              choose={(one) => {
-                text.put(one.of, got);
-                close(true);
-              }}
-            />
+            <Choose all={all} usable={got.usable} text={text} what={what} close={close} />
           )}
           <div className="buttons">
             <Button className="quiet-button" onPress={() => close(false)}>
@@ -89,14 +81,21 @@ export function PutOne({ text, live, what, close }: Given) {
   );
 }
 
+interface ToShow {
+  id: string;
+  /** What is written over in the text. */
+  over: Here;
+  /** What its codes are shown as. In LaTeX they stay as they are written. */
+  usable: Usable | null;
+}
+
 /** The words it comes between, or those it takes the place of. */
-function Where({ text, usable }: { text: OpenText; usable: Usable | null }) {
+function Where({ id, over: place, usable }: ToShow) {
   const { t } = useTranslation();
-  // In LaTeX the codes stay as they are written.
-  const { before, over, after } = around(text.here, text.format === "markdown" ? usable : null);
-  if (before + over + after === "") return <p>{t("write.put.alone")}</p>;
+  const { before, over, after } = around(place, usable);
+  if (before + over + after === "") return <p id={id}>{t("write.put.alone")}</p>;
   return (
-    <p>
+    <p id={id}>
       {over ? t("write.put.over", { over }) : t("write.put.between")}{" "}
       <PersonText>
         {before}
@@ -114,21 +113,29 @@ function Where({ text, usable }: { text: OpenText; usable: Usable | null }) {
 interface ToChoose {
   all: readonly Choice[];
   usable: Usable;
+  text: OpenText;
   what: What;
-  /** What is selected in the text, and is looked for where that finds anything. */
-  first: string;
-  choose: (one: Choice) => void;
+  close: Given["close"];
 }
 
-function Choose({ all, usable, what, first, choose }: ToChoose) {
+function Choose({ all, usable, text, what, close }: ToChoose) {
   const { t } = useTranslation();
-  const [looked, look] = useState(() => (sought(all, first).length > 0 ? first : ""));
+  const where = useId();
+  const { from, to } = text.placeFor(what, usable);
+  const over = { text: text.here.text, from, to };
+  const [looked, look] = useState(() => toLookFor(all, over));
+  const choose = ({ of }: Choice) => {
+    text.put(of, usable);
+    close(true);
+  };
   const found = sought(all, looked);
   const rows = found.slice(0, MOST);
   return (
     <Autocomplete inputValue={looked} onInputChange={look}>
+      <Where id={where} over={over} usable={text.format === "markdown" ? usable : null} />
       <SearchField
         className="field"
+        aria-describedby={where}
         autoFocus
         onSubmit={() => {
           // What was looked for from the start has no row that Enter would take.
@@ -162,6 +169,13 @@ function Choose({ all, usable, what, first, choose }: ToChoose) {
   );
 }
 
+/** What it takes the place of is looked for from the start, where that finds anything: a number typed by
+ * hand, or what was typed of a name. Whoever changes a whole name wants another. */
+function toLookFor(all: readonly Choice[], { text, from, to }: Here): string {
+  const over = text.slice(from, to).trim();
+  return all.some(({ name }) => name === over) || sought(all, over).length === 0 ? "" : over;
+}
+
 function Row({ of: { of, name, shown }, usable }: { of: Choice; usable: Usable }) {
   const { t } = useTranslation();
   return (
@@ -170,12 +184,10 @@ function Row({ of: { of, name, shown }, usable }: { of: Choice; usable: Usable }
         <b>{shown || name}</b> {shown && <code>{name}</code>}
       </PersonText>
       <span className="put-about">
-        {of.title ? (
-          <PersonText>{of.title}</PersonText>
-        ) : (
+        {of.title && <PersonText>{of.title}</PersonText>}
+        {!of.title && of.kind !== "work" && (
           <>
-            {t(`write.code.kind.${of.kind}`)}{" "}
-            {of.kind !== "work" && <More of={of} usable={usable} />}
+            {t(`write.code.kind.${of.kind}`)} <More of={of} usable={usable} />
           </>
         )}
       </span>

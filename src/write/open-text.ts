@@ -10,10 +10,11 @@ import type { Aside, Whose } from "./aside.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
-import { type Offers, readOffers } from "./offers.ts";
-import { type Change, type Here, putting } from "./putting.ts";
+import { readOffers } from "./offers.ts";
+import type { Here, Place } from "./place.ts";
+import { type Change, placeFor, putting, type What } from "./putting.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
-import type { Result, Work } from "./usable.ts";
+import type { Result, Usable, Work } from "./usable.ts";
 import { type Listed, listed, type UsableNow } from "./usable-now.ts";
 
 /** What is asked of the editor (`editor.ts`). */
@@ -56,13 +57,6 @@ export type Other =
   | { kind: "unread"; why: Failure }
   /** The engine lists it no more. */
   | { kind: "gone" };
-
-/** What there is to put in the text, as the engine lists it for this file. */
-export interface ToPut extends Listed {
-  /** Where the person was when it was asked, and what the engine offers there. */
-  here: Here;
-  offers: Offers | null;
-}
 
 export interface TextState {
   /** Whether something of it is in no file. */
@@ -219,25 +213,20 @@ export class OpenText {
     return this.#editor?.here ?? { text: this.#text, from: 0, to: 0 };
   }
 
-  /** What there is to put where the person is. */
-  async toPut(): Promise<ToPut> {
-    const { live } = this.#parts;
-    const { here } = this;
-    // In the place of what is selected the engine offers nothing.
-    const isAt = here.from === here.to;
-    const [usable, offered] = await Promise.all([
-      live.usable(this.of.project, this.of.file),
-      isAt ? live.offered(this.of, here.text, here.to) : null,
-    ]);
-    return { ...listed(usable), here, offers: readOffers(offered, here.text) };
+  /** What there is to put in it, as the engine lists it for this file. */
+  async toPut(): Promise<Listed> {
+    return listed(await this.#parts.live.usable(this.of.project, this.of.file));
   }
 
-  /** Puts this one where the person is. */
-  put(of: Result | Work, { here: then, offers }: ToPut): void {
-    const { here } = this;
-    // What the engine offered is of the text as it was.
-    const isSame = here.text === then.text && here.from === then.from && here.to === then.to;
-    this.#editor?.put(putting(here, of, this.format, isSame ? offers : null));
+  /** What one of these takes the place of, where the person is. */
+  placeFor(what: What, usable: Usable): Place {
+    return placeFor(this.here, what, this.format, usable);
+  }
+
+  /** Puts this one there. It is read again from the text, which may be another since it was asked. */
+  put(of: Result | Work, usable: Usable): void {
+    const place = this.placeFor(of.kind === "work" ? "work" : "result", usable);
+    this.#editor?.put(putting(place, of));
   }
 
   end(): void {
