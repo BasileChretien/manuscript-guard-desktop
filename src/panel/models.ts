@@ -10,15 +10,20 @@ export type List =
   | { kind: "none" }
   | { kind: "read"; folder: string; paper: PaperReaders }
   /** The folder is in no paper. */
-  | { kind: "no-paper"; folder: string }
-  /** `last` is what the engine said of the same folder before, where it did. */
-  | ({ kind: "unread"; folder: string; last: PaperReaders | null } & NotDone);
+  | ({ kind: "no-paper" } & Before)
+  | ({ kind: "unread" } & Before & NotDone);
+
+interface Before {
+  folder: string;
+  /** What the engine said of the same folder before, where it did. */
+  last: PaperReaders | null;
+}
 
 /** What is known of the paper, be it from before a list that could not be read again. A change can
  * begin from it, since it is made to what the engine reads by then. */
 export function knownOf(list: List): PaperReaders | null {
   if (list.kind === "read") return list.paper;
-  return list.kind === "unread" ? list.last : null;
+  return list.kind === "none" ? null : list.last;
 }
 
 /** What the engine did not do, with what it wrote of it. */
@@ -33,8 +38,27 @@ export type Change = { reader: string; adds: boolean } & (
   | { kind: "written" }
   /** Not made, since the engine finds another paper for the folder than the one that was shown. */
   | { kind: "other-paper" }
-  | ({ kind: "refused" } & NotDone)
+  /** Not made, since the folder is in no paper any more, as the list says. */
+  | { kind: "no-paper" }
+  /** `isJudged` where the engine looked at the list it was to write, and would not have it. */
+  | ({ kind: "refused"; isJudged: boolean } & NotDone)
 );
+
+/** What still holds of the last change once the list is read again, which nobody asked to see: that it
+ * was not made, unless what it was not made for is over by now. */
+function heldOf(change: Change | null, was: List, now: List): Change | null {
+  switch (change?.kind) {
+    case "refused":
+      return now.kind !== "read" || change.isJudged ? change : null;
+    case "no-paper":
+      return now.kind === "read" ? null : change;
+    case "other-paper":
+      if (now.kind === "no-paper") return null;
+      return knownOf(was)?.project === knownOf(now)?.project ? change : null;
+    default:
+      return null;
+  }
+}
 
 export interface ModelsState {
   /** The last the engine said, which is shown until it says another. */
@@ -60,21 +84,35 @@ export class Models extends Store<ModelsState> {
     return reading !== null || change?.kind === "writing";
   }
 
+  /** Reads the list, which the person asked to see. */
   async look(folder: string): Promise<void> {
     if (this.busy) return;
     this.become({ reading: folder, change: null });
     this.become({ list: await this.#read(folder), reading: null });
   }
 
+  /** Reads it again for something else that the person asked. */
+  readonly again = async (): Promise<void> => {
+    const { list: was, change } = this.state;
+    if (this.busy || was.kind === "none") return;
+    this.become({ reading: was.folder });
+    const list = await this.#read(was.folder);
+    this.become({ list, reading: null, change: heldOf(change, was, list) });
+  };
+
   /** Whether the list is to be read again, since what would be sent, which was asked for later, says
-   * something else of a model. So it is where a place is not known, since the reason can be another by
-   * then, and where the list could not be read. */
+   * something else of a model. So it is where a place is not known, or a server passes on what it is
+   * sent: the reason, or whom that goes to, can be another by then, and is not said of each call. And
+   * so it is where the list could not be read. */
   isBehind(folder: string, { calls }: Sending): boolean {
     const { list } = this.state;
     if (list.kind === "none" || list.folder !== folder) return false;
     if (list.kind !== "read") return true;
     const said = new Map(list.paper.models.map((one) => [one.reader, one.goes]));
-    return calls.some(({ reader, goes }) => goes === "not-known" || said.get(reader) !== goes);
+    return calls.some(
+      ({ reader, goes }) =>
+        goes === "not-known" || goes === "passed-on" || said.get(reader) !== goes,
+    );
   }
 
   /** Adds a model, named as the provider, a slash and the model, and answers whether it is there. */
@@ -100,11 +138,14 @@ export class Models extends Store<ModelsState> {
     const now = await this.#read(folder);
     if (now.kind === "unread") {
       const { outcome, said } = now;
-      this.become({ change: { kind: "refused", reader, adds, outcome, said } });
+      // A list that is on the page stays, and one that could not be read either has this reason now.
+      const shown = list.kind === "read" ? list : now;
+      const refused = { kind: "refused", isJudged: false, reader, adds, outcome, said } as const;
+      this.become({ list: shown, change: refused });
       return false;
     }
     if (now.kind !== "read") {
-      this.become({ list: now, change: null });
+      this.become({ list: now, change: { kind: "no-paper", reader, adds } });
       return false;
     }
     if (now.paper.project !== known.project) {
@@ -120,14 +161,20 @@ export class Models extends Store<ModelsState> {
     const values = { key: "review.models", value };
     const { outcome, said } = await this.#run("set", values, folder);
     if (outcome.kind === "done" && outcome.exit !== 0) {
-      this.become({ list: now, change: { kind: "refused", reader, adds, outcome, said } });
+      const refused = { kind: "refused", isJudged: true, reader, adds, outcome, said } as const;
+      this.become({ list: now, change: refused });
       return false;
     }
     const after = await this.#read(folder);
-    const written = outcome.kind === "done";
+    // It can have been written with no answer to say so.
+    const holds =
+      after.kind === "read" &&
+      after.paper.project === known.project &&
+      after.paper.models.some((one) => one.reader === reader) === adds;
+    const written = outcome.kind === "done" || holds;
     const change: Change = written
       ? { kind: "written", reader, adds }
-      : { kind: "refused", reader, adds, outcome, said };
+      : { kind: "refused", isJudged: false, reader, adds, outcome, said };
     this.become({ list: after, change });
     return written;
   }
@@ -136,12 +183,12 @@ export class Models extends Store<ModelsState> {
     const values = { providers: true, json: true };
     const { outcome, said } = await this.#run("review", values, folder);
     const paper = paperReadersOf(outcome);
-    if (!paper) {
-      const { list } = this.state;
-      const last = list.kind !== "none" && list.folder === folder ? knownOf(list) : null;
-      return { kind: "unread", folder, last, outcome, said };
-    }
-    return paper.project === null ? { kind: "no-paper", folder } : { kind: "read", folder, paper };
+    if (paper && paper.project !== null) return { kind: "read", folder, paper };
+    const { list } = this.state;
+    const last = list.kind !== "none" && list.folder === folder ? knownOf(list) : null;
+    return paper
+      ? { kind: "no-paper", folder, last }
+      : { kind: "unread", folder, last, outcome, said };
   }
 
   async #run(command: string, values: Record<string, unknown>, folder: string): Promise<NotDone> {
