@@ -251,6 +251,31 @@
     },
     "text_of": "The text of {{file}}",
     "offers": "What can be put here",
+    "put": {
+      "result": {
+        "title": "Put a result here",
+        "look": "Look for a result by its value, its name or its title",
+        "list": "The results of this paper",
+        "none": "This project has no result yet. Results come from the analysis, once it has run."
+      },
+      "work": {
+        "title": "Cite a work",
+        "look": "Look for a work by its authors, its year, its title or its key",
+        "list": "The works this paper can cite",
+        "none": "This project has no work to cite yet. Works come from its file of references."
+      },
+      "between": "It goes where the mark is:",
+      "here": "here",
+      "over": "It takes the place of “{{over}}”:",
+      "alone": "It goes on the empty line where the cursor is.",
+      "asking": "The engine is listing what there is.",
+      "unread": "The engine could not list what there is. What it said:",
+      "stopped": "The live checks have stopped, and the list comes from them.",
+      "found_one": "{{count, number}} found.",
+      "found_other": "{{count, number}} found.",
+      "most": "{{all, number}} found. These are the first {{most, number}}: type more to find the others.",
+      "close": "Close"
+    },
     "named_by": "The script {{script}} names this file. If it writes the file, what you type here is lost at its next run.",
     "save": "Save",
     "state": {

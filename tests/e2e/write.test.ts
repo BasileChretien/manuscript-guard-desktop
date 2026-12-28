@@ -287,6 +287,57 @@ describe("the page for writing", () => {
   );
 
   test(
+    "a number typed by hand becomes its result, and a citation gets a second work",
+    LONG,
+    async () => {
+      const given = inFile();
+      const dialog = app.page.getByRole("dialog");
+      await text().click();
+      await app.page.keyboard.press("Control+End");
+      await app.page.keyboard.type(" Or 63.4");
+      // A double-click selects what stands before its point alone.
+      const number = await text().evaluate((element) => {
+        const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let last: Node | null = null;
+        while (words.nextNode())
+          if (/ Or 63\.4$/.test(words.currentNode.nodeValue ?? "")) last = words.currentNode;
+        if (!last) throw new Error("the number is not on the screen");
+        const range = document.createRange();
+        const at = (last.nodeValue ?? "").length - "63.4".length;
+        range.setStart(last, at);
+        range.setEnd(last, at + 1);
+        const { x, y, width, height } = range.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      });
+      await app.page.mouse.dblclick(number.x, number.y);
+      await press("Put a result here");
+      await dialog.getByText("It takes the place of “63.4”:").waitFor();
+      // It is looked for by itself.
+      await dialog.getByRole("option", { name: /results\.age\.mean/ }).waitFor();
+      assert.equal(await dialog.getByRole("option").count(), 1);
+      await readable(app.page, "the results to choose from");
+      await app.page.keyboard.press("Enter");
+      await dialog.waitFor({ state: "detached" });
+      // The person is behind it, in the text.
+      await app.page.keyboard.type(" [@smith2020]");
+      await app.page.keyboard.press("ArrowLeft");
+      await press("Cite a work");
+      await dialog.getByRole("option").first().waitFor();
+      await readable(app.page, "the works to choose from");
+      await app.page.keyboard.type("muller");
+      await app.page.keyboard.press("Enter");
+      await dialog.waitFor({ state: "detached" });
+      assert.match(
+        await text().innerText(),
+        / Or 63\.4 \[Smith and Ito, 2020; Müller et al\., 2021\]$/,
+      );
+      await app.page.keyboard.press("Control+s");
+      await says(SAVED);
+      assert.equal(inFile(), `${given} Or {{results.age.mean}} [@smith2020; @tanaka2021]`);
+    },
+  );
+
+  test(
     "a change from outside is shown, and with unsaved text the person chooses",
     LONG,
     async () => {

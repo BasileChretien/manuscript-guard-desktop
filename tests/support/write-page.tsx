@@ -108,8 +108,9 @@ export async function opened(folder = new StandInFolder(), live = noChecks()) {
 }
 
 /** The same, at the page where the paper is written. */
-export async function writing(folder?: StandInFolder, live?: LiveChecks) {
+export async function writing(folder?: StandInFolder, live?: LiveChecks, format = "markdown") {
   const app = await opened(folder, live);
+  app.shell.texts.format = format;
   await app.press("Write");
   await screen.findByRole("heading", { level: 2, name: MAIN });
   return app;

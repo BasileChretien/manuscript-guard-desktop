@@ -110,7 +110,7 @@ export class UsableNow {
 }
 
 /** The engine's answer, or its refusal, or that nothing answered. */
-function listed(got: Usables | null): Listed {
+export function listed(got: Usables | null): Listed {
   if (got === null) return NOTHING;
   if ("refused" in got) return { ...NOTHING, why: { kind: "refused", said: got.refused } };
   const usable = readUsable(got.said);

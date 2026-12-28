@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
+import type { LiveChecks } from "../engine/live.ts";
 import type { Failure } from "../engine/texts.ts";
 import { OutsideText, PersonText } from "../quoted.tsx";
 import { CodeHere } from "./CodeHere.tsx";
 import { type ForFindings, FoundHere } from "./FoundHere.tsx";
 import type { OpenText, TextState } from "./open-text.ts";
+import { PutOne } from "./PutOne.tsx";
+import type { What } from "./putting.ts";
 import { ChooseVersion, WhatChanged } from "./Versions.tsx";
 import { Why } from "./WriteScreen.tsx";
 
@@ -45,9 +48,12 @@ export function TextOnScreen({ text, hasUnsaved, namedBy, close, look, focused, 
   };
   return (
     <>
-      <h2>
-        <PersonText>{text.of.file}</PersonText>
-      </h2>
+      <div className="write-head">
+        <h2>
+          <PersonText>{text.of.file}</PersonText>
+        </h2>
+        {!chooses && <PutInText text={text} live={given.live} />}
+      </div>
       {namedBy !== null && <p className="note">{t("write.named_by", { script: namedBy })}</p>}
       <NoCopy text={text} />
       {other?.kind === "changed" && !chooses && (
@@ -122,6 +128,34 @@ export function TextOnScreen({ text, hasUnsaved, namedBy, close, look, focused, 
     </>
   );
 }
+
+/** The two buttons that put something in the text where the person is. */
+function PutInText({ text, live }: { text: OpenText; live: LiveChecks }) {
+  const { t } = useTranslation();
+  const [asks, setAsks] = useState<What | null>(null);
+  const isPut = useRef(false);
+  // The person goes on in the text, once what was over it is gone.
+  useEffect(() => {
+    if (asks === null && isPut.current) text.focus();
+    isPut.current = false;
+  }, [asks, text]);
+  const close = (put: boolean) => {
+    isPut.current = put;
+    setAsks(null);
+  };
+  return (
+    <div className="buttons">
+      {WHATS.map((what) => (
+        <Button key={what} className="quiet-button" onPress={() => setAsks(what)}>
+          {t(`write.put.${what}.title`)}
+        </Button>
+      ))}
+      {asks && <PutOne text={text} live={live} what={asks} close={close} />}
+    </div>
+  );
+}
+
+const WHATS = ["result", "work"] as const satisfies What[];
 
 const stateOf = ({ saving, unsaved, other }: TextState, isTwo: boolean) => {
   if (saving) return "saving";

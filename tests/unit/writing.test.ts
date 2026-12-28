@@ -1246,6 +1246,42 @@ test("where a name is typed the editor is given what the engine offers there", a
   expect(server.askedOffers).toEqual([{ text: typed, line: 3, character: 7 }]);
 });
 
+test("what can be put in a text is asked for that file, and goes where the person is by then", async () => {
+  const { live, server } = numberChecks();
+  server.usable = { says: USABLE };
+  const { one, paper, at, shown } = await writing({ live });
+  one.enter(ROOT);
+  await paper.open(MORE);
+  await vi.advanceTimersByTimeAsync(10);
+  const typed = `${AT_FIRST}As before [@smi].`;
+  shown().type(typed);
+  shown().selected = [typed.length - 2, typed.length - 2];
+  const asked = at().toPut();
+  await vi.advanceTimersByTimeAsync(10);
+  const { usable } = await asked;
+  expect(server.askedUsable.at(-1)).toMatch(new RegExp(`${MORE}$`));
+  // The text itself says where a name was begun.
+  expect(server.askedOffers).toEqual([]);
+  const tanaka = usable?.works.get("tanaka2021");
+  if (!usable || !tanaka) throw new Error("the work is not listed");
+  const over = () => {
+    const { from, to } = at().placeFor("work", usable);
+    return at().text.slice(from, to);
+  };
+  expect(over()).toBe("smi");
+  // It may be another text since the list was asked for.
+  const then = `Then. ${typed}`;
+  shown().type(then);
+  shown().selected = [then.length - 2, then.length - 2];
+  expect(over()).toBe("smi");
+  at().put(tanaka, usable);
+  expect(at().text).toBe(`Then. ${AT_FIRST}As before [@tanaka2021].`);
+  expect(at().here.from).toBe(at().text.length - "].".length);
+  expect(at().state.unsaved).toBe(true);
+  shown().selected = [0, 4];
+  expect(over()).toBe("Then");
+});
+
 /** The page of a paper with results, where the engine says what they are, and its folder. */
 async function withResults() {
   const { live, server } = numberChecks();

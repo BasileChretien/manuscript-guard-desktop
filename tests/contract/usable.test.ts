@@ -15,7 +15,8 @@ import type { Format } from "../../src/engine/texts.ts";
 import { readReport } from "../../src/findings/findings.ts";
 import { codesIn } from "../../src/write/codes.ts";
 import { type Offer, readOffers, sought } from "../../src/write/offers.ts";
-import { readUsable, type Usable } from "../../src/write/usable.ts";
+import { placeFor, putting } from "../../src/write/putting.ts";
+import { type Result, readUsable, type Usable, type Work } from "../../src/write/usable.ts";
 import { UsableNow } from "../../src/write/usable-now.ts";
 import { analysed } from "../support/analysis.ts";
 
@@ -203,4 +204,97 @@ test("what is typed is found among them by its name, its value, its title and it
   expect(names(results, "took part")).toContain("table.baseline");
   expect(names(works, "muller")).toEqual(["tanaka2021"]);
   expect(names(works, "visits")).toEqual(["smith2020"]);
+});
+
+/** The text once this one is chosen under a button, with the cursor where `|` stands. */
+function put(marked: string, of: Result | Work, from = usable, format: Format = "markdown") {
+  const at = marked.indexOf("|");
+  const here = { text: marked.replace("|", ""), from: at, to: at };
+  const place = placeFor(here, of.kind === "work" ? "work" : "result", format, from);
+  const change = putting(place, of);
+  return here.text.slice(0, change.from) + change.text + here.text.slice(change.to);
+}
+
+test("where a name was begun, a button writes what a choice from the engine's own list does", async () => {
+  const tex = "manuscript/main.tex";
+  const got = await live.usable(paper, tex);
+  const inTex = got && "said" in got ? readUsable(got.said) : null;
+  if (!inTex) throw new Error("the engine lists nothing for LaTeX");
+  const [mean, tanaka] = ["results.age.mean", "tanaka2021"];
+  for (const [name, marked, file, format] of [
+    ...[
+      ...["Aged {{|", "Aged {{me|", "Aged {{mean age|", "Aged {{me|}}.", "Aged {{ me| }}."],
+      ...["Aged {{|}} years.", "Aged {{me| years.", "Aged {{res|ults.age.low}}.", "Aged {{me|}."],
+    ].map((one) => [mean, one, FILE, "markdown"] as const),
+    ...[
+      ...["As @smi|", "As @smi| says.", "As [@smi|].", "As [@|].", "As [@smith2020; @|]."],
+      ...["As [@no|body].", "As @no|body: so.", "As @no|body. So.", "As [@{no|body}]."],
+    ].map((one) => [tanaka, one, FILE, "markdown"] as const),
+    ...[
+      ...["Aged \\mg{|", "Aged \\mg{me|", "Aged \\mg{me|}.", "Aged \\mg{results.a|ge.low}."],
+      ...["\\textbf{\\mg{me|}}", "\\footnote{They were \\mg{me|.}", "Aged \\mg[1]{me| years."],
+    ].map((one) => [mean, one, tex, "latex"] as const),
+    ...[
+      ...["As \\cite{|}.", "As \\cite{no|body}.", "As \\cite{smith2020,|}."],
+      ...["As \\citep[see][p. 4]{smith2020, no|body}.", "As \\cite{no|body, smith2020}."],
+    ].map((one) => [tanaka, one, tex, "latex"] as const),
+  ]) {
+    const from = format === "latex" ? inTex : usable;
+    const of = from.results.get(name) ?? from.works.get(name);
+    if (!of) throw new Error(`the engine does not list ${name}`);
+    const offered = (await chosen(marked, file, format))?.get(name);
+    // The spaces that stood in the braces stay, and mean nothing there.
+    const written = put(marked, of, from, format).replace(/\{\{ (\S+) \}\}/, "{{$1}}");
+    expect(written, marked).toBe(offered);
+  }
+  // Where the engine lists nothing, no name was begun: it goes where the cursor is.
+  const work = usable.works.get(tanaka);
+  if (!work) throw new Error("the paper has other works");
+  for (const marked of ["As me@smi|", "As `@smi|", "As \\@smi|", "As |@smi"]) {
+    expect(await chosen(marked), marked).toBeNull();
+    expect(put(marked, work), marked).toBe(marked.replace("|", "[@tanaka2021]"));
+  }
+});
+
+test("what is put in the text by a button is what the engine resolves, also inside a citation", async () => {
+  const [mean, table] = [
+    usable.results.get("results.age.mean"),
+    usable.results.get("table.baseline"),
+  ];
+  const work = usable.works.get("tanaka2021");
+  if (!mean || !table || !work) throw new Error("the paper has other results");
+  const lines = [
+    ...[put("Aged |.", mean), put("Aged {{me|}}.", mean), put("|", table)],
+    ...[put("As before |.", work), put("As before [@tan|].", work)],
+    ...[put("[@smith2020|]", work), put("[see @smith2020, p. |4]", work)],
+    ...[put("As @smith2020| says.", work), put("As @smith2020 [p. 4|] says.", work)],
+  ];
+  expect(lines).toEqual([
+    ...["Aged {{results.age.mean}}.", "Aged {{results.age.mean}}.", "{{table.baseline}}"],
+    ...["As before [@tanaka2021].", "As before [@tanaka2021]."],
+    ...["[@smith2020; @tanaka2021]", "[see @smith2020, p. 4; @tanaka2021]"],
+    ...["As @smith2020 [@tanaka2021] says.", "As @smith2020 [p. 4; @tanaka2021] says."],
+  ]);
+  const tex = "manuscript/main.tex";
+  const got = await live.usable(paper, tex);
+  const inTex = got && "said" in got ? readUsable(got.said) : null;
+  const [texMean, texWork] = [inTex?.results.get(mean.name), inTex?.works.get(work.name)];
+  if (!inTex || !texMean || !texWork) throw new Error("the engine lists something else for LaTeX");
+  for (const [marked, of, after] of [
+    ["Aged |.", texMean, "Aged \\mg{results.age.mean}."],
+    ["Aged \\mg{me|}.", texMean, "Aged \\mg{results.age.mean}."],
+    ["As before |.", texWork, "As before \\cite{tanaka2021}."],
+    ["As before \\cite{smith2020|}.", texWork, "As before \\cite{smith2020,tanaka2021}."],
+    ["As before \\cite{|smith2020}.", texWork, "As before \\cite{tanaka2021,smith2020}."],
+    ["As before \\cite{smith2020,|}.", texWork, "As before \\cite{smith2020,tanaka2021}."],
+  ] as const) {
+    expect(put(marked, of, inTex, "latex"), marked).toBe(after);
+  }
+  // The check resolves all of it.
+  write(`${TEXT}\n${lines.join("\n\n")}\n`);
+  const outcome = await run("check", { json: true });
+  const report = outcome.kind === "done" ? readReport(outcome.json) : null;
+  const wrong = /^(unresolved-binding|malformed-placeholder|citation-unresolved)$/;
+  expect(report?.findings.filter(({ code }) => wrong.test(code))).toEqual([]);
+  write(TEXT);
 });

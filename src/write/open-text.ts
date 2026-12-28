@@ -11,13 +11,20 @@ import { CodesInText, type Using } from "./codes-in-text.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
 import { readOffers } from "./offers.ts";
+import type { Here, Place } from "./place.ts";
+import { type Change, placeFor, putting, type What } from "./putting.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
-import type { UsableNow } from "./usable-now.ts";
+import type { Result, Usable, Work } from "./usable.ts";
+import { type Listed, listed, type UsableNow } from "./usable-now.ts";
 
 /** What is asked of the editor (`editor.ts`). */
 export interface Edited extends Marked, Using {
   readonly text: string;
   readonly accepted: string;
+  /** The text on the screen, with what is selected in it. */
+  readonly here: Here;
+  /** Writes this in it. */
+  put: (change: Change) => void;
   replace: (text: string) => void;
   /** Puts it in this part of the page. Off it, it keeps all it had. */
   place: (host: HTMLElement) => void;
@@ -81,7 +88,7 @@ export interface Parts {
   texts: Pick<Texts, "read" | "save">;
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
-  live: Pick<LiveChecks, "follow" | "offered">;
+  live: Pick<LiveChecks, "follow" | "offered" | "usable">;
   /** What the text can use. */
   usable: Pick<UsableNow, "state" | "subscribe">;
   /** Is told that a save begins, and gives what is called once it is done. */
@@ -199,6 +206,27 @@ export class OpenText {
 
   focus(): void {
     this.#editor?.focus();
+  }
+
+  /** The text as it is on the screen, with what is selected in it. */
+  get here(): Here {
+    return this.#editor?.here ?? { text: this.#text, from: 0, to: 0 };
+  }
+
+  /** What there is to put in it, as the engine lists it for this file. */
+  async toPut(): Promise<Listed> {
+    return listed(await this.#parts.live.usable(this.of.project, this.of.file));
+  }
+
+  /** What one of these takes the place of, where the person is. */
+  placeFor(what: What, usable: Usable): Place {
+    return placeFor(this.here, what, this.format, usable);
+  }
+
+  /** Puts this one there. It is read again from the text, which may be another since it was asked. */
+  put(of: Result | Work, usable: Usable): void {
+    const place = this.placeFor(of.kind === "work" ? "work" : "result", usable);
+    this.#editor?.put(putting(place, of));
   }
 
   end(): void {

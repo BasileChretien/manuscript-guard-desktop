@@ -443,6 +443,55 @@ describe("what a code stands for", () => {
   });
 });
 
+test("what is put in the text goes over what is selected, and the person is behind it", async () => {
+  for (const [marked, over, after] of [
+    ["Aged |63.4 years.\n", "63.4", "Aged {{results.age.mean}}! years.\n"],
+    ["Aged | years.\n", "", "Aged {{results.age.mean}}! years.\n"],
+    ["|", "", "{{results.age.mean}}!"],
+  ] as const) {
+    await open(marked);
+    for (const _letter of over) await press("Shift+ArrowRight");
+    await page.evaluate(() => window.trial.use());
+    const typed = await page.evaluate(() => window.trial.typed);
+    const here = await page.evaluate(() => {
+      const { editor } = window.trial;
+      const { here } = editor;
+      const [text, { from, to }] = ["{{results.age.mean}}", here];
+      editor.put({ from, to, text, cursor: from + text.length });
+      editor.focus();
+      return here;
+    });
+    expect(here.text.slice(here.from, here.to)).toBe(over);
+    // It is the person's, as what they type is, and it is whole.
+    expect(await page.evaluate(() => window.trial.typed)).toBe(typed + 1);
+    expect(await page.locator(".cm-value").allTextContents()).toEqual(["63.4"]);
+    await page.keyboard.type("!");
+    expect(await text()).toBe(after);
+    await press("Control+z", "Control+z");
+    expect(await text()).toBe(marked.replace("|", ""));
+  }
+  // A key with the cursor right behind it is one that was chosen, and not one that is being typed.
+  await open("As before [@smith2020|].\n");
+  await page.evaluate(() => window.trial.use());
+  await page.evaluate(() => {
+    const { editor } = window.trial;
+    const { from, to } = editor.here;
+    const text = "; @tanaka2021";
+    editor.put({ from, to, text, cursor: from + text.length });
+  });
+  expect(await page.locator(".cm-value").count()).toBe(2);
+  // Behind the brackets, where the person was, the sentence goes on.
+  await open("As before [@smith2020]|.\n");
+  await page.evaluate(() => {
+    const { editor } = window.trial;
+    const [at, text] = [editor.here.from, "; @tanaka2021"];
+    editor.put({ from: at - 1, to: at - 1, text, cursor: at + text.length });
+    editor.focus();
+  });
+  await page.keyboard.type("!");
+  expect(await text()).toBe("As before [@smith2020; @tanaka2021]!.\n");
+});
+
 describe("the list where a name is typed", () => {
   const list = () => page.getByRole("listbox", { name: "What can be put here" });
   /** What is in it, by what the reader would see. */

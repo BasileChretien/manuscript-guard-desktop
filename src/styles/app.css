@@ -316,13 +316,16 @@ h2:focus {
   color: var(--ink);
 }
 
-.popover [role="option"] {
+.popover [role="option"],
+.put-list [role="option"] {
   padding: 0.35rem 0.75rem;
   border-radius: 7px;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
-.popover [role="option"]:is([data-focused], [data-selected]) {
+.popover [role="option"]:is([data-focused], [data-selected]),
+.put-list [role="option"]:is([data-focused], [data-hovered]) {
   outline: none;
   background: var(--teal-soft);
 }
@@ -714,7 +717,7 @@ main:has(.write) {
 }
 
 .write {
-  --sheet: max(20rem, 100vh - 22.75rem);
+  --sheet: max(20rem, 100vh - 23.75rem);
   display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
@@ -725,8 +728,7 @@ main:has(.write) {
   max-width: 18rem;
 }
 
-.write-files h2,
-.write-text > h2 {
+.write-files h2 {
   margin-top: 0;
 }
 
@@ -779,7 +781,7 @@ main:has(.write) {
 /* In a window with no room for three, the files are above the other two. */
 @media (width < 78rem) {
   .write {
-    --sheet: max(20rem, 100vh - 26.75rem);
+    --sheet: max(20rem, 100vh - 27.75rem);
     display: block;
   }
 
@@ -805,8 +807,69 @@ main:has(.write) {
   }
 }
 
-.write-text > h2 {
+.write-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.write-head h2 {
+  min-width: 0;
+  margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* The list has the room that is left, so that the search over it stays in view. */
+.put {
+  display: flex;
+  flex-flow: column;
+  max-height: calc(100vh - 3rem);
+}
+
+.put .field {
+  margin-bottom: 0.5rem;
+}
+
+.put-here {
+  display: inline-block;
+  width: 3px;
+  height: 1.1em;
+  margin: 0 1px;
+  background: var(--teal);
+  vertical-align: text-bottom;
+}
+
+.put mark {
+  background: var(--teal-soft);
+  color: var(--ink);
+  outline: 1px solid var(--teal);
+}
+
+.put-list {
+  flex: 0 1 auto;
+  min-height: 4rem;
+  margin-bottom: 1rem;
+  overflow: auto;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+}
+
+/* Not by its colour alone. */
+.put-list [role="option"][data-focused] {
+  box-shadow: inset 4px 0 0 var(--teal);
+}
+
+.put-list code {
+  margin-left: 0.5em;
+}
+
+.put-about {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9em;
 }
 
 /* Whether it is saved, and beside that what the cursor is at, so that nothing moves as the cursor does. */
