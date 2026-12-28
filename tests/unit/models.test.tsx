@@ -180,6 +180,12 @@ const STATES: Record<string, (one: Page) => Promise<void>> = {
     await wrote();
     await lists(ALL);
   },
+  "no paper any more, with a model to add": async ({ shows, names, press, lists }) => {
+    await shows();
+    await names("Mistral", "small");
+    await press(words("models.add"));
+    await lists([], null);
+  },
   "a model refused": async ({ shows, names, press, lists, fails }) => {
     await shows();
     await names("Mistral", "large");
@@ -525,6 +531,7 @@ const sendingTo = ({ reader, goes, where, terms }: Reader) => ({
 });
 const answered = (json: object) => ({ result: { exit: 0, line: [], json } });
 const NOT_LISTED = "not known whether it stays on this machine: Ollama does not list it";
+const SOMEBODY_ELSE = "leaves this machine through models.example.org";
 /** With the name before it, since what is not known has the same words in it. */
 const RUNS_HERE = "z:8b runs on this computer";
 /** The list as it was read, and what the engine has been told of the same model by then. */
@@ -532,6 +539,8 @@ const SINCE: Record<string, [Reader, Reader, string]> = {
   "not known any more": [SMALL, { ...SMALL, goes: "not-known", where: UNTOLD.where }, NOT_KNOWN],
   "known by then": [UNTOLD, { ...UNTOLD, goes: "this-machine", where: STAYS }, RUNS_HERE],
   "not known for another reason": [UNTOLD, { ...UNTOLD, where: NOT_LISTED }, NOT_LISTED],
+  // Under the same name, made anew.
+  "with somebody else": [CLOUD, { ...CLOUD, where: SOMEBODY_ELSE, terms: null }, SOMEBODY_ELSE],
 };
 test.each(Object.entries(SINCE))(
   "where a model runs is %s, and the list says so with what would be sent",
@@ -727,6 +736,219 @@ test("a list that cannot be read twice leaves the form too, and of another folde
   expect(screen.queryByRole("form", { name: "Add a model" })).not.toBeInTheDocument();
 });
 
+test("where a list cannot be read twice, the last reason is given, and not the one before", async () => {
+  const { shows, names, press, fails, answers } = await page();
+  await shows([LARGE]);
+  await names("Mistral", "small");
+  await press("Read the list again");
+  await fails("manuscript-guard: paper.yaml: mapping values are not allowed here\n");
+  await press("Add this model");
+  await answers(BUSY);
+  expect(screen.queryByText(/mapping values/)).not.toBeInTheDocument();
+  const [list, change, ...others] = screen.getAllByRole("alert");
+  expect(list).toHaveTextContent(/could not read the paper’s list.*build still runs/);
+  expect(change).toHaveTextContent(/list was not changed.*build still runs/);
+  expect(others).toEqual([]);
+});
+
+test("the paper of a list that cannot be read again is said to be from the last time it was", async () => {
+  const { shows, press, answers, lists } = await page();
+  const of = () => screen.getByText(FOLDER).parentElement;
+  await shows([LARGE]);
+  expect(of()).toHaveTextContent(/^The paper in this folder:/);
+  await press("Read the list again");
+  await answers(BUSY);
+  expect(of()).toHaveTextContent(/^The paper in this folder when its list was last read:/);
+  await press("Read the list again");
+  await lists([LARGE]);
+  expect(of()).toHaveTextContent(/^The paper in this folder:/);
+});
+
+test("where the folder is in no paper any more, what is typed stays, and nothing is written", async () => {
+  const { shows, names, press, lists, runs } = await page();
+  await shows([LARGE]);
+  await names("Mistral", "small");
+  await press("Read the list again");
+  await lists([], null);
+  expect(screen.getByRole("alert")).toHaveTextContent("There is no paper.yaml in this folder");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("small");
+  expect(screen.getByText(FOLDER).parentElement).toHaveTextContent(/was last read:/);
+  await press("Add this model");
+  await lists([], null);
+  const form = within(screen.getByRole("form", { name: "Add a model" }));
+  expect(form.getByRole("alert")).toHaveTextContent("The paper’s list was not changed.");
+  expect(runs().map((one) => one.params)).toEqual([READS, READS, READS]);
+  // Its paper.yaml is there again.
+  await press("Add this model");
+  await lists([LARGE]);
+  expect(runs().at(-1).params).toEqual(writes("mistral/large", "mistral/small"));
+});
+
+test("a model that cannot be taken off, since there is no paper any more, is said to be", async () => {
+  const { shows, press, lists, runs } = await page();
+  await shows([LARGE]);
+  await press("Remove mistral/large");
+  await lists([], null);
+  const said = screen.getAllByRole("alert").map((one) => one.textContent);
+  expect(said).toEqual([
+    expect.stringContaining("There is no paper.yaml in this folder"),
+    "The paper’s list was not changed.",
+  ]);
+  expect(document.body).not.toHaveFocus();
+  expect(runs()).toHaveLength(2);
+});
+
+test("where there is no paper any more, a change is not said to be made to one above", async () => {
+  const { asks, press, lists } = await page();
+  await asks();
+  await lists([LARGE], ABOVE);
+  expect(screen.getByText(NEAREST)).toBeInTheDocument();
+  await press("Read the list again");
+  await lists([], null);
+  expect(screen.getByText(ABOVE)).toBeInTheDocument();
+  expect(screen.queryByText(NEAREST)).not.toBeInTheDocument();
+});
+
+test("a folder that was never in a paper has no form", async () => {
+  const { asks, lists } = await page();
+  await asks();
+  await lists([], null);
+  expect(screen.queryByRole("form", { name: "Add a model" })).not.toBeInTheDocument();
+});
+
+/** What has the list read again for something else that the person asked. */
+const FOLLOWS = ["Look again", "See what would be sent"] as const;
+/** What is said of a model that was not added, and what ends it: the list as it is read by then. */
+const TWICE = /given twice/;
+test.each(FOLLOWS)("%s: what was said of a change that was not made stays", async (what) => {
+  const one = await page(new StandInKeys());
+  const { shows, names, press, lists, fails } = one;
+  await shows([SMALL]);
+  await names("Ollama", "a:8b");
+  await press("Add this model");
+  await lists([SMALL]);
+  await fails("manuscript-guard: paper.yaml is as it was, since ollama/a:8b is given twice\n");
+  await READ_AGAIN[what]?.(one);
+  // It is not taken away and said again.
+  expect(screen.getByText(TWICE)).toBeInTheDocument();
+  await lists([SMALL]);
+  expect(screen.getByText(TWICE)).toBeInTheDocument();
+  // It goes once the person asks for the list, or changes it.
+  await press("Read the list again");
+  expect(screen.queryByText(TWICE)).not.toBeInTheDocument();
+});
+
+const UNCHANGED = /^The paper’s list was not changed\./;
+const LATE = { error: { code: -32002, message: "late" } };
+/** What stood in the way of a change, other than what the engine says of the list it would write. */
+const IN_THE_WAY: Record<string, (one: Page) => Promise<void>> = {
+  "another command": ({ answers }) => answers(BUSY),
+  "a mistake in paper.yaml": ({ fails }) => fails("manuscript-guard: paper.yaml: a mistake\n"),
+  "the time limit": async ({ lists, answers }) => {
+    await lists([SMALL]);
+    await answers(LATE);
+    await lists([SMALL]);
+  },
+};
+test.each(FOLLOWS.flatMap((what) => Object.keys(IN_THE_WAY).map((way) => [what, way] as const)))(
+  "%s: that %s was in the way is said until the list is read",
+  async (what, way) => {
+    const one = await page(new StandInKeys());
+    const { shows, names, press, lists, answers } = one;
+    await shows([SMALL]);
+    await names("Ollama", "b:8b");
+    await press("Add this model");
+    await IN_THE_WAY[way]?.(one);
+    expect(screen.getByText(UNCHANGED)).toBeInTheDocument();
+    await READ_AGAIN[what]?.(one);
+    await answers(BUSY);
+    expect(screen.getByText(UNCHANGED)).toBeInTheDocument();
+    await press("Look again");
+    await lists([SMALL]);
+    expect(screen.queryByText(UNCHANGED)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Model/)).toHaveValue("b:8b");
+  },
+);
+
+test("a change that was made is said to be, where the engine answers too late", async () => {
+  const { shows, names, press, lists, answers } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await answers(LATE);
+  await lists([SMALL]);
+  expect(screen.getByText(/^Taken off the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await names("Mistral", "large");
+  await press("Add this model");
+  await lists([SMALL]);
+  await answers(LATE);
+  await lists([SMALL, LARGE]);
+  expect(screen.getByText(/^Added to the paper’s list/)).toHaveTextContent("mistral/large");
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("what another paper lists does not say that a change was made", async () => {
+  const { shows, press, lists, answers } = await page();
+  await shows([LARGE, SMALL]);
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await answers(LATE);
+  await lists([SMALL], ABOVE);
+  expect(screen.queryByText(/^Taken off/)).not.toBeInTheDocument();
+  expect(screen.getByText(UNCHANGED)).toBeInTheDocument();
+});
+
+test.each(FOLLOWS)("%s: that a model was added is not said again", async (what) => {
+  const one = await page(new StandInKeys());
+  const { shows, names, press, lists, wrote } = one;
+  await shows([]);
+  await names("Ollama", "a:8b");
+  await press("Add this model");
+  await lists([]);
+  await wrote();
+  await lists([UNTOLD]);
+  expect(screen.getByText(/^Added to the paper’s list/)).toBeInTheDocument();
+  await READ_AGAIN[what]?.(one);
+  await lists([UNTOLD]);
+  expect(screen.queryByText(/^Added to the paper’s list/)).not.toBeInTheDocument();
+});
+
+test.each<[string, (one: Page) => Promise<void>, string, number]>([
+  ["stays with its list", ({ lists }) => lists([UNTOLD], ABOVE), ABOVE, 1],
+  ["stays where that cannot be read", ({ answers }) => answers(BUSY), ABOVE, 1],
+  ["goes with it", ({ lists }) => lists([UNTOLD]), FOLDER, 0],
+  ["goes where there is none", ({ lists }) => lists([], null), ABOVE, 0],
+])("that the engine found another paper %s", async (_, then, project, times) => {
+  const one = await page(new StandInKeys());
+  const { shows, names, press, lists } = one;
+  await shows([SMALL]);
+  await names("Ollama", "b:8b");
+  await press("Add this model");
+  await lists([SMALL], ABOVE);
+  await READ_AGAIN["See what would be sent"]?.(one);
+  await then(one);
+  expect(screen.queryAllByText(/^Nothing was changed\./)).toHaveLength(times);
+  expect(screen.getByText(project)).toBeInTheDocument();
+});
+
+test.each([
+  ["stays while there is none", null, 1],
+  ["goes once there is one", FOLDER, 0],
+] as const)("that there was no paper to change %s", async (_, project, times) => {
+  const one = await page(new StandInKeys());
+  const { shows, names, press, lists } = one;
+  await shows([SMALL]);
+  await names("Ollama", "b:8b");
+  await press("Add this model");
+  await lists([], null);
+  await press("Look again");
+  await lists(project ? [SMALL] : [], project);
+  expect(screen.queryAllByText("The paper’s list was not changed.")).toHaveLength(times);
+  expect(screen.getByLabelText(/^Model/)).toHaveValue("b:8b");
+});
+
 test("where the list is read again for what would be sent, so is what the form says of Ollama", async () => {
   const keys = new StandInKeys();
   const { shows, picks, press, answers, lists } = await page(keys);
@@ -760,9 +982,12 @@ test("Ollama can be looked for while the engine is at work, which is asked nothi
 test("a changed list takes away what would have been sent to the last one", async () => {
   const one = await page();
   const cloud = { ...CLOUD, reader: "ollama/gpt-oss:cloud", model: "gpt-oss:cloud" };
-  await one.shows([LARGE, cloud, { ...OF_THE_LAB, goes: "third-party" }]);
+  const list: Reader[] = [LARGE, cloud, { ...OF_THE_LAB, goes: "third-party" }];
+  await one.shows(list);
   await one.press("See what would be sent");
   await one.answers({ result: { exit: 0, line: [], json: SENDING } });
+  // Ollama passes one of them on, and whom to is asked again.
+  await one.lists(list);
   expect(screen.getByText("manuscript/main.md")).toBeInTheDocument();
   await one.press("Remove mistral/large");
   expect(screen.queryByText("manuscript/main.md")).not.toBeInTheDocument();
@@ -772,7 +997,7 @@ test("a changed list takes away what would have been sent to the last one", asyn
     "true",
   );
   await one.press("See what would be sent");
-  expect(one.runs()).toHaveLength(3);
+  expect(one.runs()).toHaveLength(4);
 });
 
 test("while the panel reads, the list stays as it is", async () => {
