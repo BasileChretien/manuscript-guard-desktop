@@ -199,19 +199,20 @@ function To({ to, sending, providers }: ToGiven) {
   const id = `to-${to.provider}`;
   const untold = isUntoldOf(sending, to);
   const some = untold && to.goes !== "not-known";
+  // The terms are of whoever some of it goes to, and stand below where the engine has any.
+  const trains = !untold || (some && !to.terms);
   return (
     <section className="provider" aria-labelledby={id}>
       <h3 id={id}>
         <EngineText>{who}</EngineText>
       </h3>
       <p>
-        {untold ? (
+        {untold && (
           <span className="chip" data-trains="unknown">
             {t(some ? "panel.unsure_some" : "panel.unsure")}
           </span>
-        ) : (
-          <Trains terms={to.terms} />
-        )}
+        )}{" "}
+        {trains && <Trains terms={to.terms} />}
       </p>
       <p>
         {t("panel.calls_to", { count: to.calls, size: kilobytes(to.bytes) })}{" "}
