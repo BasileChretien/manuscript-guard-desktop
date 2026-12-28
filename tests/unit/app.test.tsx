@@ -22,6 +22,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  ROUNDS,
   StandInShell,
   WATCHER,
 } from "../support/shell.ts";
@@ -68,6 +69,7 @@ async function drawn(name: keyof typeof STATES) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}

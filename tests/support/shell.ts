@@ -8,6 +8,7 @@ import type { Call } from "../../src/engine/client.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
+import { Rounds } from "../../src/respond/rounds.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
@@ -146,6 +147,9 @@ export const BUILDS = new Builds(
   { open: async () => {}, show: async () => {} },
   { built: () => {} },
 );
+
+/** Of a test in which no reviewer is answered. */
+export const ROUNDS = new Rounds({ own: () => assert.fail("no test here reads a round") });
 
 /** Of a test in which nothing is written. */
 export const noWriting = (): Writing => {

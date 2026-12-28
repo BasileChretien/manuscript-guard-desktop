@@ -19,6 +19,7 @@ import { ProjectScreen } from "./project/ProjectScreen.tsx";
 import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
+import type { Rounds } from "./respond/rounds.ts";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
@@ -34,6 +35,7 @@ interface Given {
   project: Project;
   builds: Builds;
   writing: Writing;
+  rounds: Rounds;
   recent: Recent;
   drops: Drops;
   choose: Choose;
@@ -48,6 +50,7 @@ export function App({
   project,
   builds,
   writing,
+  rounds,
   recent,
   drops,
   choose,
@@ -74,6 +77,7 @@ export function App({
   useEffect(() => session.start(), [session]);
   useEffect(() => recent.follow(project), [recent, project]);
   useEffect(() => writing.follow(project), [writing, project]);
+  useEffect(() => rounds.follow(project), [rounds, project]);
   const ready = state.kind === "ready";
   if (!ready && page !== "start" && !lost) {
     setLost(true);
@@ -155,6 +159,7 @@ export function App({
               capabilities={state.capabilities}
               builds={builds}
               writing={writing}
+              rounds={rounds}
               choose={choose}
               open={(tool, folder, filled) => {
                 desk.setFolder(folder);

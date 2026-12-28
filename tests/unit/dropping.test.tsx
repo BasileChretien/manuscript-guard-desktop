@@ -22,6 +22,7 @@ import {
   DOCUMENT,
   FILES,
   noWriting,
+  ROUNDS,
   StandInShell,
   WATCHER,
 } from "../support/shell.ts";
@@ -82,6 +83,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(kept)}
       drops={(on) => {

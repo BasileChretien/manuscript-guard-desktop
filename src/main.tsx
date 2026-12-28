@@ -15,6 +15,7 @@ import { joinsNext } from "./project/next.ts";
 import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
+import { Rounds } from "./respond/rounds.ts";
 import { Providers } from "./settings/providers.ts";
 import {
   tauriAside,
@@ -60,6 +61,7 @@ createRoot(root).render(
       project={project}
       builds={builds}
       writing={writing}
+      rounds={new Rounds(turns)}
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}
