@@ -32,6 +32,7 @@ import { differences, placesIn } from "./differences.ts";
 import type { Mark } from "./found-in-text.ts";
 import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
 import { type AskOffers, offering } from "./offering.ts";
+import type { Change, Here } from "./putting.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { codeAt, reading, using, VALUES } from "./values.ts";
 
@@ -173,6 +174,23 @@ export class Editor {
   get accepted(): string {
     const before = this.#word?.before ?? this.#view.state.doc;
     return (this.#waiting?.apply(before) ?? before).toString();
+  }
+
+  /** The text on the screen, with what is selected in it. */
+  get here(): Here {
+    const { doc, selection } = this.#view.state;
+    const { from, to } = selection.main;
+    return { text: doc.toString(), from, to };
+  }
+
+  /** Writes this, as if the person had chosen it from the list at the cursor, and goes behind it. */
+  put({ from, to, text }: Change): void {
+    this.#view.dispatch({
+      changes: { from, to, insert: text },
+      selection: { anchor: from + text.length },
+      userEvent: "input.complete",
+      scrollIntoView: true,
+    });
   }
 
   /** Shows the text as somebody else left it: the file as it is, or a text made from `accepted`. A word

@@ -116,6 +116,16 @@ What was settled as the list at the cursor was built (2026-12-28):
 - A row shows what the reader will see, then the name, then the first thing the engine says of it: a
   title, a unit, or whose interval it is the end of.
 
+What was settled as the two buttons were built (2026-12-28):
+
+- They stand over the text, beside the name of the file. The window they open shows the line the cursor is
+  in, with a mark where the choice goes, and the first hundred of what was looked for.
+- Text that is selected is replaced, and is looked for from the start: a number typed by hand is selected,
+  and its result is the one that is offered.
+- Inside the brackets of a citation, a work is put beside the others, after the one the cursor is at and its
+  page. In LaTeX the same, among the keys of the citation. A name that was only begun is replaced.
+- The list is asked for each time it is opened, for the file that is open.
+
 **A finding** is underlined where it stands, and listed on the right with the same words, hint and
 button as on the project's page. A number typed by hand was found within a second. What needs the whole
 check comes after a save. What both checks find is shown once. If the live checks stop, all that the last

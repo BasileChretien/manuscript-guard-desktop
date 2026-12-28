@@ -56,7 +56,7 @@ function Card({ at, usable, unsaved }: { at: Result | Work; usable: Usable; unsa
 }
 
 /** What the analysis, or the record of a work's numbers, says of a value. */
-function More({ of: { unit, bounds, work }, usable }: { of: Result; usable: Usable }) {
+export function More({ of: { unit, bounds, work }, usable }: { of: Result; usable: Usable }) {
   const { t } = useTranslation();
   const says = [
     unit !== null && t("write.code.unit", { unit }),

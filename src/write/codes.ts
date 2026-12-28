@@ -42,6 +42,9 @@ export function codesIn(text: string, { results, works }: Usable): Code[] {
   return [...bound, ...cited].sort((one, other) => one.from - other.from);
 }
 
+/** Whether any work is cited in these words, listed or not. */
+export const hasCitation = (words: string): boolean => words.search(CITED) >= 0;
+
 /** What can begin a comment, and what a backslash makes a plain letter. */
 const OPENS = /\\[\s\S]|<!--(?!-?>)/g;
 /** Where one ends too early for pandoc, which then prints all of it. */

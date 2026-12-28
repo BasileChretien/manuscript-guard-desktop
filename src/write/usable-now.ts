@@ -67,7 +67,7 @@ export class UsableNow {
     while (this.#again) {
       this.#again = false;
       const got = await this.#live.usable(this.#project, this.#file);
-      if (!this.#again) this.#become(got === null ? NOTHING : listed(got));
+      if (!this.#again) this.#become(listed(got));
     }
     clearTimeout(late);
     this.#asking = false;
@@ -96,8 +96,9 @@ export class UsableNow {
   }
 }
 
-/** The engine's answer, or its refusal. */
-function listed(got: Usables): Listed {
+/** The engine's answer, or its refusal, or that nothing answered. */
+export function listed(got: Usables | null): Listed {
+  if (got === null) return NOTHING;
   if ("refused" in got) return { ...NOTHING, why: { kind: "refused", said: got.refused } };
   const usable = readUsable(got.said);
   if (!usable) return { ...NOTHING, why: { kind: "unread" } };
