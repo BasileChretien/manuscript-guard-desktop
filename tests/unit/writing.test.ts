@@ -1305,14 +1305,18 @@ test("in a folder nobody can watch, the numbers are those of the last look at it
   const { tell, mean, runs, server } = await withResults();
   await tell({ unwatched: "it is on a drive that says nothing" });
   runs("64.0");
-  // Nothing says that a file is another. Only the check of a look is new.
-  await tell({ report: { findings: [] } as unknown as ProjectState["report"] });
-  await vi.advanceTimersByTimeAsync(10);
-  expect(mean()).toBe("64.0");
+  // Nothing says that a file is another, but the look itself. It may end with nothing to show for it.
   const { length } = server.askedUsable;
-  await tell({ doing: null });
+  await tell({ doing: "check" });
+  await tell({ doing: "next" });
   await vi.advanceTimersByTimeAsync(10);
   expect(server.askedUsable).toHaveLength(length);
+  await tell({ doing: null });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(mean()).toBe("64.0");
+  await tell({ waiting: false });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(server.askedUsable).toHaveLength(length + 1);
 });
 
 test("while an analysis goes on writing, its numbers are those it has written so far", async () => {

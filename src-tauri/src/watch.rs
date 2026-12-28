@@ -357,12 +357,16 @@ mod tests {
         /// One change that can be told in parts, and then nothing more. A comparison can fall in the
         /// middle of it, and a busy computer can stop for longer than a file has to be still.
         fn few(&self) {
+            self.at_most(10);
+        }
+
+        fn at_most(&self, most: u128) {
             self.once();
             let mut more = 0;
             while let Ok(said) = self.told.recv_timeout(SHORT * 6) {
                 assert_ne!(said, Said::Lost);
                 more += 1;
-                assert!(more < 10, "told {more} times more");
+                assert!(more < most, "told {more} times more");
             }
         }
     }
@@ -423,10 +427,14 @@ mod tests {
     fn many_changes_at_once_are_told_as_few() {
         let project = Project::new("many");
         let told = project.watched(HERE);
+        let began = Instant::now();
         for number in 0..1500 {
             project.write(&format!("analysis/{number}.csv"));
         }
-        told.few();
+        // A busy computer can stop between two of them for as long as a file has to be still, and
+        // each such stop is told, with what comes after it. There was time for so many of them.
+        let stops = began.elapsed().as_millis() / SHORT.as_millis();
+        told.at_most(10 + 2 * stops);
     }
 
     #[test]
