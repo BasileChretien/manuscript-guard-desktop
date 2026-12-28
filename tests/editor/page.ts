@@ -33,6 +33,8 @@ export interface Trial {
    * takes to answer. */
   asked: string[];
   takes: number;
+  /** Whether each name comes after another that begins with it. */
+  hasLonger: boolean;
   /** What the content policy refused. */
   refused: string[];
   /** Puts another text in the editor's place, as a page that opens another file does. */
@@ -112,7 +114,10 @@ function offered(before: string, at: number, format: Format): Offers | null {
   const closing = format === "markdown" ? "}}" : "}";
   const typed = name ?? key;
   if (!typed) return null;
-  const all = (name ? USABLE.results : USABLE.works).map(({ name: called, shown, title }) => ({
+  const listed = (name ? USABLE.results : USABLE.works).flatMap((one) =>
+    trial.hasLonger ? [{ ...one, name: `${one.name}a` }, one] : [one],
+  );
+  const all = listed.map(({ name: called, shown, title }) => ({
     ...{ name: called, shown: shown ?? "", about: `${title ? `${title}\n` : ""}From a file` },
     ...{ searched: [called, shown, title].join(" "), text: name ? called + closing : called },
   }));
@@ -127,6 +132,7 @@ const trial: Trial = {
   named: null,
   asked: [],
   takes: 0,
+  hasLonger: false,
   use: (mean = "63.4") => {
     const results = USABLE.results.map((one) =>
       one.name === "results.age.mean" ? { ...one, shown: mean } : one,

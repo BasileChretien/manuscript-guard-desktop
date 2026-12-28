@@ -110,7 +110,8 @@ What was settled as the list at the cursor was built (2026-12-28):
   engine says where, and what a choice writes.
 - What is typed on goes into the text and is searched for: in the name, in what is shown, in the title
   and in the authors, without regard to capitals and accents. So somebody who knows the name types it,
-  and is not held up.
+  and is not held up: the one of just that name is first, and where nothing of it is left to write, Enter
+  is a new line.
 - The arrow keys pass it, Enter or a press of the mouse takes one, and Escape closes it until another name
   is begun. Ctrl+Space opens it again. Tab still leaves the text.
 - A row shows what the reader will see, then the name, then the first thing the engine says of it: a

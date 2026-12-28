@@ -532,6 +532,33 @@ describe("the list where a name is typed", () => {
     expect(await list().count()).toBe(0);
   });
 
+  test("makes no other name of one that is typed in full", async () => {
+    await open("Aged |\n");
+    await page.evaluate(() => {
+      window.trial.hasLonger = true;
+    });
+    await type("{{results.age.low");
+    await list().waitFor();
+    await page.waitForTimeout(100);
+    await press("Enter");
+    expect(await text()).toBe("Aged {{results.age.low}}\n");
+    // With nothing left to write of it, Enter is a new line, as it is without the list.
+    await open("As shown by |\n");
+    await type("@smith2020");
+    await list().waitFor();
+    expect(await rows()).toHaveLength(2);
+    await page.waitForTimeout(100);
+    await press("Enter");
+    await gone();
+    expect(await text()).toBe("As shown by @smith2020\n\n");
+    // The other one is there for whoever goes to it.
+    await type("@smith2020");
+    await list().waitFor();
+    await page.waitForTimeout(100);
+    await press("ArrowDown", "Enter");
+    expect(await text()).toBe("As shown by @smith2020\n@smith2020a\n");
+  });
+
   test("goes with Escape, and stays away until another name is begun", async () => {
     await open("|\n");
     await type("{{");
