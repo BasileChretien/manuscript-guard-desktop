@@ -14,6 +14,8 @@ import { Why } from "./WriteScreen.tsx";
 
 interface Given {
   text: OpenText;
+  /** Whether any text of the paper is not saved. */
+  hasUnsaved: boolean;
   /** A script that names the file, and may write it. */
   namedBy: string | null;
   /** Closes a text whose file is gone. */
@@ -27,7 +29,7 @@ interface Given {
 }
 
 /** The text that is open, what is to be known of it, and whether it is saved. */
-export function TextOnScreen({ text, namedBy, close, look, focused, given }: Given) {
+export function TextOnScreen({ text, hasUnsaved, namedBy, close, look, focused, given }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(text.subscribe, () => text.state);
   const [choosing, setChoosing] = useState(false);
@@ -120,7 +122,7 @@ export function TextOnScreen({ text, namedBy, close, look, focused, given }: Giv
           </p>
         </div>
         {!chooses && text.format === "markdown" && (
-          <CodeHere codes={text.codes} live={given.live} unsaved={unsaved} />
+          <CodeHere codes={text.codes} live={given.live} hasUnsaved={hasUnsaved} />
         )}
       </div>
     </>

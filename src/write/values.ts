@@ -2,7 +2,7 @@
 // year. The text itself is untouched, and each is passed, moved and deleted as one character.
 
 import { syntaxTree } from "@codemirror/language";
-import { type EditorState, StateEffect, StateField } from "@codemirror/state";
+import { type EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { type Code, codesIn, commentsIn } from "./codes.ts";
 import { moved } from "./differences.ts";
@@ -82,7 +82,7 @@ const FIELD = StateField.define<Values>({
     // To take back a letter of it is to go on with it, and one that was chosen from a list is whole.
     const isTyped =
       (transaction.isUserEvent("input") && !transaction.isUserEvent("input.complete")) ||
-      (values.typing && transaction.isUserEvent("delete"));
+      (values.typing && isOfName(transaction));
     const typing = docChanged ? isTyped : values.typing && !selection;
     return { usable, codes, typing, writing, drawn: drawn(codes, state, typing) };
   },
@@ -91,6 +91,15 @@ const FIELD = StateField.define<Values>({
     EditorView.atomicRanges.of((view) => view.state.field(field).drawn),
   ],
 });
+
+/** Whether only letters of a name were deleted: with what stands after a citation, its key is whole. */
+function isOfName(transaction: Transaction): boolean {
+  let isIt = transaction.isUserEvent("delete");
+  transaction.changes.iterChanges((from, to) => {
+    isIt &&= /^[\p{L}\p{M}\p{N}_-]*$/u.test(transaction.startState.sliceDoc(from, to));
+  });
+  return isIt;
+}
 
 /** What the build prints as it is written. */
 const LISTINGS = ["InlineCode", "FencedCode"];

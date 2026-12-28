@@ -99,6 +99,7 @@ export function WriteScreen({ writing, project, root, capabilities, back, open }
             <TextOnScreen
               key={at.of.file}
               text={at}
+              hasUnsaved={paper.unsaved.length > 0}
               namedBy={files?.files.find((one) => one.file === at.of.file)?.namedBy ?? null}
               close={() => void paper.close(at)}
               look={() => paper.look()}

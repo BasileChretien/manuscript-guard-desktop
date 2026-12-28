@@ -128,7 +128,7 @@ export class Writing {
    * what the check finds in it stand in the text. */
   follow(project: Pick<Project, "state" | "subscribe" | "saving">): () => void {
     this.#project = project;
-    let { changes: heard, report: read } = project.state;
+    let { changes: heard, doing: did } = project.state;
     let meanwhile: ReturnType<typeof setInterval> | undefined;
     const open = () => {
       const { next } = project.state;
@@ -137,7 +137,11 @@ export class Writing {
     this.#hold(project.state);
     const leave = project.subscribe(() => {
       this.#hold(project.state);
-      const { changes, changing, next, report } = project.state;
+      const { changes, changing, doing, next } = project.state;
+      // In a folder that nobody can watch, a look at it is all that says that the files may be others,
+      // whatever it gave.
+      const hasLooked = did !== null && doing === null;
+      did = doing;
       if (changing) {
         // An analysis can write its results first, and go on for long.
         meanwhile ??= setInterval(() => open()?.usable.askOn(), MEANWHILE);
@@ -146,12 +150,9 @@ export class Writing {
       clearInterval(meanwhile);
       meanwhile = undefined;
       const isChanged = changes !== heard;
-      // In a folder that nobody can watch, a new check is all that says that the files may be others.
-      const isChecked = report !== read;
       heard = changes;
-      read = report;
       const paper = open();
-      if (isChanged || isChecked) void paper?.usable.ask();
+      if (isChanged || hasLooked) void paper?.usable.ask();
       if (!isChanged || !next) return;
       this.live.changed();
       if (paper?.state.files) void paper.look();

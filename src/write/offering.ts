@@ -8,6 +8,7 @@ import {
   type CompletionContext,
   type CompletionResult,
   closeCompletion,
+  completionStatus,
   insertCompletionText,
   moveCompletionSelection,
   pickedCompletion,
@@ -23,6 +24,8 @@ export type AskOffers = (text: string, at: number) => Promise<Offers | null>;
 
 /** What begins a name, in Markdown and in LaTeX: the engine is asked once one is typed. */
 const BEGINS = /[{@]/;
+/** A comma in the braces of LaTeX, which another name follows. */
+const NEXT = /\{[^{}]*,$/;
 /** What may be typed on without the engine being asked again whether that is still a name. */
 const NAME = /^[\p{L}\p{M}\p{N}_.:-]*$/u;
 const NAME_OR_WORDS = /^[\p{L}\p{M}\p{N}_.: -]*$/u;
@@ -46,9 +49,12 @@ export function offering(ask: AskOffers, label: string): Extension {
     if (which === 0 && !context.explicit) return null;
     // Typed on while the engine looks, it is asked again of the text as it is then.
     context.addEventListener("abort", () => {}, { onDocChange: true });
+    // Half a word of an input method can have a space in it, and no name has: the whole word may be one.
+    const isHalf = context.view?.composing === true;
     const got = await ask(context.state.doc.toString(), context.pos);
-    if (context.aborted) return null;
-    if (got === null && which === typing) typing = 0;
+    // Somebody who has gone elsewhere since would have it over what they look at.
+    if (context.aborted || !context.view?.hasFocus) return null;
+    if (got === null && which === typing && !isHalf) typing = 0;
     return got && listed(got, got.from, got.to, context);
   };
 
@@ -81,17 +87,24 @@ export function offering(ask: AskOffers, label: string): Extension {
         },
       ]),
     ),
-    EditorView.updateListener.of(({ transactions }) => {
+    EditorView.updateListener.of(({ transactions, view }) => {
       for (const one of transactions) {
         // After one that was chosen another may follow, as in a citation of LaTeX.
         let begins = one.isUserEvent("input.complete");
-        one.changes.iterChanges((_from, _to, _start, _end, written) => {
-          begins ||= one.isUserEvent("input.type") && BEGINS.test(written.toString());
+        one.changes.iterChanges((_from, _to, _start, end, written) => {
+          if (!one.isUserEvent("input.type")) return;
+          const { from, text } = one.newDoc.lineAt(end);
+          const isNext = written.toString() === "," && NEXT.test(text.slice(0, end - from));
+          begins ||= isNext || BEGINS.test(written.toString());
         });
         if (!begins) continue;
         begun += 1;
         typing = begun;
       }
+      // Once a slip has left nothing to list, only the next letter would bring the list back.
+      const isTakenBack = transactions.some((one) => one.isUserEvent("delete.backward"));
+      if (isTakenBack && typing !== 0 && completionStatus(view.state) === null)
+        startCompletion(view);
     }),
     LOOK,
   ];
