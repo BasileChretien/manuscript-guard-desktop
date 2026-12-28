@@ -4,6 +4,7 @@ import "./styles/app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
 import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
@@ -49,6 +50,7 @@ const recent = new Recent(tauriRecent);
 const live = new LiveChecks(tauriLive);
 const writing = new Writing(session, tauriCopies, tauriAside, live, (given) => new Editor(given));
 tauriClosing(() => writing.keepNow());
+const assistant = new Assistant(session, turns, providers);
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
@@ -60,6 +62,7 @@ createRoot(root).render(
       project={project}
       builds={builds}
       writing={writing}
+      assistant={assistant}
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}

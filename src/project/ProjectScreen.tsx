@@ -5,6 +5,8 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
+import { AssistantScreen } from "../assistant/AssistantScreen.tsx";
+import type { Assistant } from "../assistant/assistant.ts";
 import { Box } from "../box.tsx";
 import { BuildScreen } from "../build/BuildScreen.tsx";
 import type { Builds } from "../build/build.ts";
@@ -13,9 +15,11 @@ import { PathInput } from "../commands/FieldInput.tsx";
 import type { Entries } from "../commands/form.ts";
 import { folderOf, pathFrom } from "../commands/paths.ts";
 import { Ended } from "../commands/RunView.tsx";
+import { toolsOf } from "../engine/assistant.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Findings } from "../findings/Findings.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
+import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
 import { WriteScreen } from "../write/WriteScreen.tsx";
@@ -34,6 +38,8 @@ interface Given {
   capabilities: Capabilities;
   builds: Builds;
   writing: Writing;
+  assistant: Assistant;
+  providers: Providers;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
   open: (command: Command, folder: string, filled?: Entries) => void;
@@ -44,7 +50,13 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write";
+type Beside = "build" | "write" | "assistant";
+
+/** Where the person was as the engine stopped, to be led back to. */
+function wasAt(writing: Writing, assistant: Assistant): Beside | null {
+  if (assistant.here) return "assistant";
+  return writing.on === null ? null : "write";
+}
 
 export function ProjectScreen({
   project,
@@ -53,6 +65,8 @@ export function ProjectScreen({
   capabilities,
   builds,
   writing,
+  assistant,
+  providers,
   choose,
   open,
   focused,
@@ -62,8 +76,7 @@ export function ProjectScreen({
   // The button that leaves a project goes with its page.
   const [came, setCame] = useState(focused);
   const [last, setLast] = useState("");
-  // Who was writing when the engine stopped is led back to the text.
-  const [beside, setBeside] = useState<Beside | null>(back && writing.on !== null ? "write" : null);
+  const [beside, setBeside] = useState(back ? wasAt(writing, assistant) : null);
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -78,6 +91,7 @@ export function ProjectScreen({
   };
   const command = capabilities.commands.find((one) => one.name === "build");
   const root = state.next?.root ?? state.folder;
+  const tools = toolsOf(capabilities);
   const toProject = () => {
     setCame(true);
     setBeside(null);
@@ -91,6 +105,18 @@ export function ProjectScreen({
         capabilities={capabilities}
         back={toProject}
         open={(tool) => open(tool, root)}
+      />
+    );
+  }
+  if (beside === "assistant" && tools) {
+    return (
+      <AssistantScreen
+        assistant={assistant}
+        providers={providers}
+        tools={tools}
+        text={writing.of(root)}
+        write={() => setBeside("write")}
+        back={toProject}
       />
     );
   }
@@ -114,6 +140,7 @@ export function ProjectScreen({
       capabilities={capabilities}
       build={command ? () => setBeside("build") : null}
       write={() => setBeside("write")}
+      ask={tools ? () => setBeside("assistant") : null}
       writing={writing}
       look={() => project.look()}
       leave={leave}
@@ -181,6 +208,8 @@ interface OpenedGiven {
   build: (() => void) | null;
   /** Leads to where it is written. */
   write: () => void;
+  /** Leads to the assistant, where the engine has one. */
+  ask: (() => void) | null;
   writing: Writing;
   look: () => void;
   leave: () => void;
@@ -193,6 +222,7 @@ function Opened({
   capabilities,
   build,
   write,
+  ask,
   writing,
   look,
   leave,
@@ -222,6 +252,11 @@ function Opened({
         {whole && build && (
           <Button className="main-button" onPress={build}>
             {t("build.title")}
+          </Button>
+        )}
+        {whole && ask && (
+          <Button className="main-button" onPress={ask}>
+            {t("assistant.title")}
           </Button>
         )}
         <Button className="quiet-button" onPress={look} aria-disabled={state.doing !== null}>

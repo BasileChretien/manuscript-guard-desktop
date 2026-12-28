@@ -13,6 +13,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { PROVIDERS, StandInKeys } from "../support/keys.ts";
 import { BUILDS, FILES, KEPT, noWriting, StandInShell, WATCHER } from "../support/shell.ts";
@@ -38,6 +39,7 @@ async function opened(keys = new StandInKeys()) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       writing={noWriting()}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={NO_CHOICE}

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { Assistant } from "../../src/assistant/assistant.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
@@ -13,8 +14,9 @@ import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { ASSISTANT, ended, SENDING } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { StandInKeys } from "../support/keys.ts";
+import { MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
 import {
   BUILDS,
   command,
@@ -83,7 +85,7 @@ const found = (...said: string[]) => ({
 
 /** The app with its engine ready, at the page for a project. `joins` says whether that engine's check
  * also says what to do now. */
-async function ready(document: unknown = CAPABLE, joins = false) {
+async function ready(document: unknown = CAPABLE, joins = false, keys = new StandInKeys()) {
   const shell = new StandInShell();
   shell.document = document;
   const session = new Session(shell);
@@ -101,7 +103,7 @@ async function ready(document: unknown = CAPABLE, joins = false) {
     newFile: async () => null,
   };
   const desk = new Desk(turns);
-  const providers = new Providers(session, new StandInKeys());
+  const providers = new Providers(session, keys);
   const view = render(
     <App
       session={session}
@@ -110,6 +112,7 @@ async function ready(document: unknown = CAPABLE, joins = false) {
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       writing={noWriting()}
+      assistant={new Assistant(session, turns, providers)}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={choose}
@@ -136,7 +139,10 @@ async function ready(document: unknown = CAPABLE, joins = false) {
 
 /** One that is open, with what was found in it. */
 async function opened(...said: string[]) {
-  const app = await ready();
+  return openedIn(await ready(), ...said);
+}
+
+async function openedIn(app: Awaited<ReturnType<typeof ready>>, ...said: string[]) {
   await app.press("Open a project");
   await app.press(/^Choose a folder/);
   await app.press("Open the project");
@@ -363,4 +369,53 @@ test("each word of the screen can be translated, and each part be read by everyo
     rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
   });
   expect(violations.map((one) => one.id)).toEqual([]);
+});
+
+const TITLE = i18n.t("assistant.title");
+const LARGE = {
+  ...{ reader: "mistral/large", provider: "mistral", model: "large", goes: "third-party" },
+  ...{ where: "a third party", terms: MISTRAL.terms },
+};
+
+test("an engine with no assistant has no page for one", async () => {
+  await opened();
+  expect(screen.getByRole("button", { name: i18n.t("write.title") })).toBeVisible();
+  expect(screen.queryByRole("button", { name: TITLE })).toBeNull();
+});
+
+test("the assistant is a page of the project, whose conversation outlasts the page and not the engine", async () => {
+  const keys = new StandInKeys();
+  keys.kept.set("MISTRAL_API_KEY https://api.mistral.ai/v1", "invented");
+  const app = await openedIn(await ready({ ...CAPABLE, assistant: ASSISTANT }, false, keys));
+  const sent = (method: string) =>
+    app.shell.latest.sent
+      .map((one) => JSON.parse(one))
+      .filter((one) => one.method === `assistant/${method}`);
+  const gives = async (method: string, result: unknown) => {
+    await waitFor(() => expect(sent(method)).not.toEqual([]));
+    await app.says({ id: sent(method).at(-1).id, result });
+  };
+  await app.press(TITLE);
+  await app.ends("review", { ...PROVIDERS, project: ROOT, models: [LARGE] });
+  await app.press(i18n.t("assistant.choose.use_for", { model: LARGE.reader }));
+  await gives("ask", SENDING);
+  await app.press(i18n.t("assistant.question.yes"));
+  await gives("begin", { conversation: "5f0c" });
+  await app.user.type(screen.getByRole("textbox"), "Are the Methods complete?");
+  await app.press(i18n.t("assistant.talk.send"));
+  await waitFor(() => expect(sent("turn")).toHaveLength(1));
+  // The shell adds the key by its place, and the window never has it.
+  expect(app.shell.keyed).toHaveLength(1);
+  expect(JSON.stringify(sent("turn"))).not.toContain("invented");
+  await app.press(i18n.t("assistant.back"));
+  const { id } = sent("turn")[0];
+  await app.says({ method: "assistant/event", params: { id, event: "words", text: "They are." } });
+  await gives("turn", ended("answered"));
+  await app.press(TITLE);
+  expect(screen.getByText("They are.")).toHaveAttribute("data-from", "model");
+  await act(async () => app.shell.latest.say({ kind: "ended", status: 3, broken: null }));
+  await app.press(i18n.t("again"));
+  // The person is led back to where they were. Nothing can be added to what was said.
+  expect(await screen.findByText("They are.")).toBeVisible();
+  expect(screen.getByText(i18n.t("assistant.over"))).toBeVisible();
 });

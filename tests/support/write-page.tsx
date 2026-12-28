@@ -11,6 +11,7 @@ import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { LiveChecks } from "../../src/engine/live.ts";
 import { Session } from "../../src/engine/session.ts";
+import { noAssistant } from "./assistant.ts";
 import "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said } from "../../src/project/project.ts";
@@ -68,6 +69,7 @@ export async function opened(folder = new StandInFolder(), live = noChecks()) {
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       writing={new Writing(session, folder.unsaved, folder.aside, live, edit)}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
