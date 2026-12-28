@@ -1445,11 +1445,13 @@ describe("the findings", () => {
     await find();
     expect(await next()).toBe("120");
     await expect.poll(underlined).toEqual(["120: underline wavy"]);
-    const inView = await box().evaluate((element) => {
-      const found = element.querySelector(".cm-found")?.getBoundingClientRect();
-      const box = element.parentElement?.getBoundingClientRect();
-      return found && box && found.top > box.top && found.bottom < box.bottom;
-    });
-    expect(inView).toBe(true);
+    // It can be drawn before the text has come to rest at it.
+    const inView = () =>
+      box().evaluate((element) => {
+        const found = element.querySelector(".cm-found")?.getBoundingClientRect();
+        const box = element.parentElement?.getBoundingClientRect();
+        return found && box && found.top > box.top && found.bottom < box.bottom;
+      });
+    await expect.poll(inView).toBe(true);
   });
 });
