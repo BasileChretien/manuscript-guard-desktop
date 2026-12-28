@@ -295,6 +295,11 @@ describe("what a code stands for", () => {
     await press("Backspace");
     expect(await text()).toBe("[@smith2020]\n");
     expect(await values()).toEqual(["Smith and Ito, 2020"]);
+    // Nor is it where that was typed just now.
+    await page.keyboard.type(", p");
+    await press("Backspace", "Backspace", "Backspace");
+    expect(await text()).toBe("[@smith2020]\n");
+    expect(await values()).toEqual(["Smith and Ito, 2020"]);
     await openUsed("[|]\n");
     await page.keyboard.type("@smith2020");
     await press("ArrowRight");
@@ -559,13 +564,46 @@ describe("the list where a name is typed", () => {
     expect(await text()).toBe("As shown by @smith2020\n@smith2020a\n");
   });
 
+  test("does not come over the text once the person is elsewhere", async () => {
+    await takes(300);
+    await open("|\n");
+    await type("{{");
+    await page.waitForTimeout(200);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await later();
+    expect(await list().count()).toBe(0);
+    // Back in the text, they go on with the name.
+    await page.evaluate(() => window.trial.editor.focus());
+    await type("a");
+    await list().waitFor();
+  });
+
+  test("comes back as a slip is taken back", async () => {
+    await open("|\n");
+    await type("{{");
+    await list().waitFor();
+    await type("agex", 30);
+    expect(await list().count()).toBe(0);
+    await press("Backspace");
+    await list().waitFor();
+    expect(await rows()).toHaveLength(3);
+    // While it is there, the engine is not asked for it again.
+    const { length } = await asked();
+    await press("Backspace", "Backspace");
+    await later();
+    expect((await rows()).length).toBeGreaterThan(3);
+    expect(await asked()).toHaveLength(length);
+  });
+
   test("goes with Escape, and stays away until another name is begun", async () => {
     await open("|\n");
     await type("{{");
     await list().waitFor();
     await press("Escape");
     await gone();
-    await type("res");
+    await type("ress");
+    await later();
+    await press("Backspace");
     await later();
     expect(await list().count()).toBe(0);
     await press("Enter");
@@ -651,6 +689,22 @@ describe("the list where a name is typed", () => {
     expect(await text()).toBe("前に[@tanaka2021]\n");
   });
 
+  test("waits for a word that has a space in it while it is written", async () => {
+    await open("[|]\n");
+    await type("@");
+    await list().waitFor();
+    await compose("t", "ti", "ti z");
+    await later();
+    await compose("ti zh");
+    await later();
+    await accept("田中");
+    await list().waitFor();
+    expect(await rows()).toEqual(["田中, 2021"]);
+    // The space of a sentence ends the name, as before.
+    await type(" ");
+    await gone();
+  });
+
   test("comes for such a word that is begun before the engine has answered", async () => {
     await takes(300);
     await open("前に[|]\n");
@@ -684,6 +738,15 @@ describe("the list where a name is typed", () => {
     await page.waitForTimeout(100);
     await press("Enter");
     expect(await text()).toBe("Aged \\mg{results.age.mean} years.\n");
+    // A comma in a citation is followed by another work, and one in a sentence by none.
+    await open("As before \\cite{smith2020|}.\n", "latex");
+    await type(",");
+    await list().waitFor();
+    await open("As before|.\n", "latex");
+    const { length } = await asked();
+    await type(", in \\textbf{all} of them, most");
+    await later();
+    expect(await asked()).toHaveLength(length + 1);
     // The next work of the same citation.
     await open("As before \\cite{|}.\n", "latex");
     await press("Control+Space");

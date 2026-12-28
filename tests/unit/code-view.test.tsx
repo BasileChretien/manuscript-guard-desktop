@@ -5,8 +5,8 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { UNANSWERED } from "../../src/write/usable-now.ts";
 import { USABLE } from "../support/usable.ts";
-import { opened, readable, writing } from "../support/write-page.tsx";
-import { MAIN, numberChecks } from "../support/writing.ts";
+import { file, opened, readable, writing } from "../support/write-page.tsx";
+import { MAIN, MORE, numberChecks } from "../support/writing.ts";
 
 const card = () => document.querySelector(".code-here > [role=status]");
 
@@ -63,7 +63,7 @@ test("each kind of code is said for what it is", async () => {
 test("the number of a table is said to be that of the last save, while there is more", async () => {
   const app = await withResults();
   await waitFor(() => expect(app.editor().usable).not.toBeNull());
-  const OLD = "Its number is that of the text as last saved.";
+  const OLD = "Its number is that of the paper as last saved.";
   for (const name of ["table.baseline", "ref.table.baseline", "num.table.baseline"]) {
     await app.comes(name);
     expect(card()).not.toHaveTextContent(OLD);
@@ -73,6 +73,11 @@ test("the number of a table is said to be that of the last save, while there is 
     await app.comes(name);
     expect(card()).toHaveTextContent(OLD);
   }
+  // A table that is not saved in another file of the paper is counted too.
+  await app.user.click(file(MORE));
+  await screen.findByRole("heading", { level: 2, name: MORE });
+  await app.comes("table.baseline");
+  expect(card()).toHaveTextContent(OLD);
   // A figure that has none yet, and a value, whose number is that of the analysis.
   for (const name of ["figure.flow", "results.age.mean"]) {
     await app.comes(name);

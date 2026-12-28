@@ -11,18 +11,20 @@ import { Why } from "./WriteScreen.tsx";
 interface Given {
   codes: CodesInText;
   live: LiveChecks;
-  /** Whether there is text the engine has not seen. */
-  unsaved: boolean;
+  /** Whether there is text of the paper the engine has not seen: a table in another file counts too. */
+  hasUnsaved: boolean;
 }
 
-export function CodeHere({ codes, live, unsaved }: Given) {
+export function CodeHere({ codes, live, hasUnsaved }: Given) {
   const { t } = useTranslation();
   const at = useSyncExternalStore(codes.subscribe, () => codes.at);
   const { usable, why, late } = useSyncExternalStore(codes.now.subscribe, () => codes.now.state);
   const { kind } = useSyncExternalStore(live.subscribe, () => live.state);
   return (
     <div className="code-here">
-      <div role="status">{at && usable && <Card at={at} usable={usable} unsaved={unsaved} />}</div>
+      <div role="status">
+        {at && usable && <Card at={at} usable={usable} hasUnsaved={hasUnsaved} />}
+      </div>
       {why && <Why says={t("write.code.unread")} why={why} />}
       {late && <p>{t("write.code.late")}</p>}
       {!usable && !why && !late && kind === "stopped" && <p>{t("write.code.stopped")}</p>}
@@ -34,7 +36,15 @@ export function CodeHere({ codes, live, unsaved }: Given) {
 const NUMBERED = ["table", "figure", "pointer", "number"];
 
 /** What it is, and which file gave it. */
-function Card({ at, usable, unsaved }: { at: Result | Work; usable: Usable; unsaved: boolean }) {
+function Card({
+  at,
+  usable,
+  hasUnsaved,
+}: {
+  at: Result | Work;
+  usable: Usable;
+  hasUnsaved: boolean;
+}) {
   const { t } = useTranslation();
   const { name, kind, shown, file, title } = at;
   const script = at.kind === "work" ? null : at.script;
@@ -47,7 +57,7 @@ function Card({ at, usable, unsaved }: { at: Result | Work; usable: Usable; unsa
       </p>
       <p>
         {t(`write.code.kind.${kind}`)} {at.kind !== "work" && <More of={at} usable={usable} />}
-        {unsaved && shown && NUMBERED.includes(kind) && `${t("write.code.numbered")} `}
+        {hasUnsaved && shown && NUMBERED.includes(kind) && `${t("write.code.numbered")} `}
         {file !== null &&
           t(script ? "write.code.from_script" : "write.code.from", { file, script })}
       </p>

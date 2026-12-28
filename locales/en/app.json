@@ -368,7 +368,7 @@
       "unread": "The engine could not read what the numbers and citations stand for, so the text shows them as they are written. What it said:",
       "stopped": "The text shows its numbers and citations as they are written until the live checks run again.",
       "late": "The engine has not said yet what the numbers and citations stand for, so the text shows them as they are written.",
-      "numbered": "Its number is that of the text as last saved.",
+      "numbered": "Its number is that of the paper as last saved.",
       "kind": {
         "value": "A value.",
         "table": "A table. The build puts all of it here.",

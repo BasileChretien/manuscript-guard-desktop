@@ -33,6 +33,8 @@ export class UsableNow {
   #wasOn = false;
   #asking = false;
   #again = false;
+  /** Whether the engine could not read the files the last time. */
+  #failed = false;
 
   constructor(live: Asked, project: string) {
     this.#live = live;
@@ -59,24 +61,35 @@ export class UsableNow {
   /** Asks again: a file of the project has changed. What was listed before stands until it is answered,
    * and where nothing answers, it goes: a number that may be another by now is not shown. */
   async ask(): Promise<void> {
-    if (this.#file === null) return;
     this.#again = true;
-    if (this.#asking) return;
-    this.#asking = true;
-    const late = setTimeout(() => this.#become(LATE), UNANSWERED);
-    while (this.#again) {
-      this.#again = false;
-      const got = await this.#live.usable(this.#project, this.#file);
-      if (!this.#again) this.#become(got === null ? NOTHING : listed(got));
-    }
-    clearTimeout(late);
-    this.#asking = false;
+    if (!this.#asking) await this.#ask(false);
   }
 
   /** Asks again while files go on changing, once what was asked is answered: each answer would be
-   * overtaken by the next question. */
+   * overtaken by the next question. A file that is half written is no reason to take the numbers away:
+   * where the engine cannot read it, what was listed stands until it cannot a second time. */
   askOn(): void {
-    if (!this.#asking) void this.ask();
+    if (!this.#asking) void this.#ask(true);
+  }
+
+  async #ask(isMeanwhile: boolean): Promise<void> {
+    if (this.#file === null) return;
+    this.#asking = true;
+    const late = setTimeout(() => this.#become(LATE), UNANSWERED);
+    let canWait = isMeanwhile;
+    do {
+      this.#again = false;
+      const now = listed(await this.#live.usable(this.#project, this.#file));
+      if (this.#again) {
+        canWait = false;
+        continue;
+      }
+      const waits = canWait && now.why !== null && !this.#failed;
+      this.#failed = now.why !== null;
+      if (!waits) this.#become(now);
+    } while (this.#again);
+    clearTimeout(late);
+    this.#asking = false;
   }
 
   /** What was listed stands when the server stops by itself: the files are as they were. */
@@ -96,8 +109,9 @@ export class UsableNow {
   }
 }
 
-/** The engine's answer, or its refusal. */
-function listed(got: Usables): Listed {
+/** The engine's answer, or its refusal, or that nothing answered. */
+function listed(got: Usables | null): Listed {
+  if (got === null) return NOTHING;
   if ("refused" in got) return { ...NOTHING, why: { kind: "refused", said: got.refused } };
   const usable = readUsable(got.said);
   if (!usable) return { ...NOTHING, why: { kind: "unread" } };

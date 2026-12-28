@@ -105,6 +105,35 @@ test("while files go on changing it is asked again only once it has answered", a
   expect(server.askedUsable).toHaveLength(3);
 });
 
+test("a file that is half written while files change takes no number away, until it is so twice", async () => {
+  const { server, now, mean } = await begun();
+  const refusal = { refuses: "results/main.json: line 1 cannot be read" };
+  const asksOn = async (answer: typeof server.usable) => {
+    server.usable = answer;
+    now.askOn();
+    await settled();
+  };
+  await asksOn(refusal);
+  expect(mean()).toBe("63.4");
+  await asksOn({ says: after("64.0") });
+  expect(mean()).toBe("64.0");
+  await asksOn(refusal);
+  expect(mean()).toBe("64.0");
+  await asksOn(refusal);
+  expect(now.state).toMatchObject({ usable: null, why: { said: refusal.refuses } });
+  // Once the files are still, the first time counts.
+  await asksOn({ says: after("65.0") });
+  await Promise.all([now.ask(), settled()]);
+  server.usable = null;
+  now.askOn();
+  await settled();
+  void now.ask();
+  server.usable = refusal;
+  server.answers(server.sent.at(-1)?.id, after("66.0"));
+  await settled();
+  expect(now.state).toMatchObject({ usable: null, why: { said: refusal.refuses } });
+});
+
 test("where they stop by themselves it stands, until a file changes", async () => {
   const { server, live, now, mean } = await begun();
   server.event({ kind: "ended", status: 1, broken: null });
