@@ -438,6 +438,279 @@ describe("what a code stands for", () => {
   });
 });
 
+describe("the list where a name is typed", () => {
+  const list = () => page.getByRole("listbox", { name: "What can be put here" });
+  /** What is in it, by what the reader would see. */
+  const rows = () => list().getByRole("option").locator(".cm-completionLabel").allTextContents();
+  const chosen = () => list().locator("[aria-selected=true] .cm-completionLabel").textContent();
+  const asked = () => page.evaluate(() => window.trial.asked);
+  const type = (words: string, delay = 0) => page.keyboard.type(words, { delay });
+  const gone = () => list().waitFor({ state: "detached" });
+  /** For as long as a list takes to come. */
+  const later = () => page.waitForTimeout(400);
+  const takes = (time: number) =>
+    page.evaluate((time) => {
+      window.trial.takes = time;
+    }, time);
+  const values = () => page.locator(".cm-value").allTextContents();
+
+  test("comes after two braces, and what is chosen is a whole code, shown as its value", async () => {
+    await open("Aged | years.\n");
+    await page.evaluate(() => window.trial.use());
+    await type("{{");
+    await list().waitFor();
+    expect((await rows()).slice(0, 3)).toEqual(["63.4", "61.9", "58.2"]);
+    // Nothing is in the text that was not typed.
+    expect(await text()).toBe("Aged {{ years.\n");
+    await type("age.low");
+    expect(await rows()).toEqual(["61.9"]);
+    await page.waitForTimeout(100);
+    await press("Enter");
+    await gone();
+    expect(await text()).toBe("Aged {{results.age.low}} years.\n");
+    expect(await values()).toEqual(["61.9"]);
+    // One undo has back what they typed.
+    await press("Control+z");
+    expect(await text()).toBe("Aged {{age.low years.\n");
+    await press("Control+y");
+    // And the person goes on after it.
+    await type("!");
+    expect(await text()).toBe("Aged {{results.age.low}}! years.\n");
+  });
+
+  test("comes after an at sign with the works, by their authors and their titles", async () => {
+    await open("as before [|]\n");
+    await page.evaluate(() => window.trial.use());
+    await type("@");
+    await list().waitFor();
+    expect(await rows()).toEqual(["Smith and Ito, 2020", "田中, 2021", "Huang et al., 2020"]);
+    await type("visits");
+    expect(await rows()).toEqual(["Smith and Ito, 2020"]);
+    await page.waitForTimeout(100);
+    await press("Enter");
+    expect(await text()).toBe("as before [@smith2020]\n");
+    // It is whole, as it was chosen: it is not waited for what else could be typed.
+    expect(await values()).toEqual(["Smith and Ito, 2020"]);
+    await type(", p. 4");
+    expect(await text()).toBe("as before [@smith2020, p. 4]\n");
+    await later();
+    expect(await list().count()).toBe(0);
+    // A key has no space in it: whoever types one goes on with the sentence.
+    await open("As |\n");
+    await type("@smith2020");
+    await list().waitFor();
+    await type(" ");
+    await gone();
+  });
+
+  test("comes however fast the braces are typed, and however long the engine takes", async () => {
+    // It looks at the first brace alone, and has nothing to say of it.
+    await takes(300);
+    await open("|\n");
+    await type("{");
+    await page.waitForTimeout(200);
+    await type("{");
+    await list().waitFor();
+    expect(await asked()).toEqual(["{", "{{"]);
+    // And what was typed since is what it is held to.
+    await open("|\n");
+    await type("{{ro", 60);
+    await page.waitForTimeout(150);
+    await type("w");
+    await later();
+    await later();
+    expect(await list().count()).toBe(0);
+    expect(await text()).toBe("{{row\n");
+  });
+
+  test("is no hindrance to somebody who types the whole name", async () => {
+    await open("Aged |\n");
+    await type("{{results.age.mean}} years", 20);
+    await press("Enter");
+    await later();
+    expect(await text()).toBe("Aged {{results.age.mean}} years\n\n");
+    expect(await list().count()).toBe(0);
+  });
+
+  test("goes with Escape, and stays away until another name is begun", async () => {
+    await open("|\n");
+    await type("{{");
+    await list().waitFor();
+    await press("Escape");
+    await gone();
+    await type("res");
+    await later();
+    expect(await list().count()).toBe(0);
+    await press("Enter");
+    expect(await text()).toBe("{{res\n\n");
+    await type("[@");
+    await list().waitFor();
+    // Asked for by its key it comes back, too.
+    await press("Escape");
+    await gone();
+    await press("Control+Space");
+    await list().waitFor();
+  });
+
+  test("is passed with the arrows, and a press of the mouse takes one", async () => {
+    await open("|\n");
+    await type("{{");
+    await list().waitFor();
+    await page.waitForTimeout(100);
+    await press("ArrowDown", "ArrowDown");
+    expect(await chosen()).toBe("58.2");
+    await press("ArrowUp");
+    expect(await chosen()).toBe("61.9");
+    await list().getByRole("option").filter({ hasText: "method.model" }).click();
+    expect(await text()).toBe("{{method.model}}\n");
+    // The person is still in the text.
+    await type(" so");
+    expect(await text()).toBe("{{method.model}} so\n");
+  });
+
+  test("is not there for Tab, which leaves the text", async () => {
+    await open("|\n");
+    await type("{{");
+    await list().waitFor();
+    await page.waitForTimeout(100);
+    await press("Tab");
+    await gone();
+    expect(await text()).toBe("{{\n");
+  });
+
+  test("is asked for where a name is begun, and not at each word", async () => {
+    await open("|\n");
+    await type("Of all patients, most (60 %) improved; see above.");
+    await later();
+    expect(await asked()).toEqual([]);
+    // One brace has nothing to offer, which is asked once.
+    await type(" In {");
+    await later();
+    await type("a b", 150);
+    await later();
+    expect(await asked()).toHaveLength(1);
+    await type("} {{re");
+    await list().waitFor();
+    const { length } = await asked();
+    await type("sults.age");
+    expect(await rows()).toHaveLength(2);
+    expect(await asked()).toHaveLength(length);
+    // Two words are both looked for, and only in the list that is there.
+    await press("Control+Backspace");
+    await open("|\n");
+    await type("{{");
+    await list().waitFor();
+    const { length: before } = await asked();
+    await type("part took");
+    expect(await rows()).toHaveLength(3);
+    await later();
+    expect(await asked()).toHaveLength(before);
+  });
+
+  test("is searched with a word that is written with an input method, and lets it be", async () => {
+    await open("前に[|]\n");
+    await type("@");
+    await list().waitFor();
+    await compose("た", "たn", "たなか");
+    await compose("田中");
+    await list().waitFor();
+    expect(await rows()).toEqual(["田中, 2021"]);
+    expect(await text()).toBe("前に[@田中]\n");
+    await accept("田中");
+    expect(await text()).toBe("前に[@田中]\n");
+    await page.waitForTimeout(150);
+    expect(await rows()).toEqual(["田中, 2021"]);
+    await press("Enter");
+    expect(await text()).toBe("前に[@tanaka2021]\n");
+  });
+
+  test("comes for such a word that is begun before the engine has answered", async () => {
+    await takes(300);
+    await open("前に[|]\n");
+    await type("@");
+    await compose("た", "たn", "たなか", "田中");
+    await list().waitFor();
+    expect(await rows()).toEqual(["田中, 2021"]);
+    await accept("田中");
+    await page.waitForTimeout(150);
+    await press("Enter");
+    expect(await text()).toBe("前に[@tanaka2021]\n");
+  });
+
+  test("takes one with the mouse while such a word is being written, and leaves nothing of it", async () => {
+    await open("前に[|]。\n");
+    await type("@");
+    await list().waitFor();
+    await compose("た", "田中");
+    await list().getByRole("option").first().click();
+    await page.waitForTimeout(150);
+    expect(await text()).toBe("前に[@tanaka2021]。\n");
+    await type("。");
+    expect(await text()).toBe("前に[@tanaka2021。]。\n");
+  });
+
+  test("comes in the braces of LaTeX, which a choice closes once", async () => {
+    await open("Aged | years.\n", "latex");
+    await type("\\mg{");
+    await list().waitFor();
+    await type("mean");
+    await page.waitForTimeout(100);
+    await press("Enter");
+    expect(await text()).toBe("Aged \\mg{results.age.mean} years.\n");
+    // The next work of the same citation.
+    await open("As before \\cite{|}.\n", "latex");
+    await press("Control+Space");
+    await list().waitFor();
+    await page.waitForTimeout(100);
+    await press("Enter");
+    expect(await text()).toBe("As before \\cite{smith2020}.\n");
+    await type(",");
+    await list().waitFor();
+  });
+
+  test("is read by a screen reader as it is passed, and breaks no rule of the page", async () => {
+    await open("|\n");
+    await type("{{");
+    await list().waitFor();
+    await page.waitForTimeout(100);
+    await press("ArrowDown");
+    const read = await box().evaluate((element) => {
+      const root = element.getRootNode() as ShadowRoot;
+      const id = element.getAttribute("aria-activedescendant") ?? "";
+      return {
+        says: root.getElementById(id)?.textContent,
+        of: element.getAttribute("aria-controls"),
+      };
+    });
+    expect(read.says).toBe("61.9results.age.lowFrom a file");
+    // The engine speaks English. A title is in the language of the paper.
+    const spoken = (words: string) =>
+      list()
+        .getByText(words)
+        .first()
+        .evaluate((line) => [line.dataset.from, line.closest("[lang]")?.getAttribute("lang")]);
+    expect(await spoken("From a file")).toEqual(["engine", "en"]);
+    expect((await spoken("Who took part"))[0]).toBe("person");
+    expect(await list().getByText("Who took part").first().getAttribute("lang")).toBeNull();
+    expect(read.of).toBe(await list().getAttribute("id"));
+    // The arrows bring each into view, down to the last.
+    await press("ArrowUp", "ArrowUp");
+    const last = list().getByRole("option").last();
+    expect(await last.getAttribute("aria-selected")).toBe("true");
+    const [around, row] = [await list().boundingBox(), await last.boundingBox()];
+    if (!around || !row) throw new Error("the list is not on the screen");
+    expect(row.y).toBeGreaterThanOrEqual(around.y);
+    expect(row.y + row.height).toBeLessThanOrEqual(around.y + around.height + 1);
+    // With so few that none has to be scrolled to: what it asks of a list that scrolls, it asks of any
+    // but a combobox's, which this is not to it.
+    await type("age");
+    expect(await rows()).toHaveLength(3);
+    await page.evaluate(axe.source);
+    const broken = await page.evaluate(() => (window as unknown as { axe: typeof axe }).axe.run());
+    expect(broken.violations).toEqual([]);
+  });
+});
+
 describe("an input method", () => {
   test("writes Japanese between two parts of a word that is in bold, exactly", async () => {
     await open("# 結果\n\n**平均年齢は|であった。** Of 120.\n");

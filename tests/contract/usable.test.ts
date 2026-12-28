@@ -1,5 +1,5 @@
 // What the text of a paper can use, as the pinned engine lists it: the app reads all of it, and shows as
-// a value what the engine resolves, and nothing else.
+// a value what the engine resolves, and nothing else. What the engine offers at the cursor is all of that.
 
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,8 +11,10 @@ import {
   startPinnedEngine,
 } from "../../scripts/pinned-engine.ts";
 import { LiveChecks } from "../../src/engine/live.ts";
+import type { Format } from "../../src/engine/texts.ts";
 import { readReport } from "../../src/findings/findings.ts";
 import { codesIn } from "../../src/write/codes.ts";
+import { type Offer, readOffers, sought } from "../../src/write/offers.ts";
 import { readUsable, type Usable } from "../../src/write/usable.ts";
 import { UsableNow } from "../../src/write/usable-now.ts";
 import { analysed } from "../support/analysis.ts";
@@ -135,4 +137,70 @@ test("another value of the analysis is listed once the app asks again, and why w
     late: false,
   });
   writeFileSync(results, before);
+});
+
+/** What is offered where `|` stands: each name, with the text as it is once that one is chosen. */
+async function chosen(marked: string, file = FILE, format: Format = "markdown") {
+  const at = marked.indexOf("|");
+  const text = marked.replace("|", "");
+  const open = live.follow({ project: paper, file, format, heard: () => {} });
+  open.now(text, text);
+  const said = await live.offered({ project: paper, file }, text, at);
+  open.end();
+  const offers = readOffers(said, text);
+  if (!offers) return null;
+  const { from, to, all } = offers;
+  return new Map(all.map((one) => [one.name, text.slice(0, from) + one.text + text.slice(to)]));
+}
+
+test("where a name is typed the engine offers all there are, and a choice writes it whole", async () => {
+  for (const [marked, before, after] of [
+    ["結果 {{| years.\n", "結果 ", " years.\n"],
+    ["Of {{results.age.|}} years.\n", "Of ", " years.\n"],
+  ] as const) {
+    const offered = await chosen(marked);
+    expect([...(offered?.keys() ?? [])].sort()).toEqual([...usable.results.keys()].sort());
+    for (const [name, text] of offered ?? []) {
+      expect(text).toBe(`${before}${usable.results.get(name)?.written}${after}`);
+    }
+  }
+  for (const marked of ["As before [@|].\n", "As before [@smith2020; @tan|].\n"]) {
+    const offered = await chosen(marked);
+    expect([...(offered?.keys() ?? [])].sort()).toEqual([...usable.works.keys()].sort());
+    for (const [name, text] of offered ?? []) {
+      const key = usable.works.get(name)?.written.slice(1, -1);
+      expect(text).toBe(marked.replace(/@\w*\|/, () => String(key)));
+    }
+  }
+});
+
+test("in LaTeX too, and nothing where no name is typed", async () => {
+  const tex = (marked: string) => chosen(marked, "manuscript/main.tex", "latex");
+  const mean = await tex("Aged \\mg{re|} years.\n");
+  expect(mean?.get("results.age.mean")).toBe("Aged \\mg{results.age.mean} years.\n");
+  expect((await tex("Aged \\mg{|\n"))?.get("results.age.mean")).toBe(
+    "Aged \\mg{results.age.mean}\n",
+  );
+  expect((await tex("As before \\cite{smith2020,|}.\n"))?.get("tanaka2021")).toBe(
+    "As before \\cite{smith2020,tanaka2021}.\n",
+  );
+  for (const marked of ["Of 120 {| patients.\n", "To name@|\n", "Of |120.\n", "{{a}} |b\n"]) {
+    expect(await chosen(marked), marked).toBeNull();
+  }
+});
+
+test("what is typed is found among them by its name, its value, its title and its author", async () => {
+  const text = "{{\n\n[@\n";
+  const open = live.follow({ project: paper, file: FILE, format: "markdown", heard: () => {} });
+  open.now(text, text);
+  const at = async (offset: number) =>
+    readOffers(await live.offered({ project: paper, file: FILE }, text, offset), text)?.all ?? [];
+  const names = (all: readonly Offer[], typed: string) =>
+    sought(all, typed).map(({ name }) => name);
+  const [results, works] = [await at(2), await at(6)];
+  open.end();
+  expect(names(results, "63.4")).toEqual(["results.age.mean"]);
+  expect(names(results, "took part")).toContain("table.baseline");
+  expect(names(works, "muller")).toEqual(["tanaka2021"]);
+  expect(names(works, "visits")).toEqual(["smith2020"]);
 });

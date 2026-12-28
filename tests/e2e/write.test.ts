@@ -252,6 +252,41 @@ describe("the page for writing", () => {
   );
 
   test(
+    "a result and a work are put in from the list that opens where they are typed",
+    LONG,
+    async () => {
+      const given = inFile();
+      const list = app.page.getByRole("listbox", { name: "What can be put here" });
+      await app.page.keyboard.press("Control+End");
+      await app.page.keyboard.type("From {{");
+      await list.waitFor();
+      await app.page.keyboard.type("63");
+      await until(
+        "one is left",
+        async () => (await list.getByRole("option").count()) === 1 || undefined,
+      );
+      assert.match(await list.innerText(), /63\.4\s*results\.age\.mean\s*Unit: years/);
+      await readable(app.page, "the list where a result is typed");
+      await app.page.keyboard.press("Enter");
+      await list.waitFor({ state: "detached" });
+      await app.page.keyboard.type(", as before [@");
+      await list.waitFor();
+      // An author is found without a capital, and in capitals.
+      await app.page.keyboard.type("ITO");
+      await until(
+        "one is left",
+        async () => (await list.getByRole("option").count()) === 1 || undefined,
+      );
+      await list.getByRole("option").click();
+      await app.page.keyboard.type("].");
+      assert.match(await text().innerText(), /From 63\.4, as before \[Smith and Ito, 2020\]\.$/);
+      await app.page.keyboard.press("Control+s");
+      await says(SAVED);
+      assert.equal(inFile(), `${given}From {{results.age.mean}}, as before [@smith2020].`);
+    },
+  );
+
+  test(
     "a change from outside is shown, and with unsaved text the person chooses",
     LONG,
     async () => {

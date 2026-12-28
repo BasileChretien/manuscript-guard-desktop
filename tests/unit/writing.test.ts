@@ -49,7 +49,7 @@ async function writing({
     return paper.state.at;
   };
   const shown = () => {
-    at().show({ dataset: {} } as HTMLElement, "The text");
+    at().show({ dataset: {} } as HTMLElement, { text: "The text", offers: "What can be put here" });
     const last = made.at(-1);
     if (!last) throw new Error("no editor was made");
     return last;
@@ -1091,7 +1091,7 @@ test("taken off the page and put back, the text has the same editor", async () =
   const { at, shown, made } = await writing();
   shown().type(TYPED);
   at().hide();
-  at().show(HOST, "The text");
+  at().show(HOST, { text: "The text", offers: "" });
   expect(made).toHaveLength(1);
 });
 
@@ -1224,6 +1224,26 @@ test("the live checks end once the project is left, or another is opened", async
   expect(server.asked.filter((one) => one === "start" || one === "stop")).toEqual([
     ...["start", "stop", "start", "stop"],
   ]);
+});
+
+test("where a name is typed the editor is given what the engine offers there", async () => {
+  const { live, server } = numberChecks();
+  const { one, at, shown } = await writing({ live });
+  one.enter(ROOT);
+  await vi.advanceTimersByTimeAsync(10);
+  const typed = `${AT_FIRST}Aged {{`;
+  const range = { start: { line: 3, character: 7 }, end: { line: 3, character: 7 } };
+  const item = {
+    ...{ label: "results.age.mean", detail: "63.4", documentation: "Unit: years", kind: 12 },
+    ...{ filterText: "results.age.mean 63.4", textEdit: { range, newText: "results.age.mean}}" } },
+  };
+  server.offers = { says: { isIncomplete: false, items: [item] } };
+  shown().type(typed);
+  expect(shown().given.offersLabel).toBe("What can be put here");
+  const offered = shown().given.offers(at().text, typed.length);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(await offered).toMatchObject({ from: typed.length, all: [{ name: "results.age.mean" }] });
+  expect(server.askedOffers).toEqual([{ text: typed, line: 3, character: 7 }]);
 });
 
 /** The page of a paper with results, where the engine says what they are, and its folder. */

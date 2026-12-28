@@ -6,6 +6,7 @@ import type { Format } from "../../src/engine/texts.ts";
 import { SEVERITIES } from "../../src/findings/findings.ts";
 import { Editor } from "../../src/write/editor.ts";
 import type { Mark } from "../../src/write/found-in-text.ts";
+import type { Offers } from "../../src/write/offers.ts";
 import { readUsable } from "../../src/write/usable.ts";
 import { USABLE } from "../support/usable.ts";
 
@@ -28,6 +29,10 @@ export interface Trial {
   use: (mean?: string | null) => void;
   /** Has every number of two figures or more be a finding, as the live checks do in their own time. */
   find: () => void;
+  /** What was before the cursor on its line each time the engine was asked for a list, and how long it
+   * takes to answer. */
+  asked: string[];
+  takes: number;
   /** What the content policy refused. */
   refused: string[];
   /** Puts another text in the editor's place, as a page that opens another file does. */
@@ -80,6 +85,14 @@ const begin = (text: string, format: Format): Editor => {
       trial.named = of?.name ?? null;
       at("said").textContent = trial.named;
     },
+    offers: async (text, at) => {
+      const before = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
+      trial.asked.push(before);
+      const offers = offered(before, at, format);
+      await new Promise((resolve) => setTimeout(resolve, trial.takes));
+      return offers;
+    },
+    offersLabel: "What can be put here",
   });
   editor.place(at("host"));
   return editor;
@@ -90,12 +103,30 @@ const show = () => {
 };
 
 const latex = new URLSearchParams(location.search).get("format") === "latex";
+/** Offers what the engine does, at the places where it does. */
+function offered(before: string, at: number, format: Format): Offers | null {
+  const [name, key] =
+    format === "markdown"
+      ? [/\{\{([^{}\n]*)$/.exec(before), /@([^\s@[\]();,]*)$/.exec(before)]
+      : [/\\mg\{([^{}\n]*)$/.exec(before), /\\cite\{(?:[^{}\n]*,)?([^{},\n]*)$/.exec(before)];
+  const closing = format === "markdown" ? "}}" : "}";
+  const typed = name ?? key;
+  if (!typed) return null;
+  const all = (name ? USABLE.results : USABLE.works).map(({ name: called, shown, title }) => ({
+    ...{ name: called, shown: shown ?? "", about: `${title ? `${title}\n` : ""}From a file` },
+    ...{ searched: [called, shown, title].join(" "), text: name ? called + closing : called },
+  }));
+  return { from: at - (typed[1] ?? "").length, to: at, all, works: !name };
+}
+
 const trial: Trial = {
   editor: begin(latex ? LATEX : MARKDOWN, latex ? "latex" : "markdown"),
   typed: 0,
   saved: 0,
   at: null,
   named: null,
+  asked: [],
+  takes: 0,
   use: (mean = "63.4") => {
     const results = USABLE.results.map((one) =>
       one.name === "results.age.mean" ? { ...one, shown: mean } : one,

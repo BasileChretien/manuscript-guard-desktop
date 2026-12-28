@@ -17,6 +17,9 @@ interface Opened {
   text: string;
 }
 
+/** What it answers: this, or that it cannot, or nothing at all. */
+type Answer = { says: unknown } | { refuses: string } | null;
+
 /** A paper with no result yet, that cites nothing. */
 const USABLE_NOTHING = { results: [], works: [], why: null };
 
@@ -32,10 +35,13 @@ export class StandInLive implements LiveShell {
   /** Why it cannot be started, or told anything, where that is so. */
   failure: unknown;
   unsent: unknown;
-  /** What it answers of what a text can use: this, or that it cannot, or nothing at all. */
-  usable: { says: unknown } | { refuses: string } | null = { says: USABLE_NOTHING };
+  /** What it answers of what a text can use, and of what can be put where the cursor is. */
+  usable: Answer = { says: USABLE_NOTHING };
+  offers: Answer = { says: null };
   /** The files it was asked that of. */
   readonly askedUsable: string[] = [];
+  /** The places it was asked that of, each with the text it had then. */
+  readonly askedOffers: { text: string; line: number; character: number }[] = [];
   /** What each start waits for. */
   starting: Promise<unknown> = Promise.resolve();
   #on: (event: EngineEvent) => void = () => {};
@@ -56,7 +62,15 @@ export class StandInLive implements LiveShell {
     const one: Sent = JSON.parse(message);
     const { id, method, params } = one;
     this.sent.push(one);
-    if (method === "manuscript-guard/usable") return this.#answersUsable(one);
+    if (method === "manuscript-guard/usable") {
+      this.askedUsable.push(decodeURIComponent(params.textDocument.uri));
+      return this.#answersWith(this.usable, id);
+    }
+    if (method === "textDocument/completion") {
+      const { text = "" } = this.texts.get(params.textDocument.uri) ?? {};
+      this.askedOffers.push({ text, ...params.position });
+      return this.#answersWith(this.offers, id);
+    }
     this.asked.push(method.replace(/^.*\//, ""));
     if (method === "initialize" && this.greets) this.answers(id, { capabilities: {} });
     const { textDocument: of, contentChanges } = params ?? {};
@@ -74,14 +88,10 @@ export class StandInLive implements LiveShell {
     this.says({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params });
   }
 
-  #answersUsable({ id, params }: Sent): void {
-    this.askedUsable.push(decodeURIComponent(params.textDocument.uri));
-    if (this.usable === null) return;
-    if ("says" in this.usable) this.answers(id, this.usable.says);
-    else {
-      const error = { code: -32603, message: this.usable.refuses };
-      this.says({ jsonrpc: "2.0", id, error });
-    }
+  #answersWith(answer: Answer, id: number | undefined): void {
+    if (answer === null) return;
+    if ("says" in answer) this.answers(id, answer.says);
+    else this.says({ jsonrpc: "2.0", id, error: { code: -32603, message: answer.refuses } });
   }
 
   answers(id: number | undefined, result: unknown): void {

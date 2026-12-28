@@ -46,6 +46,8 @@ function open(text: string) {
     ...{ text, format: "markdown", label: "", typed: () => {}, save: () => {} },
     at: (mark) => found.at(mark),
     names: () => {},
+    offers: async () => null,
+    offersLabel: "",
   });
   found.shows(editor);
   /** What each says, and the words it stands at. */
@@ -186,6 +188,7 @@ test("an editor that is made later has them at their words, also where the text 
   const later = new StandInEditor({
     ...{ text: "More. Of 45.\n", format: "markdown", label: "" },
     ...{ typed: () => {}, save: () => {}, at: () => {}, names: () => {} },
+    ...{ offers: async () => null, offersLabel: "" },
   });
   found.shows(later);
   // It is given them with the text they are of, and finds where they are now.

@@ -54,6 +54,7 @@ export default defineConfig({
         "src/shell/**",
         "src/write/editor.ts",
         "src/write/marks.ts",
+        "src/write/offering.ts",
         "src/write/values.ts",
         "scripts/map.ts",
         "scripts/pinned-engine.ts",

@@ -91,7 +91,12 @@ export function TextOnScreen({ text, namedBy, close, look, focused, given }: Giv
         />
       ) : (
         <div className="write-beside">
-          <Sheet text={text} label={t("write.text_of", { file: text.of.file })} focused={came} />
+          <Sheet
+            text={text}
+            label={t("write.text_of", { file: text.of.file })}
+            offers={t("write.offers")}
+            focused={came}
+          />
           <FoundHere text={text} given={given} />
         </div>
       )}
@@ -169,12 +174,22 @@ function NoCopy({ text: { copy } }: { text: OpenText }) {
 }
 
 /** Where the editor is. It is taken off the page and kept, with what can be undone. */
-function Sheet({ text, label, focused }: { text: OpenText; label: string; focused: boolean }) {
+function Sheet({
+  text,
+  label,
+  offers,
+  focused,
+}: {
+  text: OpenText;
+  label: string;
+  offers: string;
+  focused: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (host.current) text.show(host.current, label);
+    if (host.current) text.show(host.current, { text: label, offers });
     if (focused) text.focus();
     return () => text.hide();
-  }, [text, label, focused]);
+  }, [text, label, offers, focused]);
   return <div className="sheet" ref={host} />;
 }

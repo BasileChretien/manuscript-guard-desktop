@@ -52,6 +52,19 @@ export class Lines {
     return { line: line + 1, first, last: Math.max(first, characters(words.slice(0, end))) };
   }
 
+  /** Where this is in the text, counted as the language server counts, or `null` where it is not in it. */
+  offset({ line, character }: { line: number; character: number }): number | null {
+    const start = this.#starts[line];
+    return start === undefined || character > this.#line(line).length ? null : start + character;
+  }
+
+  /** The other way: the line this place is on, and how far on it. */
+  place(offset: number): { line: number; character: number } {
+    const next = this.#starts.findIndex((start) => start > offset);
+    const line = (next < 0 ? this.#starts.length : next) - 1;
+    return { line, character: offset - (this.#starts[line] ?? 0) };
+  }
+
   #line(at: number): string {
     const [start, next] = [this.#starts[at], this.#starts[at + 1]];
     if (start === undefined) return "";

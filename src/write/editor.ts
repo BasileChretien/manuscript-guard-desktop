@@ -1,6 +1,6 @@
 // The editor of a paper's text: CodeMirror, which edits the file's own text and not a form of its own.
-// Only this file, `marks.ts`, `values.ts` and `differences.ts` name it, so that another editor could take
-// its place.
+// Only this file, `marks.ts`, `values.ts`, `offering.ts` and `differences.ts` name it, so that another
+// editor could take its place.
 
 import {
   deleteCharBackwardStrict,
@@ -31,6 +31,7 @@ import type { Format } from "../engine/texts.ts";
 import { differences, placesIn } from "./differences.ts";
 import type { Mark } from "./found-in-text.ts";
 import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
+import { type AskOffers, offering } from "./offering.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { codeAt, reading, using, VALUES } from "./values.ts";
 
@@ -49,6 +50,9 @@ export interface Given {
   at: (mark: Mark | null) => void;
   /** The cursor came to where the text names a result or a work, or left it. */
   names: (of: Result | Work | null) => void;
+  /** Says what there is to choose where the person types a name, and what that list is called. */
+  offers: AskOffers;
+  offersLabel: string;
 }
 
 const LANGUAGES = {
@@ -98,7 +102,7 @@ export class Editor {
   /** Where the text is scrolled to while it is off the page, which forgets it. */
   #held: ReturnType<EditorView["scrollSnapshot"]> | null = null;
 
-  constructor({ text, format, label, typed, save, at, names }: Given) {
+  constructor({ text, format, label, typed, save, at, names, offers, offersLabel }: Given) {
     this.#tellAt = at;
     this.#tellNamed = names;
     this.#box.style.height = "100%";
@@ -144,6 +148,7 @@ export class Editor {
           // would break off at each value.
           format === "markdown" ? VALUES : [],
           MARKS,
+          offering(offers, offersLabel),
           EditorView.updateListener.of(({ view, transactions, changes }) => {
             if (this.#word) {
               this.#word.written = this.#word.written.compose(changes);

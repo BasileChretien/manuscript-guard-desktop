@@ -79,9 +79,10 @@ const FIELD = StateField.define<Values>({
     if (isRead && !selection) return values;
     const usable = given ? given.value : values.usable;
     const codes = isRead ? values.codes : codesOf(state, usable);
-    // To take back a letter of it is to go on with it.
+    // To take back a letter of it is to go on with it, and one that was chosen from a list is whole.
     const isTyped =
-      transaction.isUserEvent("input") || (values.typing && transaction.isUserEvent("delete"));
+      (transaction.isUserEvent("input") && !transaction.isUserEvent("input.complete")) ||
+      (values.typing && transaction.isUserEvent("delete"));
     const typing = docChanged ? isTyped : values.typing && !selection;
     return { usable, codes, typing, writing, drawn: drawn(codes, state, typing) };
   },

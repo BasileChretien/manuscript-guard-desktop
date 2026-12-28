@@ -101,6 +101,58 @@ test("where nothing answers, or the server ends first, nothing is given", async 
   expect(live.state.kind).toBe("stopped");
 });
 
+const OFFERED = { isIncomplete: false, items: [] };
+
+test("what can be put at the cursor is asked of the text as it is, by its line", async () => {
+  const { shell, live, main } = await begun();
+  shell.offers = { says: OFFERED };
+  const typed = `${TEXT}\n😀 {{re`;
+  main.now(typed, TEXT);
+  const asked = live.offered({ project: ROOT, file: MAIN }, typed, typed.length);
+  await settle();
+  expect(await asked).toEqual(OFFERED);
+  const line = typed.split("\n").length - 1;
+  expect(shell.askedOffers).toEqual([{ text: typed, line, character: 7 }]);
+});
+
+test("it waits until the text is told, and is not asked of one that says something else by now", async () => {
+  const { shell, live, main } = await begun();
+  shell.offers = { says: OFFERED };
+  shell.reads = false;
+  // What is in the file is read first, so what is typed is held back.
+  const saved = `${TEXT}Then 99.`;
+  main.now(`${saved} {{`, saved);
+  const first = live.offered({ project: ROOT, file: MAIN }, `${saved} {{`, saved.length + 3);
+  await settle();
+  expect(shell.askedOffers).toEqual([]);
+  main.now(`${saved} {{r`, saved);
+  const last = live.offered({ project: ROOT, file: MAIN }, `${saved} {{r`, saved.length + 4);
+  shell.read(URI);
+  await settle();
+  expect(await first).toBeNull();
+  expect(await last).toEqual(OFFERED);
+  expect(shell.askedOffers.map(({ text }) => text)).toEqual([`${saved} {{r`]);
+});
+
+test("where there is none to ask, or it refuses, nothing can be put there", async () => {
+  const { shell, live, main } = await begun();
+  const here = { project: ROOT, file: MAIN };
+  shell.offers = { refuses: "Traceback: it fell" };
+  const refused = live.offered(here, TEXT, 0);
+  await settle();
+  expect(await refused).toBeNull();
+  expect(live.state).toEqual({ kind: "on" });
+  // Of a text that is not open, or is not this one, it is not asked.
+  expect(await live.offered({ project: ROOT, file: MORE }, TEXT, 0)).toBeNull();
+  expect(await live.offered(here, "another text", 0)).toBeNull();
+  expect(shell.askedOffers).toHaveLength(1);
+  main.end();
+  expect(await live.offered(here, TEXT, 0)).toBeNull();
+  live.leave();
+  expect(await live.offered(here, TEXT, 0)).toBeNull();
+  expect(shell.askedOffers).toHaveLength(1);
+});
+
 test("what is typed is told whole, and of what is typed meanwhile only the last", async () => {
   const { shell, heard, main } = await begun();
   let sent = () => {};
