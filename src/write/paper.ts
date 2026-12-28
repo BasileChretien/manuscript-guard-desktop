@@ -197,6 +197,11 @@ export class Paper {
     return this.#state.open.filter((one) => one.state.other?.kind === "gone");
   }
 
+  /** The first of the open texts that has this code, by its file. */
+  holding(code: string): string | null {
+    return this.#state.open.find((one) => one.has(code))?.of.file ?? null;
+  }
+
   /** The files with text that is in none of them. */
   get unsaved(): string[] {
     const open = this.#state.open.filter((one) => one.state.unsaved);

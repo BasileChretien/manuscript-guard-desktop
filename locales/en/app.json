@@ -412,6 +412,23 @@
       "work": "It was taken from {{work}}.",
       "from": "It comes from {{file}}.",
       "from_script": "It comes from {{file}}, which {{script}} wrote."
+    },
+    "statement": {
+      "says": "The statement on AI can go in now. Click in the text where it is to stand, then press the button.",
+      "put": "Put the statement here",
+      "not_now": "Not now",
+      "nowhere": "Nothing is printed where the cursor is, or it is in something that does not end, so the statement cannot stand there. Click somewhere else in the text.",
+      "has": "{{file}} has the statement already, so it is not put in the text again.",
+      "other_format": "The statement cannot go in this file, which is written in another way than the paper. Open another file of the text.",
+      "close": "Close",
+      "title": "Put the statement here?",
+      "behind": "It goes on a line of its own, after these words:",
+      "first": "It goes on a line of its own, at the start of this file.",
+      "before": "And before these:",
+      "last": "Nothing comes after it in this file.",
+      "code": "The text then has this, and the paper prints the statement in its place:",
+      "yes": "Put it here",
+      "no": "Choose another place"
     }
   },
   "build": {
@@ -565,7 +582,7 @@
       "why": "There is none. The engine says why:",
       "placed": "It is printed where these files of the text have it:",
       "unplaced": "No file of the text has it yet, as the text was last saved. To print the statement, write this where it is to stand:",
-      "write": "Go to the text"
+      "write": "Put it in the text"
     }
   },
   "findings": {

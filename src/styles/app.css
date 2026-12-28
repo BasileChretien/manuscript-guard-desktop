@@ -911,6 +911,10 @@ main:has(.write) {
   margin: 0 0 0.6rem;
 }
 
+.write-text > div.note {
+  margin-bottom: 0.75rem;
+}
+
 .write-state {
   margin: 0;
 }

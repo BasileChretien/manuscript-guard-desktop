@@ -68,6 +68,12 @@ export function ProjectScreen({
   const [last, setLast] = useState("");
   // Who was writing when the engine stopped is led back to the text.
   const [beside, setBeside] = useState<Beside | null>(back && writing.on !== null ? "write" : null);
+  /** The code of the statement on AI, which the person takes along to the text. */
+  const [statement, setStatement] = useState<string | null>(null);
+  const toText = (code: string | null = null) => {
+    setStatement(code);
+    setBeside("write");
+  };
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -94,6 +100,7 @@ export function ProjectScreen({
         project={state}
         root={root}
         capabilities={capabilities}
+        statement={statement}
         back={toProject}
         open={(tool) => open(tool, root)}
       />
@@ -108,7 +115,7 @@ export function ProjectScreen({
         text={writing.of(root)}
         root={root}
         back={toProject}
-        write={() => setBeside("write")}
+        write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
       />
     );
@@ -120,7 +127,7 @@ export function ProjectScreen({
         use={aiUses.of(root)}
         project={project}
         back={toProject}
-        write={() => setBeside("write")}
+        write={toText}
       />
     );
   }
@@ -130,7 +137,7 @@ export function ProjectScreen({
       capabilities={capabilities}
       build={command ? () => setBeside("build") : null}
       aiUse={declare ? () => setBeside("ai-use") : null}
-      write={() => setBeside("write")}
+      write={() => toText()}
       writing={writing}
       look={() => project.look()}
       leave={leave}

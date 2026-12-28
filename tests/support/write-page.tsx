@@ -45,9 +45,9 @@ export const TYPED = "# Methods\n\nWe counted everybody.\n";
 export const THEIRS = "# Methods\n\nWe counted.\n\nThen we asked.\n";
 
 /** The app at the page of a project that was opened, with a paper whose text is in the test's hands. */
-export async function opened(folder = new StandInFolder(), live = noChecks()) {
+export async function opened(folder = new StandInFolder(), live = noChecks(), can = CAPABLE) {
   const shell = new StandInShell();
-  shell.document = CAPABLE;
+  shell.document = can;
   const session = new Session(shell);
   const turns = new Turns(session);
   const watched: ((said: Said) => void)[] = [];

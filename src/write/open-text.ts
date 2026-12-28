@@ -6,6 +6,7 @@ import type { LiveChecks } from "../engine/live.ts";
 import type { Failure, Format, ReadText, Saved, Texts } from "../engine/texts.ts";
 import type { Finding } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
+import { aloneAt, isIn } from "./alone.ts";
 import type { Aside, Whose } from "./aside.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
 import type { Given } from "./editor.ts";
@@ -227,6 +228,22 @@ export class OpenText {
   put(of: Result | Work, usable: Usable): void {
     const place = this.placeFor(of.kind === "work" ? "work" : "result", usable);
     this.#editor?.put(putting(place, of));
+  }
+
+  /** What puts this code on a line of its own where the person is, or `null` where it cannot stand. */
+  aloneAt(code: string): Change | null {
+    return aloneAt(this.here, code, this.format);
+  }
+
+  /** Puts it there, read again from the text as `put` does. */
+  putAlone(code: string): void {
+    const change = this.aloneAt(code);
+    if (change) this.#editor?.put(change);
+  }
+
+  /** Whether it has this code, saved or not. */
+  has(code: string): boolean {
+    return isIn(this.text, code, this.format);
   }
 
   end(): void {
