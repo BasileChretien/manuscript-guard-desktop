@@ -18,6 +18,7 @@ import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
+  AI_USES,
   BUILDS,
   command,
   DOCUMENT,
@@ -91,6 +92,7 @@ async function ready(document: unknown = WITH_AUDIT) {
       audit={audit}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      aiUses={AI_USES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

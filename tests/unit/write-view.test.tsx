@@ -550,7 +550,7 @@ test("it says nothing that is not in the catalogue, but what is the person's or 
       ...{ writing: one, root: ROOT, back: () => {}, open: () => {}, capabilities },
       project: { ...CLOSED, folder: ROOT, old: { next: true, check: true } },
     };
-    const { container } = render(<WriteScreen {...given} />);
+    const { container } = render(<WriteScreen statement={null} {...given} />);
     await waitFor(() =>
       expect(container.querySelectorAll("[role=radio], input")).not.toHaveLength(0),
     );
@@ -561,7 +561,7 @@ test("it says nothing that is not in the catalogue, but what is the person's or 
     found.files.set(MAIN, "Of 45.\n");
     const { live, server } = numberChecks();
     const other = new Writing(found, folder.unsaved, folder.aside, live, editors().edit);
-    const { container: text } = render(<WriteScreen {...given} writing={other} />);
+    const { container: text } = render(<WriteScreen statement={null} {...given} writing={other} />);
     await waitFor(() => expect(text.querySelectorAll(".found li")).toHaveLength(1));
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8" })));
     expect(notTranslated(text)).toEqual([]);

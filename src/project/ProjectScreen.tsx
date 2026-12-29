@@ -5,6 +5,8 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
+import { AiUseScreen } from "../ai-use/AiUseScreen.tsx";
+import type { AiUses } from "../ai-use/ai-use.ts";
 import { AssistantScreen } from "../assistant/AssistantScreen.tsx";
 import type { Assistant } from "../assistant/assistant.ts";
 import { Box } from "../box.tsx";
@@ -37,6 +39,7 @@ interface Given {
   recent: Recent;
   capabilities: Capabilities;
   builds: Builds;
+  aiUses: AiUses;
   writing: Writing;
   assistant: Assistant;
   providers: Providers;
@@ -50,7 +53,7 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "assistant";
+type Beside = "build" | "write" | "ai-use" | "assistant";
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -64,6 +67,7 @@ export function ProjectScreen({
   recent,
   capabilities,
   builds,
+  aiUses,
   writing,
   assistant,
   providers,
@@ -76,7 +80,14 @@ export function ProjectScreen({
   // The button that leaves a project goes with its page.
   const [came, setCame] = useState(focused);
   const [last, setLast] = useState("");
-  const [beside, setBeside] = useState(back ? wasAt(writing, assistant) : null);
+  // Who was writing or asking when the engine stopped is led back there.
+  const [beside, setBeside] = useState<Beside | null>(back ? wasAt(writing, assistant) : null);
+  /** The code of the statement on AI, which the person takes along to the text. */
+  const [statement, setStatement] = useState<string | null>(null);
+  const toText = (code: string | null = null) => {
+    setStatement(code);
+    setBeside("write");
+  };
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -90,6 +101,7 @@ export function ProjectScreen({
     project.leave();
   };
   const command = capabilities.commands.find((one) => one.name === "build");
+  const declare = capabilities.commands.find((one) => one.name === "declare");
   const root = state.next?.root ?? state.folder;
   const tools = toolsOf(capabilities);
   const toProject = () => {
@@ -103,6 +115,7 @@ export function ProjectScreen({
         project={state}
         root={root}
         capabilities={capabilities}
+        statement={statement}
         back={toProject}
         open={(tool) => open(tool, root)}
       />
@@ -129,8 +142,19 @@ export function ProjectScreen({
         text={writing.of(root)}
         root={root}
         back={toProject}
-        write={() => setBeside("write")}
+        write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
+      />
+    );
+  }
+  if (beside === "ai-use" && declare) {
+    return (
+      <AiUseScreen
+        command={declare}
+        use={aiUses.of(root)}
+        project={project}
+        back={toProject}
+        write={toText}
       />
     );
   }
@@ -139,7 +163,8 @@ export function ProjectScreen({
       state={state}
       capabilities={capabilities}
       build={command ? () => setBeside("build") : null}
-      write={() => setBeside("write")}
+      aiUse={declare ? () => setBeside("ai-use") : null}
+      write={() => toText()}
       ask={tools ? () => setBeside("assistant") : null}
       writing={writing}
       look={() => project.look()}
@@ -206,6 +231,8 @@ interface OpenedGiven {
   capabilities: Capabilities;
   /** Leads to where the paper is built. */
   build: (() => void) | null;
+  /** Leads to how AI was used for it. */
+  aiUse: (() => void) | null;
   /** Leads to where it is written. */
   write: () => void;
   /** Leads to the assistant, where the engine has one. */
@@ -221,6 +248,7 @@ function Opened({
   state,
   capabilities,
   build,
+  aiUse,
   write,
   ask,
   writing,
@@ -252,6 +280,11 @@ function Opened({
         {whole && build && (
           <Button className="main-button" onPress={build}>
             {t("build.title")}
+          </Button>
+        )}
+        {whole && aiUse && (
+          <Button className="main-button" onPress={aiUse}>
+            {t("ai_use.title")}
           </Button>
         )}
         {whole && ask && (

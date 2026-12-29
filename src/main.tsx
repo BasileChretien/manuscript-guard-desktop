@@ -4,6 +4,7 @@ import "./styles/app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { AiUses } from "./ai-use/ai-use.ts";
 import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
 import { Builds } from "./build/build.ts";
@@ -61,6 +62,7 @@ createRoot(root).render(
       audit={audit}
       project={project}
       builds={builds}
+      aiUses={new AiUses(turns)}
       writing={writing}
       assistant={assistant}
       recent={recent}

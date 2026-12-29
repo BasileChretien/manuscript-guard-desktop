@@ -46,6 +46,8 @@ which installs the pinned engine in `engine/.venv`.
 - `src/assistant/`: "Ask the assistant", a page of the project that is open. The engine's requests for it,
   and what it tells meanwhile, are known to `src/engine/assistant.ts` alone.
 - `src/audit/`: "Audit a paper".
+- `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
+  and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.
 - `src/dropped/`: what is dropped on the window, and where it goes.
 - `src/project/`: the project that is open, and those opened before. `turns.ts` lets what the person runs go before what the

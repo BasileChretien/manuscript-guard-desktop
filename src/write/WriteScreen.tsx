@@ -21,19 +21,31 @@ interface Given {
   project: ProjectState;
   root: string;
   capabilities: Capabilities;
+  /** The code of the statement on AI, where the person comes to put it in the text. */
+  statement: string | null;
   /** Leads to the project. */
   back: () => void;
   /** Opens a tool, to work in this project. */
   open: (command: Command) => void;
 }
 
-export function WriteScreen({ writing, project, root, capabilities, back, open }: Given) {
+export function WriteScreen({
+  writing,
+  project,
+  root,
+  capabilities,
+  statement,
+  back,
+  open,
+}: Given) {
   const { t } = useTranslation();
   const paper = writing.of(root);
   useSyncExternalStore(writing.subscribe, writing.changes);
   const { files, failed, at, opening, unopened } = paper.state;
   // A file the person went to by its name takes the focus to its text, and the first one does not.
   const [chosen, setChosen] = useState<string | null>(null);
+  /** Still to be put, in whichever file they go to. */
+  const [toPut, setToPut] = useState(statement);
   useEffect(() => {
     writing.enter(root);
     void paper.enter();
@@ -105,6 +117,11 @@ export function WriteScreen({ writing, project, root, capabilities, back, open }
               look={() => paper.look()}
               focused={chosen === at.of.file}
               given={given}
+              statement={
+                toPut === null
+                  ? null
+                  : { code: toPut, held: () => paper.holding(toPut), done: () => setToPut(null) }
+              }
             />
           )}
         </div>

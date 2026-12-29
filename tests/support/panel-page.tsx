@@ -16,7 +16,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { SENDING } from "./sending.ts";
-import { BUILDS, FILES, KEPT, noWriting, StandInShell, WATCHER } from "./shell.ts";
+import { AI_USES, BUILDS, FILES, KEPT, noWriting, StandInShell, WATCHER } from "./shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -44,6 +44,7 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      aiUses={AI_USES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
