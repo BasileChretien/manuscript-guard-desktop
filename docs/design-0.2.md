@@ -508,7 +508,18 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
    the whole title, heading or table cell, in this section.
 5. **No change.** "We did not do this, and why" is an answer too, and asks for the reason.
 6. **The end.** When every point is answered and no claim is refused, the page makes the response letter
-   and the copy of the paper with its changes marked.
+   as a Word document, and the copy of the paper with its changes marked. Until then it says which
+   points are not ready.
+
+   What Basile chose for it (2026-12-30):
+   - While a point is not ready the page can make a draft of the letter, for the co-authors. It says in
+     itself, in red, that it is not to be sent, and what is missing.
+   - Each document has a button that opens it, as where the paper is built. None opens by itself.
+   - The changes are Word's tracked changes, or are shown in colour, by a switch on the page.
+
+   A letter that is to be sent is asked for as at a submission, so the engine writes none while anything
+   stands against it. Then the paper is built, with its copy. Where the round has no Word file of what
+   was sent, the person can name it.
 
 ### What is checked, and what is not
 

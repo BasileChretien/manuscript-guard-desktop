@@ -823,6 +823,16 @@ main:has(.answers) {
   margin-bottom: 1.5rem;
 }
 
+/* The points that are not ready: there can be forty. */
+.open-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
 .points {
   position: sticky;
   top: 1rem;

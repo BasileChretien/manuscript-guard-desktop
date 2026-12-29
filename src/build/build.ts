@@ -8,16 +8,31 @@ import type { Project } from "../project/project.ts";
 import { readTold, type Told } from "./told.ts";
 
 /** The arguments of the engine's `build` this screen knows by name. */
-export const KNOWN = { json: "json", offline: "offline", unchecked: "skip_checks" } as const;
+export const KNOWN = {
+  ...{ json: "json", offline: "offline", unchecked: "skip_checks" },
+  ...{ marked: "marked_up", inColour: "highlight" },
+} as const;
+/** The one that is a file. */
+export const SINCE = "since";
 
 /** The steps of a build the app has words for. */
 export const STEPS = ["check", "write", "supplement", "look-over"] as const;
+
+/** A copy of the paper that shows what changed since it was sent. */
+export interface Marked {
+  /** The Word file that was sent, or `null` where the last round of review keeps it. */
+  since: string | null;
+  /** Whether the changes are shown in colour, and not as Word's tracked changes. */
+  inColour: boolean;
+}
 
 export interface Wanted {
   /** Whether the citations stay linked to Zotero, or are plain text. */
   live: boolean;
   /** Whether it is built though checks fail. The engine then puts that in its name. */
   unchecked: boolean;
+  /** The copy that is made beside it, if any. */
+  marked?: Marked;
 }
 
 /** What the shell does with a file that was built (src-tauri/src/documents.rs). */
@@ -28,11 +43,22 @@ export interface Documents {
   show: (path: string) => Promise<void>;
 }
 
-const givenFor = ({ live, unchecked }: Wanted) => ({
+const givenFor = ({ live, unchecked, marked }: Wanted) => ({
   [KNOWN.json]: true,
   ...(!live && { [KNOWN.offline]: true }),
   ...(unchecked && { [KNOWN.unchecked]: true }),
+  ...(marked && { [KNOWN.marked]: true }),
+  ...(marked?.inColour && { [KNOWN.inColour]: true }),
+  ...(marked && marked.since !== null && { [SINCE]: marked.since }),
 });
+
+/** The copy that a build was asked for, by what it was given. */
+function markedIn({ [SINCE]: since, ...more }: Run["more"]): Pick<Wanted, "marked"> {
+  if (!(KNOWN.marked in more)) return {};
+  return {
+    marked: { since: typeof since === "string" ? since : null, inColour: KNOWN.inColour in more },
+  };
+}
 
 /** What the engine says that such a build may do on the web. */
 export const onTheWeb = (command: Command, wanted: Wanted): string[] =>
@@ -89,7 +115,10 @@ export interface Way {
 /** What can be built where the engine stopped, by what it says would work, in all else as it was asked
  * for then. */
 export function insteadOf(run: Run): Way[] {
-  const was = { live: !(KNOWN.offline in run.more), unchecked: KNOWN.unchecked in run.more };
+  const was = {
+    ...{ live: !(KNOWN.offline in run.more), unchecked: KNOWN.unchecked in run.more },
+    ...markedIn(run.more),
+  };
   return (toldOf(run)?.instead ?? []).flatMap(({ says, values }): Way[] => {
     if (Object.keys(values).length !== 1) return [];
     if (values[KNOWN.unchecked] === true)

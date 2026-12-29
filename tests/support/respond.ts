@@ -5,6 +5,14 @@ import { command, DOCUMENT } from "./shell.ts";
 
 export const ROOT = "C:\\papers\\論文";
 const RESPOND = command("respond", "open a revision round");
+const flag = (option: string) => ({
+  ...{ type: "boolean", default: false },
+  "x-argv": { option, sets: true },
+});
+const takes = (properties: object) => ({
+  arguments: { type: "object", properties, additionalProperties: false, required: [] },
+  ...{ effects: [], undeclared: [] },
+});
 export const CAPABLE = {
   ...DOCUMENT,
   commands: [
@@ -12,21 +20,27 @@ export const CAPABLE = {
     command("next", "say what to do now"),
     {
       ...RESPOND,
-      arguments: {
-        type: "object",
-        properties: {
-          open: { type: "boolean", default: false, "x-argv": { option: "--open", sets: true } },
-          sent: {
-            ...{ type: "string", "x-kind": "path", "x-path": ["folder"] },
-            "x-argv": { option: "--sent" },
-          },
-          json: { type: "boolean", default: false, "x-argv": { option: "--json", sets: true } },
+      ...takes({
+        open: flag("--open"),
+        sent: {
+          ...{ type: "string", "x-kind": "path", "x-path": ["folder"] },
+          "x-argv": { option: "--sent" },
         },
-        additionalProperties: false,
-        required: [],
-      },
-      effects: [],
-      undeclared: [],
+        submission: flag("--submission"),
+        word: flag("--word"),
+        json: flag("--json"),
+      }),
+    },
+    {
+      ...command("build", "produce the .docx"),
+      ...takes({
+        offline: flag("--offline"),
+        skip_checks: flag("--skip-checks"),
+        json: flag("--json"),
+        marked_up: flag("--marked-up"),
+        since: { type: "string", "x-kind": "path", "x-argv": { option: "--since" } },
+        highlight: flag("--highlight"),
+      }),
     },
   ],
   gates: [{ id: "G13", says: "The reviewers are answered" }],

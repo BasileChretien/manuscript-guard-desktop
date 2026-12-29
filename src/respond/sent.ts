@@ -1,7 +1,8 @@
-// What the journal received, given to a round of review: as the round is opened, or later to one that has
-// no copy of it. The engine makes the copy and writes the round's file, and says how the rounds stand
-// then.
+// What the person has the engine's `respond` write. What the journal received is given to a round of
+// review: as the round is opened, or later to one that has no copy of it. The engine makes the copy and
+// writes the round's file, and says how the rounds stand then. And the response letter is made of them.
 
+import type { Marked } from "../build/build.ts";
 import { Desk, type Run } from "../commands/desk.ts";
 import type { Command } from "../engine/capabilities.ts";
 import type { Turns } from "../project/turns.ts";
@@ -13,7 +14,10 @@ export type Act =
   | { kind: "open"; sent: string | null }
   /** `round` is where they asked. The engine gives the copy to each round that was opened for that
    * text. */
-  | { kind: "give"; round: number; sent: string };
+  | { kind: "give"; round: number; sent: string }
+  /** The response letter, or a draft of it while a point is not ready. What it says is `letter.ts`.
+   * `copy` is the copy of the paper with its changes marked that is to follow it, if any. */
+  | { kind: "letter"; draft: boolean; copy: Marked | null };
 
 /** What hears of the rounds. */
 interface Hearing {
@@ -44,12 +48,23 @@ export class Sent {
     return this.#act;
   }
 
+  /** Forgets how it went, once it has ended. A letter stays: it is there to be opened. */
+  forget(command: Command): void {
+    if (this.#act?.kind !== "letter") this.desk.forget(command);
+  }
+
   /** Has the engine do it, unless it is at work already, and gives whether it did. */
   async start(command: Command, root: string, act: Act): Promise<boolean> {
     if (this.desk.of(command).run?.kind === "running") return false;
     this.#act = act;
+    const asked = { folder: root, values: {}, more: valuesOf(act) };
+    if (act.kind === "letter") {
+      // It goes where what is built goes, which is none of the project's own files.
+      await this.desk.run(command, asked);
+      return isDone(this.desk.of(command).run);
+    }
     const isSaved = this.#hearing.saving(root);
-    await this.desk.run(command, { folder: root, values: {}, more: valuesOf(act) });
+    await this.desk.run(command, asked);
     const { run } = this.desk.of(command);
     if (run?.kind !== "ended") return false;
     const how = wentHow(run);
@@ -61,11 +76,19 @@ export class Sent {
   }
 }
 
-export const valuesOf = (act: Act): Record<string, unknown> => ({
-  json: true,
-  ...(act.kind === "open" && { open: true }),
-  ...(act.sent !== null && { sent: act.sent }),
-});
+export function valuesOf(act: Act): Record<string, unknown> {
+  if (act.kind === "letter") {
+    // One that is to be sent is not written while anything stands against it.
+    return { json: true, word: true, ...(!act.draft && { submission: true }) };
+  }
+  return {
+    json: true,
+    ...(act.kind === "open" && { open: true }),
+    ...(act.sent !== null && { sent: act.sent }),
+  };
+}
+
+const isDone = (run: Run | null): boolean => run !== null && wentHow(run) === "done";
 
 /** What it said of the rounds once it had ended, if anything. */
 const toldBy = (run: Run): Told | null =>

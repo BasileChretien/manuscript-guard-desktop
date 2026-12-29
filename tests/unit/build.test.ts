@@ -215,6 +215,15 @@ test("what cannot be read whole is shown as what was printed alone", () => {
   expect(asShown(lost)).toBe(lost);
 });
 
+test("another way still makes the copy with the changes marked, where one was asked for", () => {
+  const more = { offline: true, marked_up: true, since: "D:\\sent.docx" };
+  const [draft] = insteadOf(ended(REFUSED, { exit: 1, more }));
+  expect(draft?.wanted).toEqual({
+    ...{ live: false, unchecked: true },
+    marked: { since: "D:\\sent.docx", inColour: false },
+  });
+});
+
 test("what the build may fetch from the web is what the engine says of it", () => {
   const sends = (says: string, unless: { argument: string }[]) => ({
     ...{ kind: "sends", says, when: [], unless, yes: null, keys: false },
@@ -254,6 +263,14 @@ test.each([
     { offline: true, skip_checks: true },
   ],
   [{ live: true, unchecked: false }, {}],
+  [
+    { live: false, unchecked: false, marked: { since: null, inColour: false } },
+    { offline: true, marked_up: true },
+  ],
+  [
+    { live: false, unchecked: false, marked: { since: "D:\\sent.docx", inColour: true } },
+    { offline: true, marked_up: true, since: "D:\\sent.docx", highlight: true },
+  ],
 ])("asked for %o, the engine is given %o", (wanted, values) => {
   const { builds, jobs } = building();
   void builds.start(BUILD, ROOT, wanted);

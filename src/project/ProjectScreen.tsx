@@ -142,7 +142,9 @@ export function ProjectScreen({
       <AnswerScreen
         rounds={rounds}
         capabilities={capabilities}
+        builds={builds}
         text={writing.of(root)}
+        write={() => toText()}
         choose={choose}
         root={root}
         named={state.folder}

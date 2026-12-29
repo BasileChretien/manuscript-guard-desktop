@@ -2,6 +2,7 @@
 // respond.schema.json, to which `tests/contract` holds what is read here). Whether a point is
 // answered, and whether anything found refuses its answer, is the engine's word.
 
+import { every } from "../build/told.ts";
 import { type Finding, isObject, isText, readFinding } from "../findings/findings.ts";
 
 const SCHEMA = "manuscript-guard/respond/1";
@@ -75,12 +76,6 @@ export function readRounds(json: unknown): Told | null {
 }
 
 type Read<Item> = (one: Record<string, unknown>) => Item | null;
-
-function every<Item>(list: unknown, read: Read<Item>): Item[] | null {
-  if (!Array.isArray(list)) return null;
-  const all = list.map((one) => (isObject(one) ? read(one) : null));
-  return all.every((one) => one !== null) ? all : null;
-}
 
 /** Whether it is a text, or `null`, by which the engine says that there is none. */
 const isSaid = (one: unknown): one is string | null => one === null || typeof one === "string";

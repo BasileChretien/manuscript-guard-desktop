@@ -278,12 +278,16 @@ test("how it went is no longer said to who comes back, but for one that ended wh
 
 test("what is not saved is not in the copy, which is said where the project is what was sent", async () => {
   const writing = noWriting();
-  let hears = () => {};
+  const watchers = new Set<() => void>();
   const subscribe = (watcher: () => void) => {
-    hears = watcher;
-    return () => {};
+    watchers.add(watcher);
+    return () => watchers.delete(watcher);
   };
-  const paper = { subscribe, unsaved: [] as string[] };
+  const paper = {
+    subscribe,
+    unsaved: [] as string[],
+    state: { files: { files: [], leftOut: [] } },
+  };
   writing.of = () => paper as unknown as Paper;
   const app = await answering(said([]), { writing });
   const says = /^Some of the text is not saved\./;
@@ -291,7 +295,9 @@ test("what is not saved is not in the copy, which is said where the project is w
   await app.user.click(radio(YES));
   expect(screen.queryByText(says)).toBeNull();
   paper.unsaved.push("manuscript/main.md");
-  act(() => hears());
+  act(() => {
+    for (const hears of watchers) hears();
+  });
   expect(screen.getByText(says)).toBeVisible();
   await app.user.click(radio(NO));
   expect(screen.queryByText(says)).toBeNull();
@@ -390,7 +396,10 @@ test("while one is at work the other waits for it", async () => {
 
 test("both forms have no fault a machine can find, and every word of the app's is translated", async () => {
   const writing = noWriting();
-  const paper = { subscribe: () => () => {}, unsaved: ["manuscript/main.md"] } as unknown as Paper;
+  const paper = {
+    ...{ subscribe: () => () => {}, unsaved: ["manuscript/main.md"] },
+    state: { files: { files: [], leftOut: [] } },
+  } as unknown as Paper;
   writing.of = () => paper;
   const app = await answering(said([bare(1)]), { writing });
   await app.press("Give the text as it was sent");
