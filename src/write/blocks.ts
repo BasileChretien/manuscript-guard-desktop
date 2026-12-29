@@ -60,8 +60,12 @@ const UNDERLINE = /^(?:=+|-+)[ \t]*(?:\n|$)/;
 const GOES_ON = /^(?:[ \t]|[:~][ \t])/;
 /** The title of a table, which stands above it or else below. */
 const TITLE = /^ {0,3}(?:[Tt]able:|:[^\p{P}])/u;
-/** A table has a line of dashes at its top, or under its heads. */
-const TABLE = /^(?:[^\n]*\n)?(?=[^\n]*-)[-:|+ \t]+(?:\n|$)/;
+/** A table has a line of dashes under its heads, or at its top with a row under it. */
+const TABLE = /^(?:[^\n]*\S[^\n]*\n(?=[^\n]*-)[-:|+ \t]+(?:\n|$)|(?=[^\n]*-)[-:|+ \t]+\n[^\n]*\S)/;
+/** Settings have one too. Pandoc makes a table of them only where a title above still wants one. */
+const SET = /^---[ \t]*\n[\s\S]*\n(?:---|\.{3})[ \t]*$/;
+/** Lines that can stand right above a part and are none of it: the mark of a div, a comment, a tag. */
+const ABOVE = /^(?:(?: {0,3}:{3,}[^\n]*|<!--[\s\S]*?-->[ \t]*|<[^<>\n]*>[ \t]*)\n)+/;
 /** An item of a list, by its mark or by its number. The parser knows some of the numbers, and takes another
  * mark for another list. */
 const ITEMS = [
@@ -78,8 +82,9 @@ function parted(read: string, lines: readonly Span[]): Span[] {
   });
   // What the last one still wants: a title its table, a table its title, or the head of a table its rows.
   let wants: "table" | "title" | "rows" | null = null;
+  const bare = (one: Span | undefined) => says(one).replace(ABOVE, "");
   return joined(together, (one, last) => {
-    const now = says(one);
+    const now = bare(one);
     const had = wants;
     if (had === "rows" && last && one.from === last.to + 1) {
       wants = null;
@@ -87,12 +92,12 @@ function parted(read: string, lines: readonly Span[]): Span[] {
     }
     const isHeading = HEADED.test(now);
     // One line with dashes under it is a heading, but for the table that a title waits for.
-    const isTable = TABLE.test(now) && (had === "table" || !isHeading);
+    const isTable = TABLE.test(now) && (had === "table" || !(isHeading || SET.test(now)));
     if (TITLE.test(now)) wants = had === "title" ? null : "table";
     else if (had === "table") wants = isTable && isHeading ? "rows" : null;
     else wants = isTable ? "title" : null;
     if ((had === "title" && TITLE.test(now)) || (had === "table" && isTable)) return true;
-    return GOES_ON.test(now) || ITEMS.some((item) => item.test(now) && item.test(says(last)));
+    return GOES_ON.test(now) || ITEMS.some((item) => item.test(now) && item.test(bare(last)));
   });
 }
 

@@ -221,6 +221,39 @@ describe("what pandoc reads as one part is never cut, though the parser of the e
     whole([`${FIRST}\n\n: One.\n\n${PIPES}`, LAST]);
   });
 
+  // What stands right above a part is none of it, and does not hide what it is.
+  test.each([
+    ["the mark of a div", "::: {.wide}", "\n:::"],
+    ["the mark of a div in a div", "::::: {.wide}\n::: {#tbl-one}", "\n:::\n:::::"],
+    ["a comment", "<!-- the first table -->", ""],
+    ["a comment of two lines", "<!-- the first\ntable -->", ""],
+    ["a tag", '<div class="wide">', "\n</div>"],
+  ])("under %s", (_, above, below) => {
+    whole([FIRST, `${above}\n${PIPES}\n\nTable: Baseline.${below}`, LAST]);
+    whole([FIRST, `${above}\n${PIPES}\n\n: Baseline. {#tbl-one}${below}`, LAST]);
+    whole([FIRST, `${above}\nTable: Baseline.\n\n${PIPES}${below}`, LAST]);
+    whole([FIRST, `${above}\nTable: Baseline.\n\n${SIMPLE}${below}`, LAST]);
+    whole([FIRST, `${above}\n(1) Adults.\n\n(2) Consent given.${below}`, LAST]);
+    whole([FIRST, `${above}\n${PIPES}\n\nTable: One.`, `${GRID}\n\nTable: Two.${below}`, LAST]);
+  });
+
+  test("a div that is closed past an empty line has a place before that", () => {
+    whole([FIRST, `::: {.wide}\n${PIPES}\n\nTable: Baseline.`, ":::", LAST]);
+    whole([FIRST, `::: {.wide}\nTable: Baseline.\n\n${SIMPLE}`, ":::", LAST]);
+    whole([FIRST, "::: {.box}\n(1) Adults.\n\n(2) Consent given.", ":::", LAST]);
+  });
+
+  test("a rule, or settings further down, are no table that waits for its title", () => {
+    const titled = `Table: Baseline.\n\n${PIPES}`;
+    whole([FIRST, "---", titled, LAST]);
+    whole([FIRST, "-----", titled, LAST]);
+    whole([FIRST, "---\nnote: a\n---", titled, LAST]);
+    whole([FIRST, "---\nnote: a\nother: b\n...", titled, LAST]);
+    whole([titled, LAST], "markdown", ["---\ntitle: a\n---\n\n", "\n"]);
+    // Pandoc makes a table of them for a title above that has none.
+    whole([FIRST, "Table: Baseline.\n\n---\nnote: a\n---", LAST]);
+  });
+
   test("what is not of one kind is not taken for one part", () => {
     whole([FIRST, "- one\n- two", "1. one\n2. two", LAST]);
     whole([FIRST, "Table 1 has them all.", PIPES, LAST]);
