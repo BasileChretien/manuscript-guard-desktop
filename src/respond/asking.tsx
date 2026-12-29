@@ -15,6 +15,9 @@ export interface Asking extends Given {
   command: Command;
   sent: Sent;
   choose: Choose;
+  /** The project's folder as the person named it. The engine's name for it, `root`, is another one where
+   * a drive stands for a folder of the network. */
+  named: string;
 }
 
 /** Whether anything is at work, and how what this form asked for went, where that is what was asked for
@@ -66,7 +69,7 @@ export function How({
   run,
   done,
   not,
-  unsure = null,
+  unsure,
 }: {
   asking: Asking;
   /** What it is called, since the page can have two of them. */
@@ -77,7 +80,7 @@ export function How({
   done: string | null;
   not: string;
   /** What is said where it may have been done all the same. */
-  unsure?: string | null;
+  unsure: string;
 }) {
   const here = useRef<HTMLDivElement>(null);
   const isOver = run?.kind === "ended";
@@ -93,6 +96,7 @@ export function How({
   }, [isAsking, isOver]);
   const how = run && wentHow(run);
   const isSaid = run?.kind === "ended" && run.outcome.kind === "done";
+  const words = { done, not, unsure: null };
   return (
     <div ref={here}>
       <RunView
@@ -104,8 +108,8 @@ export function How({
         own={{
           label,
           step: () => null,
-          ended: isSaid ? (how === "done" ? done : not) : null,
-          after: how === "unsure" && unsure && <p className="note">{unsure}</p>,
+          ended: isSaid && how ? words[how] : null,
+          after: how === "unsure" && <p className="note">{unsure}</p>,
         }}
       />
     </div>

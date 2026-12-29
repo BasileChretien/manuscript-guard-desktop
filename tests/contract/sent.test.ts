@@ -19,7 +19,7 @@ import { askedOf } from "../../src/commands/effects.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { COMMAND, Rounds } from "../../src/respond/rounds.ts";
-import { type Act, openedIn, valuesOf, wentHow } from "../../src/respond/sent.ts";
+import { type Act, isKeptIn, openedIn, valuesOf, wentHow } from "../../src/respond/sent.ts";
 
 const all = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 2-")));
 const root = join(all, "now");
@@ -62,7 +62,18 @@ async function does(act: Act) {
   await rounds.sent.start(command, root, act);
   const { run } = rounds.sent.desk.of(command);
   if (!run) throw new Error("nothing was run");
-  return { how: wentHow(run), printed: run.printed, opened: openedIn(run) };
+  const kept = act.kind === "give" ? isKeptIn(run, act.round) : null;
+  return { how: wentHow(run), printed: run.printed, opened: openedIn(run), kept };
+}
+
+/** The round is as an older version left it: it says what it was opened for, and has no copy. */
+function older(number: number) {
+  const path = join(root, `revision/round-${number}.yaml`);
+  const note = readFileSync(path, "utf-8");
+  const old = note.replace(/submitted_copy:\n(?: {2}.*\n)+submitted_sha256: .*\n/, "");
+  expect(old).not.toBe(note);
+  writeFileSync(path, old);
+  rmSync(join(root, `revision/round-${number}`), { recursive: true });
 }
 
 const ACTS: Act[] = [
@@ -118,13 +129,22 @@ test("another round leaves the first as it is, and keeps the text as it is saved
   expect(readFileSync(join(root, "revision/round-2/submitted/main.md"), "utf-8")).toBe(NOW);
 });
 
+test("a text goes to the round that was opened for it, wherever it was asked for", async () => {
+  older(1);
+  older(2);
+  const was = readFileSync(NOTE, "utf-8");
+  const { how, kept, printed } = await does({ kind: "give", round: 1, sent: root });
+  // The engine did what it was asked, and this round still has none.
+  expect([how, kept]).toEqual(["done", false]);
+  expect(printed).toContain("round 2 now keeps the manuscript as it was sent");
+  expect(rounds.state.told?.rounds).toMatchObject([
+    { round: 1, sent: { isKept: false } },
+    { round: 2, sent: { isKept: true } },
+  ]);
+  expect(readFileSync(NOTE, "utf-8")).toBe(was);
+});
+
 test("a round with no copy is given the text it was opened for, and no other", async () => {
-  // As an older version left it.
-  rmSync(join(root, "revision/round-1"), { recursive: true });
-  const note = readFileSync(NOTE, "utf-8");
-  const old = note.replace(/submitted_copy:\n(?: {2}.*\n)+submitted_sha256: .*\n/, "");
-  expect(old).not.toBe(note);
-  writeFileSync(NOTE, old);
   rmSync(join(root, "revision/round-2.yaml"));
   rmSync(join(root, "revision/round-2"), { recursive: true });
 
@@ -136,7 +156,14 @@ test("a round with no copy is given the text it was opened for, and no other", a
   expect(rounds.state.told?.rounds).toMatchObject([{ round: 1, sent: { isKept: false } }]);
 
   const right = await does({ kind: "give", round: 1, sent: before });
-  expect(right.how).toBe("done");
+  expect([right.how, right.kept]).toEqual(["done", true]);
   expect(rounds.state.told?.rounds).toMatchObject([{ round: 1, sent: { isKept: true } }]);
   expect(readFileSync(join(root, "revision/round-1/submitted/main.md"), "utf-8")).toBe(SENT);
+});
+
+test("an engine that stops on an error of its own does not say how the rounds are", async () => {
+  rmSync(join(root, "revision"), { recursive: true });
+  writeFileSync(join(root, "revision"), "a file where the folder is to be");
+  const { how, opened } = await does({ kind: "open", sent: null });
+  expect([how, opened]).toEqual(["unsure", null]);
 });

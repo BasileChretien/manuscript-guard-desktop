@@ -39,7 +39,7 @@ export function NewRound({ asking, isAsked, isFirst, held, isUnsaved, opened }: 
       {isAsked && (
         <Form
           choose={asking.choose}
-          root={asking.root}
+          itself={[asking.root, asking.named]}
           isFirst={isFirst}
           isUnsaved={isUnsaved}
           isHeld={isAtWork || held !== null}
@@ -66,14 +66,16 @@ type Answer = (typeof ANSWERS)[number];
 
 function Form({
   choose,
-  root,
+  itself,
   isFirst,
   isUnsaved,
   isHeld,
   start,
   children,
-}: Pick<Asking, "choose" | "root"> &
+}: Pick<Asking, "choose"> &
   Pick<Given, "isFirst" | "isUnsaved"> & {
+    /** The names that the app knows the project's own folder by. */
+    itself: readonly string[];
     isHeld: boolean;
     /** Opens it from this folder, or from the project as it is. */
     start: (folder: string | null) => void;
@@ -92,7 +94,8 @@ function Form({
   }, [tried]);
   const folder = pathFrom(typed);
   /** What is wrong with the folder. The project itself is none: the person has just said so. */
-  const wrong = wrongFolder(typed) ?? (samePath(folder, root) ? "itself" : null);
+  const isItself = itself.some((one) => samePath(folder, one));
+  const wrong = wrongFolder(typed) ?? (isItself ? "itself" : null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (isHeld) return;

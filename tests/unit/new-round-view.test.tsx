@@ -123,6 +123,21 @@ test("a project that has changed is not itself what was sent", async () => {
   expect(app.runs()).toHaveLength(before);
 });
 
+test("nor is it by another name, as of a drive that stands for a folder of the network", async () => {
+  const app = await answering(said([]), { root: "\\\\server\\share\\論文" });
+  expect(asked(app)?.folder).toBe("\\\\server\\share\\論文");
+  await app.user.click(radio(NO));
+  const before = app.runs().length;
+  // As the person named it when they opened it, and as the page names it.
+  for (const name of [ROOT, "\\\\server\\share\\論文"]) {
+    await app.user.clear(screen.getByLabelText(WHERE));
+    await app.user.type(screen.getByLabelText(WHERE), name);
+    await app.press("Open the round");
+    expect(screen.getByText(/^This is the project that is open/), name).toBeVisible();
+  }
+  expect(app.runs()).toHaveLength(before);
+});
+
 test("where the engine opens none it is said, with why, and what was filled in stays", async () => {
   const app = await answering(said([]));
   await app.user.click(radio(NO));
@@ -176,6 +191,22 @@ test("one that was stopped may be open all the same, and none is opened before t
   await app.ends("respond", said([]), 1);
   expect(isHeld("Open the round")).toBe(false);
   expect(screen.queryByText(/^The rounds are read again first\./)).toBeNull();
+});
+
+test("an engine that stopped on an error of its own may have opened one before that", async () => {
+  const app = await opening();
+  await app.prints("OSError: there is no space left on the disk");
+  // A refusal comes with the rounds, and this did not.
+  await app.ends("respond", null, 2);
+  expect(went()).not.toHaveTextContent(/No round was opened/);
+  expect(screen.getByText(/^A round may have been opened all the same\./)).toBeVisible();
+  await waitFor(() => expect(asked(app)?.values).toEqual({ json: true }));
+  const before = app.runs().length;
+  expect(isHeld("Open the round")).toBe(true);
+  await app.press("Open the round");
+  expect(app.runs()).toHaveLength(before);
+  await app.ends("respond", said([round(1)]), 1);
+  expect(screen.getByRole("heading", { level: 2, name: "Round 1" })).toBeVisible();
 });
 
 test("where the rounds cannot be read after one was stopped, none is opened before they are", async () => {
@@ -309,6 +340,38 @@ test("a folder that holds another text is refused, with why, and can be put righ
   expect(screen.getByText(/other text for main\.md$/)).toHaveAttribute("data-from", "engine");
   expect(screen.getByLabelText(WHERE)).toHaveValue(SENT);
   expect(isHeld("Keep this text")).toBe(false);
+});
+
+test("a text that another round was opened for is not said to be kept for this one", async () => {
+  const app = await answering(said([bare(1), bare(2), round(3)]));
+  await app.user.click(screen.getByRole("radio", { name: "Round 1" }));
+  await app.press("Give the text as it was sent");
+  await app.user.type(screen.getByLabelText(WHERE), SENT);
+  await app.press("Keep this text");
+  await app.prints("round 2 now keeps the manuscript as it was sent");
+  await app.ends("respond", said([bare(1), round(2), round(3)]));
+  expect(went(KEEPING)).toHaveTextContent(/^This round was given no copy\./);
+  expect(screen.getByText(/^round 2 now keeps/)).toHaveAttribute("data-from", "engine");
+  expect(screen.getByText(/^This round has no copy of the text from before/)).toBeVisible();
+  // Another folder can be given at once.
+  expect(screen.getByLabelText(WHERE)).toHaveValue(SENT);
+  expect(isHeld("Keep this text")).toBe(false);
+});
+
+test("a text that may have been kept all the same is not said not to be", async () => {
+  const app = await answering(said([bare(1)]));
+  await app.press("Give the text as it was sent");
+  await app.user.type(screen.getByLabelText(WHERE), SENT);
+  await app.press("Keep this text");
+  await app.ends("respond", null, 2);
+  expect(went(KEEPING)).not.toHaveTextContent(/Nothing was kept/);
+  expect(screen.getByText(/^The text may have been kept all the same\./)).toBeVisible();
+  await waitFor(() => expect(asked(app)?.values).toEqual({ json: true }));
+  await app.ends("respond", said([bare(1)]), 1);
+  // Nor is it said which round has it, where the engine did not.
+  await app.press("Keep this text");
+  await app.ends("respond", null);
+  expect(went(KEEPING)).toHaveTextContent(/^It finished without an error/);
 });
 
 test("while one is at work the other waits for it", async () => {

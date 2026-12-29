@@ -6,6 +6,7 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { pathFrom } from "../commands/paths.ts";
 import { type Asking, FolderAsSent, How, useWork, wrongFolder } from "./asking.tsx";
+import { isKeptIn } from "./sent.ts";
 import type { Round } from "./told.ts";
 
 export function GiveSent({ asking, round }: { asking: Asking; round: Round }) {
@@ -24,6 +25,7 @@ export function GiveSent({ asking, round }: { asking: Asking; round: Round }) {
   const wrong = wrongFolder(typed);
   const isWithout = !round.sent.isKept;
   if (!isWithout && !run) return null;
+  const isKept = run && isKeptIn(run, round.round);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (wrong) return setTries(tries + 1);
@@ -63,8 +65,9 @@ export function GiveSent({ asking, round }: { asking: Asking; round: Round }) {
         label={t("respond.give.how")}
         isAsking={isWithout && isAsked}
         run={run}
-        done={t("respond.give.done")}
+        done={isKept === null ? null : t(isKept ? "respond.give.done" : "respond.give.other")}
         not={t("respond.give.not")}
+        unsure={t("respond.give.unsure")}
       />
     </>
   );

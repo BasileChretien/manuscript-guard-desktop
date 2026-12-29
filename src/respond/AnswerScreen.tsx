@@ -29,6 +29,8 @@ interface Given {
   choose: Choose;
   /** The project's own folder. */
   root: string;
+  /** The same as the person named it when they opened it. */
+  named: string;
   /** Whether nothing tells the app that a file in it has changed. */
   isUnwatched: boolean;
   /** Leads to the project. */
@@ -43,6 +45,7 @@ export function AnswerScreen({
   text,
   choose,
   root,
+  named,
   isUnwatched,
   back,
   open,
@@ -63,7 +66,7 @@ export function AnswerScreen({
   // How it went is not said again to who comes back.
   useEffect(() => () => command && sent.desk.forget(command), [sent, command]);
   const { told, doing, old, failed } = state;
-  const asking = command && { command, sent, choose, root, capabilities, open };
+  const asking = command && { command, sent, choose, root, named, capabilities, open };
   const isFirst = told?.rounds.length === 0;
   const opened = () => {
     setAsked(false);

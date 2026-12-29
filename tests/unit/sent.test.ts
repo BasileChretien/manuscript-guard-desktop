@@ -77,16 +77,19 @@ test("where the engine refuses, nothing was written, and no file is said to have
   expect(heard).toEqual([`saving in ${ROOT}`, `taken of ${ROOT}`]);
 });
 
-test.each<Outcome>([{ kind: "stopped" }, { kind: "late" }, { kind: "lost" }, done("no round")])(
-  "where it cannot be known what was written, the rounds are read again: %o",
-  async (how) => {
-    const { jobs, heard, sent } = made();
-    const ended = sent.start(RESPOND, ROOT, FIRST);
-    jobs[0]?.end(how);
-    await ended;
-    expect(heard).toEqual([`saving in ${ROOT}`, "saved", "read again"]);
-  },
-);
+test.each<Outcome>([
+  ...[{ kind: "stopped" } as const, { kind: "late" } as const, { kind: "lost" } as const],
+  // It says that it did it, and not how the rounds are now.
+  done("no round"),
+  // It stopped on an error of its own, which can be after it wrote the round.
+  ...[done(null, 2), done("no round", 1)],
+])("where it cannot be known what was written, the rounds are read again: %o", async (how) => {
+  const { jobs, heard, sent } = made();
+  const ended = sent.start(RESPOND, ROOT, FIRST);
+  jobs[0]?.end(how);
+  await ended;
+  expect(heard).toEqual([`saving in ${ROOT}`, "saved", "read again"]);
+});
 
 test("what is for a program to read is not among what it printed", async () => {
   const { jobs, sent } = made();

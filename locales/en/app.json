@@ -514,7 +514,9 @@
       "run": "Keep this text",
       "how": "How keeping the text goes",
       "done": "The text as it was sent is now kept. What an answer says is new is compared with it.",
-      "not": "Nothing was kept. What the engine says of it is below."
+      "other": "This round was given no copy. The text in that folder is the one another round was opened for, and that round has it now. What the engine says of it is below.",
+      "not": "Nothing was kept. What the engine says of it is below.",
+      "unsure": "The text may have been kept all the same. The app reads the rounds again, and shows the folder if it was."
     },
     "which": "Which round to show",
     "round": "Round {{round, number}}",

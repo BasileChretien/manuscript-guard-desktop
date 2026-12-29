@@ -17,6 +17,7 @@ import { StandInKeys } from "./keys.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
 import { AI_USES, BUILDS, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
+/** What the engine says of the project at `ROOT`. */
 export const NEXT = {
   ...{ schema: "manuscript-guard/next/2", root: ROOT, notes: [], actions: [] },
   project: { kind: "project", error: null },
@@ -30,6 +31,8 @@ export async function ready({
   unwatched = false,
   writing = noWriting(),
   folder = async (): Promise<string | null> => ROOT,
+  /** The engine's own name for the folder that the person opens as `ROOT`. */
+  root = ROOT,
 } = {}) {
   const shell = new StandInShell();
   shell.document = document;
@@ -89,8 +92,10 @@ export async function ready({
   await press("Open a project");
   await user.type(screen.getByLabelText(/^The project’s folder/), ROOT);
   await press("Open the project");
-  await ends("next", NEXT);
+  await ends("next", { ...NEXT, root });
   await ends("check", FOUND);
+  // Only then is it watched under that name, and what was read before may have changed.
+  if (root !== ROOT) await ends("next", { ...NEXT, root });
   return { view, user, press, runs, ends, fails, prints, hear, changes };
 }
 
