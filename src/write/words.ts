@@ -67,6 +67,8 @@ function asRead(asked: string): RegExp {
     parts.push(
       plain(asked.slice(end, index)),
       `(?:${[all, ...forms(groups)].map(plain).join("|")})`,
+      // The letter of a part goes with its reference: "2a" is not the first signs of part b.
+      groups.letter ? `(?<!${POINTER}(?=[A-Za-z]))` : "",
     );
     end = index + all.length;
   }

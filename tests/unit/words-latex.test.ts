@@ -57,6 +57,13 @@ describe("words that a page shows are found in a text in LaTeX", () => {
     expect(found(claim, text)).toHaveLength(isAccepted ? 1 : 0),
   );
 
+  test("the letter of a part is selected with it, and leads to no other part", () => {
+    const text = raw`as shown in Figure~\ref{km}b. Later, as shown in Figure~\ref{km}a.`;
+    expect(found("as shown in Figure 2a", text)).toEqual([raw`as shown in Figure~\ref{km}a`]);
+    // The engine accepts the figure alone, wherever a part of it is named.
+    expect(found("as shown in Figure 2", text)).toHaveLength(2);
+  });
+
   test("and all of what is written there is selected", () => {
     expect(found("in vitro first", raw`grown \emph{in vitro} first, then`)).toEqual([
       raw`in vitro} first`,
