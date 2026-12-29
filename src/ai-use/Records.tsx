@@ -66,7 +66,8 @@ function One({ of, purposes }: { of: OnRecord; purposes: readonly Purpose[] }) {
   const { t } = useTranslation();
   const { provider, model, reported, record, on, taken, assistant } = of;
   const all = assistant?.answered.length ? assistant.answered : [reported ?? model];
-  const others = all.filter((one) => one !== model);
+  // The one that was asked for says nothing alone. Beside others it is one of those that answered.
+  const answered = all.every((one) => one === model) ? [] : all;
   return (
     <li className="one-record">
       <p>
@@ -75,9 +76,10 @@ function One({ of, purposes }: { of: OnRecord; purposes: readonly Purpose[] }) {
           {provider !== null && ` (${provider})`}
         </PersonText>
       </p>
-      {others.length > 0 && (
+      {answered.length > 0 && (
         <p>
-          {t("ai_use.records.answered")} <PersonText>{others.join(", ")}</PersonText>
+          {t("ai_use.records.answered", { count: answered.length })}{" "}
+          <PersonText>{answered.join(", ")}</PersonText>
         </p>
       )}
       {assistant ? (
