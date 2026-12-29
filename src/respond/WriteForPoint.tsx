@@ -90,7 +90,7 @@ function InText({ text, words }: { text: OpenText; words: string }) {
   const { t } = useTranslation();
   const now = useSyncExternalStore(text.subscribe, () => text.text);
   const [last, setLast] = useState<Led | null>(null);
-  // Of other words, or of a text that was changed since, it says nothing.
+  // It says nothing of other words, nor of a text that was changed since: at the latest once that is saved.
   const led = last?.words === words && last.text === now ? last : null;
   const lead = () => setLast({ words, text: text.text, place: text.leadTo(words) });
   return (

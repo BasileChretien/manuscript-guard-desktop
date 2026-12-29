@@ -18,8 +18,10 @@ const LETTERS: Readonly<Record<string, string>> = {
 
 const { raw } = String;
 const VALUE = raw`\\mg\s*(?:\[[^\]\n]*\]\s*)?\{\s*(?<value>[^\s{}]+)\s*\}`;
-/** A formula of a line, up to the end of its paragraph at most: one can be left open. */
+/** A formula of a line. One in dollars ends with its paragraph at most: a dollar can be left alone. */
 const FORMULA = raw`(?<formula>\$(?:\\[^]|[^\\$\n]|\n(?!\s*\n))+\$|\\\([^]*?\\\))`;
+/** One on lines of its own, which the engine reads past. */
+const DISPLAYED = raw`(?<displayed>\$\$(?:\\[^]|[^\\$])+\$\$|\\\[[^]*?\\\]|\\begin\s*\{(?<maths>(?:equation|align|gather|multline|eqnarray|displaymath|flalign|alignat)\*?)\}[^]*?\\end\s*\{\k<maths>\})`;
 /** Of these, what is in their first braces is not printed. */
 const UNPRINTED = raw`\\(?:label|index|url|href|(?:text|page)?color|colorbox|[hv]space\*?|[A-Za-z]*[cC]ite[A-Za-z]*\*?)\s*(?:\[[^\]]*\]\s*)*\{[^{}]*\}`;
 /** In this order: a sign after a backslash is of its command. */
@@ -28,6 +30,7 @@ const WRITTEN = new RegExp(
     raw`(?<space>~|\\\\|\\[,;: ])`,
     raw`\\(?<sign>[%&#$_{}])`,
     "%[^\n]*",
+    DISPLAYED,
     FORMULA,
     VALUE,
     raw`\\(?<accent>[\`'^"~=.]|[uvHcdbrk](?![A-Za-z]))[ \t]*(?:\{[ \t]*\\?(?<braced>[A-Za-z])[ \t]*\}|\\?(?<bare>[A-Za-z]))`,
@@ -38,7 +41,7 @@ const WRITTEN = new RegExp(
     "(?<quote>`)",
     UNPRINTED,
     raw`\\[A-Za-z@]+\*?`,
-    raw`\\-|[{}]`,
+    raw`\\[-/!]|[{}]`,
   ].join("|"),
   "g",
 );
@@ -53,8 +56,9 @@ export function latexIn(text: string, usable: Usable | null): Shown[] {
 }
 
 function shownFor(groups: Partial<Record<string, string>>, usable: Usable | null): string {
-  const { space, sign, value, accent, braced, bare, letter, pointer, dots, quotes, quote } = groups;
-  if (space) return " ";
+  const { space, displayed, sign, value, accent, braced, bare, letter, pointer } = groups;
+  const { dots, quotes, quote } = groups;
+  if (space || displayed) return " ";
   if (sign) return sign;
   if (value) return printedAs(value, usable);
   if (accent) return `${braced ?? bare}${ACCENTS[accent]}`;

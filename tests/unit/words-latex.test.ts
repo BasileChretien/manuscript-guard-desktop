@@ -3,6 +3,7 @@ import type { Usable } from "../../src/write/usable.ts";
 import { readUsable } from "../../src/write/usable.ts";
 import { wordsIn } from "../../src/write/words.ts";
 import { latexIn } from "../../src/write/words-latex.ts";
+import { CLAIMS } from "../support/claims-in-latex.ts";
 import { USABLE } from "../support/usable.ts";
 
 const usable = readUsable(USABLE) as Usable;
@@ -51,6 +52,10 @@ describe("words that a page shows are found in a text in LaTeX", () => {
     ["with a letter that is a command", "Straße, Søren", raw`Stra\ss e, S\o ren`],
     ["where a word can be divided", "cooperate now", raw`co\-operate now`],
   ])("%s", (_, words, text) => expect(found(words, text)).toHaveLength(1));
+
+  test.each(CLAIMS)("as the engine says of it: %s", (claim, text, isAccepted) =>
+    expect(found(claim, text)).toHaveLength(isAccepted ? 1 : 0),
+  );
 
   test("and all of what is written there is selected", () => {
     expect(found("in vitro first", raw`grown \emph{in vitro} first, then`)).toEqual([

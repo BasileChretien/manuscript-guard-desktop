@@ -19,6 +19,7 @@ import { readUsable } from "../../src/write/usable.ts";
 import { wordsIn } from "../../src/write/words.ts";
 import { latexIn } from "../../src/write/words-latex.ts";
 import { analysed } from "../support/analysis.ts";
+import { CLAIMS } from "../support/claims-in-latex.ts";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 1-")));
 const MAIN = "manuscript/main.tex";
@@ -28,26 +29,6 @@ const paper = (...lines: string[]) =>
     .concat(lines, raw`\end{document}`, "")
     .join("\n\n");
 
-/** What an answer says the text has, and how the text writes it. */
-const WRITTEN: readonly (readonly [string, string])[] = [
-  ["We gave 5 mg of it daily.", raw`We gave 5~mg of it daily.`],
-  ["They took 7 mg of it weekly.", raw`They took 7\,mg of it weekly.`],
-  ["Cells were grown in vitro first.", raw`Cells were grown \emph{in vitro} first.`],
-  ["Others were grown in vivo first.", raw`Others were grown {\it in vivo} first.`],
-  ["We called them “cases” here.", "We called them ``cases'' here."],
-  ["The rate was lower (p < 0.05).", raw`The rate was lower ($p < 0.05$).`],
-  ["The dose was lower (p < 0.01).", raw`The dose was lower (\(p < 0.01\)).`],
-  [raw`The level \alpha was set before.`, raw`The level $\alpha$ was set before.`],
-  ["Their mean age was 63.4 years.", raw`Their mean age was \mg{results.age.mean} years.`],
-  ["It fell by 5% in all.", `${raw`It fell by 5\% in % why`}\nall.`],
-  ["All of them are in Table 2 now.", raw`All of them are in Table~\ref{tab:all} now.`],
-  ["The rest are in Table 3 now.", raw`The rest are in \autoref{tab:rest} now.`],
-  ["Equation (4) says how.", raw`Equation~\eqref{eq:how} says how.`],
-  ["Müller’s naïve rule was used.", raw`M\"uller’s na\"{\i}ve rule was used.`],
-  ["Most lived on one Straße there.", raw`Most lived on one Stra\ss e there.`],
-];
-/** What neither of them finds. */
-const NOWHERE = ["We never wrote this.", "It was dropped."];
 let engine: PinnedEngine;
 let shell: PinnedLanguageServer;
 let live: LiveChecks;
@@ -77,9 +58,9 @@ afterAll(async () => {
 });
 
 test("the page finds each claim that the engine accepts, and none that it does not", async () => {
-  const text = paper("We counted.", ...WRITTEN.map(([, one]) => one), "% It was dropped.");
+  const text = paper("We counted.", ...CLAIMS.map(([, one]) => one));
   writeFileSync(join(root, MAIN), text);
-  const quotes = [...WRITTEN.map(([one]) => one), ...NOWHERE];
+  const quotes = CLAIMS.map(([one]) => one);
   const note = join(root, "revision/round-1.yaml");
   const head = readFileSync(note, "utf-8").split("reviewers:\n")[0];
   const changed = quotes.map((quote) => ({ kind: "text", quote }));
@@ -91,7 +72,7 @@ test("the page finds each claim that the engine accepts, and none that it does n
   await expect.poll(() => rounds.state.doing, { timeout: 100_000 }).toBe(false);
   const claims = rounds.state.told?.rounds[0]?.reviewers[0]?.points[0]?.claims ?? [];
   const accepted = claims.filter(({ findings }) => findings.length === 0).map(({ quote }) => quote);
-  expect(accepted).toEqual(WRITTEN.map(([one]) => one));
+  expect(accepted).toEqual(CLAIMS.filter(([, , isAccepted]) => isAccepted).map(([one]) => one));
 
   const got = await live.usable(root, MAIN);
   const usable = got && "said" in got ? readUsable(got.said) : null;

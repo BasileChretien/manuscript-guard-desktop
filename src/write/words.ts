@@ -25,8 +25,16 @@ const RUNS = " -";
 /** Stands in a text for the number of a table, a figure or a section, which is counted as the paper is
  * built: a sign of no writing, as the engine has it. */
 export const POINTER = "\ue000";
-/** A number, with the word before it that a reference can print too: "Table 1", "Fig. 2". */
-const NUMBERED = /(\p{L}+(?:\\\.)? )?\p{Lu}?\d+(?:\\\.\d+)*/gu;
+/** What a reference can print too before its number, as the engine has them (`gates/revision.py`). */
+const NAMES =
+  "[Tt]ables?|[Ff]igures?|[Ff]igs?\\.|[Ss]ections?|[Ss]ecs?\\.|[Ee]quations?|[Ee]qs?\\.|" +
+  "[Aa]ppendix|[Aa]ppendices|[Cc]hapters?|[Ll]istings?|[Aa]lgorithms?";
+/** A number, in brackets or not, with that name before it and a letter behind it: "Fig. 2a", "(4)". */
+const NUMBERED = new RegExp(
+  `(?:(?<![\\w.])(?<name>${NAMES}) )?(?<opened>\\()?(?<![\\w.])` +
+    "[A-Z]?\\d+(?:[.:]\\d+)*(?<letter>[A-Za-z]?)(?!\\w)(?<closed>\\))?",
+  "g",
+);
 
 /** A text as it is printed, a unit at a time, each with its place in what is written. */
 interface Printed {
@@ -53,11 +61,27 @@ export function wordsIn(
 
 /** These signs, where a number of theirs can be one that is not in the text yet. */
 function asRead(asked: string): RegExp {
-  const signs = asked.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-  return new RegExp(
-    signs.replace(NUMBERED, (all, name = "") => `(?:${all}|(?:${name})?${POINTER})`),
-    "g",
-  );
+  const parts: string[] = [];
+  let end = 0;
+  for (const { 0: all, index, groups = {} } of asked.matchAll(NUMBERED)) {
+    parts.push(
+      plain(asked.slice(end, index)),
+      `(?:${[all, ...forms(groups)].map(plain).join("|")})`,
+    );
+    end = index + all.length;
+  }
+  return new RegExp(parts.join("") + plain(asked.slice(end)), "g");
+}
+
+const plain = (signs: string) => signs.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+
+/** What a reference can stand for, with what is typed round it. */
+function forms({ name, opened = "", letter = "", closed = "" }: Partial<Record<string, string>>) {
+  const numbers = [POINTER, POINTER + letter];
+  const all = numbers.map((one) => opened + one + closed);
+  // One to an equation prints the brackets itself.
+  if (opened && closed) all.push(...numbers);
+  return name ? [...all, ...all.map((one) => `${name} ${one}`)] : all;
 }
 
 function printed(text: string, codes: readonly Shown[]): Printed {
