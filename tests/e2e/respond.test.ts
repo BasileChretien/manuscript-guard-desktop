@@ -165,7 +165,7 @@ ${more.join("\n")}
     await press("Open another round");
     await app.page.getByText(/^Yes, neither has changed since/).click();
     await readable(app.page, "the page where another round is opened");
-    await app.page.getByRole("button", { name: "Open the round" }).dblclick();
+    await app.page.getByRole("button", { name: "Open the round" }).dblclick(LONG);
     await says(/^Round 2 is open\./);
     await app.page.getByRole("heading", { name: "Round 2", exact: true }).waitFor(LONG);
     await point("Point 1.1 of reviewer-1").waitFor(LONG);

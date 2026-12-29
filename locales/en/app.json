@@ -500,7 +500,7 @@
       "unsaved": "Some of the text is not saved. The round keeps a copy of the text as it was last saved.",
       "run": "Open the round",
       "how": "How opening the round goes",
-      "waits": "The rounds are being read again. You can open one once that is done.",
+      "waits": "The rounds are read again first. You can open one once that is done.",
       "unread": "Press “Read them again” first. A round may be open that is not on this page yet.",
       "done": "Round {{round, number}} is open. In its file there is one point as an example, and today as the day the comments came. Write the comments and your answers there, and the right day.",
       "not": "No round was opened. What the engine says of it is below.",

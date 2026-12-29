@@ -170,12 +170,12 @@ test("one that was stopped may be open all the same, and none is opened before t
   await waitFor(() => expect(asked(app)?.values).toEqual({ json: true }));
   const before = app.runs().length;
   expect(isHeld("Open the round")).toBe(true);
-  expect(screen.getByText(/^The rounds are being read again\./)).toBeVisible();
+  expect(screen.getByText(/^The rounds are read again first\./)).toBeVisible();
   await app.press("Open the round");
   expect(app.runs()).toHaveLength(before);
   await app.ends("respond", said([]), 1);
   expect(isHeld("Open the round")).toBe(false);
-  expect(screen.queryByText(/^The rounds are being read again\./)).toBeNull();
+  expect(screen.queryByText(/^The rounds are read again first\./)).toBeNull();
 });
 
 test("where the rounds cannot be read after one was stopped, none is opened before they are", async () => {
@@ -186,7 +186,7 @@ test("where the rounds cannot be read after one was stopped, none is opened befo
   await app.ends("respond", null, 2);
   expect(screen.getByText("The rounds of review could not be read.")).toBeVisible();
   expect(isHeld("Open the round")).toBe(true);
-  expect(screen.queryByText(/^The rounds are being read again\./)).toBeNull();
+  expect(screen.queryByText(/^The rounds are read again first\./)).toBeNull();
   expect(screen.getByText(/^Press “Read them again” first\./)).toBeVisible();
   const before = app.runs().length;
   await app.press("Open the round");
