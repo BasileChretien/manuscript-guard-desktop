@@ -62,6 +62,8 @@ export async function opened(folder = new StandInFolder(), live = noChecks(), ca
   const documents = { open: async () => {}, show: async () => {} };
   const providers = new Providers(session, new StandInKeys());
   const { edit, made } = editors();
+  const writing = new Writing(session, folder.unsaved, folder.aside, live, edit);
+  const assistant = noAssistant();
   const view = render(
     <App
       session={session}
@@ -70,8 +72,8 @@ export async function opened(folder = new StandInFolder(), live = noChecks(), ca
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
-      writing={new Writing(session, folder.unsaved, folder.aside, live, edit)}
-      assistant={noAssistant()}
+      writing={writing}
+      assistant={assistant}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
@@ -108,7 +110,10 @@ export async function opened(folder = new StandInFolder(), live = noChecks(), ca
     await act(async () => watched.at(-1)?.("changing"));
     await act(async () => watched.at(-1)?.("still"));
   };
-  return { view, user, button, press, runs, ends, editor, type, changes, shell, folder, made };
+  return {
+    ...{ view, user, button, press, runs, ends, editor, type, changes, shell, folder, made },
+    ...{ writing, assistant },
+  };
 }
 
 /** The same, at the page where the paper is written. */

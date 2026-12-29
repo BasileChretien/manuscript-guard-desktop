@@ -48,7 +48,9 @@ export function Before({ assistant, providers, step, trouble, goesOn }: Given) {
       <p>
         <EngineText>{sending.asked}</EngineText>
       </p>
-      <p>{t("assistant.kept")}</p>
+      <p>
+        {t("assistant.kept")} {t("assistant.recorded")}
+      </p>
       {to.builtin && to.goes !== "this-machine" && <p>{t("assistant.question.price")}</p>}
       {!to.builtin && <p>{t("panel.price_added")}</p>}
       {sending.tools === "not-known" && <p>{t("assistant.question.no_tools_known")}</p>}

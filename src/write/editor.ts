@@ -28,6 +28,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
 import type { Format } from "../engine/texts.ts";
+import type { Span } from "../findings/lines.ts";
 import { differences, placesIn } from "./differences.ts";
 import type { Mark } from "./found-in-text.ts";
 import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
@@ -102,7 +103,7 @@ export class Editor {
   readonly #tellNamed: Given["names"];
 
   /** Where the text is scrolled to while it is off the page, which forgets it. */
-  #held: ReturnType<EditorView["scrollSnapshot"]> | null = null;
+  #held: StateEffect<unknown> | null = null;
 
   constructor({ text, format, label, typed, save, at, names, offers, offersLabel }: Given) {
     this.#tellAt = at;
@@ -192,6 +193,20 @@ export class Editor {
       userEvent: "input.complete",
       scrollIntoView: true,
     });
+    this.#comesTo(cursor);
+  }
+
+  /** Selects these words, for the person to look at. */
+  select({ from, to }: Span): void {
+    const effects = EditorView.scrollIntoView(from, { y: "center" });
+    this.#view.dispatch({ selection: { anchor: from, head: to }, effects });
+    this.#comesTo(from);
+  }
+
+  /** Off the page nothing is scrolled, and the text is to be there once it is back. */
+  #comesTo(at: number): void {
+    if (this.#box.isConnected) return;
+    this.#held = EditorView.scrollIntoView(at, { y: "center" });
   }
 
   /** Shows the text as somebody else left it: the file as it is, or a text made from `accepted`. A word

@@ -2,6 +2,7 @@
 // each use it made of a tool, in the order they came.
 
 import type { Ended, TurnEvent } from "../engine/assistant.ts";
+import type { Proposal } from "../engine/proposed.ts";
 
 /** One use the model made of a tool. */
 export interface Use {
@@ -18,6 +19,8 @@ export interface Use {
     /** All that the model was given of it. */
     text: string;
     found: readonly string[];
+    /** The change it proposed, where it is the tool for that. */
+    proposal: Proposal | "unreadable" | null;
   } | null;
 }
 
@@ -76,8 +79,8 @@ export function heard(turn: Turn, event: TurnEvent): Turn {
     case "tool-begins":
       return inUse(turn, event.call, { waits: null });
     case "tool-answered": {
-      const { failed, line, text, found } = event;
-      const answer = { failed, line: line?.text ?? null, text, found };
+      const { failed, line, text, found, proposal } = event;
+      const answer = { failed, line: line?.text ?? null, text, found, proposal };
       return inUse(turn, event.call, { waits: null, answer });
     }
     case "counted":

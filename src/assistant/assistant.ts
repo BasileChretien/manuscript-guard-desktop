@@ -1,7 +1,7 @@
 // The assistant of the project that is open: which model, what would be sent and the person's yes to it,
 // and the conversation. It is held in memory alone, here and in the engine, and goes on while the person
 // looks at another page. It goes when the project is closed. Only the person's own yes begins one, and
-// only what they say asks the model anything.
+// only what they say asks the model anything. The changes it proposes are in `proposals.ts`.
 
 import {
   AssistantCalls,
@@ -12,13 +12,16 @@ import {
   roundsOf,
   type Sending,
   type TurnEvent,
+  toolsOf,
 } from "../engine/assistant.ts";
+import { Proposing } from "../engine/proposed.ts";
 import type { Session } from "../engine/session.ts";
 import { Models } from "../panel/models.ts";
 import type { Project } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
+import { Proposals } from "./proposals.ts";
 import { begun, type Ending, heard, resumed, type Turn, waits } from "./turns.ts";
 
 export type NotGiven = Exclude<Got<unknown>, { kind: "given" }>;
@@ -78,6 +81,8 @@ const NONE: AssistantState = {
 export class Assistant extends Store<AssistantState> {
   /** The models that read the paper's review panel, which are offered here. */
   readonly models: Models;
+  /** The changes it proposed to the text. */
+  readonly proposals: Proposals;
   readonly #engine: Pick<Session, "state" | "subscribe">;
   readonly #calls: AssistantCalls;
   readonly #turns: Pick<Turns, "own">;
@@ -97,21 +102,32 @@ export class Assistant extends Store<AssistantState> {
     this.#turns = turns;
     this.#providers = providers;
     this.models = new Models(turns, () => {});
+    this.proposals = new Proposals(new Proposing(engine));
   }
 
   /** Follows the project that is open, whose conversation goes as it is closed, and the engine, with which
    * it goes too. */
   follow(project: Pick<Project, "state" | "subscribe">): () => void {
     const hear = () => {
-      const { folder } = project.state;
+      const { folder, next } = project.state;
       if (folder !== this.state.folder) this.#open(folder);
+      // Only a paper's own folder has a text that a change can have been left in.
+      const root = folder !== null && next?.kind === "project" ? next.root : null;
+      if (root !== null && root !== this.proposals.state.root) this.proposals.open(root);
     };
+    let isReady = this.#isReady;
     hear();
     const left = [
       project.subscribe(hear),
       this.#engine.subscribe(() => {
-        const { talk } = this.state;
-        if (talk && this.#engine.state.kind !== "ready") this.#talks({ over: true });
+        if (isReady === this.#isReady) return;
+        isReady = this.#isReady;
+        if (isReady) {
+          void this.proposals.look();
+          return;
+        }
+        this.#talks({ over: true });
+        this.proposals.lost();
       }),
     ];
     return () => {
@@ -119,9 +135,16 @@ export class Assistant extends Store<AssistantState> {
     };
   }
 
+  /** Whether there is an engine, and it has all that the assistant needs. */
+  get #isReady(): boolean {
+    const { state } = this.#engine;
+    return state.kind === "ready" && toolsOf(state.capabilities) !== null;
+  }
+
   #open(folder: string | null): void {
     this.#asked += 1;
     this.#end();
+    this.proposals.open(null);
     this.become({ ...NONE, folder });
   }
 
@@ -264,6 +287,7 @@ export class Assistant extends Store<AssistantState> {
       said === null && last
         ? [...before.slice(0, -1), resumed(last)]
         : [...before, begun(said ?? "")];
+    this.proposals.goesOn();
     this.become({
       talk: { ...talk, turns, doing: "answering" },
       draft: said === null ? draft : "",
@@ -279,6 +303,7 @@ export class Assistant extends Store<AssistantState> {
       keys: placesOf(sending),
     };
     const got = await this.#calls.turn(asked, (event) => this.#hear(name, event));
+    this.proposals.shown();
     if (this.state.talk?.name !== name) return;
     const trouble = troubleOf(got);
     if (trouble) {
@@ -352,6 +377,8 @@ export class Assistant extends Store<AssistantState> {
 
   #hear(name: string, event: TurnEvent): void {
     if (this.state.talk?.name !== name) return;
+    const proposal = event.event === "tool-answered" ? event.proposal : null;
+    if (proposal !== null && proposal !== "unreadable") this.proposals.comes(name, proposal);
     this.#talks({ turns: this.#lastTurn((turn) => heard(turn, event)) });
   }
 
@@ -368,7 +395,9 @@ export class Assistant extends Store<AssistantState> {
   /** Has the engine forget the conversation, where there is one that it holds. */
   #end(): void {
     const { talk } = this.state;
-    if (talk && !talk.over) this.#calls.end(talk.name);
+    if (!talk) return;
+    this.proposals.forget(talk.name);
+    if (!talk.over) this.#calls.end(talk.name);
   }
 }
 

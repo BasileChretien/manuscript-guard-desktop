@@ -3,17 +3,20 @@
 // versions by itself, and saves over no version the person has not seen.
 
 import type { LiveChecks } from "../engine/live.ts";
+import type { Accepted } from "../engine/proposed.ts";
 import type { Failure, Format, ReadText, Saved, Texts } from "../engine/texts.ts";
 import type { Finding } from "../findings/findings.ts";
+import type { Span } from "../findings/lines.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import { aloneAt, isIn } from "./alone.ts";
 import type { Aside, Whose } from "./aside.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
+import { placesIn } from "./differences.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
 import { readOffers } from "./offers.ts";
 import type { Here, Place } from "./place.ts";
-import { type Change, placeFor, putting, type What } from "./putting.ts";
+import { type Change, changeTo, placeFor, putting, type What } from "./putting.ts";
 import type { Of, SafetyCopy } from "./unsaved.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { type Listed, listed, type UsableNow } from "./usable-now.ts";
@@ -26,6 +29,8 @@ export interface Edited extends Marked, Using {
   readonly here: Here;
   /** Writes this in it. */
   put: (change: Change) => void;
+  /** Selects these words, for the person to look at. */
+  select: (words: Span) => void;
   replace: (text: string) => void;
   /** Puts it in this part of the page. Off it, it keeps all it had. */
   place: (host: HTMLElement) => void;
@@ -77,6 +82,12 @@ export interface TextState {
   unkept: string | null;
 }
 
+/** What became of a change that the person accepted. */
+export type Took =
+  | Accepted
+  /** The person has to choose between two versions of the text first, and nothing was asked. */
+  | { kind: "unsettled" };
+
 /** The two versions the person chooses from. */
 export interface Two {
   mine: string;
@@ -125,6 +136,11 @@ export class OpenText {
   /** The text, until there is an editor for it. */
   #text: string;
   #editor: Edited | null = null;
+  /** The changes that were written before there was an editor, which can be undone in it, and the text the
+   * first was made in. */
+  #written: { on: string; changes: readonly Change[] } | null = null;
+  /** The words the person is to be led to. */
+  #led: Span | null = null;
   #saves = 0;
   /** Whether the person typed on what was found, as they can while its file is away. */
   #isTypedOn = false;
@@ -181,21 +197,43 @@ export class OpenText {
   show(host: HTMLElement, labels: Labels): void {
     this.#editor ??= this.#edited(labels);
     this.#editor.place(host);
+    if (!this.#led) return;
+    this.#editor.select(this.#led);
+    this.#editor.focus();
+    this.#led = null;
+  }
+
+  /** Leads the person to these words when it is shown next, where they are in it. */
+  lead(words: string): void {
+    const from = words === "" ? -1 : this.text.indexOf(words);
+    this.#led = from < 0 ? null : { from, to: from + words.length };
+  }
+
+  /** Whether they are to be led to some, and so to the text itself. */
+  get isLed(): boolean {
+    return this.#led !== null;
   }
 
   #edited({ text: label, offers: offersLabel }: Labels): Edited {
     const { live } = this.#parts;
+    const { on, changes } = this.#written ?? { on: this.#text, changes: [] };
+    let isMade = false;
     const editor = this.#parts.edit({
-      text: this.#text,
+      text: on,
       format: this.format,
       label,
-      typed: () => this.#typed(),
+      typed: () => {
+        if (isMade) this.#typed();
+      },
       save: () => void this.save(),
       at: (mark) => this.findings.at(mark),
       names: this.codes.comes,
       offers: async (text, at) => readOffers(await live.offered(this.of, text, at), text),
       offersLabel,
     });
+    for (const one of changes) editor.put(one);
+    isMade = true;
+    this.#written = null;
     this.codes.shows(editor);
     this.findings.shows(editor);
     return editor;
@@ -255,12 +293,68 @@ export class OpenText {
 
   /** Saves it, and says whether all of it is in the file now. */
   async save(): Promise<boolean> {
+    await this.#saving(() => this.#save());
+    return !this.#state.unsaved;
+  }
+
+  async #saving<Result>(save: () => Promise<Result>): Promise<Result> {
     this.#saves += 1;
     this.#become({ saving: true });
-    await this.#parts.inTurn(() => this.#save());
+    const done = await this.#parts.inTurn(save);
     this.#saves -= 1;
     this.#become({ saving: this.#saves > 0 });
-    return !this.#state.unsaved;
+    return done;
+  }
+
+  /** Has a change written in it that the person accepted. `write` has the engine make the change in this
+   * text, which is what is on the screen, and save it. */
+  take(write: (typed: ReadText) => Promise<Accepted>): Promise<Took> {
+    return this.#saving(() => this.#take(write));
+  }
+
+  async #take(write: (typed: ReadText) => Promise<Accepted>, again = true): Promise<Took> {
+    const { found, other } = this.#state;
+    if (found || other) return { kind: "unsettled" };
+    const text = this.#accepted;
+    const typed = { text: text.toWellFormed(), digest: this.#file.digest };
+    const isDone = this.#parts.saving();
+    const got = await write(typed);
+    if (got.kind === "taken") {
+      isDone();
+      this.#writes(text, { text: got.text, digest: got.digest });
+      this.findings.saved();
+      return got;
+    }
+    if (got.kind !== "changed") return got;
+    if (got.digest === null) this.lose();
+    else await this.#read();
+    // It says the same as before, with another line end for one, and the yes was given to that.
+    const isSame = this.#state.other === null && this.#accepted.toWellFormed() === typed.text;
+    return again && isSame ? this.#take(write, false) : got;
+  }
+
+  /** The file has this text now, which is `was` with the change in it. On the screen the change goes where
+   * its words are now: the person can have typed meanwhile. */
+  #writes(was: string, file: ReadText): void {
+    const change = changeTo(was, file.text);
+    const now = this.#accepted;
+    const [{ from, to } = change] = placesIn(was, now, [change]);
+    if (now.slice(from, to) !== was.slice(change.from, change.to)) {
+      // They typed over these words, and which it is to be is theirs to say.
+      this.#settle({ trouble: null, other: { kind: "changed", ...file } });
+      return;
+    }
+    this.#file = file;
+    const placed = { from, to, text: change.text, cursor: from + change.text.length };
+    const made = now.slice(0, from) + change.text + now.slice(to);
+    if (!this.#editor) {
+      const { on, changes } = this.#written ?? { on: was, changes: [] };
+      this.#written = { on, changes: [...changes, placed] };
+      this.#text = made;
+    } else if (this.text === now) this.#editor.put(placed);
+    // Not into a word that is being written with an input method: it waits for its end.
+    else this.#editor.replace(made);
+    this.#settle({ trouble: null });
   }
 
   async #save(again = true): Promise<void> {
@@ -423,6 +517,7 @@ export class OpenText {
 
   #put(text: string): void {
     this.#text = text;
+    this.#written = null;
     this.#editor?.replace(text);
     this.findings.now(this.text, this.#file.text);
   }

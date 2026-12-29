@@ -4,9 +4,12 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AssistantScreen } from "../../src/assistant/AssistantScreen.tsx";
 import { Assistant } from "../../src/assistant/assistant.ts";
+import type { NotTaken } from "../../src/assistant/proposals.ts";
 import type { Letter, Sending } from "../../src/engine/assistant.ts";
 import type { Job, Outcome, Talked } from "../../src/engine/client.ts";
+import type { Accepted } from "../../src/engine/proposed.ts";
 import type { Reader } from "../../src/engine/providers.ts";
+import type { ReadText } from "../../src/engine/texts.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { CLOSED, type ProjectState } from "../../src/project/project.ts";
 import { Providers } from "../../src/settings/providers.ts";
@@ -56,6 +59,23 @@ class StandInText extends Store<{ unsaved: string[]; fails: boolean }> {
 
   toUnsaved = (): void => {
     this.led += 1;
+  };
+
+  readonly root = FOLDER;
+  /** The words the person was led to, each with its file. */
+  readonly shows: [file: string, words: string][] = [];
+  /** Why no change can go in the text now. */
+  instead: NotTaken | null = null;
+
+  lead = async (file: string, words: string): Promise<void> => {
+    this.shows.push([file, words]);
+  };
+
+  take = async (_file: string, write: (typed: ReadText) => Promise<Accepted>) => {
+    if (this.instead) return this.instead;
+    const got = await write({ text: "We counted.", digest: "1" });
+    if (got.kind === "taken") this.become({ unsaved: [] });
+    return got;
   };
 }
 

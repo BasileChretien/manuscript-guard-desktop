@@ -9,6 +9,7 @@ import { AiUseScreen } from "../ai-use/AiUseScreen.tsx";
 import type { AiUses } from "../ai-use/ai-use.ts";
 import { AssistantScreen } from "../assistant/AssistantScreen.tsx";
 import type { Assistant } from "../assistant/assistant.ts";
+import { ToAnswer } from "../assistant/ToAnswer.tsx";
 import { Box } from "../box.tsx";
 import { BuildScreen } from "../build/BuildScreen.tsx";
 import type { Builds } from "../build/build.ts";
@@ -166,6 +167,7 @@ export function ProjectScreen({
       aiUse={declare ? () => setBeside("ai-use") : null}
       write={() => toText()}
       ask={tools ? () => setBeside("assistant") : null}
+      assistant={assistant}
       writing={writing}
       look={() => project.look()}
       leave={leave}
@@ -237,6 +239,7 @@ interface OpenedGiven {
   write: () => void;
   /** Leads to the assistant, where the engine has one. */
   ask: (() => void) | null;
+  assistant: Assistant;
   writing: Writing;
   look: () => void;
   leave: () => void;
@@ -251,6 +254,7 @@ function Opened({
   aiUse,
   write,
   ask,
+  assistant,
   writing,
   look,
   leave,
@@ -271,6 +275,7 @@ function Opened({
       </p>
       <Now state={state} />
       {whole && <NotSaved writing={writing} root={root} write={write} />}
+      {ask && <ToAnswer proposals={assistant.proposals} go={ask} />}
       <div className="buttons">
         {whole && (
           <Button className="main-button" onPress={write}>

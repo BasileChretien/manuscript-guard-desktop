@@ -3,11 +3,12 @@
 
 import { samePath } from "../commands/paths.ts";
 import type { LiveChecks } from "../engine/live.ts";
-import type { Failure, TextFile, TextFiles, Texts } from "../engine/texts.ts";
+import type { Accepted } from "../engine/proposed.ts";
+import type { Failure, ReadText, TextFile, TextFiles, Texts } from "../engine/texts.ts";
 import type { Finding } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Copy, Version } from "./aside.ts";
-import { type Edit, OpenText } from "./open-text.ts";
+import { type Edit, OpenText, type Took } from "./open-text.ts";
 import type { SafetyCopies } from "./unsaved.ts";
 import { UsableNow } from "./usable-now.ts";
 
@@ -43,10 +44,17 @@ export interface PaperParts {
 /** What was typed and not saved before this start of the app. */
 export interface BeforeThis {
   known: Promise<void>;
+  isKnown: () => boolean;
   /** That of this paper which nobody has opened yet. */
   of: (project: string) => readonly Copy[];
   /** It is with the open text now, or is nobody's any more. */
   forget: (copy: Copy) => void;
+}
+
+/** A file could not be opened, and why, where that is known. */
+export interface NotOpened {
+  kind: "not-opened";
+  why: Failure | null;
 }
 
 export class Paper {
@@ -169,6 +177,31 @@ export class Paper {
     if (this.#found) text.checked(this.#found);
     if (format === "markdown") usable.opened(file);
     this.#become({ open: [...this.#state.open, text], at: text, opening: null });
+  }
+
+  /** Has a change written in this file that the person accepted, as `OpenText.take` says. The file is
+   * opened for it where it is not, and is then the one the page shows. */
+  async take(
+    file: string,
+    write: (typed: ReadText) => Promise<Accepted>,
+  ): Promise<Took | NotOpened> {
+    // To open a text is to wait for this, and the person may have to say so on the page.
+    if (!this.#parts.before.isKnown()) return { kind: "unsettled" };
+    const text = await this.#opened(file);
+    if (text) return text.take(write);
+    const { unopened, failed } = this.#state;
+    return { kind: "not-opened", why: unopened?.file === file ? unopened.why : failed };
+  }
+
+  /** Has the page show these words of a file when the person comes to it. */
+  async lead(file: string, words: string): Promise<void> {
+    if (this.#parts.before.isKnown()) (await this.#opened(file))?.lead(words);
+  }
+
+  async #opened(file: string): Promise<OpenText | undefined> {
+    if (!this.#listed(file)) await this.look();
+    await this.open(file);
+    return this.#state.open.find((one) => one.of.file === file);
   }
 
   /** The check of the paper found this, in the files as they are now, or they have changed since. */

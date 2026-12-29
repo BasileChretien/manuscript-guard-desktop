@@ -97,13 +97,17 @@ export const LETTER: Letter & { schema: string; tool_version: string } = {
 
 /** The assistant's part of the capabilities document. */
 export const ASSISTANT = {
-  requests: ["ask", "ask-letter", "begin", "turn", "stop", "end"].map((one) => `assistant/${one}`),
+  requests: [
+    ...["ask", "ask-letter", "begin", "turn", "stop", "end"],
+    ...["accept", "refuse", "unfinished", "settle"],
+  ].map((one) => `assistant/${one}`),
   event: "assistant/event",
   steps: 12,
   tools: [
     { name: "read_text", title: "Read the paper's text", gives: ["paper"] },
     { name: "check", title: "Check the paper", gives: ["paper", "letter"] },
     { name: "read_guide", title: "Read a guide", gives: [] },
+    { name: "propose_edit", title: "Propose a change to the text", gives: ["paper"] },
   ],
   effects: [],
   schemas: ["assistant-sending.schema.json"],
@@ -133,6 +137,7 @@ export const answers = (
   line: { text: "Methods" },
   text: '{"exit": 0, "text": "We included 412 adults."}',
   found: [],
+  proposal: null,
   ...more,
 });
 
@@ -155,7 +160,7 @@ export class StandInEngine {
   }
 
   becomes(kind: "ready" | "starting"): void {
-    const capabilities = {} as Capabilities;
+    const capabilities = { assistant: ASSISTANT } as unknown as Capabilities;
     this.state = kind === "ready" ? { kind, capabilities } : { kind };
     for (const told of this.#told) told();
   }

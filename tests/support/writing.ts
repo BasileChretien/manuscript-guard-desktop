@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import type { Answer, EngineClient } from "../../src/engine/client.ts";
 import { LiveChecks } from "../../src/engine/live.ts";
+import type { Span } from "../../src/findings/lines.ts";
 import type { Aside, Copy, HeldCopies, Version } from "../../src/write/aside.ts";
 import type { Given } from "../../src/write/editor.ts";
 import type { Mark } from "../../src/write/found-in-text.ts";
@@ -162,10 +163,18 @@ export class StandInEditor implements Edited {
     return { text, from, to };
   }
 
+  /** What was put in it, in order. */
+  readonly puts: string[] = [];
+
   put({ from, to, text, cursor }: Change): void {
     const { text: before } = this;
+    this.puts.push(text);
     this.type(before.slice(0, from) + text + before.slice(to));
     this.selected = [cursor, cursor];
+  }
+
+  select({ from, to }: Span): void {
+    this.selected = [from, to];
   }
 
   /** The words that are underlined. */

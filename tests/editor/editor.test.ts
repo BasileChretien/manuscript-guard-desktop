@@ -493,6 +493,69 @@ test("what is put in the text goes over what is selected, and the person is behi
   expect(await text()).toBe("As before [@smith2020; @tanaka2021]!.\n");
 });
 
+describe("words the person is led to", () => {
+  const LONG = Array.from({ length: 400 }, (_, at) => `Line ${at} of the paper.`).join("\n");
+  /** The words that are selected, and whether they are on the screen. */
+  const led = () =>
+    box().evaluate((element) => {
+      const { text, from, to } = window.trial.editor.here;
+      const words = text.slice(from, to);
+      const lines = [...element.querySelectorAll(".cm-line")];
+      const at = lines.find((one) => one.textContent === words)?.getBoundingClientRect();
+      const all = (element.parentElement as HTMLElement).getBoundingClientRect();
+      return { words, isSeen: !!at && at.top >= all.top && at.bottom <= all.bottom };
+    });
+  const select = (words: string) =>
+    page.evaluate((words) => {
+      const { editor } = window.trial;
+      const from = editor.text.indexOf(words);
+      editor.select({ from, to: from + words.length });
+    }, words);
+
+  test("are selected and on the screen, however far down they are", async () => {
+    await page.evaluate((text) => window.trial.open(text), LONG);
+    const words = "Line 300 of the paper.";
+    await select(words);
+    await page.evaluate(() => window.trial.editor.focus());
+    await expect.poll(led).toEqual({ words, isSeen: true });
+    expect(await page.evaluate(() => window.trial.typed)).toBe(0);
+  });
+
+  test("are on the screen once the text is on the page, where it was not", async () => {
+    await page.evaluate((text) => window.trial.open(text), LONG);
+    await page.evaluate(() => {
+      window.trial.editor.leave();
+      document.getElementById("host")?.replaceChildren();
+    });
+    const words = "Line 300 of the paper.";
+    await select(words);
+    await page.evaluate(() => {
+      const host = document.getElementById("host");
+      if (host) window.trial.editor.place(host);
+      window.trial.editor.focus();
+    });
+    await expect.poll(led).toEqual({ words, isSeen: true });
+  });
+});
+
+test("a change that is put while the text is off the page is there after, and Undo takes it back", async () => {
+  await page.evaluate(() => {
+    const { editor } = window.trial;
+    editor.leave();
+    document.getElementById("host")?.replaceChildren();
+    const from = editor.text.indexOf("last");
+    editor.put({ from, to: from + 4, text: "final", cursor: from + 5 });
+    const host = document.getElementById("host");
+    if (host) editor.place(host);
+    editor.focus();
+  });
+  expect(await shown()).toContain("A final paragraph.");
+  expect(await text()).toContain("A final paragraph.");
+  await press("Control+z");
+  expect(await text()).toContain("A last paragraph.");
+  expect(await shown()).toContain("A last paragraph.");
+});
+
 describe("the list where a name is typed", () => {
   const list = () => page.getByRole("listbox", { name: "What can be put here" });
   /** What is in it, by what the reader would see. */

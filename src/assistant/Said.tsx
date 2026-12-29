@@ -1,20 +1,22 @@
 // One turn: what the person said, the model's words as plain text, and a line for each use of a tool,
-// which opens to what the model was given of it.
+// which opens to what the model was given of it, and says what became of a change it proposed.
 
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
 import { EngineText, ModelText, PersonText } from "../quoted.tsx";
+import type { Proposals } from "./proposals.ts";
 import type { Turn, Use } from "./turns.ts";
 
 interface Given {
   turn: Turn;
   model: string;
   tools: ReadonlyMap<string, string>;
+  proposals: Proposals;
   children: ReactNode;
 }
 
-export const Said = memo(({ turn, model, tools, children }: Given) => {
+export const Said = memo(({ turn, model, tools, proposals, children }: Given) => {
   const { t } = useTranslation();
   const { said, pieces, sent, received, ended } = turn;
   return (
@@ -36,7 +38,7 @@ export const Said = memo(({ turn, model, tools, children }: Given) => {
           </p>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: the same
-          <Used key={at} use={one} tools={tools} over={ended !== null} />
+          <Used key={at} use={one} tools={tools} proposals={proposals} over={ended !== null} />
         ),
       )}
       {children}
@@ -54,14 +56,16 @@ export const Said = memo(({ turn, model, tools, children }: Given) => {
 interface UsedGiven {
   use: Use;
   tools: ReadonlyMap<string, string>;
+  proposals: Proposals;
   /** Whether the turn has ended, after which nothing more comes of it. */
   over: boolean;
 }
 
-function Used({ use: { tool, given, waits, answer }, tools, over }: UsedGiven) {
+function Used({ use: { tool, given, waits, answer }, tools, proposals, over }: UsedGiven) {
   const { t } = useTranslation();
   const title = tools.get(tool);
   const doing = over ? "unfinished" : waits === null ? "reads" : "waits";
+  const proposal = answer?.proposal ?? null;
   return (
     <div className="use">
       <details>
@@ -74,6 +78,9 @@ function Used({ use: { tool, given, waits, answer }, tools, over }: UsedGiven) {
           )}{" "}
           {answer?.failed && <span className="chip">{t("assistant.use.failed")}</span>}
           {!answer && <span className="chip">{t(`assistant.use.${doing}`)}</span>}
+          {proposal !== null && proposal !== "unreadable" && (
+            <Became id={proposal.id} proposals={proposals} />
+          )}
         </summary>
         {given === null ? (
           <p>{t("assistant.use.unasked")}</p>
@@ -96,6 +103,7 @@ function Used({ use: { tool, given, waits, answer }, tools, over }: UsedGiven) {
           <p>{t("assistant.use.nothing")}</p>
         )}
       </details>
+      {proposal === "unreadable" && <p className="note">{t("assistant.proposed.unreadable")}</p>}
       {answer && answer.found.length > 0 && (
         <div className="note">
           <p>{t("assistant.use.found")}</p>
@@ -110,4 +118,14 @@ function Used({ use: { tool, given, waits, answer }, tools, over }: UsedGiven) {
       )}
     </div>
   );
+}
+
+/** What became of a change. */
+function Became({ id, proposals }: { id: string; proposals: Proposals }) {
+  const { t } = useTranslation();
+  const { offers } = useSyncExternalStore(proposals.subscribe, () => proposals.state);
+  const offer = offers.find((one) => one.proposal.id === id);
+  if (!offer) return null;
+  const became = offer.answer ?? (offer.isShown ? "waits" : "later");
+  return <span className="chip">{t(`assistant.proposed.chips.${became}`)}</span>;
 }
