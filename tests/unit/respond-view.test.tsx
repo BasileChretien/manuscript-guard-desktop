@@ -114,17 +114,17 @@ async function ready({ document = CAPABLE as unknown, unwatched = false } = {}) 
   };
   const prints = (text: string) =>
     says({ method: "job/output", params: { id: last(), stream: "stderr", text } });
-  const changes = () =>
-    act(async () => {
-      hears("changing");
-      hears("still");
-    });
+  const hear = (what: Said) => act(async () => hears(what));
+  const changes = async () => {
+    await hear("changing");
+    await hear("still");
+  };
   await press("Open a project");
   await user.type(screen.getByLabelText(/^The project’s folder/), ROOT);
   await press("Open the project");
   await ends("next", NEXT);
   await ends("check", FOUND);
-  return { view, user, press, runs, ends, prints, changes };
+  return { view, user, press, runs, ends, prints, hear, changes };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */
@@ -347,14 +347,40 @@ test("a note that has not the form of a round is said to be so, with why", async
   expect(screen.queryByRole("navigation", { name: "The points" })).toBeNull();
 });
 
-test("a day that is none is left out", async () => {
-  await answering(said([round(1, { received_on: "soon" })]));
-  expect(screen.queryByText(/^Received on/)).toBeNull();
+test("the day a letter came is given as a day where the file writes one in full", async () => {
+  await answering();
+  expect(screen.getByText("Received on December 29, 2026")).toBeVisible();
+  expect(screen.queryByText(/^Received:/)).toBeNull();
 });
 
-test("that all is done is the engine's word", async () => {
+// Each could be read as a day, and most of them as another one than is meant.
+const NOT_IN_FULL = [
+  "2026-1-5",
+  "5 January 2026",
+  "05/03/2026",
+  "29/12/2026",
+  "2026-02-30",
+  "soon",
+];
+for (const words of NOT_IN_FULL) {
+  test(`a day that is written "${words}" is given in the words of the file`, async () => {
+    await answering(said([round(1, { received_on: words })]));
+    expect(screen.getByText(words)).toHaveAttribute("data-from", "person");
+    expect(screen.getByText(/^Received:/)).toBeVisible();
+    expect(screen.queryByText(/^Received on/)).toBeNull();
+  });
+}
+
+test("of a day that the file leaves out nothing is said", async () => {
+  await answering(said([round(1, { received_on: "" })]));
+  expect(screen.queryByText(/^Received/)).toBeNull();
+});
+
+test("that all is done is the engine's word, and is said of the answers alone", async () => {
   await answering(said([round()], { complete: true }));
-  expect(screen.getByText(/^Every point is answered, and the checks found nothing/)).toBeVisible();
+  const all = screen.getByText(/^Every point is answered, and the checks found nothing/);
+  expect(all).toHaveTextContent(/against these answers\. This says nothing of the paper itself/);
+  expect(all).not.toHaveTextContent(/sent again/);
 });
 
 test("where there is no round, the tool that opens one is offered, filled in", async () => {
@@ -364,6 +390,23 @@ test("where there is no round, the tool that opens one is offered, filled in", a
   expect(heading()).toHaveTextContent("respond");
   expect(screen.getByLabelText(/^Folder/)).toHaveValue(ROOT);
   expect(screen.getByRole("switch", { name: /^--open/ })).toBeChecked();
+});
+
+test("from the moment a file changes it is not said that this is how they are now", async () => {
+  const app = await answering();
+  const status = () => screen.getByRole("status");
+  const CHANGED = "A file in the project has changed. The app reads them again as soon as it can.";
+  expect(status()).toHaveTextContent(/^This is how they are now\./);
+  await app.hear("changing");
+  expect(screen.getByText("This is from before the last change.")).toBeVisible();
+  expect(status()).toHaveTextContent(CHANGED);
+  await app.hear("still");
+  await app.ends("respond", said(), 1);
+  expect(status()).toHaveTextContent(/^This is how they are now\./);
+  // Nor while the app checks the paper, which they can have to wait for.
+  await app.hear("changing");
+  await app.hear("still");
+  expect(status()).not.toHaveTextContent(/how they are now/);
 });
 
 test("rounds that cannot be read are said not to be, with what the engine printed", async () => {

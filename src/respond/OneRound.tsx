@@ -85,11 +85,18 @@ const DECISIONS = [
   "accept-with-changes",
 ] as const;
 
+/** The day that a file writes in full, or `null`. The engine takes any words there, and many are read as
+ * another day than they mean: "2026-1-5" by the clock of this computer, "2026-02-30" as one in March. */
+function dayOf(words: string): Date | null {
+  const day = new Date(words);
+  const isWhole = !Number.isNaN(day.valueOf()) && day.toISOString().startsWith(`${words}T`);
+  return isWhole ? day : null;
+}
+
 function Head({ round: { journal, editor, decision, received } }: { round: Round }) {
   const { t } = useTranslation();
   const known = DECISIONS.find((one) => one === decision);
-  const date = received === null ? null : new Date(received);
-  const isDate = date !== null && !Number.isNaN(date.valueOf());
+  const date = received ? dayOf(received) : null;
   return (
     <div className="round">
       {journal !== null && (
@@ -102,7 +109,12 @@ function Head({ round: { journal, editor, decision, received } }: { round: Round
           {t("respond.editor")} <PersonText>{editor}</PersonText>
         </p>
       )}
-      {isDate && <p>{t("respond.received", { date })}</p>}
+      {date && <p>{t("respond.received", { date })}</p>}
+      {received && !date && (
+        <p>
+          {t("respond.received_as")} <PersonText>{received}</PersonText>
+        </p>
+      )}
       {known && <p>{t(`respond.decisions.${known}`)}</p>}
       {decision !== null && !known && (
         <p>

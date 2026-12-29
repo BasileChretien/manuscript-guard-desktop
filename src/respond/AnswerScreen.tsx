@@ -66,9 +66,10 @@ export function AnswerScreen({ rounds, capabilities, root, isUnwatched, back, op
 /** What the app does with the rounds at this moment. */
 function Now({ state, isUnwatched }: { state: RoundsState; isUnwatched: boolean }) {
   const { t } = useTranslation();
-  const { doing, waiting, told, failed } = state;
+  const { doing, waiting, told, old, failed } = state;
   const does = doing && t(waiting ? "respond.waiting" : "respond.reading");
-  const follows = isUnwatched ? "respond.unwatched" : "respond.still";
+  const now = old ? "respond.changed" : "respond.still";
+  const follows = isUnwatched ? "respond.unwatched" : now;
   return (
     <>
       {does && (
