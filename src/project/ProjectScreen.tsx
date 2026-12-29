@@ -22,6 +22,8 @@ import { Findings } from "../findings/Findings.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
+import type { At } from "../respond/told.ts";
+import { WriteForPoint } from "../respond/WriteForPoint.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
@@ -92,6 +94,8 @@ export function ProjectScreen({
     setStatement(code);
     setBeside("write");
   };
+  // The point of a reviewer that they went to the text for, until they are at the project again.
+  const [point, setPoint] = useState<At | null>(null);
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -111,18 +115,16 @@ export function ProjectScreen({
   const toProject = () => {
     setCame(true);
     setBeside(null);
+    setPoint(null);
   };
   if (beside === "write") {
+    const page = {
+      ...{ writing, project: state, root, capabilities, statement, back: toProject },
+      open: (tool: Command) => open(tool, root),
+    };
+    if (point === null) return <WriteScreen {...page} />;
     return (
-      <WriteScreen
-        writing={writing}
-        project={state}
-        root={root}
-        capabilities={capabilities}
-        statement={statement}
-        back={toProject}
-        open={(tool) => open(tool, root)}
-      />
+      <WriteForPoint {...page} rounds={rounds} at={point} toPoint={() => setBeside("answer")} />
     );
   }
   if (beside === "assistant" && tools) {
@@ -132,7 +134,7 @@ export function ProjectScreen({
         providers={providers}
         tools={tools}
         text={writing.of(root)}
-        write={() => setBeside("write")}
+        write={() => toText()}
         back={toProject}
       />
     );
@@ -172,6 +174,11 @@ export function ProjectScreen({
         root={root}
         named={state.folder}
         isUnwatched={state.unwatched !== null}
+        from={point}
+        toText={(at) => {
+          setPoint(at);
+          toText();
+        }}
         back={toProject}
         open={(tool, filled) => open(tool, root, filled)}
       />

@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import type { Answer, EngineClient } from "../../src/engine/client.ts";
 import { LiveChecks } from "../../src/engine/live.ts";
+import type { Span } from "../../src/findings/lines.ts";
 import type { Aside, Copy, HeldCopies, Version } from "../../src/write/aside.ts";
 import type { Given } from "../../src/write/editor.ts";
 import type { Mark } from "../../src/write/found-in-text.ts";
@@ -21,7 +22,7 @@ export const THEN = Date.UTC(2026, 11, 27, 5);
 
 export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-const refused = (code: number, said: string, data: unknown = null): Answer => ({
+export const refused = (code: number, said: string, data: unknown = null): Answer => ({
   kind: "refused",
   code,
   said,
@@ -160,6 +161,11 @@ export class StandInEditor implements Edited {
     const { text } = this;
     const [from, to] = this.selected ?? [text.length, text.length];
     return { text, from, to };
+  }
+
+  select({ from, to }: Span): void {
+    this.selected = [from, to];
+    this.focus();
   }
 
   put({ from, to, text, cursor }: Change): void {

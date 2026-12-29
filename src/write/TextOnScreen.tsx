@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import type { LiveChecks } from "../engine/live.ts";
@@ -25,6 +25,8 @@ interface Given {
   look: () => Promise<void>;
   /** Whether the person asked for this file. */
   focused: boolean;
+  /** What they came to the text for, which stands beside it. */
+  beside: ReactNode;
   /** For what was found in it. */
   given: ForFindings;
   /** The statement on AI, while the person is to say where it goes. */
@@ -39,6 +41,7 @@ export function TextOnScreen({
   close,
   look,
   focused,
+  beside,
   given,
   statement,
 }: Given) {
@@ -118,7 +121,14 @@ export function TextOnScreen({
             offers={t("write.offers")}
             focused={came}
           />
-          <FoundHere text={text} given={given} />
+          {beside ? (
+            <div className="write-side">
+              {beside}
+              <FoundHere text={text} given={given} />
+            </div>
+          ) : (
+            <FoundHere text={text} given={given} />
+          )}
         </div>
       )}
       <div className="write-foot">

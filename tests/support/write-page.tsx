@@ -18,10 +18,11 @@ import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Rounds } from "../../src/respond/rounds.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
-import { command, DOCUMENT, FILES, KEPT, ROUNDS, StandInShell } from "./shell.ts";
+import { command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
 export const CAPABLE = {
@@ -46,7 +47,12 @@ export const TYPED = "# Methods\n\nWe counted everybody.\n";
 export const THEIRS = "# Methods\n\nWe counted.\n\nThen we asked.\n";
 
 /** The app at the page of a project that was opened, with a paper whose text is in the test's hands. */
-export async function opened(folder = new StandInFolder(), live = noChecks(), can = CAPABLE) {
+export async function opened(
+  folder = new StandInFolder(),
+  live = noChecks(),
+  can = CAPABLE,
+  assistant = noAssistant(),
+) {
   const shell = new StandInShell();
   shell.document = can;
   const session = new Session(shell);
@@ -70,9 +76,9 @@ export async function opened(folder = new StandInFolder(), live = noChecks(), ca
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
-      rounds={ROUNDS}
+      rounds={new Rounds(turns)}
       writing={new Writing(session, folder.unsaved, folder.aside, live, edit)}
-      assistant={noAssistant()}
+      assistant={assistant}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}

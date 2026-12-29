@@ -19,6 +19,7 @@ import {
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import {
   ChangeSet,
+  EditorSelection,
   EditorState,
   type StateEffect,
   type Text,
@@ -28,6 +29,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { parser } from "@lezer/markdown";
 import type { Format } from "../engine/texts.ts";
+import type { Span } from "../findings/lines.ts";
 import { differences, placesIn } from "./differences.ts";
 import type { Mark } from "./found-in-text.ts";
 import { leading, MARKS, markAt, nextMark, showing } from "./marks.ts";
@@ -301,6 +303,16 @@ export class Editor {
   go(mark: Mark): void {
     const change = leading(this.#view.state, mark);
     if (change) this.#view.dispatch(change);
+    this.#view.focus();
+  }
+
+  /** Selects these words of the text on the screen, for the person to go on from there. */
+  select({ from, to }: Span): void {
+    const selection = EditorSelection.range(from, to);
+    this.#view.dispatch({
+      selection,
+      effects: EditorView.scrollIntoView(selection, { y: "center" }),
+    });
     this.#view.focus();
   }
 
