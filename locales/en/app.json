@@ -485,6 +485,7 @@
       "declaring": "Writing the declaration."
     },
     "written": "The declaration is written in authors.yaml.",
+    "written_but": "The declaration is written in authors.yaml. What you filled in after your yes is not in it.",
     "failed": "The engine could not say how AI was used in this paper.",
     "records": {
       "title": "What is on record",
@@ -493,7 +494,8 @@
       "empty_other": "{{count, number}} kinds of record with nothing in them",
       "damaged": "The engine cannot go by these records. While that is so, what was done is not known in full, and there is no statement:",
       "later": "This record is whole, but a later version of the engine wrote it. It can be read once the engine is updated.",
-      "answered": "The model that answered:",
+      "answered_one": "The model that answered:",
+      "answered_other": "The models that answered:",
       "taken_one": "{{count, number}} wording it suggested was taken into the text.",
       "taken_other": "{{count, number}} wordings it suggested were taken into the text.",
       "changes": "Changes it proposed: {{whole, number}} accepted as they were, {{part, number}} accepted in part, {{changed, number}} accepted with changes by a person, {{refused, number}} refused.",
@@ -565,6 +567,7 @@
       "cited": "The paper prints this with a reference to manuscript-guard at its end.",
       "undeclared": "There is none until an author has declared what no record shows.",
       "why": "There is none. The engine says why:",
+      "place": "These files of the text have its place, and there is nothing to print there yet:",
       "placed": "It is printed where these files of the text have it:",
       "unplaced": "No file of the text has it yet, as the text was last saved. To print the statement, write this where it is to stand:",
       "write": "Go to the text"

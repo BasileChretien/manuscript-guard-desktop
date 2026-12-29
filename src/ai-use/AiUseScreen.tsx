@@ -28,7 +28,7 @@ export function AiUseScreen({ command, use, project, back, write }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(use.subscribe, () => use.state);
   useEffect(() => use.enter(project), [use, project]);
-  const { told, failed, doing, last } = state;
+  const { told, failed, doing, draft, last } = state;
   return (
     <Card title={t("ai_use.title")} focused>
       <p>{t("ai_use.says")}</p>
@@ -49,7 +49,9 @@ export function AiUseScreen({ command, use, project, back, write }: Given) {
       </div>
       <p role="status" className="status">
         {doing && t(`ai_use.doing.${doing}`)}
-        {!doing && last?.kind === "declared" && t("ai_use.written")}
+        {!doing &&
+          last?.kind === "declared" &&
+          t(draft === null ? "ai_use.written" : "ai_use.written_but")}
       </p>
       {failed && <Not title={t("ai_use.failed")} done={failed} />}
       {failed && told && <p className="note">{t("project.old")}</p>}
@@ -88,7 +90,7 @@ function Statement({ told, write }: { told: AiUse; write: () => void }) {
       )}
       {files.length > 0 && (
         <>
-          <p>{t("ai_use.statement.placed")}</p>
+          <p>{t(text === null ? "ai_use.statement.place" : "ai_use.statement.placed")}</p>
           <ul>
             {files.map((one) => (
               <li key={one}>

@@ -155,7 +155,7 @@ function Declare({ command, use, told, draft, isHeld, refused, keep }: DeclareGi
           {t("ai_use.declare")}
         </Button>
         {keep && (
-          <Button className="quiet-button" onPress={keep}>
+          <Button className="quiet-button" onPress={keep} aria-disabled={isHeld}>
             {t("ai_use.declared.keep")}
           </Button>
         )}

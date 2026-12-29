@@ -183,6 +183,18 @@ const STATES: Record<string, (reached: typeof page) => Promise<unknown>> = {
     const one = await to();
     await refused(one, NOTHING_SAID);
   },
+  "where a text has the place of a statement that is not there": (to) =>
+    to({ ...UNREAD, statement: { ...UNREAD.statement, placed_in: ["manuscript/main.md"] } }),
+  "once it is declared, with more filled in since": async (to) => {
+    const { answers, signs, press, ends } = await to();
+    await answers("no");
+    await signs();
+    await press(words(ASK));
+    await press(words(YES));
+    await answers("yes");
+    await ends(done());
+    await ends(says(ALL_SAID));
+  },
   "once it is declared": async (to) => {
     const { answers, signs, press, ends } = await to();
     await answers("no");
@@ -245,12 +257,30 @@ test("a kind the app has never heard of is listed as any other", async () => {
 test("what came of an assistant's proposals is said, with each model that answered", async () => {
   await page(LATER);
   const item = screen.getByText("a-model").closest("li");
-  expect(item).toHaveTextContent("The model that answered: a-model-1, a-model-2");
+  expect(item).toHaveTextContent("The models that answered: a-model-1, a-model-2");
   expect(item).toHaveTextContent(
     "3 accepted as they were, 1 accepted in part, 2 accepted with changes by a person, 4 refused.",
   );
   expect(item).toHaveTextContent("For: editing the text, drafting the text");
   expect(item).toHaveTextContent("1 of those accepted may not be in the text yet.");
+});
+
+test("of several models that answered each is named, the one that was asked for too", async () => {
+  const answered = (...names: string[]): AiUse => {
+    const assistant = ASSISTED.assistant && { ...ASSISTED.assistant, answered: names };
+    const records = [{ ...ASSISTED, assistant: assistant ?? null }];
+    return { ...NOTHING_SAID, kinds: [{ kind: "new", title: "New", did: "did", records }] };
+  };
+  const { press, ends } = await page(answered("a-model", "a-model-mini"));
+  const item = () => screen.getByText("a-model").closest("li");
+  expect(item()).toHaveTextContent("The models that answered: a-model, a-model-mini");
+  // Where it is the one that was asked for, there is nothing more to say.
+  await press(words("ai_use.look"));
+  await ends(says(answered("a-model")));
+  expect(item()).not.toHaveTextContent(/answered:/);
+  await press(words("ai_use.look"));
+  await ends(says(answered("a-model-1")));
+  expect(item()).toHaveTextContent("The model that answered: a-model-1");
 });
 
 test("a record that cannot be read is said, and one of a later engine is not called damaged", async () => {
@@ -316,6 +346,36 @@ test("a use is declared as it was typed, on the author's yes and not before", as
   expect(screen.getByText(words("ai_use.written"))).toBeInTheDocument();
   expect(screen.queryByRole("radio")).toBeNull();
   expect(screen.getByRole("heading", { name: words("ai_use.declared.title") })).toHaveFocus();
+});
+
+test("what is filled in while it is written stays, and the page says that it is not declared", async () => {
+  const { answers, signs, press, fills, field, ends } = await page();
+  await answers("no");
+  await signs();
+  await press(words(ASK));
+  await press(words(YES));
+  await answers("yes");
+  await fills(CHAT);
+  await ends(done());
+  await ends(says(ALL_SAID));
+  expect(field("ai_use.use.tool")).toHaveValue(CHAT.tool);
+  expect(screen.getByText(words("ai_use.written_but"))).toBeInTheDocument();
+  expect(screen.queryByText(words("ai_use.written"))).toBeNull();
+});
+
+test("while it is written, nobody can leave it as it is", async () => {
+  const { press, answers, signs, ends } = await page(ALL_SAID);
+  await press(words("ai_use.declared.change"));
+  await answers("no");
+  await signs();
+  await press(words(ASK));
+  await press(words(YES));
+  const leaves = screen.getByRole("button", { name: words("ai_use.declared.keep") });
+  expect(leaves).toHaveAttribute("aria-disabled", "true");
+  await press(words("ai_use.declared.keep"));
+  await ends(done(null, 2), "manuscript-guard: --as names nobody\n");
+  await ends(says(ALL_SAID));
+  expect(screen.getByRole("alert")).toHaveTextContent("--as names nobody");
 });
 
 test("a no to the question declares nothing, and keeps what was filled in", async () => {
@@ -462,6 +522,15 @@ test("a statement that stands in the text is said to, with nothing more to do", 
   expect(statement).toHaveTextContent("manuscript/statements.md");
   expect(statement).not.toHaveTextContent("{{statement.ai_use}}");
   expect(screen.queryByRole("button", { name: words("ai_use.statement.write") })).toBeNull();
+});
+
+test("with no statement, a text that has its place is not said to print it", async () => {
+  const placed = { ...NOTHING_SAID.statement, placed_in: ["manuscript/statements.md"] };
+  await page({ ...NOTHING_SAID, statement: placed });
+  const statement = part("ai_use.statement.title");
+  expect(statement).toHaveTextContent("manuscript/statements.md");
+  expect(statement).toHaveTextContent(words("ai_use.statement.place"));
+  expect(statement).not.toHaveTextContent(words("ai_use.statement.placed"));
 });
 
 test("where nobody declared, the reason sends nobody to a terminal", async () => {
