@@ -41,6 +41,12 @@ export interface Labels {
   offers: string;
 }
 
+/** Where a code can stand on a line of its own, and the text that was found in. */
+export interface Alone {
+  place: Change;
+  within: string;
+}
+
 /** What was typed before the app ended, and in no file since. */
 export interface Found {
   text: string;
@@ -231,14 +237,18 @@ export class OpenText {
   }
 
   /** What puts this code on a line of its own where the person is, or `null` where it cannot stand. */
-  aloneAt(code: string): Change | null {
-    return aloneAt(this.here, code, this.format);
+  aloneAt(code: string): Alone | null {
+    const { here } = this;
+    const place = aloneAt(here, code, this.format);
+    return place && { place, within: here.text };
   }
 
-  /** Puts it there, read again from the text as `put` does. */
-  putAlone(code: string): void {
-    const change = this.aloneAt(code);
-    if (change) this.#editor?.put(change);
+  /** Puts it at this place, which the person was shown. Says `false` where the text is another by now, and
+   * nothing is put. */
+  putAlone({ place, within }: Alone): boolean {
+    if (within !== this.here.text) return false;
+    this.#editor?.put(place);
+    return true;
   }
 
   /** Whether it has this code, saved or not. */

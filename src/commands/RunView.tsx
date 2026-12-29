@@ -20,9 +20,11 @@ interface Given {
   capabilities: Capabilities;
   /** Opens another tool. */
   open: (command: Command) => void;
-  /** What a screen of its own adds: what it calls a step, how it says that the run ended and whether
-   * anything must be fixed, where it has a word for it, and what it offers then. */
+  /** What a screen of its own adds: what it calls this, where it can show two of them, what it calls a
+   * step, how it says that the run ended and whether anything must be fixed, where it has a word for
+   * it, and what it offers then. */
   own?: {
+    label?: string;
     step: (step: string) => string | null;
     ended?: string | null;
     verdict?: string | null;
@@ -44,7 +46,7 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
     was.current = kind;
   }, [kind]);
   return (
-    <section ref={section} className="run" aria-label={t("run.title")} tabIndex={-1}>
+    <section ref={section} className="run" aria-label={own?.label ?? t("run.title")} tabIndex={-1}>
       {run?.kind === "running" && <Progress step={run.step} />}
       <p role="status" className="status">
         {run?.kind === "running" && t(run.stopping ? "run.ending" : "run.running")}

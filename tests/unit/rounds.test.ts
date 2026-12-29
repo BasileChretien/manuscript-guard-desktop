@@ -3,6 +3,7 @@ import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { CLOSED, Project, type ProjectState, type Said } from "../../src/project/project.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { readRounds, type Told } from "../../src/respond/told.ts";
 import { round, said } from "../support/respond.ts";
 
 const ROOT = "C:\\papers\\論文";
@@ -22,6 +23,7 @@ function engine() {
   }[] = [];
   return {
     jobs,
+    run: () => expect.unreachable("nothing here is asked for by the person"),
     own: (job: Job, say: (event: JobEvent) => void, begin: () => void) => {
       const { promise: ended, resolve } = Promise.withResolvers<Outcome>();
       const one = {
@@ -49,6 +51,7 @@ function project() {
     get state() {
       return state;
     },
+    saving: () => () => {},
     subscribe: (watcher: () => void) => {
       watchers.add(watcher);
       return () => watchers.delete(watcher);
@@ -61,9 +64,9 @@ function project() {
 }
 
 function followed() {
-  const { jobs, own } = engine();
+  const { jobs, own, run } = engine();
   const of = project();
-  const rounds = new Rounds({ own });
+  const rounds = new Rounds({ own, run });
   const unfollow = rounds.follow(of);
   return { jobs, of, rounds, unfollow };
 }
@@ -137,12 +140,25 @@ test("a change made while they are read has them read once more", async () => {
   expect(jobs).toHaveLength(3);
 });
 
-test("while the app looks at the project they wait for it to have done so", async () => {
-  const { jobs, of } = await read();
+test("while the app looks at the project they ask for their turn, and say that they wait", async () => {
+  const { jobs, of, rounds } = await read();
   of.become({ doing: "check" });
-  of.become({ old: { ...OLD } });
+  of.become({ changing: true, old: { ...OLD } });
   expect(jobs).toHaveLength(1);
-  of.become({ doing: null });
+  of.become({ changing: false });
+  expect(jobs).toHaveLength(2);
+  expect(rounds.state).toMatchObject({ old: true, doing: true, waiting: true });
+});
+
+test("what the app finds in the project is no change, though it is old when it is found", async () => {
+  const { jobs, of, rounds } = await read();
+  of.become({ doing: "check", old: { ...OLD } });
+  jobs[1]?.begin();
+  const report = { ok: true } as unknown as ProjectState["report"];
+  of.become({ report, old: { ...OLD } });
+  of.become({ next: { kind: "project" } as unknown as ProjectState["next"], old: { ...OLD } });
+  await jobs[1]?.end(done(said()));
+  expect(rounds.state).toMatchObject({ old: false, doing: false });
   expect(jobs).toHaveLength(2);
 });
 
@@ -154,6 +170,9 @@ test("a reading that gave way to a command of the person's is begun again", asyn
   jobs[1]?.begin();
   await jobs[1]?.end({ kind: "stopped" });
   expect(jobs).toHaveLength(3);
+  // It has not begun again: it waits for that command.
+  expect(rounds.state).toMatchObject({ doing: true, waiting: true });
+  jobs[2]?.begin();
   expect(rounds.state).toMatchObject({ doing: true, waiting: false });
   await jobs[2]?.end(done(said([])));
   expect(rounds.state).toMatchObject({ doing: false, failed: null, told: { rounds: [] } });
@@ -217,14 +236,62 @@ test("what was told of one project is not told of the next", async () => {
   expect(rounds.state.doing).toBe(true);
 });
 
-test("what is on the screen is read before the app looks at the project, which waits for it", async () => {
+/** What the engine says once it has opened a second round. */
+const TWO = readRounds(said([round(), round(2)])) as Told;
+
+test("the rounds that a command gives back are the newest, and are not read once more", async () => {
+  const { jobs, of, rounds } = await read();
+  // The files changed, and the app is looking at the project.
+  of.become({ doing: "check", old: { ...OLD } });
+  expect(rounds.state).toMatchObject({ old: true, doing: true, waiting: true });
+  rounds.take(ROOT, TWO);
+  // The reading that waited for its turn is not wanted any more.
+  expect(jobs[1]?.stopped).toBe(true);
+  await settled();
+  const now = { told: TWO, old: false, failed: null, doing: false, waiting: false };
+  expect(rounds.state).toMatchObject(now);
+  of.become({ doing: null });
+  expect(jobs).toHaveLength(2);
+  // A file that changes after that is another matter.
+  of.become({ old: { ...OLD } });
+  expect(jobs).toHaveLength(3);
+});
+
+test("what could not be read before is no longer said once a command gives the rounds", async () => {
+  const { jobs, rounds } = await read();
+  rounds.look();
+  await jobs[1]?.end(done(null, 2));
+  expect(rounds.state.failed).not.toBeNull();
+  rounds.take(ROOT, TWO);
+  expect(rounds.state).toMatchObject({ told: TWO, failed: null });
+});
+
+test("the rounds of a project that was left while a command ran are not those of another", async () => {
+  const other = "C:\\papers\\two";
+  const { of, rounds } = await read();
+  of.become({ folder: other });
+  rounds.enter(other);
+  rounds.take(ROOT, TWO);
+  expect(rounds.state.told).toBeNull();
+  // Nor where the person has not yet come to the page of the other.
+  rounds.leave();
+  rounds.take(ROOT, TWO);
+  rounds.enter(other);
+  expect(rounds.state.told).toBeNull();
+});
+
+test("a round that was opened while the person was away is there when they come back", async () => {
+  const { rounds } = await read();
+  rounds.leave();
+  rounds.take(ROOT, TWO);
+  rounds.enter(ROOT);
+  expect(rounds.state.told).toEqual(TWO);
+});
+
+/** The app at a project whose rounds are on the screen, with its own turns. */
+async function atWork() {
   const { jobs, own } = engine();
-  const turns = new Turns({
-    run: (job, on) => {
-      const running = own(job, on, () => {});
-      return running;
-    },
-  });
+  const turns = new Turns({ run: (job, on) => own(job, on, () => {}) });
   let says: (said: Said) => void = () => {};
   const watcher = {
     watch: async (_: string, __: boolean, hear: (said: Said) => void) => {
@@ -239,14 +306,49 @@ test("what is on the screen is read before the app looks at the project, which w
   await settled();
   const stage = { current: "design", description: null };
   const next = { root: ROOT, project: { kind: "project", error: null }, stage };
-  await jobs[0]?.end(done({ schema: "manuscript-guard/next/2", ...next, notes: [], actions: [] }));
-  await jobs[1]?.end(done({ ok: true, findings: [] }));
+  const ends = {
+    next: done({ schema: "manuscript-guard/next/2", ...next, notes: [], actions: [] }),
+    check: done({ ok: true, findings: [] }),
+    respond: done(said()),
+  };
+  /** Ends the job that runs, which is of this command. */
+  const end = async (command: keyof typeof ends) => {
+    const last = jobs.at(-1);
+    expect(last?.job.command).toBe(command);
+    await last?.end(ends[command]);
+  };
+  await end("next");
+  await end("check");
   rounds.enter(ROOT);
-  await jobs[2]?.end(done(said()));
-  says("changing");
-  says("still");
-  await settled();
-  expect(jobs.map(({ job }) => job.command)).toEqual(["next", "check", "respond", "respond"]);
-  await jobs[3]?.end(done(said()));
-  expect(jobs.map(({ job }) => job.command).slice(4)).toEqual(["check"]);
+  await end("respond");
+  const change = async () => {
+    says("changing");
+    says("still");
+    await settled();
+  };
+  return { jobs, rounds, end, change, asked: () => jobs.slice(3).map(({ job }) => job.command) };
+}
+
+test("what is on the screen is read before the app looks at the project, which waits for it", async () => {
+  const { end, change, asked } = await atWork();
+  await change();
+  expect(asked()).toEqual(["respond"]);
+  await end("respond");
+  expect(asked()).toEqual(["respond", "check"]);
+});
+
+test("a change while the app checks the paper has them read before the next check, and once", async () => {
+  const { rounds, end, change, asked } = await atWork();
+  await change();
+  await end("respond");
+  await change();
+  expect(asked()).toEqual(["respond", "check"]);
+  expect(rounds.state).toMatchObject({ old: true, doing: true, waiting: true });
+  await end("check");
+  expect(asked()).toEqual(["respond", "check", "respond"]);
+  await end("respond");
+  expect(rounds.state).toMatchObject({ old: false, doing: false });
+  for (const command of ["next", "check", "next"] as const) await end(command);
+  expect(rounds.state).toMatchObject({ old: false, doing: false });
+  expect(asked()).toEqual(["respond", "check", "respond", "next", "check", "next"]);
 });

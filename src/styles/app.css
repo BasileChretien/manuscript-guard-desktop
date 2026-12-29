@@ -819,6 +819,10 @@ main:has(.answers) {
   margin-top: 1.5rem;
 }
 
+.give {
+  margin-bottom: 1.5rem;
+}
+
 .points {
   position: sticky;
   top: 1rem;

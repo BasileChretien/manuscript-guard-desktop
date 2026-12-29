@@ -6,12 +6,16 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { PersonText } from "../quoted.tsx";
 import { reveal } from "../reveal.ts";
-import { Found, type Given } from "./Found.tsx";
+import type { Asking } from "./asking.tsx";
+import { Found } from "./Found.tsx";
+import { GiveSent } from "./GiveSent.tsx";
 import { OnePoint, StateOf } from "./OnePoint.tsx";
 import { firstOpen, type Listed, listed, type Round, STATES, type State } from "./told.ts";
 
-export function OneRound({ round, ...given }: { round: Round } & Given) {
+export function OneRound({ round, asking }: { round: Round; asking: Asking }) {
   const { t } = useTranslation();
+  const { root, capabilities, open } = asking;
+  const given = { root, capabilities, open };
   const { readable, file, findings, sent } = round;
   const points = listed(round);
   // The point stays when the round is read again, whatever has become of it.
@@ -40,7 +44,7 @@ export function OneRound({ round, ...given }: { round: Round } & Given) {
         {t("respond.written")} <PersonText>{file}</PersonText>
       </p>
       {!readable && <p className="wrong">{t("respond.unreadable")}</p>}
-      {readable && !sent.isKept && <p className="note">{t("respond.not_kept")}</p>}
+      {readable && <GiveSent asking={asking} round={round} />}
       {sent.document !== null && (
         <p>
           {t("respond.document")} <PersonText>{sent.document}</PersonText>
