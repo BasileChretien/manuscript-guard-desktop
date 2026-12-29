@@ -15,7 +15,7 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { SENDING } from "./sending.ts";
-import { AI_USES, BUILDS, FILES, KEPT, noWriting, StandInShell, WATCHER } from "./shell.ts";
+import { AI_USES, BUILDS, FILES, KEPT, noWriting, ROUNDS, StandInShell, WATCHER } from "./shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -44,6 +44,7 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}

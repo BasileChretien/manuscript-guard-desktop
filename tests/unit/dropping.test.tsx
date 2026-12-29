@@ -23,6 +23,7 @@ import {
   DOCUMENT,
   FILES,
   noWriting,
+  ROUNDS,
   StandInShell,
   WATCHER,
 } from "../support/shell.ts";
@@ -84,6 +85,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(kept)}
       drops={(on) => {

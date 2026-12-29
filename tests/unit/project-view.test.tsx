@@ -24,6 +24,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  ROUNDS,
   StandInShell,
 } from "../support/shell.ts";
 
@@ -112,6 +113,7 @@ async function ready(document: unknown = CAPABLE, joins = false) {
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       aiUses={new AiUses(turns)}
+      rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(KEPT)}
       drops={() => {}}
