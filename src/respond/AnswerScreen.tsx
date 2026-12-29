@@ -19,7 +19,7 @@ import type { Asking } from "./asking.tsx";
 import { NewRound } from "./NewRound.tsx";
 import { OneRound } from "./OneRound.tsx";
 import { COMMAND, type Rounds, type RoundsState } from "./rounds.ts";
-import type { Told } from "./told.ts";
+import { type At, pointAt, type Told } from "./told.ts";
 
 interface Given {
   rounds: Rounds;
@@ -33,6 +33,10 @@ interface Given {
   named: string;
   /** Whether nothing tells the app that a file in it has changed. */
   isUnwatched: boolean;
+  /** The point the person comes back to, from the text. */
+  from: At | null;
+  /** Leads to the text, to change it for this point. */
+  toText: (at: At) => void;
   /** Leads to the project. */
   back: () => void;
   /** Opens a tool, with this filled in where something is. */
@@ -47,6 +51,8 @@ export function AnswerScreen({
   root,
   named,
   isUnwatched,
+  from,
+  toText,
   back,
   open,
 }: Given) {
@@ -57,7 +63,11 @@ export function AnswerScreen({
   /** Whether the person asks for one more round. */
   const [isAsked, setAsked] = useState(false);
   /** The round they chose, where it is not the last. */
-  const [chosen, setChosen] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(from?.round ?? null);
+  // The point they come back to, where it is still there. It is where the round opens, until they go to
+  // another round.
+  const [came] = useState(() => (from && pointAt(rounds.state.told, from) ? from : null));
+  const [start, setStart] = useState(came);
   const state = useSyncExternalStore(rounds.subscribe, () => rounds.state);
   useEffect(() => {
     rounds.enter(root);
@@ -68,12 +78,16 @@ export function AnswerScreen({
   const { told, doing, old, failed } = state;
   const asking = command && { command, sent, choose, root, named, capabilities, open };
   const isFirst = told?.rounds.length === 0;
+  const goTo = (round: number | null) => {
+    setChosen(round);
+    setStart(null);
+  };
   const opened = () => {
     setAsked(false);
-    setChosen(null);
+    goTo(null);
   };
   return (
-    <Card title={t("respond.title")} focused>
+    <Card title={t("respond.title")} focused={came === null}>
       <p>{t("respond.says")}</p>
       <p>
         <PersonText>{root}</PersonText>
@@ -114,7 +128,14 @@ export function AnswerScreen({
             isUnsaved={isUnsaved}
             opened={opened}
           />
-          <Shown told={told} chosen={chosen} choose={setChosen} asking={asking} />
+          <Shown
+            told={told}
+            chosen={chosen}
+            choose={goTo}
+            asking={asking}
+            from={start?.key ?? null}
+            toText={toText}
+          />
         </>
       )}
     </Card>
@@ -148,11 +169,15 @@ function Shown({
   chosen,
   choose,
   asking,
+  from,
+  toText,
 }: {
   told: Told;
   chosen: number | null;
   choose: (round: number) => void;
   asking: Asking;
+  from: string | null;
+  toText: Given["toText"];
 }) {
   const { t } = useTranslation();
   const at = rounds.find((one) => one.round === chosen) ?? rounds.at(-1);
@@ -174,7 +199,7 @@ function Shown({
           ))}
         </ToggleButtonGroup>
       )}
-      <OneRound key={at.round} round={at} asking={asking} />
+      <OneRound key={at.round} round={at} asking={asking} from={from} toText={toText} />
     </>
   );
 }

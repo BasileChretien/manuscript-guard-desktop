@@ -10,18 +10,30 @@ import type { Asking } from "./asking.tsx";
 import { Found } from "./Found.tsx";
 import { GiveSent } from "./GiveSent.tsx";
 import { OnePoint, StateOf } from "./OnePoint.tsx";
-import { firstOpen, type Listed, listed, type Round, STATES, type State } from "./told.ts";
+import { type At, firstOpen, type Listed, listed, type Round, STATES, type State } from "./told.ts";
 
-export function OneRound({ round, asking }: { round: Round; asking: Asking }) {
+export function OneRound({
+  round,
+  asking,
+  from,
+  toText,
+}: {
+  round: Round;
+  asking: Asking;
+  /** The point the person comes back to, by its key. */
+  from: string | null;
+  /** Leads to the text, to change it for this point. */
+  toText: (at: At) => void;
+}) {
   const { t } = useTranslation();
   const { root, capabilities, open } = asking;
   const given = { root, capabilities, open };
   const { readable, file, findings, sent } = round;
   const points = listed(round);
   // The point stays when the round is read again, whatever has become of it.
-  const [chosen, setChosen] = useState(() => firstOpen(points)?.key);
+  const [chosen, setChosen] = useState(() => from ?? firstOpen(points)?.key);
   // The one the person went to, which takes the focus. No other does.
-  const [pressed, setPressed] = useState<string | null>(null);
+  const [pressed, setPressed] = useState(from);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     // Its title has the focus by now, for which the page may have moved. The list is as high as the
@@ -68,11 +80,19 @@ export function OneRound({ round, asking }: { round: Round; asking: Asking }) {
               focused={at.key === pressed}
               {...given}
             >
-              {next && (
-                <Button className="quiet-button" onPress={() => go(next)}>
-                  {t("respond.next")}
+              <div className="buttons">
+                <Button
+                  className="quiet-button"
+                  onPress={() => toText({ round: round.round, key: at.key, id: at.point.id })}
+                >
+                  {t("respond.to_text")}
                 </Button>
-              )}
+                {next && (
+                  <Button className="quiet-button" onPress={() => go(next)}>
+                    {t("respond.next")}
+                  </Button>
+                )}
+              </div>
             </OnePoint>
           </div>
         </>

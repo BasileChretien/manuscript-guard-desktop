@@ -495,6 +495,14 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
 3. **The points.** A list on the left, by reviewer: not answered, answered, or refused by the check. On
    the right, the comment, the answer, and the changes it claims. The text is one press away, with a
    switch that shows all that changed since it was sent.
+
+   What was settled as the way to the text was built (2026-12-29):
+   - The point stands beside the text, over what was found there, and neither hides the other.
+   - The engine says which words an answer claims, and not in which file they stand. So the page looks for
+     them in the file that is open, as they are printed, and selects them. Where that file does not have
+     them, it says only that they were not found there: whether a claim holds is the engine's to say.
+   - The point is read again after each save, before the check of the whole paper.
+
 4. **A change.** The person makes it in the text, or accepts a proposal. They select the new words and
    press "This answers point 2.3". The engine writes the claim: the whole sentences they stand in, or
    the whole title, heading or table cell, in this section.

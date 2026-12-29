@@ -11,6 +11,7 @@ export function OnePoint({
   at: { reviewer, point },
   copy,
   focused,
+  inText,
   children,
   ...given
 }: {
@@ -18,7 +19,9 @@ export function OnePoint({
   /** The folder of the copy that words an answer calls new are compared with. */
   copy: string | null;
   focused: boolean;
-  children: ReactNode;
+  /** Leads to words that the answer says the text has, where the text is beside this. */
+  inText?: (words: string) => ReactNode;
+  children?: ReactNode;
 } & Given) {
   const { t } = useTranslation();
   const id = useId();
@@ -33,7 +36,8 @@ export function OnePoint({
       <h3 id={id} ref={title} tabIndex={-1}>
         {t("respond.point", { point: point.id, reviewer })}
       </h3>
-      <p>
+      {/* Beside the text it changes with what the person does there, and is heard. */}
+      <p role={inText ? "status" : undefined}>
         <StateOf state={state} />
       </p>
       {state === "refused" && <p>{t("respond.refused")}</p>}
@@ -66,6 +70,7 @@ export function OnePoint({
               // biome-ignore lint/suspicious/noArrayIndexKey: a note can say one thing twice
               <li key={place}>
                 <OneClaim claim={one} />
+                {one.quote !== null && inText?.(one.quote)}
                 <Found
                   findings={one.findings}
                   label={t("respond.found_claim")}
