@@ -36,6 +36,8 @@ export interface UseState {
   last: Last | null;
 }
 
+type Read = Pick<UseState, "told" | "failed">;
+
 /** What can have begun to write before it ended with no answer. */
 const UNANSWERED: readonly Outcome["kind"][] = ["late", "lost", "stopped"];
 
@@ -75,7 +77,8 @@ export class UseOfAi extends Store<UseState> {
   readonly look = async (): Promise<void> => {
     if (this.state.doing) return;
     this.become({ doing: "reading" });
-    this.become({ ...(await this.#read("run")), doing: null });
+    this.#shows(await this.#read("run"));
+    this.become({ doing: null });
   };
 
   /** The person fills something in. */
@@ -83,20 +86,29 @@ export class UseOfAi extends Store<UseState> {
     this.become({ draft, last: null });
   }
 
-  /** The person leaves the declaration as it is. */
+  /** The person leaves the declaration as it is, which nobody can while another is written. */
   keep(): void {
+    if (this.state.doing === "declaring") return;
     this.become({ draft: null, last: null });
   }
 
   /** Declares this. To be called on the person's own yes to it, and by nothing else. */
   async declare(asked: Asked): Promise<void> {
     if (this.state.doing) return;
+    const { draft } = this.state;
     this.become({ doing: "declaring", last: null });
     const done = await this.#run("run", "declare", asked.values);
     const now = await this.#read("run");
     const last = lastOf(asked, done, now.failed ? null : now.told);
-    const isWritten = last.kind === "declared";
-    this.become({ ...now, doing: null, last, ...(isWritten && { draft: null }) });
+    // What was filled in since the yes is no part of it, and stays.
+    const isAll = last.kind === "declared" && this.state.draft === draft;
+    this.become({ ...now, doing: null, last, ...(isAll && { draft: null }) });
+  }
+
+  /** This was read, by itself. What was said of the last declaration is of the paper as it was then. */
+  #shows(now: Read): void {
+    const isOther = now.told?.fingerprint !== this.state.told?.fingerprint;
+    this.become({ ...now, ...(isOther && { last: null }) });
   }
 
   /** Reads it again after a change of the files, which nobody asked for. */
@@ -109,12 +121,12 @@ export class UseOfAi extends Store<UseState> {
       // It gave way to something that the person runs, and that can change the files too.
       if (now.failed?.outcome.kind === "stopped") continue;
       this.#changes.read = heard;
-      this.become(now);
+      this.#shows(now);
     }
     this.#isFollowing = false;
   }
 
-  async #read(whose: keyof Engine): Promise<Pick<UseState, "told" | "failed">> {
+  async #read(whose: keyof Engine): Promise<Read> {
     const done = await this.#run(whose, "review", { ai_use: true, json: true });
     const told = aiUseOf(done.outcome);
     return told ? { told, failed: null } : { told: this.state.told, failed: done };

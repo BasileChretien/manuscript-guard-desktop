@@ -141,6 +141,46 @@ test("a declaration is run as it was asked, and what it made is then read", asyn
   });
 });
 
+test("what is filled in after the yes is no part of it, and stays", async () => {
+  const { ends, use } = await read();
+  use.fill({ ...answered(begun(NOTHING_SAID), false), by: "Ada Example" });
+  void use.declare(no(NOTHING_SAID));
+  use.fill(answered(begun(NOTHING_SAID), true));
+  const since = draft(use);
+  // Nor is the declaration left as it was, now that another is being written.
+  use.keep();
+  await ends(done());
+  await ends(says(SAID_NONE));
+  expect(use.state).toMatchObject({ doing: null, last: { kind: "declared" } });
+  expect(draft(use)).toBe(since);
+});
+
+test("what was said of the last declaration goes once the paper says another, and no sooner", async () => {
+  for (const how of [done(), done(null, 2)]) {
+    const { ends, open, use } = await read();
+    void use.declare(no(NOTHING_SAID));
+    await ends(how);
+    await ends(says(SAID_NONE));
+    const { last } = use.state;
+    expect(last).not.toBeNull();
+    await open.becomes({ changes: 1 });
+    await ends(says(SAID_NONE));
+    void use.look();
+    await ends(done(null, 2));
+    expect(use.state.last).toBe(last);
+    await open.becomes({ changes: 2 });
+    await ends(says(NOTHING_SAID));
+    expect(use.state.last).toBeNull();
+    // The same where the person looked again.
+    void use.declare(no(NOTHING_SAID));
+    await ends(how);
+    await ends(says(SAID_NONE));
+    void use.look();
+    await ends(says(NOTHING_SAID));
+    expect(use.state.last).toBeNull();
+  }
+});
+
 test("nothing is run beside a declaration that runs", async () => {
   const { jobs, use } = await read();
   void use.declare(no(NOTHING_SAID));

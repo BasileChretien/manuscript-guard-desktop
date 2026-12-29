@@ -125,6 +125,11 @@ test("a paper nobody declared for says so, and a yes is written in the author's 
   const { kinds, ...stand } = ALL_SAID;
   const said = namesIn({ damaged: [], ...told() });
   expect(said).toMatchObject(namesIn({ ...stand, kinds: kinds.slice(1) }) as object);
+  // Once the file is as it was, the page says no longer that a declaration is written.
+  expect(page.state.last).toEqual({ kind: "declared" });
+  writeFileSync(path("authors.yaml"), AUTHORS);
+  await page.look();
+  expect(page.state).toMatchObject({ told: { declaration: null }, last: null });
 });
 
 test("what a use can be for is the same here as in the form of the command", async () => {
