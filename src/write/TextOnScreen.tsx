@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import type { LiveChecks } from "../engine/live.ts";
@@ -24,12 +24,23 @@ interface Given {
   look: () => Promise<void>;
   /** Whether the person asked for this file. */
   focused: boolean;
+  /** What they came to the text for, which stands beside it. */
+  beside: ReactNode;
   /** For what was found in it. */
   given: ForFindings;
 }
 
 /** The text that is open, what is to be known of it, and whether it is saved. */
-export function TextOnScreen({ text, hasUnsaved, namedBy, close, look, focused, given }: Given) {
+export function TextOnScreen({
+  text,
+  hasUnsaved,
+  namedBy,
+  close,
+  look,
+  focused,
+  beside,
+  given,
+}: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(text.subscribe, () => text.state);
   const [choosing, setChoosing] = useState(false);
@@ -105,7 +116,14 @@ export function TextOnScreen({ text, hasUnsaved, namedBy, close, look, focused, 
             offers={t("write.offers")}
             focused={came}
           />
-          <FoundHere text={text} given={given} />
+          {beside ? (
+            <div className="write-side">
+              {beside}
+              <FoundHere text={text} given={given} />
+            </div>
+          ) : (
+            <FoundHere text={text} given={given} />
+          )}
         </div>
       )}
       <div className="write-foot">

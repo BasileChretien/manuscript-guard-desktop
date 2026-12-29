@@ -19,6 +19,8 @@ import { Findings } from "../findings/Findings.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
+import type { At } from "../respond/told.ts";
+import { WriteForPoint } from "../respond/WriteForPoint.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
 import { WriteScreen } from "../write/WriteScreen.tsx";
@@ -72,6 +74,8 @@ export function ProjectScreen({
   const [last, setLast] = useState("");
   // Who was writing when the engine stopped is led back to the text.
   const [beside, setBeside] = useState<Beside | null>(back && writing.on !== null ? "write" : null);
+  // The point of a reviewer that they went to the text for, until they are at the project again.
+  const [point, setPoint] = useState<At | null>(null);
   useEffect(() => {
     // The engine stopped during a look, and the app is back because another one is ready.
     if (project.state.failed?.outcome.kind === "lost") project.look();
@@ -90,17 +94,16 @@ export function ProjectScreen({
   const toProject = () => {
     setCame(true);
     setBeside(null);
+    setPoint(null);
   };
   if (beside === "write") {
+    const page = {
+      ...{ writing, project: state, root, capabilities, back: toProject },
+      open: (tool: Command) => open(tool, root),
+    };
+    if (point === null) return <WriteScreen {...page} />;
     return (
-      <WriteScreen
-        writing={writing}
-        project={state}
-        root={root}
-        capabilities={capabilities}
-        back={toProject}
-        open={(tool) => open(tool, root)}
-      />
+      <WriteForPoint {...page} rounds={rounds} at={point} toPoint={() => setBeside("answer")} />
     );
   }
   if (beside === "build" && command) {
@@ -138,6 +141,11 @@ export function ProjectScreen({
         root={root}
         named={state.folder}
         isUnwatched={state.unwatched !== null}
+        from={point}
+        toText={(at) => {
+          setPoint(at);
+          setBeside("write");
+        }}
         back={toProject}
         open={(tool, filled) => open(tool, root, filled)}
       />
