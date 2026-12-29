@@ -18,6 +18,7 @@ import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { COMMAND, Rounds } from "../../src/respond/rounds.ts";
 import { KINDS, STATES } from "../../src/respond/told.ts";
+import { noLetters } from "../support/letters.ts";
 import { claim, point, round, said } from "../support/respond.ts";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 1-")));
@@ -58,7 +59,7 @@ afterAll(async () => {
 
 /** The rounds, as the page reads them. */
 async function read() {
-  const rounds = new Rounds(new Turns(engine.client));
+  const rounds = new Rounds(new Turns(engine.client), noLetters());
   rounds.enter(root);
   await expect.poll(() => rounds.state.doing, { timeout: 100_000 }).toBe(false);
   const { told, failed } = rounds.state;

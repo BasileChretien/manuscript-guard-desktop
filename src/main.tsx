@@ -27,6 +27,7 @@ import {
   tauriDocuments,
   tauriDrops,
   tauriKeys,
+  tauriLetters,
   tauriLive,
   tauriRecent,
   tauriShell,
@@ -50,7 +51,10 @@ const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
 const live = new LiveChecks(tauriLive);
 const writing = new Writing(session, tauriCopies, tauriAside, live, (given) => new Editor(given));
-tauriClosing(() => writing.keepNow());
+const rounds = new Rounds(turns, { text: session.text, store: tauriLetters });
+tauriClosing(async () => {
+  await Promise.all([writing.keepNow(), rounds.letter.keepNow()]);
+});
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
@@ -63,7 +67,7 @@ createRoot(root).render(
       builds={builds}
       aiUses={new AiUses(turns)}
       writing={writing}
-      rounds={new Rounds(turns)}
+      rounds={rounds}
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}

@@ -40,16 +40,16 @@ pub struct Typed {
     pub project: String,
     pub file: String,
     /// What the engine gave as the digest of the file when it was read.
-    digest: String,
-    text: String,
+    pub digest: String,
+    pub text: String,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Copy {
     #[serde(flatten)]
-    typed: Typed,
+    pub typed: Typed,
     /// When it was made, in milliseconds since 1970.
-    kept: u64,
+    pub kept: u64,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -123,7 +123,7 @@ fn numbered(path: &Path, number: u64) -> PathBuf {
 /// The numbers there are of each copy, from the oldest to the newest. A copy is never written over: the
 /// next one has the next number, and those before it go once it is whole. So one is whole however the app
 /// or the computer ends, and whatever other programs do with these files meanwhile.
-fn numbers(folder: &Path) -> Done<BTreeMap<PathBuf, Vec<u64>>> {
+pub fn numbers(folder: &Path) -> Done<BTreeMap<PathBuf, Vec<u64>>> {
     let mut all: BTreeMap<PathBuf, Vec<u64>> = BTreeMap::new();
     let files = match fs::read_dir(folder) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(all),
@@ -143,21 +143,7 @@ fn numbers(folder: &Path) -> Done<BTreeMap<PathBuf, Vec<u64>>> {
 fn held(folder: &Path) -> Done<Held> {
     let mut held = Held::default();
     for (path, numbers) in numbers(folder)? {
-        let (mut whole, mut busy) = (None, 0);
-        // From the newest to the oldest, up to the first that is whole.
-        for number in numbers.into_iter().rev() {
-            match fs::read(numbered(&path, number)) {
-                // Where it is not whole, the app ended while it wrote it, and the one before is there.
-                Ok(text) => whole = serde_json::from_slice(&text).ok(),
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
-                // Another program has it, or this app where it runs a second time. An older one may be
-                // given, and that there is this one is said.
-                Err(_) => busy += 1,
-            }
-            if whole.is_some() {
-                break;
-            }
-        }
+        let (whole, busy) = newest(&path, numbers);
         held.unread += usize::from(whole.is_none() && busy == 0);
         held.busy += busy;
         held.copies.extend(whole);
@@ -165,7 +151,26 @@ fn held(folder: &Path) -> Done<Held> {
     Ok(held)
 }
 
-fn keep(folder: &Path, copy: &Copy) -> Done<()> {
+/// The newest of a copy that is whole, and how many newer ones another program has at this moment.
+pub fn newest(path: &Path, numbers: Vec<u64>) -> (Option<Copy>, usize) {
+    let (mut whole, mut busy) = (None, 0);
+    for number in numbers.into_iter().rev() {
+        match fs::read(numbered(path, number)) {
+            // Where it is not whole, the app ended while it wrote it, and the one before is there.
+            Ok(text) => whole = serde_json::from_slice(&text).ok(),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            // Another program has it, or this app where it runs a second time. An older one may be
+            // given, and that there is this one is said.
+            Err(_) => busy += 1,
+        }
+        if whole.is_some() {
+            break;
+        }
+    }
+    (whole, busy)
+}
+
+pub fn keep(folder: &Path, copy: &Copy) -> Done<()> {
     fs::create_dir_all(folder)?;
     let path = called(folder, &copy.typed.project, &copy.typed.file);
     let older = numbers(folder)?.remove(&path).unwrap_or_default();
@@ -193,7 +198,7 @@ pub fn write(path: &Path, text: &[u8]) -> Done<()> {
 }
 
 /// The oldest goes first: where one of them cannot go yet, what stays is the newest.
-fn remove(path: &Path) -> Done<()> {
+pub fn remove(path: &Path) -> Done<()> {
     let folder = path.parent().unwrap_or(path);
     for number in numbers(folder)?.remove(path).unwrap_or_default() {
         match fs::remove_file(numbered(path, number)) {

@@ -4,6 +4,7 @@ import { CLOSED, Project, type ProjectState, type Said } from "../../src/project
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { readRounds, type Told } from "../../src/respond/told.ts";
+import { noLetters } from "../support/letters.ts";
 import { round, said } from "../support/respond.ts";
 
 const ROOT = "C:\\papers\\論文";
@@ -66,7 +67,7 @@ function project() {
 function followed() {
   const { jobs, own, run } = engine();
   const of = project();
-  const rounds = new Rounds({ own, run });
+  const rounds = new Rounds({ own, run }, noLetters());
   const unfollow = rounds.follow(of);
   return { jobs, of, rounds, unfollow };
 }
@@ -300,7 +301,7 @@ async function atWork() {
     leave: async () => {},
   };
   const of = new Project(turns, watcher);
-  const rounds = new Rounds(turns);
+  const rounds = new Rounds(turns, noLetters());
   rounds.follow(of);
   of.open(ROOT);
   await settled();

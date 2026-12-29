@@ -5,6 +5,7 @@
 import type { JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import type { Project, ProjectState } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
+import { JournalLetter, type Letters } from "./journal-letter.ts";
 import { Sent } from "./sent.ts";
 import { readRounds, type Told } from "./told.ts";
 
@@ -26,6 +27,8 @@ const NONE: RoundsState = { doing: false, waiting: false, told: null, old: false
 export class Rounds {
   /** What the person has the engine write in them. */
   readonly sent: Sent;
+  /** What the journal sent, whose points the person has put in one. */
+  readonly letter: JournalLetter;
   /** The app's own turn with the engine, which gives way to the person's. */
   readonly #engine: Pick<Turns, "own">;
   readonly #watchers = new Set<() => void>();
@@ -44,13 +47,15 @@ export class Rounds {
   /** Whether the files are still. */
   #isStill = true;
 
-  constructor(engine: Pick<Turns, "own" | "run">) {
+  constructor(engine: Pick<Turns, "own" | "run">, { text, store }: Letters) {
     this.#engine = engine;
-    this.sent = new Sent(engine, {
-      saving: (root) => this.#saving(root),
-      take: (root, told) => this.take(root, told),
+    const hearing = {
+      saving: (root: string) => this.#saving(root),
+      take: (root: string, told: Told) => this.take(root, told),
       look: () => this.look(),
-    });
+    };
+    this.sent = new Sent(engine, hearing);
+    this.letter = new JournalLetter({ text, run: engine.run }, store, hearing);
   }
 
   get state(): RoundsState {
@@ -91,6 +96,7 @@ export class Rounds {
     if (this.#of !== root) this.#become(NONE);
     this.#of = root;
     this.#root = root;
+    void this.letter.enter(root);
     void this.#go(root, this.#visit);
   }
 

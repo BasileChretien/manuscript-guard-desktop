@@ -12,6 +12,7 @@ mod dropped;
 mod engine;
 mod keys;
 mod language;
+mod letters;
 mod ollama;
 mod openrouter;
 mod settings;
@@ -58,6 +59,9 @@ fn main() -> tauri::Result<()> {
             watch::project_leave,
             settings::projects_recent,
             settings::projects_keep,
+            letters::letter_held,
+            letters::letter_keep,
+            letters::letter_drop,
             unsaved::unsaved_held,
             unsaved::unsaved_keep,
             unsaved::unsaved_drop,

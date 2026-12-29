@@ -23,6 +23,7 @@ import { letterOf, wentHow } from "../../src/respond/letter.ts";
 import { COMMAND, Rounds } from "../../src/respond/rounds.ts";
 import { valuesOf } from "../../src/respond/sent.ts";
 import { letter } from "../support/letter.ts";
+import { noLetters } from "../support/letters.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 3-")));
@@ -56,7 +57,7 @@ beforeAll(async () => {
   respond = document.commands.find((one) => one.name === COMMAND) as Command;
   build = document.commands.find((one) => one.name === "build") as Command;
   const turns = new Turns(engine.client);
-  rounds = new Rounds(turns);
+  rounds = new Rounds(turns, noLetters());
   const documents = { open: async () => {}, show: async () => {} };
   builds = new Builds(new Desk(turns), documents, { built: () => {} });
   await run("init", { title: "An invented paper" });

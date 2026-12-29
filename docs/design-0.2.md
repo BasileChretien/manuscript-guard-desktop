@@ -492,6 +492,20 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
    divides it into points, by reviewer and number. The person sees the letter with its divisions, and
    joins, splits or renames them. Every line is in a point, or in a list of what was left out. Nothing
    goes missing.
+
+   What Basile chose for it (2026-12-30): a letter that is being divided is kept on this computer, in the
+   app's own folder, so that closing the app costs nothing. It goes once its points are in the round, or
+   when the person throws it away. The page says so, since reviewers write in confidence.
+
+   And what was settled as it was built:
+   - The letter is given to the last round, once that is open. Its points take the place of the empty one
+     that a new round begins with.
+   - The page shows the letter from its beginning to its end. What the engine is not sure of is marked,
+     and a button leads from one such place to the next.
+   - A point is split where one of its sentences begins, which the person picks from a list. So it needs
+     neither a mouse nor a cursor.
+   - The last change can be undone, and each one before it.
+   - The engine is given the letter again with its points, and refuses them where a line is missing.
 3. **The points.** A list on the left, by reviewer: not answered, answered, or refused by the check. On
    the right, the comment, the answer, and the changes it claims. The text is one press away, with a
    switch that shows all that changed since it was sent.

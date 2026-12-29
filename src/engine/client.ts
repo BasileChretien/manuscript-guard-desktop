@@ -58,8 +58,10 @@ export type Outcome =
 /** The command line of a job, after the program's name, or why the engine would not run it. */
 export type Written = { line: string[] } | { said: string };
 
-/** The requests about the paper's text. `texts.ts` reads what they give. */
-export type TextRequest = "text/files" | "text/read" | "text/save";
+/** The requests that give or take a text, which is on no command line. `texts.ts` reads what those about
+ * the paper's give, and `journal-letter.ts` those about a journal's letter. */
+export type TextRequest =
+  ("text/files" | "text/read" | "text/save") | ("letter/divide" | "letter/enter");
 
 /** What the engine gave, or why it did not. */
 export type Answer =
@@ -83,7 +85,7 @@ export interface EngineClient {
    * asked for as a form is filled in, so no folder is: the engine would look at it before it answers,
    * which takes most of a minute where its computer is away. */
   line: (call: Call) => Promise<Written | null>;
-  /** Asks about the paper's text. No job is waited for, but by a save while one writes the text. */
+  /** Asks about a text. No job is waited for, but by a save while one writes the paper's. */
   text: (request: TextRequest, params: object) => Promise<Answer>;
   /** Stops listening, and refuses the requests still waiting for an answer. */
   dispose: () => void;

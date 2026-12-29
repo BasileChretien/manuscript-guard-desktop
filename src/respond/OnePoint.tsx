@@ -108,7 +108,7 @@ export function StateOf({ state }: { state: State }) {
 }
 
 /** What a person wrote, in the paragraphs they wrote it in. */
-function Words({ children }: { children: string }) {
+export function Words({ children }: { children: string }) {
   return (
     <blockquote className="words">
       <PersonText>{children}</PersonText>
