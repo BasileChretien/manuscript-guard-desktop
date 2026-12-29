@@ -130,6 +130,25 @@ const readClaim: Read<Claim> = (one) => {
   return { kind, name, quote, section, note, findings };
 };
 
+/** Where the person is: at this point of this round. */
+export interface At {
+  round: number;
+  /** The point's key among those listed, and what its note calls it. */
+  key: string;
+  id: string;
+}
+
+/** The round and the point there, or `null` where what was told has no such point. */
+export function pointAt(told: Told | null, at: At): { round: Round; point: Listed } | null {
+  const round = told?.rounds.find((one) => one.round === at.round);
+  const point = round && listed(round).find(({ key }) => key === at.key);
+  return point ? { round, point } : null;
+}
+
+/** Whether the note of this round is there and has not the shape of one: nothing is known of its points. */
+export const isSpoiled = (told: Told, { round }: At): boolean =>
+  told.rounds.some((one) => one.round === round && !one.readable);
+
 /** A point as the page lists it. */
 export interface Listed {
   /** The same from one reading to the next. A note can give two points one number. */

@@ -1069,9 +1069,34 @@ main:has(.answers) {
   overflow-wrap: anywhere;
 }
 
-.found:focus-visible {
+:is(.found, .asked):focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 1px;
+}
+
+/* The point of a reviewer that the person came for, above what was found. Each scrolls by itself. */
+.write-side {
+  display: flex;
+  flex: 1 1 17rem;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  height: var(--sheet);
+}
+
+.asked {
+  flex: 3 1 0;
+  min-height: 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.write-side > .found {
+  flex: 2 1 0;
+  min-height: 0;
 }
 
 /* The one the cursor is at, and not by its colour alone. */
