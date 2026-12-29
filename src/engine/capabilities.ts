@@ -9,7 +9,7 @@ export interface Argument {
   type: "boolean" | "integer" | "string" | "array";
   description?: string;
   enum?: string[];
-  items?: { type: string; "x-kind"?: string };
+  items?: { type: string; enum?: string[]; "x-kind"?: string };
   minItems?: number;
   maxItems?: number;
   /** The limits of a number. */

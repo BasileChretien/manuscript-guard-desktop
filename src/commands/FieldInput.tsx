@@ -98,6 +98,11 @@ function Help({ field }: { field: Field }) {
   return (
     <>
       {kind === "list" && <span className="said">{t("field.lines")} </span>}
+      {argument.items?.enum && (
+        <span className="said">
+          {t("field.choices")} <EngineText>{argument.items.enum.join(", ")}</EngineText>{" "}
+        </span>
+      )}
       {argument.description && (
         <span className="said">
           <EngineText>{argument.description}</EngineText>{" "}
@@ -116,6 +121,7 @@ function useWhy(wrong: Wrong | null): string | null {
   const { t } = useTranslation();
   if (!wrong) return null;
   if (wrong.kind === "together") return t("wrong.together", { others: wrong.others.join(", ") });
+  if (wrong.kind === "choices") return t("wrong.choices", { choices: wrong.choices.join(", ") });
   if (wrong.kind === "limits") {
     const { least, most } = wrong;
     if (most === null) return t("wrong.or_more", { least });

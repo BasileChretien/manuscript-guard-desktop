@@ -738,6 +738,11 @@ const WIDE = {
         items: { type: "string", "x-kind": "text" },
         "x-argv": { option: "--take" },
       },
+      purpose: {
+        type: "array" as const,
+        items: { type: "string", enum: ["drafting", "analysis-code"] },
+        "x-argv": { option: "--purpose", each: true },
+      },
     },
     additionalProperties: false,
     "x-exclusive": [["flagged", "take"]],
@@ -788,6 +793,26 @@ test("a number past its limits is refused before anything is asked, and the limi
   expect(screen.getByText("This takes a whole number from 1 to 1200.")).toBeInTheDocument();
   expect(screen.getByText("This takes a whole number, 1 or more.")).toBeInTheDocument();
   expect(screen.getByText("This takes a whole number, 9 or less.")).toBeInTheDocument();
+});
+
+test("a list that has its choices says them, and takes no other line", async () => {
+  const app = await wide();
+  await app.user.type(screen.getByLabelText(/^Folder/), "C:/papers");
+  const purpose = screen.getByLabelText(/^--purpose/);
+  expect(purpose).toHaveAccessibleDescription(
+    /^One on each line\. ?Each is one of these: drafting, analysis-code$/,
+  );
+  await app.user.type(purpose, "drafting{Enter}Writing");
+  await app.press("Run");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(
+    screen.getByText("Each line has to be one of these: drafting, analysis-code."),
+  ).toBeInTheDocument();
+  await app.user.clear(purpose);
+  await app.user.type(purpose, "drafting{Enter}drafting");
+  await app.press("Run");
+  await app.press("Run it");
+  expect(app.runs()[0]?.params.values).toEqual({ purpose: ["drafting", "drafting"] });
 });
 
 test("what is wrong with a list, a number or two options together is said beside each", async () => {
