@@ -38,6 +38,8 @@ export type Wrong =
   | { kind: "not-seconds" }
   | { kind: "limits"; least: number | null; most: number | null }
   | { kind: "count"; least: number; most: number | null }
+  /** A line that is none of those the list takes. */
+  | { kind: "choices"; choices: readonly string[] }
   | { kind: "together"; others: string[] };
 
 export interface Filled {
@@ -157,6 +159,8 @@ function refused(field: Field, value: unknown): Wrong | undefined {
     return { kind: "missing" };
   }
   if (!Array.isArray(value)) return undefined;
+  const choices = argument.items?.enum;
+  if (choices && !value.every((one) => choices.includes(one))) return { kind: "choices", choices };
   const { minItems: least = 0, maxItems: most = null } = argument;
   const fits = value.length >= least && (most === null || value.length <= most);
   return fits ? undefined : { kind: "count", least, most };
