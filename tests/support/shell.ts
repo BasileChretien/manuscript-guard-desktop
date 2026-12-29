@@ -155,7 +155,10 @@ export const AI_USES = new AiUses({
   own: () => assert.fail("no test here looks at how AI was used"),
 });
 /** Of a test in which no reviewer is answered. */
-export const ROUNDS = new Rounds({ own: () => assert.fail("no test here reads a round") });
+export const ROUNDS = new Rounds({
+  own: () => assert.fail("no test here reads a round"),
+  run: () => assert.fail("no test here opens a round"),
+});
 
 /** Of a test in which nothing is written. */
 export const noWriting = (): Writing => {

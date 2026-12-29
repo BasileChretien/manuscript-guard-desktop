@@ -133,7 +133,10 @@ export function ProjectScreen({
       <AnswerScreen
         rounds={rounds}
         capabilities={capabilities}
+        text={writing.of(root)}
+        choose={choose}
         root={root}
+        named={state.folder}
         isUnwatched={state.unwatched !== null}
         back={toProject}
         open={(tool, filled) => open(tool, root, filled)}
