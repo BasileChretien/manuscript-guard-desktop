@@ -1,6 +1,37 @@
 // What the engine's `respond --json` says of the rounds of an invented paper, for the tests of the page
 // that shows them. The contract test holds its fields to the engine's schema.
 
+import { command, DOCUMENT } from "./shell.ts";
+
+export const ROOT = "C:\\papers\\論文";
+const RESPOND = command("respond", "open a revision round");
+export const CAPABLE = {
+  ...DOCUMENT,
+  commands: [
+    ...DOCUMENT.commands,
+    command("next", "say what to do now"),
+    {
+      ...RESPOND,
+      arguments: {
+        type: "object",
+        properties: {
+          open: { type: "boolean", default: false, "x-argv": { option: "--open", sets: true } },
+          sent: {
+            ...{ type: "string", "x-kind": "path", "x-path": ["folder"] },
+            "x-argv": { option: "--sent" },
+          },
+          json: { type: "boolean", default: false, "x-argv": { option: "--json", sets: true } },
+        },
+        additionalProperties: false,
+        required: [],
+      },
+      effects: [],
+      undeclared: [],
+    },
+  ],
+  gates: [{ id: "G13", says: "The reviewers are answered" }],
+};
+
 /** Something found of a round. Before a submission the engine warns of what it will then stop. */
 export const against = (code: string, message: string, context: string | null = null) => ({
   ...{ gate: "G13", code, severity: "warn", message, context },

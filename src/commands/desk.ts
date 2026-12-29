@@ -134,6 +134,11 @@ export class Desk {
     });
   }
 
+  /** Forgets how it went, once it has ended. */
+  forget(command: Command): void {
+    if (this.of(command).run?.kind === "ended") this.#put(command, { run: null });
+  }
+
   stop(command: Command): void {
     const { run } = this.of(command);
     if (run?.kind !== "running" || run.stopping) return;

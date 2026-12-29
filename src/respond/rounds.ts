@@ -1,10 +1,11 @@
 // The rounds of review of the project that is open, as the page shows them. They are read when the
 // person comes to the page, and again each time a file of the project has changed while they are there.
-// Reading them writes nothing.
+// Reading them writes nothing. A command that writes in one gives them back as they are then.
 
 import type { JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import type { Project, ProjectState } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
+import { Sent } from "./sent.ts";
 import { readRounds, type Told } from "./told.ts";
 
 export const COMMAND = "respond";
@@ -23,6 +24,8 @@ export interface RoundsState {
 const NONE: RoundsState = { doing: false, waiting: false, told: null, old: false, failed: null };
 
 export class Rounds {
+  /** What the person has the engine write in them. */
+  readonly sent: Sent;
   /** The app's own turn with the engine, which gives way to the person's. */
   readonly #engine: Pick<Turns, "own">;
   readonly #watchers = new Set<() => void>();
@@ -30,16 +33,24 @@ export class Rounds {
   #job: RunningJob | null = null;
   /** The project whose page the person is at. */
   #root: string | null = null;
+  /** The project that what was told is of. */
+  #of: string | null = null;
+  #saving: Project["saving"] = () => () => {};
   /** Counts the visits to the page, so that what an earlier one asked for is not heard. */
   #visit = 0;
   /** Counts the changes of the files, and how many of them the last reading took in. */
   #changes = 0;
   #read = 0;
-  /** Whether the files are still, and looked at. */
-  #isQuiet = true;
+  /** Whether the files are still. */
+  #isStill = true;
 
-  constructor(engine: Pick<Turns, "own">) {
+  constructor(engine: Pick<Turns, "own" | "run">) {
     this.#engine = engine;
+    this.sent = new Sent(engine, {
+      saving: (root) => this.#saving(root),
+      take: (root, told) => this.take(root, told),
+      look: () => this.look(),
+    });
   }
 
   get state(): RoundsState {
@@ -52,16 +63,19 @@ export class Rounds {
   };
 
   /** Hears of the project what changes in it. What was told of one is of no other. */
-  follow(project: Pick<Project, "state" | "subscribe">): () => void {
-    let { old, folder } = project.state;
+  follow(project: Pick<Project, "state" | "subscribe" | "saving">): () => void {
+    this.#saving = (root) => project.saving(root);
+    let { old, folder, report, next } = project.state;
     const hear = (now: ProjectState) => {
-      const isChanged = now.old !== old && now.old.check;
+      // What the app finds in the project can be old by then, and is itself no change.
+      const isFound = now.report !== report || now.next !== next;
+      const isChanged = now.old !== old && now.old.check && !isFound;
       if (now.folder !== folder) {
         this.leave();
         this.#become(NONE);
       }
-      ({ old, folder } = now);
-      this.#isQuiet = !now.changing && now.doing === null;
+      ({ old, folder, report, next } = now);
+      this.#isStill = !now.changing;
       if (isChanged) {
         this.#changes += 1;
         this.#become({ old: true });
@@ -74,13 +88,20 @@ export class Rounds {
   /** The person comes to the page of this project. */
   enter(root: string): void {
     this.leave();
+    if (this.#of !== root) this.#become(NONE);
+    this.#of = root;
     this.#root = root;
     void this.#go(root, this.#visit);
   }
 
   leave(): void {
-    this.#visit += 1;
     this.#root = null;
+    this.#drop();
+  }
+
+  /** Stops the reading that goes on, or waits for its turn. Nothing more is heard of it. */
+  #drop(): void {
+    this.#visit += 1;
     this.#job?.stop();
     this.#job = null;
     this.#become({ doing: false, waiting: false });
@@ -91,9 +112,21 @@ export class Rounds {
     if (this.#root !== null && !this.#state.doing) void this.#go(this.#root, this.#visit);
   }
 
-  /** Reads them again where a file has changed since, once the files are still. */
+  /** What a command said of them once it had written in one, in the project of this folder. That is as
+   * they are now, unless the person is at another project. */
+  take(root: string, told: Told): void {
+    if (this.#root !== null && this.#root !== root) return;
+    this.#of = root;
+    this.#read = this.#changes;
+    // A reading that has not begun would say the same.
+    if (this.#state.waiting) this.#drop();
+    this.#become({ told, old: false, failed: null });
+  }
+
+  /** Reads them again where a file has changed since, once the files are still. That goes before the
+   * next look at the project, which can be a long one. */
   #again(): void {
-    if (this.#isQuiet && this.#read !== this.#changes) this.look();
+    if (this.#isStill && this.#read !== this.#changes) this.look();
   }
 
   async #go(root: string, visit: number): Promise<void> {
@@ -108,10 +141,11 @@ export class Rounds {
     };
     // One that ends before it began is not asked for again at once.
     this.#read = this.#changes;
-    this.#become({ doing: true, waiting: true, failed: null });
+    this.#become({ doing: true, failed: null });
     let outcome: Outcome;
     do {
       printed = "";
+      this.#become({ waiting: true });
       const job = { command: COMMAND, values: { json: true }, folder: root };
       this.#job = this.#engine.own(job, hear, begun);
       outcome = await this.#job.ended;
