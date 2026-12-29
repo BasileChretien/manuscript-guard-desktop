@@ -5,6 +5,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import axe from "axe-core";
 import { type BrowserServer, type CDPSession, chromium, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { aloneAt } from "../../src/write/alone.ts";
 import { type Served, serveEditor } from "../support/editor-page.ts";
 
 let served: Served;
@@ -947,6 +948,28 @@ describe("an input method", () => {
       expect(await shown()).toBe(now);
       expect(await accepted()).toBe(now);
       expect(await marked()).toBe(now.replace(chosen, `${chosen}|`));
+    }
+  });
+
+  test("has its word ended by a press outside the text, and what is put then stands behind it", async () => {
+    const code = "{{statement.ai_use}}";
+    for (const [was, now] of [
+      ["Of |two.\n\nThree.\n", `Of ni two.\n\n${code}|\n\nThree.\n`],
+      ["One.\n\n|", `One.\n\nni \n\n${code}|`],
+    ] as const) {
+      await open(was);
+      await compose("n", "ni ");
+      await page.getByRole("button", { name: "A button after the text" }).click();
+      const change = aloneAt(await page.evaluate(() => window.trial.editor.here), code, "markdown");
+      await page.evaluate((change) => {
+        const { editor } = window.trial;
+        if (change) editor.put(change);
+        editor.focus();
+      }, change);
+      await page.waitForTimeout(100);
+      expect(await text()).toBe(now.replace("|", ""));
+      expect(await accepted()).toBe(now.replace("|", ""));
+      expect(await marked()).toBe(now);
     }
   });
 

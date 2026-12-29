@@ -20,8 +20,8 @@ interface Given {
   project: Followed;
   /** Leads to the project. */
   back: () => void;
-  /** Leads to where the text is written. */
-  write: () => void;
+  /** Leads to where the text is written, to put this code in it. */
+  write: (code: string) => void;
 }
 
 export function AiUseScreen({ command, use, project, back, write }: Given) {
@@ -66,7 +66,7 @@ export function AiUseScreen({ command, use, project, back, write }: Given) {
   );
 }
 
-function Statement({ told, write }: { told: AiUse; write: () => void }) {
+function Statement({ told, write }: { told: AiUse; write: Given["write"] }) {
   const { t } = useTranslation();
   const { declaration, statement } = told;
   const { text, why, written, placed_in: files } = statement;
@@ -106,7 +106,7 @@ function Statement({ told, write }: { told: AiUse; write: () => void }) {
             {t("ai_use.statement.unplaced")} <code data-from="engine">{written}</code>
           </p>
           <div className="buttons">
-            <Button className="quiet-button" onPress={write}>
+            <Button className="quiet-button" onPress={() => write(written)}>
               {t("ai_use.statement.write")}
             </Button>
           </div>

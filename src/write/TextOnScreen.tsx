@@ -8,6 +8,7 @@ import { CodeHere } from "./CodeHere.tsx";
 import { type ForFindings, FoundHere } from "./FoundHere.tsx";
 import type { OpenText, TextState } from "./open-text.ts";
 import { PutOne } from "./PutOne.tsx";
+import { PutStatement, type Statement } from "./PutStatement.tsx";
 import type { What } from "./putting.ts";
 import { ChooseVersion, WhatChanged } from "./Versions.tsx";
 import { Why } from "./WriteScreen.tsx";
@@ -28,6 +29,8 @@ interface Given {
   beside: ReactNode;
   /** For what was found in it. */
   given: ForFindings;
+  /** The statement on AI, while the person is to say where it goes. */
+  statement: Statement | null;
 }
 
 /** The text that is open, what is to be known of it, and whether it is saved. */
@@ -40,6 +43,7 @@ export function TextOnScreen({
   focused,
   beside,
   given,
+  statement,
 }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(text.subscribe, () => text.state);
@@ -65,6 +69,7 @@ export function TextOnScreen({
         </h2>
         {!chooses && <PutInText text={text} live={given.live} />}
       </div>
+      {statement && !chooses && <PutStatement text={text} statement={statement} />}
       {namedBy !== null && <p className="note">{t("write.named_by", { script: namedBy })}</p>}
       <NoCopy text={text} />
       {other?.kind === "changed" && !chooses && (

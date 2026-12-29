@@ -507,13 +507,13 @@ test("what the question shows is what is declared, whatever the page has read si
   expect(declares()[0]?.job.values).not.toHaveProperty("replace");
 });
 
-test("the statement is shown as the paper prints it, with where to write it", async () => {
+test("the statement is shown as the paper prints it, with a way to put it in the text", async () => {
   const { press, write } = await page(ALL_SAID);
   const statement = part("ai_use.statement.title");
   expect(within(statement).getByText(STATEMENT)).toHaveAttribute("lang", "en");
   expect(statement).toHaveTextContent("{{statement.ai_use}}");
   await press(words("ai_use.statement.write"));
-  expect(write).toHaveBeenCalledOnce();
+  expect(write.mock.calls).toEqual([["{{statement.ai_use}}"]]);
 });
 
 test("a statement that stands in the text is said to, with nothing more to do", async () => {

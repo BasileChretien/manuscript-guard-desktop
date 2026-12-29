@@ -7,6 +7,7 @@ import type { Failure, Format, ReadText, Saved, Texts } from "../engine/texts.ts
 import type { Finding } from "../findings/findings.ts";
 import type { Span } from "../findings/lines.ts";
 import { saidOf } from "../shell/audit-files.ts";
+import { aloneAt, isIn } from "./alone.ts";
 import type { Aside, Whose } from "./aside.ts";
 import { codesIn } from "./codes.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
@@ -44,6 +45,12 @@ export type Edit = (given: Given) => Edited;
 export interface Labels {
   text: string;
   offers: string;
+}
+
+/** Where a code can stand on a line of its own, and the text that was found in. */
+export interface Alone {
+  place: Change;
+  within: string;
 }
 
 /** What was typed before the app ended, and in no file since. */
@@ -233,6 +240,26 @@ export class OpenText {
   put(of: Result | Work, usable: Usable): void {
     const place = this.placeFor(of.kind === "work" ? "work" : "result", usable);
     this.#editor?.put(putting(place, of));
+  }
+
+  /** What puts this code on a line of its own where the person is, or `null` where it cannot stand. */
+  aloneAt(code: string): Alone | null {
+    const { here } = this;
+    const place = aloneAt(here, code, this.format);
+    return place && { place, within: here.text };
+  }
+
+  /** Puts it at this place, which the person was shown. Says `false` where the text is another by now, and
+   * nothing is put. */
+  putAlone({ place, within }: Alone): boolean {
+    if (within !== this.here.text) return false;
+    this.#editor?.put(place);
+    return true;
+  }
+
+  /** Whether it has this code, saved or not. */
+  has(code: string): boolean {
+    return isIn(this.text, code, this.format);
   }
 
   /** Leads the person to these words, as they are read on a page, and says which of the places that have

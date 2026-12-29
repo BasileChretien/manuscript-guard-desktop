@@ -74,6 +74,12 @@ export function ProjectScreen({
   const [last, setLast] = useState("");
   // Who was writing when the engine stopped is led back to the text.
   const [beside, setBeside] = useState<Beside | null>(back && writing.on !== null ? "write" : null);
+  /** The code of the statement on AI, which the person takes along to the text. */
+  const [statement, setStatement] = useState<string | null>(null);
+  const toText = (code: string | null = null) => {
+    setStatement(code);
+    setBeside("write");
+  };
   // The point of a reviewer that they went to the text for, until they are at the project again.
   const [point, setPoint] = useState<At | null>(null);
   useEffect(() => {
@@ -98,7 +104,7 @@ export function ProjectScreen({
   };
   if (beside === "write") {
     const page = {
-      ...{ writing, project: state, root, capabilities, back: toProject },
+      ...{ writing, project: state, root, capabilities, statement, back: toProject },
       open: (tool: Command) => open(tool, root),
     };
     if (point === null) return <WriteScreen {...page} />;
@@ -115,7 +121,7 @@ export function ProjectScreen({
         text={writing.of(root)}
         root={root}
         back={toProject}
-        write={() => setBeside("write")}
+        write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
       />
     );
@@ -127,7 +133,7 @@ export function ProjectScreen({
         use={aiUses.of(root)}
         project={project}
         back={toProject}
-        write={() => setBeside("write")}
+        write={toText}
       />
     );
   }
@@ -144,7 +150,7 @@ export function ProjectScreen({
         from={point}
         toText={(at) => {
           setPoint(at);
-          setBeside("write");
+          toText();
         }}
         back={toProject}
         open={(tool, filled) => open(tool, root, filled)}
@@ -158,7 +164,7 @@ export function ProjectScreen({
       capabilities={capabilities}
       build={command ? () => setBeside("build") : null}
       aiUse={declare ? () => setBeside("ai-use") : null}
-      write={() => setBeside("write")}
+      write={() => toText()}
       answer={answers ? () => setBeside("answer") : null}
       writing={writing}
       look={() => project.look()}
