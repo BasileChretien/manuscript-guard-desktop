@@ -19,6 +19,7 @@ import type { Part } from "../findings/findings.ts";
 import { Answer, GateName, OneFinding, Where } from "../findings/OneFinding.tsx";
 import type { ProjectState } from "../project/project.ts";
 import { EngineText } from "../quoted.tsx";
+import { reveal } from "../reveal.ts";
 import { Because, Log } from "../stopped.tsx";
 import type { FoundState, Here, Mark } from "./found-in-text.ts";
 import type { OpenText } from "./open-text.ts";
@@ -96,15 +97,6 @@ function useKeys(lead: (back: boolean) => void): void {
     document.addEventListener("keydown", hear);
     return () => document.removeEventListener("keydown", hear);
   }, []);
-}
-
-/** Has it in view in the panel, and leaves the page where it is. */
-function reveal(panel: Element, one: Element): void {
-  const [box, it] = [panel.getBoundingClientRect(), one.getBoundingClientRect()];
-  if (it.top < box.top) panel.scrollTop += it.top - box.top;
-  else if (it.bottom > box.bottom) {
-    panel.scrollTop += Math.min(it.bottom - box.bottom, it.top - box.top);
-  }
 }
 
 /** Whether the text is read as it is typed. */
