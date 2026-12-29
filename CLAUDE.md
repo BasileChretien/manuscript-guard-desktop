@@ -43,7 +43,7 @@ which installs the pinned engine in `engine/.venv`.
   `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read, and the
   live checks (`live.ts`), which are the engine's language server.
-- `src/audit/`: "Audit a paper".
+- `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
   and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.
