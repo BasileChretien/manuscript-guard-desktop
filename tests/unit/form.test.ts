@@ -246,6 +246,36 @@ test("a number at one of its limits, or one with no limits, is taken", () => {
   expect(limited({ minimum: 0 }, "0")).toEqual({ values: { count: 0 }, wrong: {} });
 });
 
+/** A list whose lines are numbers. */
+function numbers(limits: object, ...lines: string[]) {
+  const items = { type: "integer", ...limits };
+  const properties = {
+    rounds: { type: "array", items, "x-argv": { option: "--round", each: true } },
+  };
+  const command = { ...COMMAND, arguments: { type: "object", properties } } as unknown as Command;
+  return filled(command, { rounds: lines });
+}
+
+test("a list of numbers gives the engine numbers, in the digits of any keyboard", () => {
+  expect(numbers({ minimum: 1 }, "1", " 2 ", "", "٣")).toEqual({
+    values: { rounds: [1, 2, 3] },
+    wrong: {},
+  });
+  expect(numbers({}, "-3", "0")).toEqual({ values: { rounds: [-3, 0] }, wrong: {} });
+  expect(numbers({ minimum: 1, maximum: 9 }, "1", "9").wrong).toEqual({});
+  expect(numbers({ minimum: 1 })).toEqual({ values: {}, wrong: {} });
+});
+
+test.each([
+  [{ minimum: 1 }, ["1", "two"], { least: 1, most: null }],
+  [{ minimum: 1 }, ["1", "0"], { least: 1, most: null }],
+  [{ minimum: 1, maximum: 9 }, ["10", "1"], { least: 1, most: 9 }],
+  [{ maximum: 9 }, ["10"], { least: null, most: 9 }],
+  [{}, ["1.5"], { least: null, most: null }],
+])("a list of numbers within %o does not take %o", (limits, lines, said) => {
+  expect(numbers(limits, ...lines).wrong).toEqual({ rounds: { kind: "numbers", ...said } });
+});
+
 test("seconds that are no number are said to be seconds, however the engine describes them", () => {
   expect(limited({ minimum: 1, "x-kind": "seconds" }, "ten").wrong).toEqual({
     count: { kind: "not-seconds" },

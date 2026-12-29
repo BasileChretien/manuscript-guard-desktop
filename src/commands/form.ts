@@ -37,6 +37,8 @@ export type Wrong =
   | { kind: "not-a-number" }
   | { kind: "not-seconds" }
   | { kind: "limits"; least: number | null; most: number | null }
+  /** A line of a list of numbers that is none, or that is past what each has to be within. */
+  | { kind: "numbers"; least: number | null; most: number | null }
   | { kind: "count"; least: number; most: number | null }
   /** A line that is none of those the list takes. */
   | { kind: "choices"; choices: readonly string[] }
@@ -123,7 +125,11 @@ export function filled(command: Command, entries: Entries): Filled {
 function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
   const isPath = [argument["x-kind"], argument.items?.["x-kind"]].includes("path");
   const plain = isPath ? pathFrom : (text: string) => text.trim();
-  const lines = (all: readonly string[]) => all.map(plain).filter((one) => one !== "");
+  const isOfNumbers = argument.items?.type === "integer";
+  const lines = (all: readonly string[]) => {
+    const texts = all.map(plain).filter((one) => one !== "");
+    return isOfNumbers ? texts.map((one) => wholeNumber(one) ?? one) : texts;
+  };
   if (kind === "switch") {
     const how = argument["x-argv"];
     return entry === true && "sets" in how ? how.sets : undefined;
@@ -147,9 +153,8 @@ function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
 function refused(field: Field, value: unknown): Wrong | undefined {
   const { kind, argument, required } = field;
   if (value === undefined) return required ? { kind: "missing" } : undefined;
-  const { minimum: low = null, maximum: high = null } = argument;
-  if (typeof value === "number" && (value < (low ?? value) || value > (high ?? value))) {
-    return { kind: "limits", least: low, most: high };
+  if (typeof value === "number" && !isWithin(value, argument)) {
+    return { kind: "limits", ...limitsOf(argument) };
   }
   if (argument["x-kind"] === "seconds" && !/^[1-9]\d*$/.test(String(value))) {
     return { kind: "not-seconds" };
@@ -159,9 +164,26 @@ function refused(field: Field, value: unknown): Wrong | undefined {
     return { kind: "missing" };
   }
   if (!Array.isArray(value)) return undefined;
-  const choices = argument.items?.enum;
+  const { items } = argument;
+  if (items?.type === "integer" && !value.every((one) => isWithin(one, items))) {
+    return { kind: "numbers", ...limitsOf(items) };
+  }
+  const choices = items?.enum;
   if (choices && !value.every((one) => choices.includes(one))) return { kind: "choices", choices };
   const { minItems: least = 0, maxItems: most = null } = argument;
   const fits = value.length >= least && (most === null || value.length <= most);
   return fits ? undefined : { kind: "count", least, most };
+}
+
+/** What a number has to be within. */
+type Limits = Pick<Argument, "minimum" | "maximum">;
+
+const limitsOf = ({ minimum, maximum }: Limits) => ({
+  least: minimum ?? null,
+  most: maximum ?? null,
+});
+
+function isWithin(value: unknown, limits: Limits): boolean {
+  const { least, most } = limitsOf(limits);
+  return typeof value === "number" && value >= (least ?? value) && value <= (most ?? value);
 }
