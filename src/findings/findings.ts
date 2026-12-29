@@ -110,7 +110,8 @@ function readStatements(json: Record<string, unknown>): Statement[] | null {
   return said;
 }
 
-function readFinding(one: unknown): Finding | null {
+/** One finding, or `null` where it cannot be read. */
+export function readFinding(one: unknown): Finding | null {
   if (!isObject(one)) return null;
   const { gate, code, key } = one;
   const severity = SEVERITIES.find((known) => known === one.severity);

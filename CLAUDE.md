@@ -57,6 +57,8 @@ which installs the pinned engine in `engine/.venv`.
 - `src/commands/`: All tools, and the screen of any command: its form, the question before it runs and
   its run. The form is drawn from the engine's description. The only commands named there are the
   three that wait for another program (`WAITING`).
+- `src/respond/`: "Answer the reviewers", a page of the project that is open. `rounds.ts` has the rounds of
+  review read again as the files change.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes.

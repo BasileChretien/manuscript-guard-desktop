@@ -25,6 +25,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  ROUNDS,
   StandInShell,
   WATCHER,
 } from "../support/shell.ts";
@@ -93,6 +94,7 @@ async function ready(document: unknown = WITH_AUDIT) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

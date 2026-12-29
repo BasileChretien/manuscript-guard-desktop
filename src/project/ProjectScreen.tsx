@@ -17,16 +17,18 @@ import { Card } from "../card.tsx";
 import { PathInput } from "../commands/FieldInput.tsx";
 import type { Entries } from "../commands/form.ts";
 import { folderOf, pathFrom } from "../commands/paths.ts";
-import { Ended } from "../commands/RunView.tsx";
 import { toolsOf } from "../engine/assistant.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Findings } from "../findings/Findings.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
+import { AnswerScreen } from "../respond/AnswerScreen.tsx";
+import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
 import { WriteScreen } from "../write/WriteScreen.tsx";
 import type { Writing } from "../write/writing.ts";
+import { Failed } from "./Failed.tsx";
 import type { Next } from "./next.ts";
 import type { Project, ProjectState } from "./project.ts";
 import { Recently } from "./Recently.tsx";
@@ -44,6 +46,7 @@ interface Given {
   writing: Writing;
   assistant: Assistant;
   providers: Providers;
+  rounds: Rounds;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
   open: (command: Command, folder: string, filled?: Entries) => void;
@@ -54,7 +57,7 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "ai-use" | "assistant";
+type Beside = "build" | "write" | "ai-use" | "assistant" | "answer";
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -72,6 +75,7 @@ export function ProjectScreen({
   writing,
   assistant,
   providers,
+  rounds,
   choose,
   open,
   focused,
@@ -159,6 +163,19 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "answer") {
+    return (
+      <AnswerScreen
+        rounds={rounds}
+        capabilities={capabilities}
+        root={root}
+        isUnwatched={state.unwatched !== null}
+        back={toProject}
+        open={(tool, filled) => open(tool, root, filled)}
+      />
+    );
+  }
+  const answers = capabilities.commands.some((one) => one.name === ANSWERING);
   return (
     <Opened
       state={state}
@@ -167,6 +184,7 @@ export function ProjectScreen({
       aiUse={declare ? () => setBeside("ai-use") : null}
       write={() => toText()}
       ask={tools ? () => setBeside("assistant") : null}
+      answer={answers ? () => setBeside("answer") : null}
       assistant={assistant}
       writing={writing}
       look={() => project.look()}
@@ -239,6 +257,8 @@ interface OpenedGiven {
   write: () => void;
   /** Leads to the assistant, where the engine has one. */
   ask: (() => void) | null;
+  /** Leads to where the reviewers are answered. */
+  answer: (() => void) | null;
   assistant: Assistant;
   writing: Writing;
   look: () => void;
@@ -254,6 +274,7 @@ function Opened({
   aiUse,
   write,
   ask,
+  answer,
   assistant,
   writing,
   look,
@@ -297,6 +318,11 @@ function Opened({
             {t("assistant.title")}
           </Button>
         )}
+        {whole && answer && (
+          <Button className="main-button" onPress={answer}>
+            {t("respond.title")}
+          </Button>
+        )}
         <Button className="quiet-button" onPress={look} aria-disabled={state.doing !== null}>
           {t("project.look")}
         </Button>
@@ -304,7 +330,7 @@ function Opened({
           {t("project.leave")}
         </Button>
       </div>
-      {failed && <Failed failed={failed} />}
+      {failed && <Failed says={t(`project.failed.${failed.command}`)} {...failed} />}
       {said && <What next={said} />}
       {said && (
         <ToDo
@@ -360,26 +386,6 @@ function Old() {
   const { t } = useTranslation();
   return <p className="note">{t("project.old")}</p>;
 }
-
-function Failed({ failed: { command, outcome, printed } }: { failed: Failure }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <p className="wrong">{t(`project.failed.${command}`)}</p>
-      {outcome.kind !== "done" && (
-        <p>
-          <Ended outcome={outcome} found={false} />
-        </p>
-      )}
-      {printed !== "" && (
-        <Box label={t("run.printed")}>
-          <EngineText>{printed.trim()}</EngineText>
-        </Box>
-      )}
-    </>
-  );
-}
-type Failure = NonNullable<ProjectState["failed"]>;
 
 /** What the folder is, where it is no project that can be checked, and the stage of one that is. */
 function What({ next: { kind, error, stage, notes } }: { next: Next }) {

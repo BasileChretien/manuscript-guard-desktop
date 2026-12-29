@@ -1,0 +1,135 @@
+// The rounds of review of the project that is open, as the page shows them. They are read when the
+// person comes to the page, and again each time a file of the project has changed while they are there.
+// Reading them writes nothing.
+
+import type { JobEvent, Outcome, RunningJob } from "../engine/client.ts";
+import type { Project, ProjectState } from "../project/project.ts";
+import type { Turns } from "../project/turns.ts";
+import { readRounds, type Told } from "./told.ts";
+
+export const COMMAND = "respond";
+
+export interface RoundsState {
+  /** Whether they are being read, and whether that waits for another command to end. */
+  doing: boolean;
+  waiting: boolean;
+  told: Told | null;
+  /** Whether what was told is from before a change. */
+  old: boolean;
+  /** Why they could not be read the last time, and what the engine printed. */
+  failed: { outcome: Outcome; printed: string } | null;
+}
+
+const NONE: RoundsState = { doing: false, waiting: false, told: null, old: false, failed: null };
+
+export class Rounds {
+  /** The app's own turn with the engine, which gives way to the person's. */
+  readonly #engine: Pick<Turns, "own">;
+  readonly #watchers = new Set<() => void>();
+  #state = NONE;
+  #job: RunningJob | null = null;
+  /** The project whose page the person is at. */
+  #root: string | null = null;
+  /** Counts the visits to the page, so that what an earlier one asked for is not heard. */
+  #visit = 0;
+  /** Counts the changes of the files, and how many of them the last reading took in. */
+  #changes = 0;
+  #read = 0;
+  /** Whether the files are still, and looked at. */
+  #isQuiet = true;
+
+  constructor(engine: Pick<Turns, "own">) {
+    this.#engine = engine;
+  }
+
+  get state(): RoundsState {
+    return this.#state;
+  }
+
+  readonly subscribe = (watcher: () => void): (() => void) => {
+    this.#watchers.add(watcher);
+    return () => this.#watchers.delete(watcher);
+  };
+
+  /** Hears of the project what changes in it. What was told of one is of no other. */
+  follow(project: Pick<Project, "state" | "subscribe">): () => void {
+    let { old, folder } = project.state;
+    const hear = (now: ProjectState) => {
+      const isChanged = now.old !== old && now.old.check;
+      if (now.folder !== folder) {
+        this.leave();
+        this.#become(NONE);
+      }
+      ({ old, folder } = now);
+      this.#isQuiet = !now.changing && now.doing === null;
+      if (isChanged) {
+        this.#changes += 1;
+        this.#become({ old: true });
+      }
+      this.#again();
+    };
+    return project.subscribe(() => hear(project.state));
+  }
+
+  /** The person comes to the page of this project. */
+  enter(root: string): void {
+    this.leave();
+    this.#root = root;
+    void this.#go(root, this.#visit);
+  }
+
+  leave(): void {
+    this.#visit += 1;
+    this.#root = null;
+    this.#job?.stop();
+    this.#job = null;
+    this.#become({ doing: false, waiting: false });
+  }
+
+  /** Reads them now, unless that goes on already. */
+  look(): void {
+    if (this.#root !== null && !this.#state.doing) void this.#go(this.#root, this.#visit);
+  }
+
+  /** Reads them again where a file has changed since, once the files are still. */
+  #again(): void {
+    if (this.#isQuiet && this.#read !== this.#changes) this.look();
+  }
+
+  async #go(root: string, visit: number): Promise<void> {
+    let printed = "";
+    const hear = (event: JobEvent) => {
+      if (event.kind === "output" && event.stream === "stderr") printed += event.text;
+    };
+    const begun = () => {
+      if (visit !== this.#visit) return;
+      this.#read = this.#changes;
+      this.#become({ waiting: false });
+    };
+    // One that ends before it began is not asked for again at once.
+    this.#read = this.#changes;
+    this.#become({ doing: true, waiting: true, failed: null });
+    let outcome: Outcome;
+    do {
+      printed = "";
+      const job = { command: COMMAND, values: { json: true }, folder: root };
+      this.#job = this.#engine.own(job, hear, begun);
+      outcome = await this.#job.ended;
+      if (visit !== this.#visit) return;
+      // It gave way to a command of the person's, and waits for that one.
+    } while (outcome.kind === "stopped");
+    this.#job = null;
+    const told = outcome.kind === "done" ? readRounds(outcome.json) : null;
+    const isOld = this.#read !== this.#changes;
+    this.#become({
+      ...{ doing: false, waiting: false },
+      ...(told ? { told, old: isOld } : { failed: { outcome, printed } }),
+    });
+    this.#again();
+  }
+
+  #become(change: Partial<RoundsState>): void {
+    this.#state = { ...this.#state, ...change };
+    for (const watcher of this.#watchers) watcher();
+  }
+}

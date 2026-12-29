@@ -9,6 +9,7 @@ import type { Call } from "../../src/engine/client.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
+import { Rounds } from "../../src/respond/rounds.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
@@ -153,6 +154,8 @@ export const AI_USES = new AiUses({
   run: () => assert.fail("no test here declares how AI was used"),
   own: () => assert.fail("no test here looks at how AI was used"),
 });
+/** Of a test in which no reviewer is answered. */
+export const ROUNDS = new Rounds({ own: () => assert.fail("no test here reads a round") });
 
 /** Of a test in which nothing is written. */
 export const noWriting = (): Writing => {
