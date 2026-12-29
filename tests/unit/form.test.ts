@@ -185,6 +185,27 @@ test("an option whose bare meaning the engine would refuse needs its value", () 
   expect(fieldsOf(odd).map(canBeBare)).toEqual([false]);
 });
 
+test("each line of a list that has its choices is one of them", () => {
+  const choices = ["drafting", "analysis-code"];
+  const items = { type: "string", enum: choices };
+  const odd = structuredClone(COMMAND);
+  odd.arguments.properties = {
+    purpose: { type: "array", items, "x-argv": { option: "--purpose", each: true } },
+  };
+  odd.arguments.required = [];
+  const now = (purpose: string[]) => filled(odd, { purpose });
+  // It is one line to a use of a tool, so the same choice may stand in it twice.
+  expect(now(["drafting", " analysis-code ", "", "drafting"])).toEqual({
+    values: { purpose: ["drafting", "analysis-code", "drafting"] },
+    wrong: {},
+  });
+  for (const other of ["draft", "Drafting", "論文"]) {
+    expect(now(["drafting", other]).wrong, other).toEqual({
+      purpose: { kind: "choices", choices },
+    });
+  }
+});
+
 test("a kind of argument the app does not know is shown as text, and not left out", () => {
   const odd = structuredClone(COMMAND);
   odd.arguments.properties = {

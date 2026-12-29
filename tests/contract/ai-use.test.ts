@@ -9,6 +9,7 @@ import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engin
 import { UseOfAi } from "../../src/ai-use/ai-use.ts";
 import { type Asked, askedOf, begun, type Draft } from "../../src/ai-use/declaring.ts";
 import type { AiUse, OnRecord } from "../../src/ai-use/told.ts";
+import type { Capabilities } from "../../src/engine/capabilities.ts";
 import { CLOSED } from "../../src/project/project.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { ALL_SAID, CHAT, HELPER, READING } from "../support/ai-use.ts";
@@ -124,6 +125,22 @@ test("a paper nobody declared for says so, and a yes is written in the author's 
   const { kinds, ...stand } = ALL_SAID;
   const said = namesIn({ damaged: [], ...told() });
   expect(said).toMatchObject(namesIn({ ...stand, kinds: kinds.slice(1) }) as object);
+});
+
+test("what a use can be for is the same here as in the form of the command", async () => {
+  await came(AUTHORS);
+  const { commands } = (await engine.client.capabilities()) as Capabilities;
+  const declare = commands.find(({ name }) => name === "declare");
+  const taken = declare?.arguments.properties.purpose?.items?.enum;
+  expect(taken?.length).toBeGreaterThan(0);
+  expect(told().purposes.map(({ purpose }) => purpose)).toEqual(taken);
+  // The page takes no other, as the form does not.
+  const use = { ...CHAT, id: 0, purpose: "invented" };
+  const draft = { ...begun(told()), by: ADA, more: true, uses: [use] };
+  expect(askedOf(draft, told())).toBeNull();
+  expect(
+    askedOf({ ...draft, uses: [{ ...use, purpose: taken?.at(-1) ?? "" }] }, told()),
+  ).not.toBeNull();
 });
 
 test("another author's yes takes the place of the first, and takes out what it was shown to", async () => {
