@@ -17,7 +17,8 @@ import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
 import map from "../../engine/app-map.json" with { type: "json" };
 import { alive, RunningApp, until } from "../support/app.ts";
-import { Lab, VARIABLE } from "../support/lab.ts";
+import { forgetKey, forgetLeftKeys, isKept } from "../support/kept-key.ts";
+import { Lab } from "../support/lab.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
 import { readable as isReadable } from "../support/readable.ts";
 
@@ -52,6 +53,7 @@ describe("the app", () => {
   const faults: string[] = [];
 
   before(async () => {
+    await forgetLeftKeys();
     app = await RunningApp.start();
     app.page.on("console", (one) => {
       if (one.type() === "error") faults.push(one.text());
@@ -401,7 +403,6 @@ describe("the app", () => {
 
   test("a paper is sent to its panel on a yes, with the key its author typed", LONG, async () => {
     const lab = await Lab.open();
-    const listed = `manuscript-guard ${VARIABLE} ${lab.address}`;
     try {
       await press("Review panel");
       await app.page.getByLabel(/^Folder of the paper/).fill(lab.folder);
@@ -428,6 +429,7 @@ describe("the app", () => {
       await app.page.getByLabel("Your key for lab").fill("invented-key-of-nobody");
       await press("Keep this key");
       await to.getByText("Windows keeps your key.").waitFor(LONG);
+      assert.ok(isKept(lab.address));
       assert.equal(lab.calls.length, 0);
       await press("Send it to be read");
       await app.page.getByRole("alertdialog").waitFor();
@@ -443,9 +445,9 @@ describe("the app", () => {
       await readable("a panel that has read");
       await press("Audit a paper");
     } finally {
-      // The key is of this test alone, and does not stay in Windows.
-      execFileSync("cmdkey.exe", [`/delete:${listed}`]);
       lab.close();
+      // The key is of this test alone, and does not stay in Windows.
+      forgetKey(lab.address);
     }
   });
 

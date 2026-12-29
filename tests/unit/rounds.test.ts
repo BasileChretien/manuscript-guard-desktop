@@ -1,0 +1,252 @@
+import { expect, test } from "vitest";
+import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
+import { CLOSED, Project, type ProjectState, type Said } from "../../src/project/project.ts";
+import { Turns } from "../../src/project/turns.ts";
+import { Rounds } from "../../src/respond/rounds.ts";
+import { round, said } from "../support/respond.ts";
+
+const ROOT = "C:\\papers\\論文";
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+const done = (json: unknown, exit = 0): Outcome => ({ kind: "done", exit, line: [], json });
+const FRESH = { next: false, check: false };
+const OLD = { next: true, check: true };
+
+/** An engine whose jobs begin and end as the test makes them. */
+function engine() {
+  const jobs: {
+    job: Job;
+    say: (event: JobEvent) => void;
+    begin: () => void;
+    end: (how: Outcome) => Promise<void>;
+    stopped: boolean;
+  }[] = [];
+  return {
+    jobs,
+    own: (job: Job, say: (event: JobEvent) => void, begin: () => void) => {
+      const { promise: ended, resolve } = Promise.withResolvers<Outcome>();
+      const one = {
+        ...{ job, say, begin, stopped: false },
+        end: async (how: Outcome) => {
+          resolve(how);
+          await settled();
+        },
+      };
+      jobs.push(one);
+      const stop = () => {
+        one.stopped = true;
+        resolve({ kind: "stopped" });
+      };
+      return { ended, stop };
+    },
+  };
+}
+
+/** A project that says what the test makes it say. */
+function project() {
+  let state: ProjectState = { ...CLOSED, folder: ROOT, old: FRESH };
+  const watchers = new Set<() => void>();
+  return {
+    get state() {
+      return state;
+    },
+    subscribe: (watcher: () => void) => {
+      watchers.add(watcher);
+      return () => watchers.delete(watcher);
+    },
+    become: (change: Partial<ProjectState>) => {
+      state = { ...state, ...change };
+      for (const watcher of watchers) watcher();
+    },
+  };
+}
+
+function followed() {
+  const { jobs, own } = engine();
+  const of = project();
+  const rounds = new Rounds({ own });
+  const unfollow = rounds.follow(of);
+  return { jobs, of, rounds, unfollow };
+}
+
+/** The rounds, read once. */
+async function read() {
+  const one = followed();
+  one.rounds.enter(ROOT);
+  one.jobs[0]?.begin();
+  await one.jobs[0]?.end(done(said()));
+  return one;
+}
+
+test("the rounds are read when the person comes to their page, and nothing is written", async () => {
+  const { jobs, of, rounds } = followed();
+  of.become({ changing: true, old: OLD });
+  of.become({ changing: false });
+  expect(jobs).toEqual([]);
+  rounds.enter(ROOT);
+  expect(jobs.map(({ job }) => job)).toEqual([
+    { command: "respond", values: { json: true }, folder: ROOT },
+  ]);
+  expect(rounds.state).toMatchObject({ doing: true, waiting: true, told: null });
+  jobs[0]?.begin();
+  expect(rounds.state).toMatchObject({ doing: true, waiting: false });
+  // It ends with exit status 1 where there is no round, or something found fails.
+  await jobs[0]?.end(done(said([round(), round(2)]), 1));
+  expect(rounds.state).toMatchObject({ doing: false, old: false, failed: null });
+  expect(rounds.state.told?.rounds.map((one) => one.round)).toEqual([1, 2]);
+  expect(jobs).toHaveLength(1);
+});
+
+test("once a file has changed they are old, and are read again when the files are still", async () => {
+  const { jobs, of, rounds } = await read();
+  of.become({ changing: true, old: { ...OLD } });
+  expect(rounds.state).toMatchObject({ old: true, doing: false });
+  of.become({ changing: false, old: { ...OLD } });
+  expect(jobs).toHaveLength(2);
+  expect(rounds.state).toMatchObject({ old: true, doing: true });
+  jobs[1]?.begin();
+  await jobs[1]?.end(done(said([])));
+  expect(rounds.state).toMatchObject({ old: false, told: { rounds: [] } });
+  // What the app then finds in the project is no change.
+  of.become({ doing: "check" });
+  of.become({ doing: null, old: FRESH });
+  expect(jobs).toHaveLength(2);
+});
+
+test("a change made before the engine has begun is in what it reads", async () => {
+  const { jobs, of, rounds } = await read();
+  rounds.look();
+  of.become({ old: { ...OLD } });
+  jobs[1]?.begin();
+  await jobs[1]?.end(done(said()));
+  expect(jobs).toHaveLength(2);
+  expect(rounds.state).toMatchObject({ old: false, doing: false });
+});
+
+test("a change made while they are read has them read once more", async () => {
+  const { jobs, of, rounds } = await read();
+  rounds.look();
+  jobs[1]?.begin();
+  of.become({ old: { ...OLD } });
+  expect(jobs).toHaveLength(2);
+  await jobs[1]?.end(done(said()));
+  expect(jobs).toHaveLength(3);
+  expect(rounds.state).toMatchObject({ old: true, doing: true });
+  jobs[2]?.begin();
+  await jobs[2]?.end(done(said()));
+  expect(rounds.state).toMatchObject({ old: false, doing: false });
+  expect(jobs).toHaveLength(3);
+});
+
+test("while the app looks at the project they wait for it to have done so", async () => {
+  const { jobs, of } = await read();
+  of.become({ doing: "check" });
+  of.become({ old: { ...OLD } });
+  expect(jobs).toHaveLength(1);
+  of.become({ doing: null });
+  expect(jobs).toHaveLength(2);
+});
+
+test("a reading that gave way to a command of the person's is begun again", async () => {
+  const { jobs, rounds } = await read();
+  rounds.look();
+  rounds.look();
+  expect(jobs).toHaveLength(2);
+  jobs[1]?.begin();
+  await jobs[1]?.end({ kind: "stopped" });
+  expect(jobs).toHaveLength(3);
+  expect(rounds.state).toMatchObject({ doing: true, waiting: false });
+  await jobs[2]?.end(done(said([])));
+  expect(rounds.state).toMatchObject({ doing: false, failed: null, told: { rounds: [] } });
+});
+
+test("what could not be read is said, beside what was read before", async () => {
+  const { jobs, of, rounds } = await read();
+  rounds.look();
+  jobs[1]?.begin();
+  jobs[1]?.say({ kind: "output", stream: "stderr", text: "round-1.yaml is held" });
+  jobs[1]?.say({ kind: "output", stream: "stdout", text: "no" });
+  await jobs[1]?.end(done(null, 2));
+  const { failed, told, old } = rounds.state;
+  expect(failed).toEqual({ outcome: done(null, 2), printed: "round-1.yaml is held" });
+  expect(told?.rounds).toHaveLength(1);
+  expect(old).toBe(false);
+  // Not again and again: once something has changed.
+  expect(jobs).toHaveLength(2);
+  of.become({ old: { ...OLD } });
+  expect(jobs).toHaveLength(3);
+  expect(rounds.state.failed).toBeNull();
+  // One that ended before it began is not asked for without end.
+  await jobs[2]?.end({ kind: "lost" });
+  expect(jobs).toHaveLength(3);
+  expect(rounds.state).toMatchObject({
+    failed: { outcome: { kind: "lost" }, printed: "" },
+    old: true,
+  });
+});
+
+test("a page that was left asks for nothing more, and hears nothing of what it had asked", async () => {
+  const { jobs, of, rounds } = await read();
+  rounds.look();
+  rounds.leave();
+  expect(jobs[1]?.stopped).toBe(true);
+  jobs[1]?.begin();
+  await settled();
+  expect(rounds.state).toMatchObject({ doing: false, waiting: false });
+  of.become({ old: { ...OLD } });
+  rounds.look();
+  expect(jobs).toHaveLength(2);
+  // What was told is there at once for who comes back, said to be old, while it is read again.
+  rounds.enter(ROOT);
+  expect(rounds.state).toMatchObject({ doing: true, old: true, told: { rounds: [{ round: 1 }] } });
+  expect(jobs).toHaveLength(3);
+});
+
+test("what was told of one project is not told of the next", async () => {
+  const { jobs, of, rounds, unfollow } = await read();
+  rounds.look();
+  of.become({ ...CLOSED });
+  expect(rounds.state).toMatchObject({ told: null, doing: false, old: false });
+  expect(jobs[1]?.stopped).toBe(true);
+  of.become({ folder: "C:\\papers\\two" });
+  await settled();
+  expect(jobs).toHaveLength(2);
+  rounds.enter("C:\\papers\\two");
+  expect(jobs[2]?.job.folder).toBe("C:\\papers\\two");
+  unfollow();
+  of.become({ ...CLOSED });
+  expect(rounds.state.doing).toBe(true);
+});
+
+test("what is on the screen is read before the app looks at the project, which waits for it", async () => {
+  const { jobs, own } = engine();
+  const turns = new Turns({
+    run: (job, on) => {
+      const running = own(job, on, () => {});
+      return running;
+    },
+  });
+  let says: (said: Said) => void = () => {};
+  const watcher = {
+    watch: async (_: string, __: boolean, hear: (said: Said) => void) => {
+      says = hear;
+    },
+    leave: async () => {},
+  };
+  const of = new Project(turns, watcher);
+  const rounds = new Rounds(turns);
+  rounds.follow(of);
+  of.open(ROOT);
+  await settled();
+  const stage = { current: "design", description: null };
+  const next = { root: ROOT, project: { kind: "project", error: null }, stage };
+  await jobs[0]?.end(done({ schema: "manuscript-guard/next/2", ...next, notes: [], actions: [] }));
+  await jobs[1]?.end(done({ ok: true, findings: [] }));
+  rounds.enter(ROOT);
+  await jobs[2]?.end(done(said()));
+  says("changing");
+  says("still");
+  await settled();
+  expect(jobs.map(({ job }) => job.command)).toEqual(["next", "check", "respond", "respond"]);
+  await jobs[3]?.end(done(said()));
+  expect(jobs.map(({ job }) => job.command).slice(4)).toEqual(["check"]);
+});
