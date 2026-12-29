@@ -16,6 +16,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
+  AI_USES,
   BUILDS,
   command,
   DOCUMENT,
@@ -69,6 +70,7 @@ async function drawn(name: keyof typeof STATES) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(KEPT)}

@@ -3,6 +3,7 @@ import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import map from "../engine/app-map.json" with { type: "json" };
+import type { AiUses } from "./ai-use/ai-use.ts";
 import { AuditScreen } from "./audit/AuditScreen.tsx";
 import type { Audit } from "./audit/audit.ts";
 import type { Builds } from "./build/build.ts";
@@ -34,6 +35,7 @@ interface Given {
   audit: Audit;
   project: Project;
   builds: Builds;
+  aiUses: AiUses;
   writing: Writing;
   rounds: Rounds;
   recent: Recent;
@@ -49,6 +51,7 @@ export function App({
   audit,
   project,
   builds,
+  aiUses,
   writing,
   rounds,
   recent,
@@ -158,6 +161,7 @@ export function App({
               recent={recent}
               capabilities={state.capabilities}
               builds={builds}
+              aiUses={aiUses}
               writing={writing}
               rounds={rounds}
               choose={choose}

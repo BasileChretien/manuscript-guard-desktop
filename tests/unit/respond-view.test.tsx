@@ -28,6 +28,7 @@ import {
   unreadable,
 } from "../support/respond.ts";
 import {
+  AI_USES,
   BUILDS,
   command,
   DOCUMENT,
@@ -89,6 +90,7 @@ async function ready({ document = CAPABLE as unknown, unwatched = false } = {}) 
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={BUILDS}
+      aiUses={AI_USES}
       rounds={new Rounds(turns)}
       writing={noWriting()}
       recent={new Recent(KEPT)}

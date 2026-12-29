@@ -15,7 +15,16 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { PROVIDERS, StandInKeys } from "../support/keys.ts";
-import { BUILDS, FILES, KEPT, noWriting, ROUNDS, StandInShell, WATCHER } from "../support/shell.ts";
+import {
+  AI_USES,
+  BUILDS,
+  FILES,
+  KEPT,
+  noWriting,
+  ROUNDS,
+  StandInShell,
+  WATCHER,
+} from "../support/shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -37,6 +46,7 @@ async function opened(keys = new StandInKeys()) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(KEPT)}

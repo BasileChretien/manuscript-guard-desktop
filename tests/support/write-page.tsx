@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { expect } from "vitest";
 import { App } from "../../src/App.tsx";
+import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
@@ -67,6 +68,7 @@ export async function opened(folder = new StandInFolder(), live = noChecks()) {
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
+      aiUses={new AiUses(turns)}
       rounds={ROUNDS}
       writing={new Writing(session, folder.unsaved, folder.aside, live, edit)}
       recent={new Recent(KEPT)}

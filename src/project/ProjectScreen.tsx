@@ -5,6 +5,8 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 import { Button } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
+import { AiUseScreen } from "../ai-use/AiUseScreen.tsx";
+import type { AiUses } from "../ai-use/ai-use.ts";
 import { Box } from "../box.tsx";
 import { BuildScreen } from "../build/BuildScreen.tsx";
 import type { Builds } from "../build/build.ts";
@@ -35,6 +37,7 @@ interface Given {
   recent: Recent;
   capabilities: Capabilities;
   builds: Builds;
+  aiUses: AiUses;
   writing: Writing;
   rounds: Rounds;
   choose: Choose;
@@ -47,7 +50,7 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "answer";
+type Beside = "build" | "write" | "ai-use" | "answer";
 
 export function ProjectScreen({
   project,
@@ -55,6 +58,7 @@ export function ProjectScreen({
   recent,
   capabilities,
   builds,
+  aiUses,
   writing,
   rounds,
   choose,
@@ -81,6 +85,7 @@ export function ProjectScreen({
     project.leave();
   };
   const command = capabilities.commands.find((one) => one.name === "build");
+  const declare = capabilities.commands.find((one) => one.name === "declare");
   const root = state.next?.root ?? state.folder;
   const toProject = () => {
     setCame(true);
@@ -112,6 +117,17 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "ai-use" && declare) {
+    return (
+      <AiUseScreen
+        command={declare}
+        use={aiUses.of(root)}
+        project={project}
+        back={toProject}
+        write={() => setBeside("write")}
+      />
+    );
+  }
   if (beside === "answer") {
     return (
       <AnswerScreen
@@ -130,6 +146,7 @@ export function ProjectScreen({
       state={state}
       capabilities={capabilities}
       build={command ? () => setBeside("build") : null}
+      aiUse={declare ? () => setBeside("ai-use") : null}
       write={() => setBeside("write")}
       answer={answers ? () => setBeside("answer") : null}
       writing={writing}
@@ -197,6 +214,8 @@ interface OpenedGiven {
   capabilities: Capabilities;
   /** Leads to where the paper is built. */
   build: (() => void) | null;
+  /** Leads to how AI was used for it. */
+  aiUse: (() => void) | null;
   /** Leads to where it is written. */
   write: () => void;
   /** Leads to where the reviewers are answered. */
@@ -212,6 +231,7 @@ function Opened({
   state,
   capabilities,
   build,
+  aiUse,
   write,
   answer,
   writing,
@@ -243,6 +263,11 @@ function Opened({
         {whole && build && (
           <Button className="main-button" onPress={build}>
             {t("build.title")}
+          </Button>
+        )}
+        {whole && aiUse && (
+          <Button className="main-button" onPress={aiUse}>
+            {t("ai_use.title")}
           </Button>
         )}
         {whole && answer && (

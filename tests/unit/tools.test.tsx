@@ -18,6 +18,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
+  AI_USES,
   BUILDS,
   command,
   DOCUMENT,
@@ -96,6 +97,7 @@ async function ready(document: unknown = WITH_SERVE) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
       recent={new Recent(KEPT)}
