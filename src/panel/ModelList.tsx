@@ -9,22 +9,16 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "react-aria-components/Button";
-import { FieldError } from "react-aria-components/FieldError";
-import { Label } from "react-aria-components/Label";
-import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
-import { Popover } from "react-aria-components/Popover";
-import { Select, SelectValue } from "react-aria-components/Select";
-import { Text } from "react-aria-components/Text";
 import { useTranslation } from "react-i18next";
-import { Box } from "../box.tsx";
 import { TextInput } from "../commands/FieldInput.tsx";
 import type { PaperReaders, Provider, Reader } from "../engine/providers.ts";
+import { Pick } from "../pick.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { OllamaModel, Providers } from "../settings/providers.ts";
 import { eachOnce, OnThisComputer } from "../settings/Settings.tsx";
 import { Trains } from "../settings/TermsOf.tsx";
-import { type Change, knownOf, type List, type Models, type NotDone } from "./models.ts";
-import { NotRun } from "./NotRun.tsx";
+import { type Change, knownOf, type List, type Models } from "./models.ts";
+import { Not } from "./NotRun.tsx";
 import { Added, Aside } from "./Statement.tsx";
 
 interface Given {
@@ -149,22 +143,6 @@ function Status({ list, change, reading }: StatusGiven) {
         </span>
       )}
     </>
-  );
-}
-
-/** What the engine did not do, and why. */
-function Not({ title, done: { outcome, said } }: { title: string; done: NotDone }) {
-  return (
-    <div role="alert" className="wrong">
-      <p>
-        {title} {outcome.kind !== "done" && <NotRun outcome={outcome} />}
-      </p>
-      {said.trim() !== "" && (
-        <Box label={title}>
-          <EngineText>{said.trim()}</EngineText>
-        </Box>
-      )}
-    </div>
   );
 }
 
@@ -293,7 +271,10 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
           fill("");
         }}
         wrong={tried && !by ? missing : null}
-        options={offered.map((one) => ({ id: one.name, says: one.terms?.who ?? one.name }))}
+        options={offered.map((one) => {
+          const says = one.terms?.who ?? one.name;
+          return { id: one.name, text: says, shown: <Option says={says} /> };
+        })}
       />
       {by && <p>{isOllama(by) ? t("models.of_ollama") : <Trains terms={by.terms} />}</p>}
       {by && !by.builtin && (
@@ -310,8 +291,13 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
           wrong={wrong}
           options={found.map((one) => ({
             id: one.name,
-            says: one.name,
-            aside: one.elsewhere === null ? null : t("ollama.elsewhere"),
+            text: one.name,
+            shown: (
+              <Option
+                says={one.name}
+                aside={one.elsewhere === null ? null : t("ollama.elsewhere")}
+              />
+            ),
           }))}
         />
       ) : (
@@ -337,13 +323,7 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
   );
 }
 
-interface Offered {
-  id: string;
-  says: string;
-  aside?: string | null;
-}
-
-function Option({ says, aside = null }: Offered) {
+function Option({ says, aside = null }: { says: string; aside?: string | null }) {
   return (
     <>
       <EngineText>{says}</EngineText>
@@ -354,43 +334,5 @@ function Option({ says, aside = null }: Offered) {
         </>
       )}
     </>
-  );
-}
-
-interface PickGiven {
-  label: string;
-  help: string;
-  value: string | null;
-  pick: (id: string) => void;
-  wrong: string | null;
-  options: Offered[];
-}
-
-function Pick({ label, help, value, pick, wrong, options }: PickGiven) {
-  const { t } = useTranslation();
-  const now = options.find((one) => one.id === value);
-  return (
-    <Select
-      className="field"
-      selectedKey={value}
-      onSelectionChange={(key) => key !== null && pick(String(key))}
-      isInvalid={wrong !== null}
-    >
-      <Label>{label}</Label>
-      <Button className="choice">
-        <SelectValue>{now ? <Option {...now} /> : t("models.choose")}</SelectValue>
-      </Button>
-      <Text slot="description">{help}</Text>
-      <FieldError>{wrong}</FieldError>
-      <Popover className="popover">
-        <ListBox>
-          {options.map((one) => (
-            <ListBoxItem key={one.id} id={one.id} textValue={one.says}>
-              <Option {...one} />
-            </ListBoxItem>
-          ))}
-        </ListBox>
-      </Popover>
-    </Select>
   );
 }

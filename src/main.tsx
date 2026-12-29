@@ -4,6 +4,7 @@ import "./styles/app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { AiUses } from "./ai-use/ai-use.ts";
 import { Audit } from "./audit/audit.ts";
 import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
@@ -59,6 +60,7 @@ createRoot(root).render(
       audit={audit}
       project={project}
       builds={builds}
+      aiUses={new AiUses(turns)}
       writing={writing}
       recent={recent}
       drops={tauriDrops}

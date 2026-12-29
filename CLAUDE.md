@@ -44,6 +44,8 @@ which installs the pinned engine in `engine/.venv`.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read, and the
   live checks (`live.ts`), which are the engine's language server.
 - `src/audit/`: "Audit a paper".
+- `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
+  and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.
 - `src/dropped/`: what is dropped on the window, and where it goes.
 - `src/project/`: the project that is open, and those opened before. `turns.ts` lets what the person runs go before what the

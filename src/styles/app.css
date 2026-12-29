@@ -1011,3 +1011,61 @@ main:has(.write) {
 .kept .buttons p {
   margin: 0;
 }
+
+/* "How AI was used". */
+.records h3 {
+  margin: 1rem 0 0.35rem;
+  font: 600 1.05rem / 1.3 var(--sans);
+}
+
+.records details {
+  margin-top: 1rem;
+}
+
+.on-record {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.one-record {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.one-record > * {
+  margin: 0;
+}
+
+:is(.declared, .gone) {
+  margin-bottom: 1rem;
+  padding-left: 1rem;
+  border-left: 3px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.unread {
+  margin-bottom: 1rem;
+}
+
+.gone {
+  border-left-color: var(--coral);
+}
+
+.tools-used {
+  margin-bottom: 1.5rem;
+}
+
+.tools-used fieldset {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tools-used legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
