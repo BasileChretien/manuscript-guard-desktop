@@ -133,6 +133,8 @@ export function ProjectScreen({
       <AnswerScreen
         rounds={rounds}
         capabilities={capabilities}
+        text={writing.of(root)}
+        choose={choose}
         root={root}
         isUnwatched={state.unwatched !== null}
         back={toProject}

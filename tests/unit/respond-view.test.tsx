@@ -1,145 +1,24 @@
 import "vscode-jsonrpc/node";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, expect, test } from "vitest";
-import { App } from "../../src/App.tsx";
-import { Audit } from "../../src/audit/audit.ts";
-import { Desk } from "../../src/commands/desk.ts";
-import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
-import { Panel } from "../../src/panel/panel.ts";
-import { Project, type Said, type Watcher } from "../../src/project/project.ts";
-import { Recent } from "../../src/project/recent.ts";
-import { Turns } from "../../src/project/turns.ts";
-import { Rounds } from "../../src/respond/rounds.ts";
-import { Providers } from "../../src/settings/providers.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { StandInKeys } from "../support/keys.ts";
 import {
   against,
+  CAPABLE,
   claim,
   NOT_DONE,
   point,
   REFUSED,
+  ROOT,
   round,
   said,
   UNANSWERED,
   unreadable,
 } from "../support/respond.ts";
-import {
-  AI_USES,
-  BUILDS,
-  command,
-  DOCUMENT,
-  FILES,
-  KEPT,
-  noWriting,
-  StandInShell,
-} from "../support/shell.ts";
+import { answering, FOUND, heading, NEXT, ready, shown, status } from "../support/respond-page.tsx";
 
-const ROOT = "C:\\papers\\論文";
-const RESPOND = command("respond", "open a revision round");
-const CAPABLE = {
-  ...DOCUMENT,
-  commands: [
-    ...DOCUMENT.commands,
-    command("next", "say what to do now"),
-    {
-      ...RESPOND,
-      arguments: {
-        type: "object",
-        properties: {
-          open: { type: "boolean", default: false, "x-argv": { option: "--open", sets: true } },
-          json: { type: "boolean", default: false, "x-argv": { option: "--json", sets: true } },
-        },
-        additionalProperties: false,
-        required: [],
-      },
-    },
-  ],
-  gates: [{ id: "G13", says: "The reviewers are answered" }],
-};
-const NEXT = {
-  ...{ schema: "manuscript-guard/next/2", root: ROOT, notes: [], actions: [] },
-  project: { kind: "project", error: null },
-  stage: { current: "drafting", description: "writing" },
-};
-const FOUND = { ok: true, stage: "drafting", findings: [] };
-
-/** The app at the page of a project that was opened. */
-async function ready({ document = CAPABLE as unknown, unwatched = false } = {}) {
-  const shell = new StandInShell();
-  shell.document = document;
-  const session = new Session(shell);
-  const turns = new Turns(session);
-  let hears: (said: Said) => void = () => {};
-  const watcher: Watcher = {
-    watch: async (_, __, hear) => {
-      if (unwatched) throw new Error("it is on another computer");
-      hears = hear;
-    },
-    leave: async () => {},
-  };
-  const project = new Project(turns, watcher);
-  const providers = new Providers(session, new StandInKeys());
-  const view = render(
-    <App
-      session={session}
-      desk={new Desk(turns)}
-      audit={new Audit(new Desk(turns), FILES)}
-      project={project}
-      builds={BUILDS}
-      aiUses={AI_USES}
-      rounds={new Rounds(turns)}
-      writing={noWriting()}
-      recent={new Recent(KEPT)}
-      drops={() => {}}
-      choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
-      providers={providers}
-      panel={new Panel(session, providers)}
-    />,
-  );
-  const user = userEvent.setup();
-  const press = async (name: string | RegExp) =>
-    user.click(await screen.findByRole("button", { name }));
-  const runs = () =>
-    shell.latest.sent.map((one) => JSON.parse(one)).filter(({ method }) => method === "run");
-  const says = (message: object) =>
-    act(async () => {
-      shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
-    });
-  const last = () => (runs().at(-1) as { id: number }).id;
-  const ends = async (name: string, json: unknown, exit = 0) => {
-    await waitFor(() => expect(runs().at(-1)?.params.command).toBe(name));
-    await says({ id: last(), result: { exit, line: [name], json } });
-  };
-  const prints = (text: string) =>
-    says({ method: "job/output", params: { id: last(), stream: "stderr", text } });
-  const hear = (what: Said) => act(async () => hears(what));
-  const changes = async () => {
-    await hear("changing");
-    await hear("still");
-  };
-  await press("Open a project");
-  await user.type(screen.getByLabelText(/^The project’s folder/), ROOT);
-  await press("Open the project");
-  await ends("next", NEXT);
-  await ends("check", FOUND);
-  return { view, user, press, runs, ends, prints, hear, changes };
-}
-
-/** The same, at the page where the reviewers are answered, once the rounds are read. */
-async function answering(json: unknown = said(), given: Parameters<typeof ready>[0] = {}) {
-  const app = await ready(given);
-  await app.press("Answer the reviewers");
-  await app.ends("respond", json, 1);
-  return app;
-}
-
-const heading = () => screen.getByRole("heading", { level: 1 });
-/** The point the person is at. */
-const shown = () => screen.getByRole("region", { name: /^Point / });
 const points = (reviewer: string) =>
   within(screen.getByRole("list", { name: reviewer }))
     .getAllByRole("button")
@@ -156,12 +35,12 @@ test("the points of a round are listed by reviewer, each with where it stands", 
   await app.press("Answer the reviewers");
   expect(heading()).toHaveTextContent("Answer the reviewers");
   expect(heading()).toHaveFocus();
-  expect(screen.getByRole("status")).toHaveTextContent("Reading the rounds of review.");
+  expect(status()).toHaveTextContent("Reading the rounds of review.");
   expect(app.runs().at(-1)?.params).toEqual({
     ...{ command: "respond", folder: ROOT, values: { json: true } },
   });
   await app.ends("respond", said(), 1);
-  expect(screen.getByRole("status")).toHaveTextContent(/^This is how they are now\./);
+  expect(status()).toHaveTextContent(/^This is how they are now\./);
   expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Round 1");
   expect(screen.getByText("An invented journal")).toHaveAttribute("data-from", "person");
   expect(screen.getByText("Received on December 29, 2026")).toBeVisible();
@@ -283,6 +162,22 @@ test("the rounds are read again when a file changes, and the point the person is
   expect(shown()).toHaveAccessibleName("Point 1.3 of reviewer-2");
 });
 
+test("from the moment a file changes it is not said that this is how they are now", async () => {
+  const app = await answering();
+  const CHANGED = "A file in the project has changed. The app reads them again as soon as it can.";
+  expect(status()).toHaveTextContent(/^This is how they are now\./);
+  await app.hear("changing");
+  expect(screen.getByText("This is from before the last change.")).toBeVisible();
+  expect(status()).toHaveTextContent(CHANGED);
+  await app.hear("still");
+  await app.ends("respond", said(), 1);
+  expect(status()).toHaveTextContent(/^This is how they are now\./);
+  // Nor while the app checks the paper, which they can have to wait for.
+  await app.hear("changing");
+  await app.hear("still");
+  expect(status()).not.toHaveTextContent(/how they are now/);
+});
+
 test("the last round is shown, and an earlier one can be", async () => {
   const later = round(2, {
     ...{ decision: "minor-revision", editor: "An invented editor" },
@@ -385,32 +280,6 @@ test("that all is done is the engine's word, and is said of the answers alone", 
   expect(all).not.toHaveTextContent(/sent again/);
 });
 
-test("where there is no round, the tool that opens one is offered, filled in", async () => {
-  const app = await answering(said([]));
-  expect(screen.getByText(/^There is no round of review in this project yet/)).toBeVisible();
-  await app.press("Open a round with the tool respond");
-  expect(heading()).toHaveTextContent("respond");
-  expect(screen.getByLabelText(/^Folder/)).toHaveValue(ROOT);
-  expect(screen.getByRole("switch", { name: /^--open/ })).toBeChecked();
-});
-
-test("from the moment a file changes it is not said that this is how they are now", async () => {
-  const app = await answering();
-  const status = () => screen.getByRole("status");
-  const CHANGED = "A file in the project has changed. The app reads them again as soon as it can.";
-  expect(status()).toHaveTextContent(/^This is how they are now\./);
-  await app.hear("changing");
-  expect(screen.getByText("This is from before the last change.")).toBeVisible();
-  expect(status()).toHaveTextContent(CHANGED);
-  await app.hear("still");
-  await app.ends("respond", said(), 1);
-  expect(status()).toHaveTextContent(/^This is how they are now\./);
-  // Nor while the app checks the paper, which they can have to wait for.
-  await app.hear("changing");
-  await app.hear("still");
-  expect(status()).not.toHaveTextContent(/how they are now/);
-});
-
 test("rounds that cannot be read are said not to be, with what the engine printed", async () => {
   const app = await answering();
   await app.press("Read them again");
@@ -419,13 +288,13 @@ test("rounds that cannot be read are said not to be, with what the engine printe
   expect(screen.getByText("The rounds of review could not be read.")).toBeVisible();
   expect(screen.getByText(/is held by another program$/)).toHaveAttribute("data-from", "engine");
   // It is not said that this is how they are now.
-  expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+  expect(status()).toHaveTextContent(/^$/);
   expect(shown()).toHaveAccessibleName("Point 1.2 of reviewer-1");
 });
 
 test("in a folder nobody can watch, the person is told to have them read again", async () => {
   const app = await answering(said(), { unwatched: true });
-  expect(screen.getByRole("status")).toHaveTextContent(/so press “Read them again”/);
+  expect(status()).toHaveTextContent(/so press “Read them again”/);
   await app.press("Read them again");
   expect(app.runs().at(-1)?.params.command).toBe("respond");
 });
