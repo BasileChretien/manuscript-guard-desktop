@@ -70,6 +70,58 @@ test("at the start of a file it says so", async () => {
   app.clicks(0);
   await app.press(PUT());
   expect(await question()).toHaveTextContent(`${words("first")}${words("before")}One.`);
+  await app.press(words("yes"));
+  expect(app.editor().text).toBe(`${CODE}\n\nOne.\n`);
+});
+
+test("a text that changed since is asked about again, and nothing is put where nobody was shown", async () => {
+  const app = await came();
+  app.clicks(3);
+  await app.press(PUT());
+  await question();
+  // A co-author's file comes in, with another part on top.
+  const now = `# Aims\n\nTo count.\n\n${AT_FIRST}`;
+  await app.changes({ [MAIN]: now });
+  expect(screen.queryByText(words("changed"))).toBeNull();
+  await app.press(words("yes"));
+  expect(app.editor().text).toBe(now);
+  const asked = await question();
+  expect(within(asked).getByRole("alert")).toHaveTextContent(words("changed"));
+  expect(asked).toHaveTextContent(`${words("behind")}# Aims${words("before")}To count.`);
+  await readable(document.body);
+  await app.press(words("yes"));
+  expect(app.editor().text).toBe(`# Aims\n\n${CODE}\n\nTo count.\n\n${AT_FIRST}`);
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+});
+
+test("nor where the cursor alone is elsewhere, in the same text", async () => {
+  const app = await came();
+  app.clicks(3);
+  await app.press(PUT());
+  await question();
+  await app.changes({ [MAIN]: `More.\n\n${AT_FIRST}` });
+  await app.changes({ [MAIN]: AT_FIRST });
+  app.clicks(AT_FIRST.length - 1);
+  await app.press(words("yes"));
+  expect(app.editor().text).toBe(`# Methods\n\n${CODE}\n\nWe counted.\n`);
+});
+
+test("where the text that changed has no place for it, the page says so", async () => {
+  const app = await came();
+  app.clicks(3);
+  await app.press(PUT());
+  await question();
+  const now = `---\ntitle: One\n---\n\n${AT_FIRST}`;
+  await app.changes({ [MAIN]: now });
+  await app.press(words("yes"));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByRole("alert")).toHaveTextContent(words("nowhere"));
+  expect(app.editor().text).toBe(now);
+  // Asked anew, it does not say that the text was changed.
+  app.clicks(now.length - 1);
+  await app.press(PUT());
+  expect(await question()).toHaveTextContent("We counted.");
+  expect(screen.queryByText(words("changed"))).toBeNull();
 });
 
 test("where nothing is printed there is no question, and the page says why", async () => {

@@ -1,0 +1,116 @@
+// The app at the page where the reviewers are answered, with an engine that says what a test makes it say.
+
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect } from "vitest";
+import { App } from "../../src/App.tsx";
+import { Audit } from "../../src/audit/audit.ts";
+import { Desk } from "../../src/commands/desk.ts";
+import { Session } from "../../src/engine/session.ts";
+import { Panel } from "../../src/panel/panel.ts";
+import { Project, type Said, type Watcher } from "../../src/project/project.ts";
+import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
+import { Rounds } from "../../src/respond/rounds.ts";
+import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "./assistant.ts";
+import { StandInKeys } from "./keys.ts";
+import { CAPABLE, ROOT, said } from "./respond.ts";
+import { AI_USES, BUILDS, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
+
+/** What the engine says of the project at `ROOT`. */
+export const NEXT = {
+  ...{ schema: "manuscript-guard/next/2", root: ROOT, notes: [], actions: [] },
+  project: { kind: "project", error: null },
+  stage: { current: "drafting", description: "writing" },
+};
+export const FOUND = { ok: true, stage: "drafting", findings: [] };
+
+/** The app at the page of a project that was opened. */
+export async function ready({
+  document = CAPABLE as unknown,
+  unwatched = false,
+  writing = noWriting(),
+  folder = async (): Promise<string | null> => ROOT,
+  /** The engine's own name for the folder that the person opens as `ROOT`. */
+  root = ROOT,
+} = {}) {
+  const shell = new StandInShell();
+  shell.document = document;
+  const session = new Session(shell);
+  const turns = new Turns(session);
+  let hears: (said: Said) => void = () => {};
+  const watcher: Watcher = {
+    watch: async (_, __, hear) => {
+      if (unwatched) throw new Error("it is on another computer");
+      hears = hear;
+    },
+    leave: async () => {},
+  };
+  const project = new Project(turns, watcher);
+  const providers = new Providers(session, new StandInKeys());
+  const view = render(
+    <App
+      session={session}
+      desk={new Desk(turns)}
+      audit={new Audit(new Desk(turns), FILES)}
+      project={project}
+      builds={BUILDS}
+      aiUses={AI_USES}
+      rounds={new Rounds(turns)}
+      writing={writing}
+      assistant={noAssistant()}
+      recent={new Recent(KEPT)}
+      drops={() => {}}
+      choose={{ file: async () => null, folder, newFile: async () => null }}
+      providers={providers}
+      panel={new Panel(session, providers)}
+    />,
+  );
+  const user = userEvent.setup();
+  const press = async (name: string | RegExp) =>
+    user.click(await screen.findByRole("button", { name }));
+  const runs = () =>
+    shell.latest.sent.map((one) => JSON.parse(one)).filter(({ method }) => method === "run");
+  const says = (message: object) =>
+    act(async () => {
+      shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
+    });
+  const last = () => (runs().at(-1) as { id: number }).id;
+  const ends = async (name: string, json: unknown, exit = 0) => {
+    await waitFor(() => expect(runs().at(-1)?.params.command).toBe(name));
+    await says({ id: last(), result: { exit, line: [name], json } });
+  };
+  /** It ends without having done what it was asked. */
+  const fails = (code: number, message: string, data?: object) =>
+    says({ id: last(), error: { code, message, data } });
+  const prints = (text: string, stream = "stderr") =>
+    says({ method: "job/output", params: { id: last(), stream, text } });
+  const hear = (what: Said) => act(async () => hears(what));
+  const changes = async () => {
+    await hear("changing");
+    await hear("still");
+  };
+  await press("Open a project");
+  await user.type(screen.getByLabelText(/^The project’s folder/), ROOT);
+  await press("Open the project");
+  await ends("next", { ...NEXT, root });
+  await ends("check", FOUND);
+  // Only then is it watched under that name, and what was read before may have changed.
+  if (root !== ROOT) await ends("next", { ...NEXT, root });
+  return { view, user, press, runs, ends, fails, prints, hear, changes };
+}
+
+/** The same, at the page where the reviewers are answered, once the rounds are read. */
+export async function answering(json: unknown = said(), given: Parameters<typeof ready>[0] = {}) {
+  const app = await ready(given);
+  await app.press("Answer the reviewers");
+  await app.ends("respond", json, 1);
+  return app;
+}
+
+export const heading = () => screen.getByRole("heading", { level: 1 });
+/** The point the person is at. */
+export const shown = () => screen.getByRole("region", { name: /^Point / });
+/** What the page says of the rounds. How a command goes that the person runs is said apart from it. */
+export const status = () => screen.getAllByRole("status")[0] as HTMLElement;

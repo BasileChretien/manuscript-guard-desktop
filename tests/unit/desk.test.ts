@@ -44,6 +44,22 @@ test("a form that is begun anew has what it is given, and nothing of before", ()
   expect(desk.of(CHECK).entries).toEqual({ paper: "C:/p.docx", stage: "", json: false });
 });
 
+test("how a run went can be forgotten, and one that goes on is not", async () => {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.fill(CHECK, "paper", "p.docx");
+  const ended = desk.run(CHECK, { folder: "C:/papers", values: {}, more: {} });
+  desk.forget(CHECK);
+  expect(desk.of(CHECK).run?.kind).toBe("running");
+  engine.jobs[0]?.end(DONE);
+  await ended;
+  desk.forget(CHECK);
+  expect(desk.of(CHECK)).toEqual({
+    entries: { paper: "p.docx", stage: "", json: false },
+    run: null,
+  });
+});
+
 test("a command is run with the values of its form, in the folder", () => {
   const engine = runner();
   const desk = new Desk(engine);

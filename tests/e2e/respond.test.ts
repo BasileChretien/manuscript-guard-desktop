@@ -1,8 +1,16 @@
-// The page where the reviewers are answered, in the built app: a round that is opened is on it, and it
-// follows what somebody writes in the round's file.
+// The page where the reviewers are answered, in the built app: a round that is opened on it is on it, and
+// it follows what somebody writes in the round's file.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -12,6 +20,7 @@ import { readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
 const TEXT = "# Methods\n\nA case was an adult.\n\n# Results\n\nWe counted.\n";
+const REVISED = TEXT.replace("We counted.", "We counted each case twice.");
 /** Enough of them that the list is longer than the window. */
 const MORE = Array.from(
   { length: 30 },
@@ -20,8 +29,11 @@ const MORE = Array.from(
 
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
 const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+/** The project as it was sent. */
+const sent = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-sent-送-"));
 const manuscript = join(folder, "manuscript", "main.md");
-const note = join(folder, "revision", "round-1.yaml");
+const revision = join(folder, "revision");
+const note = join(revision, "round-1.yaml");
 
 describe("the page where the reviewers are answered", () => {
   let app: RunningApp;
@@ -32,6 +44,11 @@ describe("the page where the reviewers are answered", () => {
   const press = (name: string | RegExp) => app.page.getByRole("button", { name }).click();
   const says = (what: string | RegExp) => app.page.getByText(what).first().waitFor(LONG);
   const point = (name: string) => app.page.getByRole("region", { name, exact: true });
+  const inSight = async (what: Locator, height: number, called: string) => {
+    const box = await what.boundingBox();
+    const isIn = box !== null && box.y > -1 && box.y + box.height < height + 1;
+    assert.ok(isIn, `${called}: ${JSON.stringify(box)}`);
+  };
 
   before(async () => {
     process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
@@ -41,6 +58,8 @@ describe("the page where the reviewers are answered", () => {
     );
     mkdirSync(join(folder, "manuscript"));
     writeFileSync(manuscript, TEXT);
+    cpSync(folder, sent, { recursive: true });
+    writeFileSync(manuscript, REVISED);
     app = await RunningApp.start();
     app.page.on("console", (one) => {
       if (one.type() === "error") faults.push(one.text());
@@ -56,22 +75,32 @@ describe("the page where the reviewers are answered", () => {
     await app?.crash();
     if (kept === undefined) delete process.env.MANUSCRIPT_GUARD_SETTINGS;
     else process.env.MANUSCRIPT_GUARD_SETTINGS = kept;
-    for (const one of [settings, folder]) rmSync(one, { recursive: true, force: true });
+    for (const one of [settings, folder, sent]) rmSync(one, { recursive: true, force: true });
   });
 
-  test("a round that is opened with its tool is then on the page", LONG, async () => {
+  test("a round is opened on the page, from the project as it was sent", LONG, async () => {
     await says(/^There is no round of review in this project yet/);
-    await press("Open a round with the tool respond");
-    await press("Run");
-    await says("It finished without an error.");
-    await press("Your project");
-    await app.page.getByRole("button", { name: "Answer the reviewers" }).click(LONG);
+    await app.page.getByText(/^No, or I am not sure/).click();
+    // A folder that holds no project is refused, and why is in sight.
+    await app.page.setViewportSize({ width: 1100, height: 780 });
+    const where = app.page.getByRole("textbox", { name: /^The folder of the project as it was/ });
+    await where.fill(settings);
+    await press("Open the round");
+    await says(/^No round was opened\./);
+    const why = app.page.getByText(/holds no paper\.yaml/);
+    await inSight(why, 780, "why no round was opened");
+    await where.fill(sent);
+    await readable(app.page, "the page where the first round is opened");
+    await press("Open the round");
+    await says(/^Round 1 is open\./);
     await point("Point 1.1 of reviewer-1").waitFor(LONG);
     await says("1 point: 0 answered, 0 refused by the checks, 1 not answered.");
+    assert.equal(readFileSync(join(revision, "round-1", "submitted", "main.md"), "utf8"), TEXT);
+    assert.equal(readFileSync(manuscript, "utf8"), REVISED);
+    assert.equal(readFileSync(join(sent, "manuscript", "main.md"), "utf8"), TEXT);
   });
 
   test("the page follows what is written in the round's file", LONG, async () => {
-    writeFileSync(manuscript, TEXT.replace("We counted.", "We counted each case twice."));
     const [head] = readFileSync(note, "utf8").split("reviewers:\n");
     const said = '{kind: text, quote: "We counted each case twice.", section: Results}';
     const not = '{kind: text, quote: "A case was any adult.", section: Methods}';
@@ -108,16 +137,11 @@ ${more.join("\n")}
     test(name, LONG, async () => {
       await app.page.setViewportSize(size);
       await press(/^2\.27 /);
-      const inSight = async (what: Locator, says: string) => {
-        const box = await what.boundingBox();
-        const isIn = box !== null && box.y > -1 && box.y + box.height < height + 1;
-        assert.ok(isIn, `${says}: ${JSON.stringify(box)}`);
-      };
       for (const id of ["2.27", "2.28", "2.29", "2.30"]) {
         await point(`Point ${id} of reviewer-2`).waitFor();
         const title = app.page.getByRole("heading", { name: `Point ${id} of` });
-        await inSight(title, `the name of ${id}`);
-        await inSight(app.page.getByRole("button", { name: new RegExp(`^${id} `) }), id);
+        await inSight(title, height, `the name of ${id}`);
+        await inSight(app.page.getByRole("button", { name: new RegExp(`^${id} `) }), height, id);
         if (id !== "2.30") await press("Next point");
       }
     });
@@ -134,6 +158,27 @@ ${more.join("\n")}
       const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(wide <= width, `${wide} at ${width}`);
     }
+  });
+
+  test("two quick presses open one round, and the page goes to it", LONG, async () => {
+    await app.page.setViewportSize({ width: 1100, height: 780 });
+    await press("Open another round");
+    await app.page.getByText(/^Yes, neither has changed since/).click();
+    await readable(app.page, "the page where another round is opened");
+    await app.page.getByRole("button", { name: "Open the round" }).dblclick(LONG);
+    await says(/^Round 2 is open\./);
+    await app.page.getByRole("heading", { name: "Round 2", exact: true }).waitFor(LONG);
+    await point("Point 1.1 of reviewer-1").waitFor(LONG);
+    assert.deepEqual(readdirSync(revision).sort(), [
+      "round-1",
+      "round-1.yaml",
+      "round-2",
+      "round-2.yaml",
+    ]);
+    assert.equal(readFileSync(join(revision, "round-2", "submitted", "main.md"), "utf8"), REVISED);
+    // The first is still there, with its answers.
+    await app.page.getByRole("radio", { name: "Round 1" }).click();
+    await says("32 points: 1 answered, 1 refused by the checks, 30 not answered.");
   });
 
   test("the content policy refused nothing", () => {
