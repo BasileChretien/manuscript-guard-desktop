@@ -6,8 +6,10 @@ const CODES = { markdown: "{{statement.ai_use}}", latex: "\\mg{statement.ai_use}
 
 /** The text with the code put in it, where `|` is the cursor. The code is written `@@`. */
 function put(marked: string, format: Format = "markdown"): string | null {
-  const at = marked.indexOf("|");
-  const text = marked.replace("|", "");
+  return putAt(marked.replace("|", ""), marked.indexOf("|"), format);
+}
+
+function putAt(text: string, at: number, format: Format): string | null {
   const change = aloneAt({ text, from: at, to: at }, CODES[format], format);
   if (!change) return null;
   const now = text.slice(0, change.from) + change.text + text.slice(change.to);
@@ -114,6 +116,137 @@ describe("in Markdown it stands on a line of its own", () => {
   });
 });
 
+/** Each part is one that pandoc 3.9 reads as a whole, and the place is behind the part the cursor is in,
+ * wherever in it that is. Pandoc read the rest as before with the statement at each of these places, but
+ * for what holds paragraphs (below), and `\path`, which it does not read. */
+function whole(
+  parts: readonly string[],
+  format: Format = "markdown",
+  around: readonly [string, string] = ["", "\n"],
+) {
+  const [top, end] = around;
+  const text = top + parts.join("\n\n") + end;
+  let from = top.length;
+  for (const [place, part] of parts.entries()) {
+    const to = from + part.length;
+    const isLast = place === parts.length - 1;
+    const gap = isLast && end !== "\n" ? "\n" : "";
+    const expected = `${text.slice(0, to)}\n\n@@${gap}${text.slice(to)}`;
+    // From its first letter to its last, or to the empty line below it.
+    for (let at = from; at <= to + (isLast ? 0 : 1); at += 1) {
+      expect(putAt(text, at, format)).toBe(expected);
+    }
+    from = to + 2;
+  }
+}
+
+const FIRST = "First words here.";
+const LAST = "Last words here.";
+const PIPES = "| a | b |\n|---|---|\n| 1 | 2 |";
+const GRID = "+---+---+\n| a | b |\n+===+===+\n| 1 | 2 |\n+---+---+";
+const SIMPLE = "Group   Age\n-----   ---\nA       63\nB       61";
+
+describe("what pandoc reads as one part is never cut, though the parser of the editor ends it", () => {
+  test.each([
+    [
+      "a formula with a line that begins with +",
+      "$$\ny = \\beta_0\n+ \\beta_1 x_1\n+ \\beta_2 x_2\n$$",
+    ],
+    ["a formula with a line of =", "$$\ny\n=\nx + 1\n$$"],
+    ["a formula with a line that begins with -", "$$\ny = a\n- b\n$$"],
+    ["a formula under a line of text", "The model was\n$$\ny = a + b\n$$\nwhere a is one."],
+    ["a sentence with a line that begins with +", "We compared drug A\n+ drug B with placebo."],
+    ["a sentence with a line that begins with -", "The range was 3\n- 5 days in all."],
+    [
+      "a sentence with a line that begins with a year",
+      "The trial ended in\n1990. It had two arms.",
+    ],
+    ["a sentence with a line that begins with >", "Those with a score\n> 5 were left out."],
+    ["a sentence with a line that begins with #", "We took sample\n# 5 as the first."],
+    ["a simple table", SIMPLE],
+    ["a simple table with its title below", `${SIMPLE}\n\nTable: Baseline.`],
+    [
+      "a table of dashes with its title below",
+      "-----------------\nGroup    Age\n        mean\n------- ---------\nA       63\n\nB       61\n-----------------\n\nTable: Baseline.",
+    ],
+    ["a table of pipes with its title below", `${PIPES}\n\n: Baseline. {#tbl-one}`],
+    ["a grid", GRID],
+    ["a list numbered (1)", "(1) Adults.\n\n(2) Consent given.\n\n(3) No cancer."],
+    ["a list numbered a.", "a.  Adults.\n\nb.  Consent given."],
+    ["a list numbered i)", "i) Adults.\n\nii) Consent given."],
+    ["a list numbered #.", "#. Adults.\n\n#. Consent given."],
+    ["a list numbered (@)", "(@) Adults.\n\n(@later) Consent given."],
+    ["a list with more under an item", "1. one\n\n    more of one\n\n2. two"],
+    ["a list in a list", "- one\n    - a\n\n    - b\n\n- two"],
+    ["a list whose marks are not the same", "- one\n\n* two\n\n+ three"],
+    ["a note of two paragraphs", "[^1]: The note.\n\n    More of the note."],
+    ["a comment", "<!-- one\n\ntwo -->"],
+    ["lines that stay lines", "| One line\n| and another"],
+    ["a figure", "![A caption.](a.png){#fig-a\nwidth=50%}"],
+    [
+      "a table in LaTeX",
+      "\\begin{table}\n\\begin{tabular}{l}\na\n\nb\n\\end{tabular}\n\\end{table}",
+    ],
+    ["a quotation that goes on without its mark", "> one\ntwo\n> three"],
+    ["the address of a link", "[a]: http://a.org\n    'A title'"],
+  ])("%s", (_, part) => {
+    whole([FIRST, part, LAST]);
+  });
+
+  test.each([
+    ["of pipes", "Table: Baseline characteristics.", PIPES],
+    ["of pipes, named in small letters", "table: Baseline characteristics.", PIPES],
+    ["of pipes, with a colon and no space", ":Baseline characteristics.", PIPES],
+    ["in a grid", "Table: Baseline.", GRID],
+    ["that is simple", "Table: Baseline.", SIMPLE],
+    ["that is simple and has no heads", "Table: Baseline.", "-----   ---\nA       63\n-----   ---"],
+    ["whose title has two lines", "Table: Baseline of\nall who took part.", PIPES],
+    ["of one column", "Table: Ages.", "Age\n---\n63\n61"],
+  ])("a title above a table %s", (_, title, table) => {
+    whole([FIRST, `${title}\n\n${table}`, LAST]);
+    // Also with nothing before it, and with spaces in the empty line.
+    whole([`${title}\n\n${table}`, LAST]);
+    whole([FIRST, `${title}\n \t\n${table}`, LAST]);
+  });
+
+  test("a title is that of one table, the one below it or else the one above", () => {
+    const [one, two] = ["Table: One.", "Table: Two."];
+    whole([`${one}\n\n${PIPES}`, `${two}\n\n${PIPES}`, LAST]);
+    whole([`${PIPES}\n\n${one}`, `${GRID}\n\n${two}`, LAST]);
+    whole([PIPES, GRID, `${SIMPLE}\n\n${one}`, "Results\n-------", LAST]);
+    whole([`${one}\n\n${SIMPLE}`, "Results\n-------", LAST]);
+    whole(["Results\n-------", `${one}\n\n${PIPES}`, "::: {#refs}\nOne.\n:::", LAST]);
+    whole([PIPES, "::: {#refs}\nOne.\n:::", LAST]);
+    // With a colon alone it can be what a term means, so that it goes with a paragraph above it.
+    whole([`${FIRST}\n\n: One.\n\n${PIPES}`, LAST]);
+  });
+
+  test("what is not of one kind is not taken for one part", () => {
+    whole([FIRST, "- one\n- two", "1. one\n2. two", LAST]);
+    whole([FIRST, "Table 1 has them all.", PIPES, LAST]);
+    whole(["# One", "## Two", "Three\n---", "- - -", LAST]);
+    // Right under a heading there is a place, and right under a line of text a heading is text.
+    expect(put("# One|\n## Two\nThree.\n")).toBe("# One\n\n@@\n\n## Two\nThree.\n");
+    expect(put("One|\n---\nTwo.\n")).toBe("One\n---\n\n@@\n\nTwo.\n");
+    expect(put("# One|\n---\nTwo.\n")).toBe("# One\n---\n\n@@\n\nTwo.\n");
+    expect(put("One|\n# Two\nThree.\n")).toBe("One\n# Two\nThree.\n\n@@\n");
+  });
+
+  // It prints as a paragraph there, and the person is shown where it goes.
+  test("between the paragraphs that something else holds there is a place", () => {
+    whole([FIRST, "::: {#refs}\nOne.", "Two.\n:::", LAST]);
+    whole([FIRST, "<div>", "One.", "</div>", LAST]);
+    whole([`${FIRST}\n\n: One.`, "Case\n\n: Another.", LAST]);
+  });
+});
+
+test("a file that begins with an empty line takes it there", () => {
+  expect(put("|\nOne.\n")).toBe("@@\n\nOne.\n");
+  expect(put("|\n\nOne.\n")).toBe("@@\n\nOne.\n");
+  expect(put("\n|One.\n")).toBe("\nOne.\n\n@@\n");
+  expect(put("|\nOne.\n", "latex")).toBe("@@\n\nOne.\n");
+});
+
 describe("in LaTeX it stands on a line of its own", () => {
   const paper = (body: string) =>
     `\\documentclass{article}\n\n\\begin{document}\n${body}\n\\end{document}\n`;
@@ -160,6 +293,17 @@ describe("in LaTeX it stands on a line of its own", () => {
     ],
   ])("and never inside %s", (_, before, after) => {
     expect(put(paper(before), "latex")).toBe(paper(after));
+  });
+
+  test.each([
+    ["an address", "See \\url{https://osf.io/a%20b} for it."],
+    ["an address with a name", "See \\href{https://osf.io/a%20b}{the plan} for it."],
+    ["an address that is no link", "See \\nolinkurl{https://osf.io/a%20b} for it."],
+    ["the name of a file", "See \\path{a%b} for it."],
+    ["what is shown as it is typed", "We wrote \\verb|{| and \\verb*+%+ in {R}."],
+  ])("%s takes nothing with it", (_, part) => {
+    whole(["One.", part, "Three."], "latex");
+    whole(["One.", part, "Three."], "latex", ["\\begin{document}\n", "\n\\end{document}\n"]);
   });
 
   test("a brace that is printed, or in a comment, opens nothing", () => {

@@ -88,7 +88,8 @@ test.each([
     const cursor = editor.text.indexOf(given.behind);
     editor.selected = [cursor, cursor];
     expect(written.holding(statement.written)).toBeNull();
-    at.putAlone(statement.written);
+    const found = at.aloneAt(statement.written);
+    expect(found && at.putAlone(found)).toBe(true);
     expect(written.holding(statement.written)).toBe(given.main);
     expect(await at.save()).toBe(true);
     expect(readFileSync(path(given.main), "utf8")).toBe(given.now.replace("@@", statement.written));

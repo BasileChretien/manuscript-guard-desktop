@@ -424,6 +424,7 @@
       "other_format": "The statement cannot go in this file, which is written in another way than the paper. Open another file of the text.",
       "close": "Close",
       "title": "Put the statement here?",
+      "changed": "The text was changed while this question was open, so nothing was put in it yet. This is the place now.",
       "behind": "It goes on a line of its own, after these words:",
       "first": "It goes on a line of its own, at the start of this file.",
       "before": "And before these:",

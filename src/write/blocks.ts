@@ -21,16 +21,22 @@ export const blocksOf = (text: string, format: Format): Blocks =>
 /** What the line of this place begins and ends with. */
 export function lineAt(text: string, at: number): Span {
   const end = text.indexOf("\n", at);
-  return { from: text.lastIndexOf("\n", at - 1) + 1, to: end < 0 ? text.length : end };
+  // Nothing stands before the start, and a search from before it would find an empty line there.
+  const from = at > 0 ? text.lastIndexOf("\n", at - 1) + 1 : 0;
+  return { from, to: end < 0 ? text.length : end };
 }
 
-/** These in their order, with one that shares a line with the last, or goes on with it, made one with it. */
-function joined(spans: readonly Span[], goesOn: (one: Span) => boolean): Span[] {
+/** These in their order, with one that goes on with the last made one with it. */
+function joined(
+  spans: readonly Span[],
+  goesOn: (one: Span, last: Span | undefined) => boolean,
+): Span[] {
   const all: Span[] = [];
-  for (const one of [...spans].sort((first, other) => first.from - other.from)) {
+  for (const one of spans) {
     const last = all.at(-1);
-    if (!last || (one.from > last.to && !goesOn(one))) all.push(one);
-    else all[all.length - 1] = { from: last.from, to: Math.max(last.to, one.to) };
+    if (goesOn(one, last) && last) {
+      all[all.length - 1] = { from: last.from, to: Math.max(last.to, one.to) };
+    } else all.push(one);
   }
   return all;
 }
@@ -44,9 +50,51 @@ const WHOLE = [
   /^\\begin\{(\w+\*?)\}[\s\S]*?\\end\{\1\}/gm,
   /(?<![^\n]\n)^ {0,3}-{4,}[ -]*\n(?=[^\n]*\S)[\s\S]*?\n {0,3}-{4,}[ -]*(?=\n[ \t]*(?:\n|$)|$(?![\s\S]))/gm,
 ];
-/** A line that goes on with what stands above it, past an empty line: more of a note or of a list, what a
- * term means, or the title of a table. */
-const GOES_ON = /^(?:[ \t]|[:~][ \t]|Table:)/;
+/** A heading. What is right under it is apart from it, and right under anything else goes on with that,
+ * though the parser may begin a list or a quotation there. */
+const HEADED = /^(?:#{1,6}(?:[ \t][^\n]*)?|[^\n]+\n(?:=+|-+)[ \t]*)$/;
+/** What makes a heading of the line right above it, whatever that begins with. */
+const UNDERLINE = /^(?:=+|-+)[ \t]*(?:\n|$)/;
+/** A line that goes on with what stands above it, past an empty line: more of a note or of a list, or what
+ * a term means. */
+const GOES_ON = /^(?:[ \t]|[:~][ \t])/;
+/** The title of a table, which stands above it or else below. */
+const TITLE = /^ {0,3}(?:[Tt]able:|:[^\p{P}])/u;
+/** A table has a line of dashes at its top, or under its heads. */
+const TABLE = /^(?:[^\n]*\n)?(?=[^\n]*-)[-:|+ \t]+(?:\n|$)/;
+/** An item of a list, by its mark or by its number. The parser knows some of the numbers, and takes another
+ * mark for another list. */
+const ITEMS = [
+  /^ {0,3}[-+*][ \t]/,
+  /^ {0,3}\(?(?:\d+|[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+|#|@[\w-]*)[.)][ \t]/,
+];
+
+/** The parts of a text by the lines of what was read in it. */
+function parted(read: string, lines: readonly Span[]): Span[] {
+  const says = (one: Span | undefined) => (one ? read.slice(one.from, one.to) : "");
+  const together = joined(lines, (one, last) => {
+    if (!last || one.from > last.to + 1) return false;
+    return one.from <= last.to || !HEADED.test(says(last)) || UNDERLINE.test(says(one));
+  });
+  // What the last one still wants: a title its table, a table its title, or the head of a table its rows.
+  let wants: "table" | "title" | "rows" | null = null;
+  return joined(together, (one, last) => {
+    const now = says(one);
+    const had = wants;
+    if (had === "rows" && last && one.from === last.to + 1) {
+      wants = null;
+      return true;
+    }
+    const isHeading = HEADED.test(now);
+    // One line with dashes under it is a heading, but for the table that a title waits for.
+    const isTable = TABLE.test(now) && (had === "table" || !isHeading);
+    if (TITLE.test(now)) wants = had === "title" ? null : "table";
+    else if (had === "table") wants = isTable && isHeading ? "rows" : null;
+    else wants = isTable ? "title" : null;
+    if ((had === "title" && TITLE.test(now)) || (had === "table" && isTable)) return true;
+    return GOES_ON.test(now) || ITEMS.some((item) => item.test(now) && item.test(says(last)));
+  });
+}
 
 function markdownBlocks(text: string): Blocks {
   const start = SETTINGS.exec(text)?.[0].length ?? 0;
@@ -67,11 +115,13 @@ function markdownBlocks(text: string): Blocks {
       to: index + all.length,
     })),
   ];
-  const lines = [...parts, ...whole].map(({ from, to }) => ({
-    from: lineAt(read, from).from,
-    to: lineAt(read, Math.max(from, to - 1)).to,
-  }));
-  const blocks = joined(lines, ({ from, to }) => GOES_ON.test(read.slice(from, to)));
+  const lines = [...parts, ...whole]
+    .map(({ from, to }) => ({
+      from: lineAt(read, from).from,
+      to: lineAt(read, Math.max(from, to - 1)).to,
+    }))
+    .sort((one, other) => one.from - other.from);
+  const blocks = parted(read, lines);
   return {
     body: { from: start, to: text.length },
     blocks: blocks.map(({ from, to }) => ({ from: from + start, to: to + start })),
@@ -85,6 +135,9 @@ const TOKENS = new RegExp(
     `(?<heading>^[ \\t]*${HEADING}$)`,
     // What a listing shows is no LaTeX.
     "\\\\begin\\s*\\{(?<shows>(?:verbatim|Verbatim|lstlisting|minted|comment)\\*?)\\}[\\s\\S]*?\\\\end\\s*\\{\\k<shows>\\}",
+    // In an address a % is a letter, and in what is shown as it is typed so is a brace.
+    "\\\\(?:url|nolinkurl|path|href)\\s*\\{[^{}]*\\}",
+    "\\\\verb\\*?(?<as>[^\\w\\s*])[^\\n]*?\\k<as>",
     "%[^\\n]*",
     "(?<opens>\\\\begin\\s*\\{[^{}]*\\}|\\{)",
     "(?<closes>\\\\end\\s*\\{[^{}]*\\}|\\})",

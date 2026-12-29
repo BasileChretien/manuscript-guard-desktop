@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next";
 import { Question } from "../question.tsx";
 import { PersonText } from "../quoted.tsx";
 import { beside, suits } from "./alone.ts";
-import type { OpenText } from "./open-text.ts";
+import type { Alone, OpenText } from "./open-text.ts";
 import type { Here } from "./place.ts";
-import { around, type Change } from "./putting.ts";
+import { around } from "./putting.ts";
 
 export interface Statement {
   /** What is written in the text for it. */
@@ -23,7 +23,7 @@ export function PutStatement({ text, statement }: { text: OpenText; statement: S
   const { t } = useTranslation();
   const { code, held, done } = statement;
   const [, lookAgain] = useReducer((looks: number) => looks + 1, 0);
-  const [asks, setAsks] = useState<Change | null>(null);
+  const [asks, setAsks] = useState<(Alone & { isAgain: boolean }) | null>(null);
   const [isNowhere, setIsNowhere] = useState(false);
   const isPut = useRef(false);
   // The person goes on in the text, once the question that was over it is gone.
@@ -44,12 +44,12 @@ export function PutStatement({ text, statement }: { text: OpenText; statement: S
       </div>
     );
   }
-  const ask = () => {
+  const ask = (isAgain: boolean) => {
     // It may have been typed since this was drawn.
     if (whyNot(statement, text)) return lookAgain();
-    const place = text.aloneAt(code);
-    setIsNowhere(place === null);
-    setAsks(place);
+    const found = text.aloneAt(code);
+    setIsNowhere(found === null);
+    setAsks(found && { ...found, isAgain });
   };
   return (
     <div className="note">
@@ -60,7 +60,7 @@ export function PutStatement({ text, statement }: { text: OpenText; statement: S
         </p>
       )}
       <div className="buttons">
-        <Button className="main-button" onPress={ask}>
+        <Button className="main-button" onPress={() => ask(false)}>
           {t("write.statement.put")}
         </Button>
         <Button className="quiet-button" onPress={done}>
@@ -71,14 +71,16 @@ export function PutStatement({ text, statement }: { text: OpenText; statement: S
         title={t("write.statement.title")}
         open={asks !== null}
         answer={(yes) => {
-          if (yes) text.putAlone(code);
+          // The text can have changed under the question. The place is then shown again first.
+          if (yes && asks && !text.putAlone(asks)) return ask(true);
           isPut.current = yes;
           setAsks(null);
         }}
         yes={t("write.statement.yes")}
         no={t("write.statement.no")}
       >
-        {asks && <Where text={text} place={asks} />}
+        {asks?.isAgain && <p role="alert">{t("write.statement.changed")}</p>}
+        {asks && <Where text={text} {...asks} />}
         <p>
           {t("write.statement.code")} <code data-from="engine">{code}</code>
         </p>
@@ -93,9 +95,9 @@ function whyNot({ code, held }: Statement, text: OpenText): "has" | "other_forma
 }
 
 /** The words it comes between. */
-function Where({ text, place }: { text: OpenText; place: Change }) {
+function Where({ text, place, within }: { text: OpenText } & Alone) {
   const { t } = useTranslation();
-  const { before, after } = beside(text.here.text, place);
+  const { before, after } = beside(within, place);
   // As they stand on the screen. In LaTeX a code stays as it is written.
   const usable = text.format === "markdown" ? text.codes.now.state.usable : null;
   const words = (at: Here, side: "before" | "after") => (
