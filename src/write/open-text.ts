@@ -19,6 +19,7 @@ import type { Of, SafetyCopy } from "./unsaved.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { type Listed, listed, type UsableNow } from "./usable-now.ts";
 import { wordsIn } from "./words.ts";
+import { latexIn } from "./words-latex.ts";
 
 /** What is asked of the editor (`editor.ts`). */
 export interface Edited extends Marked, Using {
@@ -239,9 +240,10 @@ export class OpenText {
   leadTo(words: string): { number: number; of: number } | null {
     const { text, from, to } = this.here;
     const { usable } = this.#parts.usable.state;
-    const codesOf = (one: string) =>
-      usable && this.format === "markdown" ? codesIn(one, usable) : [];
-    const places = wordsIn(text, words, codesOf);
+    // An answer writes them as they are printed, whatever the paper is written in.
+    const inWords = (one: string) => (usable ? codesIn(one, usable) : []);
+    const inText = this.format === "latex" ? (one: string) => latexIn(one, usable) : inWords;
+    const places = wordsIn(text, words, inText, inWords);
     const at = places.findIndex((one) => one.from === from && one.to === to);
     const next = (at + 1) % places.length;
     const place = places[next];

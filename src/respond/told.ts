@@ -145,6 +145,10 @@ export function pointAt(told: Told | null, at: At): { round: Round; point: Liste
   return point ? { round, point } : null;
 }
 
+/** Whether the note of this round is there and has not the shape of one: nothing is known of its points. */
+export const isSpoiled = (told: Told, { round }: At): boolean =>
+  told.rounds.some((one) => one.round === round && !one.readable);
+
 /** A point as the page lists it. */
 export interface Listed {
   /** The same from one reading to the next. A note can give two points one number. */

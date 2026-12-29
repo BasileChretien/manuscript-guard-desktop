@@ -9,7 +9,7 @@ import { type Given as OfPage, WriteScreen } from "../write/WriteScreen.tsx";
 import type { Given as ForFound } from "./Found.tsx";
 import { OnePoint } from "./OnePoint.tsx";
 import type { Rounds } from "./rounds.ts";
-import { type At, pointAt } from "./told.ts";
+import { type At, isSpoiled, pointAt } from "./told.ts";
 
 export function WriteForPoint({
   rounds,
@@ -59,7 +59,9 @@ function PointBeside({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: with no focus the keyboard cannot scroll it
       tabIndex={0}
     >
-      {told && !its && <p>{t("respond.beside.gone")}</p>}
+      {told && !its && (
+        <p>{t(isSpoiled(told, at) ? "respond.beside.unreadable" : "respond.beside.gone")}</p>
+      )}
       {failed && <p className="note">{t("respond.beside.failed")}</p>}
       {old && !failed && <p className="note">{t("respond.beside.old")}</p>}
       {its && isUnsaved && <p className="note">{t("respond.beside.unsaved")}</p>}
@@ -76,19 +78,31 @@ function PointBeside({
   );
 }
 
+/** What was found of these words, in the text as it was then. */
+interface Led {
+  words: string;
+  text: string;
+  place: ReturnType<OpenText["leadTo"]>;
+}
+
 /** Leads to words that the answer says the text has. */
 function InText({ text, words }: { text: OpenText; words: string }) {
   const { t } = useTranslation();
-  const [led, setLed] = useState<ReturnType<OpenText["leadTo"]> | "nowhere">(null);
+  const now = useSyncExternalStore(text.subscribe, () => text.text);
+  const [last, setLast] = useState<Led | null>(null);
+  // Of other words, or of a text that was changed since, it says nothing.
+  const led = last?.words === words && last.text === now ? last : null;
+  const lead = () => setLast({ words, text: text.text, place: text.leadTo(words) });
   return (
     <>
-      <Button className="quiet-button" onPress={() => setLed(text.leadTo(words) ?? "nowhere")}>
+      <Button className="quiet-button" onPress={lead}>
         {t("respond.beside.show")}
       </Button>
       <p role="status">
-        {led === "nowhere"
-          ? t("respond.beside.not_here")
-          : led && led.of > 1 && t("respond.beside.led", { number: led.number, count: led.of })}
+        {led && !led.place && t("respond.beside.not_here")}
+        {led?.place &&
+          led.place.of > 1 &&
+          t("respond.beside.led", { number: led.place.number, count: led.place.of })}
       </p>
     </>
   );

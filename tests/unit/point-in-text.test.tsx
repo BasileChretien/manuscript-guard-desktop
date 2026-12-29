@@ -4,7 +4,16 @@ import { afterEach, describe, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { against, claim, point, ROOT, round, said, UNANSWERED } from "../support/respond.ts";
+import {
+  against,
+  claim,
+  point,
+  ROOT,
+  round,
+  said,
+  UNANSWERED,
+  unreadable,
+} from "../support/respond.ts";
 import { answering, heading, shown } from "../support/respond-page.tsx";
 import { USABLE } from "../support/usable.ts";
 import { readable } from "../support/write-page.tsx";
@@ -152,9 +161,40 @@ test("words that this file has nowhere are said not to be found, and only in thi
   expect(app.editor().selected).toEqual([8, 20]);
 });
 
+test("what was said of words is over once the text is another", async () => {
+  const app = await asked(undefined, { text: "# Methods\n\nWe asked.\n" });
+  await app.go(/^1\.2 /);
+  await app.press(SHOW);
+  expect(says()).toHaveTextContent(/^These words were not found/);
+  // The person writes them, and saves: the point is answered, and is not to stand beside this.
+  await act(async () => app.editor().type("We counted. We counted.\n"));
+  expect(says()).toBeEmptyDOMElement();
+  await app.press(SHOW);
+  expect(says()).toHaveTextContent("Place 1 of 2.");
+  await app.press("Save");
+  await waitFor(() => expect(app.texts.files.get(MAIN)).toBe("We counted. We counted.\n"));
+  // Saved, the text says the same.
+  expect(says()).toHaveTextContent("Place 1 of 2.");
+});
+
+test("and once the answer claims others", async () => {
+  const app = await asked(undefined, { text: "# Methods\n\nWe asked.\n" });
+  await app.go(/^1\.2 /);
+  await app.press(SHOW);
+  expect(says()).toHaveTextContent(/^These words were not found/);
+  const now = { ...DEFINED, claims: [claim({ quote: "We asked.", section: "Methods" })] };
+  await app.ends(
+    "respond",
+    said([round(1, { reviewers: [{ id: "reviewer-1", points: [now] }] })]),
+    1,
+  );
+  expect(within(beside()).getByText("We asked.")).toBeVisible();
+  expect(says()).toBeEmptyDOMElement();
+});
+
 describe("words with a value in them", () => {
-  const text = "The mean was {{results.age.mean}} years.\n";
-  const claims = [claim({ quote: "The mean was 63.4 years." })];
+  const text = "The mean was {{results.age.mean}} years, 5% more.\n";
+  const claims = [claim({ quote: "The mean was 63.4 years, 5% more." })];
   const reviewers = [{ id: "reviewer-1", points: [point("1.1", { claims })] }];
   const withValues = async () => {
     const { live, server } = numberChecks();
@@ -169,20 +209,21 @@ describe("words with a value in them", () => {
     const app = await withValues();
     await waitFor(() => expect(app.editor().usable).not.toBeNull());
     await app.press(SHOW);
-    expect(app.editor().selected).toEqual([0, 40]);
+    expect(app.editor().selected).toEqual([0, 49]);
   });
 
-  test("are not in LaTeX, where the page shows the code as it is written", async () => {
+  test("and in LaTeX, where the page shows the code as it is written", async () => {
     const app = await withValues();
     await waitFor(() => expect(app.editor().usable).not.toBeNull());
-    app.texts.files.set(MORE, text);
+    app.texts.files.set(MORE, "The mean~was \\mg{results.age.mean} years, 5\\% more.\n");
     app.texts.format = "latex";
     // The app lists the files again, and what the codes stand for is known from the first.
     await app.changes();
     await app.press(MORE);
     await screen.findByRole("heading", { level: 2, name: MORE });
     await app.press(SHOW);
-    expect(says()).toHaveTextContent(/^These words were not found in this file/);
+    // The answer is not in LaTeX, where all behind its own "%" would be a comment.
+    expect(app.editor().selected).toEqual([0, 51]);
   });
 });
 
@@ -243,6 +284,26 @@ test("a point that is gone from its round is said to be, and so is one that cann
   expect(heading()).toHaveTextContent("Answer the reviewers");
   // There is no such point to go to, and the person is at the top of the page.
   expect(heading()).toHaveFocus();
+});
+
+test("of a round's file that cannot be read, it is not said that the point is gone from it", async () => {
+  const app = await asked();
+  await app.go(/^1\.2 /);
+  await app.ends("respond", said([unreadable(1)]), 1);
+  expect(beside()).toHaveTextContent(
+    /^The file of this round does not have the form of a round now/,
+  );
+  expect(beside()).not.toHaveTextContent("no longer in the file");
+  // What the checks say of it is where the person came from.
+  await app.press("Back to point 1.2");
+  expect(screen.getByText(/^This file does not have the form of a round/)).toBeVisible();
+});
+
+test("a round that is no longer there has no such point, whatever became of another", async () => {
+  const app = await asked();
+  await app.go(/^1\.2 /);
+  await app.ends("respond", said([unreadable(2)]), 1);
+  expect(beside()).toHaveTextContent("This point is no longer in the file of its round.");
 });
 
 test("a finding beside the point leads to its tool, and what is typed stays", async () => {

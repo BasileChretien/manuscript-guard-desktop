@@ -22,6 +22,11 @@ const ALIKE: readonly (readonly [RegExp, string])[] = [
 ];
 /** Of these, several one after the other are as one. */
 const RUNS = " -";
+/** Stands in a text for the number of a table, a figure or a section, which is counted as the paper is
+ * built: a sign of no writing, as the engine has it. */
+export const POINTER = "\ue000";
+/** A number, with the word before it that a reference can print too: "Table 1", "Fig. 2". */
+const NUMBERED = /(\p{L}+(?:\\\.)? )?\p{Lu}?\d+(?:\\\.\d+)*/gu;
 
 /** A text as it is printed, a unit at a time, each with its place in what is written. */
 interface Printed {
@@ -29,21 +34,30 @@ interface Printed {
   places: readonly Span[];
 }
 
-/** Every place where the text has these words, in its order. `codesOf` gives the codes that a text has. */
+/** Every place where the text has these words, in its order. `codesOf` gives the codes that the text has,
+ * and `inWords` those of the words, where they are written otherwise. */
 export function wordsIn(
   text: string,
   words: string,
   codesOf: (one: string) => readonly Shown[],
+  inWords = codesOf,
 ): Span[] {
-  const asked = printed(words, codesOf(words)).signs.trim();
+  const asked = printed(words, inWords(words)).signs.trim();
   if (asked === "") return [];
   const { signs, places } = printed(text, codesOf(text));
-  const found: Span[] = [];
-  for (let at = signs.indexOf(asked); at >= 0; at = signs.indexOf(asked, at + asked.length)) {
-    const [first, last] = [places[at], places[at + asked.length - 1]];
-    if (first && last) found.push({ from: first.from, to: last.to });
-  }
-  return found;
+  return [...signs.matchAll(asRead(asked))].flatMap(({ 0: read, index }) => {
+    const [first, last] = [places[index], places[index + read.length - 1]];
+    return first && last ? [{ from: first.from, to: last.to }] : [];
+  });
+}
+
+/** These signs, where a number of theirs can be one that is not in the text yet. */
+function asRead(asked: string): RegExp {
+  const signs = asked.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  return new RegExp(
+    signs.replace(NUMBERED, (all, name = "") => `(?:${all}|(?:${name})?${POINTER})`),
+    "g",
+  );
 }
 
 function printed(text: string, codes: readonly Shown[]): Printed {
