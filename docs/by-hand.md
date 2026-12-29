@@ -63,7 +63,8 @@ account with the provider.
    words you typed are there. Leave the project and open it again: they are gone.
 6. In **All tools**, run `respond` in the copy with its option for opening a round, then come back to the
    conversation. The page has a button for the letter of round 1. Before you press it, ask the model to
-   check the paper: the line of that tool says "not done". After your yes to the letter, it runs.
+   check the paper: the line of that tool says how many findings were left out, and none of the
+   reviewers' words is in it. After your yes to the letter, ask again: they are.
 7. In **Write**, change a sentence and do not save it. Go to the conversation: the button reads
    "Save and send". Press it and ask what that sentence says. The answer has the changed one.
 8. Ask it to shorten a sentence that has a result in it. Once it has ended, the change waits under the
