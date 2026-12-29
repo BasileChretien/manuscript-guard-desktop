@@ -924,9 +924,9 @@
         "unreadable": "The engine answered in a way this version of the app cannot read. Look in the text whether the change is there."
       },
       "answered": {
-        "as proposed": "The change is in the text, and saved. Undo in the text gives the old words back. The record keeps that you accepted it.",
-        "in part": "What you took of the change is in the text, and saved. Undo in the text gives the old words back. The record keeps that you accepted it in part.",
-        "changed": "The change is in the text in your words, and saved. Undo in the text gives the old words back. The record keeps that you accepted it with changes of yours.",
+        "as proposed": "The change was written in the text and saved. Undo in the text gives the old words back. The record keeps that you accepted it.",
+        "in part": "What you took of the change was written in the text and saved. Undo in the text gives the old words back. The record keeps that you accepted it in part.",
+        "changed": "The change was written in the text in your words, and saved. Undo in the text gives the old words back. The record keeps that you accepted it with changes of yours.",
         "left-out": "The change is left out. Nothing was written in the text.",
         "gone": "The engine no longer holds this change: it was answered already, or its conversation has ended. Nothing was written now.",
         "over": "The engine stopped, and the changes that waited went with it. None of them is in the text.",
@@ -935,9 +935,9 @@
       "chips": {
         "waits": "waits for your answer",
         "later": "to be answered once the model has ended",
-        "as proposed": "in the text",
-        "in part": "in the text, in part",
-        "changed": "in the text, in your words",
+        "as proposed": "accepted",
+        "in part": "accepted in part",
+        "changed": "accepted, in your words",
         "left-out": "left out",
         "gone": "no longer there",
         "over": "not answered",
