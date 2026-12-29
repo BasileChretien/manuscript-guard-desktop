@@ -1,7 +1,7 @@
 // The page where the paper is written: the files of its text, and the one that is open. What is typed
 // is in the file once the person saves it, and the page always says whether it is.
 
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Card } from "../card.tsx";
@@ -12,10 +12,20 @@ import { EngineText, PersonText } from "../quoted.tsx";
 import { FilesOfText } from "./FilesOfText.tsx";
 import { KeptVersions } from "./KeptVersions.tsx";
 import { CopyElsewhere } from "./NotSaved.tsx";
+import type { OpenText } from "./open-text.ts";
 import { TextOnScreen } from "./TextOnScreen.tsx";
 import type { Writing } from "./writing.ts";
 
-interface Given {
+/** What the person came to the text for. */
+export interface CameFor {
+  /** The way back there: what its button says, and where it leads. */
+  back: string;
+  to: () => void;
+  /** Shows it beside this text. */
+  show: (text: OpenText, open: Given["open"]) => ReactNode;
+}
+
+export interface Given {
   writing: Writing;
   /** The project, and its own folder. */
   project: ProjectState;
@@ -27,6 +37,7 @@ interface Given {
   back: () => void;
   /** Opens a tool, to work in this project. */
   open: (command: Command) => void;
+  cameFor?: CameFor | null;
 }
 
 export function WriteScreen({
@@ -37,6 +48,7 @@ export function WriteScreen({
   statement,
   back,
   open,
+  cameFor = null,
 }: Given) {
   const { t } = useTranslation();
   const paper = writing.of(root);
@@ -78,6 +90,11 @@ export function WriteScreen({
         <PersonText>{root}</PersonText>
       </p>
       <div className="buttons">
+        {cameFor && (
+          <Button className="quiet-button" onPress={() => leave(cameFor.to)}>
+            {cameFor.back}
+          </Button>
+        )}
         <Button className="quiet-button" onPress={() => leave(back)}>
           {t("write.back")}
         </Button>
@@ -118,6 +135,7 @@ export function WriteScreen({
               close={() => void paper.close(at)}
               look={() => paper.look()}
               focused={chosen === at.of.file}
+              beside={cameFor?.show(at, given.open) ?? null}
               given={given}
               statement={
                 toPut === null

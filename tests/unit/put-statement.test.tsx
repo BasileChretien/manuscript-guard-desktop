@@ -5,8 +5,10 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import { ALL_SAID, DECLARES } from "../support/ai-use.ts";
+import { ASSISTANT, begins, noAssistant, StandInEngine } from "../support/assistant.ts";
+import { CAPABLE as ANSWERS, point, round, said } from "../support/respond.ts";
 import { AT_FIRST, CAPABLE, file, opened, readable, THEIRS } from "../support/write-page.tsx";
-import { MAIN, MORE } from "../support/writing.ts";
+import { MAIN, MORE, refused } from "../support/writing.ts";
 
 const CODE = "{{statement.ai_use}}";
 const words = (key: string, given = {}) => i18n.t(`write.statement.${key}` as "name", given);
@@ -14,9 +16,14 @@ const PUT = () => words("put");
 const question = () => screen.findByRole("alertdialog");
 
 /** The person has declared, and goes from there to the text. */
-async function came(written = CODE, format = "markdown") {
-  const can = { ...CAPABLE, commands: [...CAPABLE.commands, DECLARES] };
-  const app = await opened(undefined, undefined, can);
+async function came(written = CODE, format = "markdown", assistant = noAssistant()) {
+  const answers = ANSWERS.commands.slice(-1) as typeof CAPABLE.commands;
+  const can = {
+    ...CAPABLE,
+    commands: [...CAPABLE.commands, DECLARES, ...answers],
+    assistant: ASSISTANT,
+  };
+  const app = await opened(undefined, undefined, can, assistant);
   app.shell.texts.format = format;
   await app.press("How AI was used");
   const statement = { ...ALL_SAID.statement, written };
@@ -218,6 +225,35 @@ test("who comes to the text another way is not asked where it goes", async () =>
   expect(screen.getByText(words("says"))).toBeInTheDocument();
   await app.press("Back to the project");
   await app.press("Write");
+  await screen.findByRole("heading", { level: 2, name: MAIN });
+  expect(screen.queryByText(words("says"))).toBeNull();
+});
+
+test("nor who comes to it for a point of a reviewer", async () => {
+  const app = await came();
+  expect(screen.getByText(words("says"))).toBeInTheDocument();
+  await app.press("Back to the project");
+  await app.press("Answer the reviewers");
+  const reviewers = [{ id: "reviewer-1", points: [point("1.1")] }];
+  await app.ends("respond", said([round(1, { reviewers })]));
+  await app.press("Go to the text");
+  await screen.findByRole("heading", { level: 2, name: MAIN });
+  expect(screen.getByRole("region", { name: "The point you came from" })).toBeInTheDocument();
+  expect(screen.queryByText(words("says"))).toBeNull();
+});
+
+test("nor who comes to it from the assistant, with a text that could not be saved", async () => {
+  const engine = new StandInEngine();
+  const assistant = noAssistant(engine);
+  const app = await came(CODE, "markdown", assistant);
+  await act(() => begins(assistant, engine));
+  await app.type("Not saved.");
+  await app.press("Back to the project");
+  await app.press("Ask the assistant");
+  app.shell.texts.instead.set("text/save", refused(-32603, "the disk is full"));
+  await app.user.type(screen.getByRole("textbox"), "one");
+  await app.press("Save and send");
+  await app.press("Go to the text");
   await screen.findByRole("heading", { level: 2, name: MAIN });
   expect(screen.queryByText(words("says"))).toBeNull();
 });

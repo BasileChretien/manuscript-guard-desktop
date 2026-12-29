@@ -192,15 +192,19 @@ export class StandInEngine {
   }
 }
 
-/** Of a test in which nothing is asked of it. */
-export const noAssistant = (): Assistant => {
+/** With an engine of its own, of a test in which nothing is asked of it. */
+export const noAssistant = (engine = new StandInEngine()): Assistant => {
   const run = () => ({ ended: new Promise<never>(() => {}), stop: () => {} });
-  return new Assistant(
-    new StandInEngine(),
-    { run, own: run },
-    new Providers({ run }, new StandInKeys()),
-  );
+  return new Assistant(engine, { run, own: run }, new Providers({ run }, new StandInKeys()));
 };
+
+/** In the project that is open, the person chooses a model of this computer and says yes. */
+export async function begins(assistant: Assistant, engine: StandInEngine): Promise<void> {
+  void assistant.choose(SENDING.model);
+  await engine.gives("ask", { ...SENDING, to: HERE });
+  void assistant.yes();
+  await engine.gives("begin", { conversation: "5f0c" });
+}
 
 /** What was begun and waits for nothing else has gone on. */
 export const settled = () => new Promise((done) => setTimeout(done, 0));

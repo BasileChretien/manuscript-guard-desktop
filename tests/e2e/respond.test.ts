@@ -181,6 +181,52 @@ ${more.join("\n")}
     await says("32 points: 1 answered, 1 refused by the checks, 30 not answered.");
   });
 
+  test(
+    "a point leads to the text, and is answered once its change is saved there",
+    LONG,
+    async () => {
+      const beside = app.page.getByRole("region", { name: "The point you came from" });
+      const text = app.page.getByRole("textbox", { name: "The text of manuscript/main.md" });
+      const selected = () =>
+        text.evaluate((element) =>
+          (element.getRootNode() as unknown as Document).getSelection()?.toString(),
+        );
+      await press(/^1\.2 /);
+      await press("Go to the text");
+      await beside.getByText("Refused by the checks", { exact: true }).waitFor(LONG);
+      await text.waitFor(LONG);
+      await press("Show these words in the text");
+      await beside.getByText(/^These words were not found in this file/).waitFor();
+      for (const [width, height] of [
+        [1600, 900],
+        [640, 480],
+        [1100, 780],
+      ] as const) {
+        await app.page.setViewportSize({ width, height });
+        await readable(app.page, `the text with a point beside it, ${width} pixels wide`);
+        const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
+        assert.ok(wide <= width, `${wide} at ${width}`);
+      }
+      // The answer says that a case was any adult, and the text says "an".
+      await text.click();
+      for (const key of ["Control+Home", "ArrowDown", "ArrowDown", "End"]) {
+        await app.page.keyboard.press(key);
+      }
+      for (const _ of " adult.") await app.page.keyboard.press("ArrowLeft");
+      await app.page.keyboard.insertText("y");
+      await beside.getByText(/^The checks read the text as it is saved\./).waitFor();
+      await app.page.getByRole("button", { name: "Save", exact: true }).click();
+      await beside.getByText("Answered", { exact: true }).waitFor(LONG);
+      assert.equal(readFileSync(manuscript, "utf8"), REVISED.replace("an adult", "any adult"));
+      await press("Show these words in the text");
+      assert.equal(await selected(), "A case was any adult.");
+      await press("Back to point 1.2");
+      await point("Point 1.2 of reviewer-1").waitFor();
+      await app.page.locator("h3:focus", { hasText: "Point 1.2 of reviewer-1" }).waitFor();
+      await says("32 points: 2 answered, 0 refused by the checks, 30 not answered.");
+    },
+  );
+
   test("the content policy refused nothing", () => {
     assert.deepEqual(faults, []);
   });

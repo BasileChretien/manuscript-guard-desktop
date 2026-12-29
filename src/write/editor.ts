@@ -19,6 +19,7 @@ import {
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import {
   ChangeSet,
+  EditorSelection,
   EditorState,
   type StateEffect,
   type Text,
@@ -196,13 +197,6 @@ export class Editor {
     this.#comesTo(cursor);
   }
 
-  /** Selects these words, for the person to look at. */
-  select({ from, to }: Span): void {
-    const effects = EditorView.scrollIntoView(from, { y: "center" });
-    this.#view.dispatch({ selection: { anchor: from, head: to }, effects });
-    this.#comesTo(from);
-  }
-
   /** Off the page nothing is scrolled, and the text is to be there once it is back. */
   #comesTo(at: number): void {
     if (this.#box.isConnected) return;
@@ -316,6 +310,17 @@ export class Editor {
   go(mark: Mark): void {
     const change = leading(this.#view.state, mark);
     if (change) this.#view.dispatch(change);
+    this.#view.focus();
+  }
+
+  /** Selects these words of the text on the screen, for the person to go on from there. */
+  select({ from, to }: Span): void {
+    const selection = EditorSelection.range(from, to);
+    this.#view.dispatch({
+      selection,
+      effects: EditorView.scrollIntoView(selection, { y: "center" }),
+    });
+    this.#comesTo(from);
     this.#view.focus();
   }
 

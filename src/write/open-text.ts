@@ -10,6 +10,7 @@ import type { Span } from "../findings/lines.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import { aloneAt, isIn } from "./alone.ts";
 import type { Aside, Whose } from "./aside.ts";
+import { codesIn } from "./codes.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
 import { placesIn } from "./differences.ts";
 import type { Given } from "./editor.ts";
@@ -20,6 +21,8 @@ import { type Change, changeTo, placeFor, putting, type What } from "./putting.t
 import type { Of, SafetyCopy } from "./unsaved.ts";
 import type { Result, Usable, Work } from "./usable.ts";
 import { type Listed, listed, type UsableNow } from "./usable-now.ts";
+import { wordsIn } from "./words.ts";
+import { latexIn } from "./words-latex.ts";
 
 /** What is asked of the editor (`editor.ts`). */
 export interface Edited extends Marked, Using {
@@ -29,7 +32,7 @@ export interface Edited extends Marked, Using {
   readonly here: Here;
   /** Writes this in it. */
   put: (change: Change) => void;
-  /** Selects these words, for the person to look at. */
+  /** Selects these words of the text on the screen, and takes the person there. */
   select: (words: Span) => void;
   replace: (text: string) => void;
   /** Puts it in this part of the page. Off it, it keeps all it had. */
@@ -205,7 +208,6 @@ export class OpenText {
     this.#editor.place(host);
     if (!this.#led) return;
     this.#editor.select(this.#led);
-    this.#editor.focus();
     this.#led = null;
   }
 
@@ -292,6 +294,23 @@ export class OpenText {
   /** Whether it has this code, saved or not. */
   has(code: string): boolean {
     return isIn(this.text, code, this.format);
+  }
+
+  /** Leads the person to these words, as they are read on a page, and says which of the places that have
+   * them this is. Asked again, it leads to the next. `null` where the text has them nowhere. */
+  leadTo(words: string): { number: number; of: number } | null {
+    const { text, from, to } = this.here;
+    const { usable } = this.#parts.usable.state;
+    // An answer writes them as they are printed, whatever the paper is written in.
+    const inWords = (one: string) => (usable ? codesIn(one, usable) : []);
+    const inText = this.format === "latex" ? (one: string) => latexIn(one, usable) : inWords;
+    const places = wordsIn(text, words, inText, inWords);
+    const at = places.findIndex((one) => one.from === from && one.to === to);
+    const next = (at + 1) % places.length;
+    const place = places[next];
+    if (!place || !this.#editor) return null;
+    this.#editor.select(place);
+    return { number: next + 1, of: places.length };
   }
 
   end(): void {

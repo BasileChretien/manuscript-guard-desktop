@@ -22,7 +22,7 @@ export const THEN = Date.UTC(2026, 11, 27, 5);
 
 export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-const refused = (code: number, said: string, data: unknown = null): Answer => ({
+export const refused = (code: number, said: string, data: unknown = null): Answer => ({
   kind: "refused",
   code,
   said,
@@ -166,15 +166,16 @@ export class StandInEditor implements Edited {
   /** What was put in it, in order. */
   readonly puts: string[] = [];
 
+  select({ from, to }: Span): void {
+    this.selected = [from, to];
+    this.focus();
+  }
+
   put({ from, to, text, cursor }: Change): void {
     const { text: before } = this;
     this.puts.push(text);
     this.type(before.slice(0, from) + text + before.slice(to));
     this.selected = [cursor, cursor];
-  }
-
-  select({ from, to }: Span): void {
-    this.selected = [from, to];
   }
 
   /** The words that are underlined. */
