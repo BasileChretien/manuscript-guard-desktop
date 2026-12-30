@@ -12,7 +12,7 @@ import { aloneAt, isIn } from "./alone.ts";
 import type { Aside, Whose } from "./aside.ts";
 import { codesIn } from "./codes.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
-import { holds, isTouched, placesIn, placesOf } from "./differences.ts";
+import { holds, isTouched, placesIn, placesOf, wholeWords } from "./differences.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
 import { readOffers } from "./offers.ts";
@@ -401,13 +401,11 @@ export class OpenText {
     const change = changeTo(was, file.text);
     const now = this.#accepted;
     const [{ from, to } = change] = placesIn(was, now, [change]);
-    // Of words that are only added, nothing they replace says whether their place is still there.
-    const isOver =
-      change.from === change.to
-        ? isTouched(was, now, change)
-        : now.slice(from, to) !== was.slice(change.from, change.to);
-    if (isOver) {
-      // They typed over these words, and which it is to be is theirs to say.
+    // By whole words: one that the person typed can have the letters that change, or those beside them.
+    if (isTouched(was, now, wholeWords(was, change))) {
+      // They typed over these words, and which it is to be is theirs to say. Until then the change is not in
+      // this text, and the one before it is not the last.
+      this.#made = null;
       this.#settle({ trouble: null, other: { kind: "changed", ...file } });
       return;
     }

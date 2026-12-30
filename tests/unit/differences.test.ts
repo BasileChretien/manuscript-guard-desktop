@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { type Difference, differences, wordsBeside } from "../../src/write/differences.ts";
+import {
+  type Difference,
+  differences,
+  wholeWords,
+  wordsBeside,
+} from "../../src/write/differences.ts";
 
 /** Numbers that look like chance and are the same at each run. */
 function chance(seed: number) {
@@ -309,4 +314,24 @@ test.each([
   );
   expect(found.map((one) => one.was).join("")).toBe(was);
   expect(found.map((one) => one.now).join("")).toBe(now);
+});
+
+test.each([
+  ["We counted 12 visits.", 12, 12, "12"],
+  ["We counted 12 visits.", 13, 17, "12 visits."],
+  ["We counted 12 visits.", 14, 14, "visits."],
+  ["We counted.", 0, 11, "We counted."],
+  ["共纳入12例。\n然后", 4, 5, "共纳入12例。"],
+  ["", 0, 0, ""],
+])("the whole words of %j from %i to %i are %j", (text, from, to, words) => {
+  const place = wholeWords(text, { from, to });
+  expect(text.slice(place.from, place.to)).toBe(words);
+});
+
+test("they are found at once in a text with no space, as a picture written in it is", () => {
+  const text = "A".repeat(2_000_000);
+  const start = process.cpuUsage();
+  expect(wholeWords(text, { from: 1_000_000, to: 1_000_000 })).toEqual({ from: 0, to: 2_000_000 });
+  const { user, system } = process.cpuUsage(start);
+  expect((user + system) / 1000).toBeLessThan(2000);
 });

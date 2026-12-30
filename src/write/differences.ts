@@ -103,6 +103,17 @@ export function placesIn(was: string, now: string, places: readonly Span[]): Spa
 export const isTouched = (was: string, now: string, place: Span): boolean =>
   was !== now && differences(was, now).some((one) => one.from <= place.to && one.to >= place.from);
 
+const isSpace = (text: string, at: number): boolean => /\s/.test(text[at] ?? " ");
+
+/** The place with the rest of the words that it begins and ends in, or that it is right beside: up to the
+ * next space, which is far in a text that puts none between its words. */
+export function wholeWords(text: string, { from, to }: Span): Span {
+  let [start, end] = [from, to];
+  while (start > 0 && !isSpace(text, start - 1)) start -= 1;
+  while (end < text.length && !isSpace(text, end)) end += 1;
+  return { from: start, to: end };
+}
+
 /** Every place where these words stand in the text. */
 export function placesOf(text: string, words: string): Span[] {
   const found: Span[] = [];

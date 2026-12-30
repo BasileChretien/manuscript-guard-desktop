@@ -417,6 +417,85 @@ test.each([
   expect(engine.files.get(MAIN)).toBe("We counted all visits.\n");
 });
 
+// Two words that differ can share letters, and the change must not go in what is left of the one it was for.
+test.each([
+  ["We counted 12 visits.\n", "12", "120", "We counted 42 visits.\n"],
+  ["The rate fell.\n", "fell", "fall", "The rate held.\n"],
+  ["The rate fell.\n", "fell", "fall", "The rate felt low.\n"],
+  ["The ratio was 1.82.\n", "1.82", "1.82 (95% CI)", "The ratio was 2.82.\n"],
+  ["共纳入12例。\n", "12", "120", "共纳入42例。\n"],
+])(
+  "in %j, %j to %j waits for the person where the word was typed over: %j",
+  async (text, was, now, typed) => {
+    const { at, change, editor, soon } = await saying(text);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const taking = change(was, now, promise);
+    await soon();
+    editor.type(typed);
+    resolve();
+    await taking;
+    expect(editor.text).toBe(typed);
+    expect(at().two).toMatchObject({ mine: typed, theirs: text.replace(was, now) });
+  },
+);
+
+test("no word comes in the text that neither the person nor the assistant wrote", async () => {
+  // Chance that is the same at each run.
+  let last = 7;
+  const chance = (below: number) => {
+    last = (last * 48271) % 2147483647;
+    return last % below;
+  };
+  const digit = () => "124."[chance(4)] as string;
+  const some = () => Array.from({ length: 2 + chance(3) }, digit).join("");
+  /** The word with one digit changed, taken out or put in: two that come of the same one share the rest. */
+  const near = (word: string) => {
+    const [at, how] = [chance(word.length + 1), chance(3)];
+    return word.slice(0, at) + (how === 1 ? "" : digit()) + word.slice(how === 2 ? at : at + 1);
+  };
+  /** The words with one of them changed, gone, or with another before it. */
+  const other = (words: string[], at: number) => {
+    const how = chance(5);
+    const put = how === 0 ? [] : [how < 3 ? near(words[at] as string) : some()];
+    return words.toSpliced(at, how === 4 ? 0 : 1, ...put);
+  };
+  const text = (words: string[]) => `${words.join(" ")}\n`;
+  const ended = { put: 0, waits: 0 };
+  for (let round = 0; round < 300; round++) {
+    const was = [some(), some(), some()];
+    const place = chance(3);
+    const [theirs, mine] = [other(was, place), other(was, chance(2) ? place : chance(3))];
+    const { at, change, editor, soon } = await saying(text(was));
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const taking = change(text(was), text(theirs), promise);
+    await soon();
+    editor.type(text(mine));
+    resolve();
+    await taking;
+    ended[at().two ? "waits" : "put"] += 1;
+    const strange = editor.text
+      .split(/\s+/)
+      .filter((one) => ![...theirs, ...mine, ""].includes(one));
+    expect(strange, `${text(was)}${text(theirs)}${text(mine)}${editor.text}`).toEqual([]);
+  }
+  // Both happen, or nothing was looked at.
+  expect(Math.min(ended.put, ended.waits)).toBeGreaterThan(50);
+});
+
+test("a change that waits for the person does not lead to the one before it", async () => {
+  const { its, at, change, editor, soon, ledTo } = await saying("We fell.\n\nWe counted visits.\n");
+  await change("fell", "rose");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const taking = change("visits", "all visits", promise);
+  await soon();
+  editor.type("We rose.\n\nWe counted some visits.\n");
+  resolve();
+  await taking;
+  expect(at().two).not.toBeNull();
+  expect(await its.leadToMade(MAIN, "We counted all visits.")).toBe("not-known");
+  expect(ledTo()).toBeNull();
+});
+
 test("and stand where they belong where only the rest was typed at", async () => {
   const { at, change, editor, soon } = await saying("We counted visits.\n");
   const { promise, resolve } = Promise.withResolvers<void>();
