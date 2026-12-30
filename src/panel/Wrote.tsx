@@ -11,6 +11,7 @@ import { Not } from "./NotRun.tsx";
 import { OnePoint, type PointsGiven, toneOf } from "./OnePoint.tsx";
 import {
   awaited,
+  lacksOf,
   namedOf,
   type Point,
   pointsOf,
@@ -75,6 +76,7 @@ function Rounds({ told, ...given }: { told: Told } & Shown) {
   return (
     <>
       <p>{t("wrote.rounds", { required, complete })}</p>
+      <p>{t("wrote.rounds_say")}</p>
       {why !== null && (
         <p className="note">
           {t("wrote.not_printed")} <EngineText>{why}</EngineText>
@@ -101,7 +103,7 @@ function Rounds({ told, ...given }: { told: Told } & Shown) {
 
 function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
   const { t } = useTranslation();
-  const { file, readable, opened_on: day, outdated, superseded_by: later, findings } = round;
+  const { file, readable, opened_on: day, outdated, findings } = round;
   const points = pointsOf(round);
   const ofReadings = round.reviewers.flatMap((one) =>
     one.readings.flatMap((each) => each.findings),
@@ -118,11 +120,7 @@ function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
         )}
       </p>
       {!readable && <p className="wrong">{t("wrote.unreadable")}</p>}
-      {outdated && (
-        <p className="note">
-          {later === null ? t("wrote.outdated") : t("wrote.superseded", { round: later })}
-        </p>
-      )}
+      {outdated && <Behind round={round} />}
       <Readers round={round} />
       <Missing round={round} {...asking} />
       <Checked
@@ -140,6 +138,20 @@ function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
         </>
       )}
     </div>
+  );
+}
+
+/** That a round does not cover the paper as it is now, and why, as far as the engine says it. */
+function Behind({ round }: { round: Round }) {
+  const { t } = useTranslation();
+  const { superseded_by: later } = round;
+  const { isChanged, isUncovered } = lacksOf(round);
+  return (
+    <p className="note">
+      {isChanged && `${t("wrote.changed")} `}
+      {isUncovered && `${t("wrote.uncovered")} `}
+      {later === null ? t("wrote.outdated") : t("wrote.superseded", { round: later })}
+    </p>
   );
 }
 

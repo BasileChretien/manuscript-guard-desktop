@@ -1,5 +1,5 @@
 // What the engine says that the readers of a paper wrote (`review --json`), shortened and invented: a
-// first round that a later one has read again, and a second that waits for a model.
+// first round that the paper has left behind, and a second that waits for a model. So none counts yet.
 
 import type { Finding } from "../../src/findings/findings.ts";
 import type { Looked, Raised, Reading, Round, Told } from "../../src/panel/told.ts";
@@ -48,6 +48,7 @@ export const reading = (who: string, points: Raised[], given: Partial<Reading> =
   reviewed_on: "2026-12-28",
   verdict: "minor-revision",
   summary: null,
+  outdated: false,
   raised: points,
   findings: [],
   ...given,
@@ -63,7 +64,7 @@ export const FIRST: Round = {
   opened_on: "2026-12-20",
   complete: true,
   outdated: true,
-  superseded_by: 2,
+  superseded_by: null,
   reviewers: [
     {
       id: "statistics",
@@ -88,7 +89,7 @@ export const FIRST: Round = {
               },
             }),
           ],
-          { verdict: "major-revision", reviewed_on: "2026-12-21" },
+          { verdict: "major-revision", reviewed_on: "2026-12-21", outdated: true },
         ),
       ],
     },
@@ -196,8 +197,8 @@ export const SECOND: Round = {
 export const TOLD: Told & { schema: string } = {
   schema: "manuscript-guard/review-rounds/1",
   rounds_required: 2,
-  rounds_complete: 1,
+  rounds_complete: 0,
   not_printed: null,
   rounds: [FIRST, SECOND],
-  findings: [found("rounds-outstanding", "1 of 2 review round(s) complete", "fail")],
+  findings: [found("rounds-outstanding", "0 of 2 review round(s) complete", "fail")],
 };

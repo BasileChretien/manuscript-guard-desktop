@@ -102,9 +102,9 @@ export class Lab {
     return lab;
   }
 
-  /** Puts another sentence in the paper. */
-  write(sentence: string): void {
-    writeFileSync(join(this.folder, "manuscript/main.md"), `# Methods\n\n${sentence}\n`);
+  /** Puts another sentence in the paper, or in a further file of it. */
+  write(sentence: string, file = "main.md"): void {
+    writeFileSync(join(this.folder, "manuscript", file), `# Methods\n\n${sentence}\n`);
   }
 
   close(): void {

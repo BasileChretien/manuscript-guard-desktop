@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
-import type { Round } from "../../src/panel/told.ts";
+import type { Round, Told } from "../../src/panel/told.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { FOLDER, type Opened, opened, words } from "../support/panel-page.tsx";
 import {
@@ -41,6 +41,20 @@ const UNREADABLE: Round = {
   superseded_by: null,
   reviewers: [],
   findings: [found("panel-invalid", "the panel has no reviewers", "fail")],
+};
+/** One that everybody asked has read, of a paper with a file that was on nobody's list. */
+const UNCOVERED: Round = {
+  ...roundOf(),
+  outdated: true,
+  findings: [found("review-uncovered", "round 1: no reviewer read other.md", "fail")],
+};
+/** The first round, once a second has read the paper as it is. */
+const REPLACED = {
+  rounds: [
+    { ...FIRST, superseded_by: 2 },
+    { ...roundOf(), round: 2, file: "review/panel-2.yaml" },
+  ],
+  rounds_complete: 2,
 };
 /** The engine could not say it, and why. */
 const fails = async (page: Opened) => {
@@ -80,8 +94,8 @@ const STATES: Record<string, (page: Opened) => Promise<void>> = {
   "a round with no point": ({ tells }) => tells({ rounds: [roundOf()] }),
   "a paper that could not be printed": ({ tells }) => tells({ not_printed: WHY }),
   "a panel that cannot be read": ({ tells }) => tells({ rounds: [UNREADABLE] }),
-  "a round that nobody else has read again": ({ tells }) =>
-    tells({ rounds: [{ ...FIRST, superseded_by: null }] }),
+  "a round that a later one has replaced": ({ tells }) => tells(REPLACED),
+  "a round with a file on nobody's list": ({ tells }) => tells({ rounds: [UNCOVERED] }),
   "a reviewer that anybody can be": ({ tells }) => {
     const [one] = FIRST.reviewers;
     const asked = [{ reader: null, filed: false }];
@@ -158,7 +172,7 @@ test("the last round is open, with its serious points, and the rest waits to be 
   expect(before?.querySelector("summary")).toHaveTextContent("Round 1: 1 point, 0 with no answer.");
   expect(page.getByText("5 points, 4 with no answer.")).toBeInTheDocument();
   expect(page.getByText(/^Rounds the engine asks for/)).toHaveTextContent(
-    "submitted: 2. Rounds in which everybody asked has read: 1.",
+    "submitted: 2. Rounds that count now: 0.",
   );
 });
 
@@ -255,24 +269,66 @@ test("what the checks say of the review, of a round and of a reading is in their
   await tells();
   const page = within(section());
   const review = page.getByRole("list", { name: "What the checks say of the review:" });
-  expect(within(review).getByText("1 of 2 review round(s) complete")).toBeInTheDocument();
+  expect(within(review).getByText("0 of 2 review round(s) complete")).toBeInTheDocument();
   const round = within(page.getByRole("list", { name: "What the checks say of this round:" }));
   expect(round.getByText(/models of one family/)).toBeInTheDocument();
   expect(round.getByText("round 2: words not found")).toBeInTheDocument();
   expect(round.getAllByRole("listitem")).toHaveLength(3);
 });
 
-test("a round the paper has left behind says so, and that its major points stay due", async () => {
+/** What the engine says once it is asked again. */
+const now = async ({ press, answers }: Opened, change: Partial<Told>) => {
+  await press(words("wrote.again"));
+  await answers({ result: { exit: 0, line: [], json: { ...TOLD, ...change } } });
+};
+const behind = () =>
+  within(section())
+    .queryAllByText(/This round does not cover the paper|in place of this one/)
+    .map((one) => one.textContent);
+
+test("a round the paper has left behind says so, and that one has to read it again", async () => {
   const { tells } = await opened();
   await tells();
-  expect(within(section()).getAllByText(/^The paper has changed since/)).toHaveLength(1);
-  expect(within(section()).getByText(/and round 2 has read it as it is now/)).toBeInTheDocument();
+  // The second waits for somebody, and is of the paper as it is.
+  expect(behind()).toEqual([`${words("wrote.changed")} ${words("wrote.outdated")}`]);
 });
 
-test("a round nobody has read again says that one has to", async () => {
+test("one that a later round has replaced says which, and that its major points stay due", async () => {
   const { tells } = await opened();
-  await tells({ rounds: [{ ...FIRST, superseded_by: null }] });
-  expect(within(section()).getByText(/a round has to read it as it is then/)).toBeInTheDocument();
+  await tells(REPLACED);
+  const by = words("wrote.superseded", { round: "2" });
+  expect(behind()).toEqual([`${words("wrote.changed")} ${by}`]);
+  expect(by).toContain("still needs one");
+});
+
+test("a paper is not said to have changed where a file of it was on nobody's list", async () => {
+  const page = await opened();
+  await page.tells({ rounds: [UNCOVERED] });
+  expect(behind()).toEqual([`${words("wrote.uncovered")} ${words("wrote.outdated")}`]);
+  // It says that the checks name the file.
+  expect(within(section()).getByText("round 1: no reviewer read other.md")).toBeInTheDocument();
+  // Once it is replaced, the engine gives no reason that the page could say.
+  const findings = [found("review-superseded", "round 1: no reviewer read other.md", "info")];
+  await now(page, { ...REPLACED, rounds: [{ ...UNCOVERED, superseded_by: 2, findings }] });
+  expect(behind()).toEqual([words("wrote.superseded", { round: "2" })]);
+});
+
+test("where it has changed and a file was on nobody's list, both are said", async () => {
+  const { tells } = await opened();
+  await tells({ rounds: [{ ...FIRST, findings: UNCOVERED.findings }] });
+  const both = ["changed", "uncovered", "outdated"].map((one) => words(`wrote.${one}`));
+  expect(behind()).toEqual([both.join(" ")]);
+});
+
+test("the rounds that count are not said to be those in which everybody has read", async () => {
+  const page = await opened();
+  // The engine: everybody asked has read, a sentence was added since, and none counts.
+  await page.tells({ rounds: [FIRST], rounds_complete: 0 });
+  expect(FIRST.complete).toBe(true);
+  expect(within(section()).getByText(/Rounds that count now: 0\.$/)).toBeInTheDocument();
+  expect(within(section()).getByText(words("wrote.rounds_say"))).toBeInTheDocument();
+  await now(page, REPLACED);
+  expect(within(section()).getByText(/Rounds that count now: 2\.$/)).toBeInTheDocument();
 });
 
 test("a panel that cannot be read is no round with no point", async () => {

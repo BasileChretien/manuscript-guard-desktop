@@ -63,6 +63,8 @@ export interface Reading {
   /** It decides nothing. */
   verdict: Verdict;
   summary: string | null;
+  /** Whether what it read has changed since. */
+  outdated: boolean;
   raised: Raised[];
   findings: Finding[];
 }
@@ -82,8 +84,10 @@ export interface Round {
   /** Whether the file has the shape of a panel. Where it has not, what is found says why. */
   readable: boolean;
   opened_on: string | null;
+  /** Whether everybody asked has read. A round that is complete can still not count (`outdated`). */
   complete: boolean;
-  /** Whether the paper has changed since, and the later round that read it as it is. */
+  /** Whether it does not cover the paper as it is now (`lacksOf` says why), and the later round that
+   * does. */
   outdated: boolean;
   superseded_by: number | null;
   reviewers: Reviewer[];
@@ -96,6 +100,7 @@ export interface Round {
 
 export interface Told {
   rounds_required: number;
+  /** Those that count: complete, and of the whole paper as it is, or before one that is. */
   rounds_complete: number;
   /** Why the paper could not be made as the engine prints it. What stands in it is then not known. */
   not_printed: string | null;
@@ -170,6 +175,13 @@ function othersOn({ shared }: Round, who: string, reviewer: string, id: string):
   const others = about.flatMap(({ readers }) => readers.map((one) => one.who));
   return [...new Set(others)].filter((one) => one !== who);
 }
+
+/** Why a round does not cover the paper as it is now. Both can hold. Of a round that a later one has
+ * replaced, the engine no longer says that a file was on nobody's list. */
+export const lacksOf = ({ reviewers, findings }: Round) => ({
+  isChanged: reviewers.some(({ readings }) => readings.some(({ outdated }) => outdated)),
+  isUncovered: findings.some(({ code }) => code === "review-uncovered"),
+});
 
 /** Those asked of whom no reading counts. */
 export const awaited = ({ reviewers }: Round) =>

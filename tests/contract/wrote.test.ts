@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { Panel } from "../../src/panel/panel.ts";
-import { awaited, pointsOf, standingOf, type Told } from "../../src/panel/told.ts";
+import { awaited, lacksOf, pointsOf, standingOf, type Told } from "../../src/panel/told.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { Lab, VARIABLE } from "../support/lab.ts";
@@ -103,8 +103,41 @@ test("words that a change took out of the paper are gone, and the round is of an
   await one.wrote.look(lab.folder);
   const told = toldBy(one);
   expect(standings(told)).toEqual([["gone"]]);
-  expect(told.rounds[0]).toMatchObject({ outdated: true, superseded_by: null });
+  const [round] = told.rounds;
+  if (!round) throw new Error("no round");
+  // Everybody asked has read, and it does not count.
+  expect(round).toMatchObject({ complete: true, outdated: true, superseded_by: null });
+  expect(told.rounds_complete).toBe(0);
+  expect(lacksOf(round)).toEqual({ isChanged: true, isUncovered: false });
   expect(told.rounds[0]?.reviewers[0]?.readings[0]?.raised[0]?.filed.places).toHaveLength(1);
+});
+
+test("a file that came since is on nobody's list, until a later round reads it all", async () => {
+  lab.panel("lab/a-model");
+  lab.write(WORDS);
+  const one = await panel();
+  await one.look(lab.folder);
+  await one.send();
+  lab.write("Nobody has read this.", "other.md");
+  await one.wrote.look(lab.folder);
+  const uncovered = toldBy(one);
+  const [first] = uncovered.rounds;
+  if (!first) throw new Error("no round");
+  expect(first).toMatchObject({ complete: true, outdated: true, superseded_by: null });
+  expect(lacksOf(first)).toEqual({ isChanged: false, isUncovered: true });
+  // The page says that the checks name the file.
+  const says = first.findings.find(({ code }) => code === "review-uncovered")?.message;
+  expect(says).toContain("other.md");
+  expect(uncovered.rounds_complete).toBe(0);
+  await one.look(lab.folder);
+  await one.send();
+  const told = toldBy(one);
+  const [was, later] = told.rounds;
+  if (!was || !later) throw new Error("no second round");
+  expect(was).toMatchObject({ complete: true, outdated: true, superseded_by: later.round });
+  expect(lacksOf(was)).toEqual({ isChanged: false, isUncovered: false });
+  // The earlier one counts again.
+  expect(told.rounds_complete).toBe(2);
 });
 
 test("two readers of one sentence are found there, and one who has not read is awaited", async () => {
