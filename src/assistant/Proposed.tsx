@@ -1,7 +1,7 @@
 // The changes that wait for the person's answer: what each would do to the text, what the engine says of
 // it, and the model's reason. Nothing is written before they accept it, whole, in part or in their words.
 
-import { type ReactNode, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { TextInput } from "../commands/FieldInput.tsx";
@@ -10,11 +10,13 @@ import type { Finding } from "../findings/findings.ts";
 import { OneFinding } from "../findings/OneFinding.tsx";
 import { Pick as Choice } from "../pick.tsx";
 import { EngineText, ModelText, PersonText } from "../quoted.tsx";
+import type { Led } from "../write/open-text.ts";
 import type { Paper } from "../write/paper.ts";
 import { NotGiven } from "./NotGiven.tsx";
 import {
   type Answer,
   differencesOf,
+  isLeft,
   type NotTaken,
   type Offer,
   type Proposals,
@@ -25,7 +27,7 @@ import {
 /** The paper's text, in which a change is written. */
 export type ChangedText = Pick<
   Paper,
-  "subscribe" | "unsaved" | "take" | "lead" | "root" | "toUnsaved"
+  "subscribe" | "unsaved" | "take" | "lead" | "leadToMade" | "root" | "toUnsaved"
 >;
 
 export interface ProposedGiven {
@@ -41,6 +43,7 @@ export function Proposed({ proposals, text, write }: ProposedGiven) {
   const { offers, last } = useSyncExternalStore(proposals.subscribe, () => proposals.state);
   const waiting = offers.filter((one) => one.isShown && one.answer === null);
   const answered = offers.find((one) => one.proposal.id === last);
+  const typed = offers.filter((one) => one.own !== null && isLeft(one));
   const section = useRef<HTMLElement>(null);
   const count = useRef(waiting.length);
   useEffect(() => {
@@ -62,8 +65,19 @@ export function Proposed({ proposals, text, write }: ProposedGiven) {
         )}
       </div>
       {answered && isIn(answered.answer) && (
-        <Shows file={answered.proposal.file} words={wordsOf(answered)} text={text} write={write} />
+        <Shows
+          lead={() => text.leadToMade(answered.proposal.file, wordsOf(answered))}
+          write={write}
+        />
       )}
+      {typed.map(({ proposal, own }) => (
+        <div key={proposal.id} className="note typed">
+          <p>{t("assistant.proposed.typed")}</p>
+          <blockquote dir="auto">
+            <PersonText>{own}</PersonText>
+          </blockquote>
+        </div>
+      ))}
       {waiting.length > 0 && (
         <>
           <h3 id={title}>{t("assistant.proposed.title", { count: waiting.length })}</h3>
@@ -160,25 +174,43 @@ function One({ offer, proposals, text, write }: ProposedGiven & { offer: Offer }
         >
           {t(own === null ? "assistant.proposed.word" : "assistant.proposed.unword")}
         </Button>
-        <Shows file={file} words={proposal.passage} text={text} write={write} />
+        <Shows lead={() => text.lead(file, proposal.passage)} write={write} />
       </div>
     </article>
   );
 }
 
-/** Leads to these words of a file, where they stand. */
-export function Shows({
-  file,
-  words,
-  says,
-  text,
-  write,
-}: Pick<ProposedGiven, "text" | "write"> & { file: string; words: string; says?: string }) {
+interface ShowsGiven {
+  /** Has the text show it when the person comes there. */
+  lead: () => Promise<Led>;
+  says?: string;
+  write: () => void;
+}
+
+/** Leads to words of the text, where they stand. Where that is not known the person is told so here, and
+ * is not left to look at whatever the text happens to show. */
+export function Shows({ lead, says, write }: ShowsGiven) {
   const { t } = useTranslation();
+  const [isUnknown, setUnknown] = useState(false);
+  const go = async () => {
+    const isKnown = (await lead()) !== "not-known";
+    setUnknown(!isKnown);
+    if (isKnown) write();
+  };
   return (
-    <Button className="quiet-button" onPress={() => void text.lead(file, words).then(write)}>
-      {says ?? t("assistant.proposed.see")}
-    </Button>
+    <>
+      <Button className="quiet-button" onPress={() => void go()}>
+        {says ?? t("assistant.proposed.see")}
+      </Button>
+      {isUnknown && (
+        <div role="alert" className="note no-place">
+          <p>{t("assistant.proposed.no_place")}</p>
+          <Button className="quiet-button" onPress={write}>
+            {t("build.to_text")}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 

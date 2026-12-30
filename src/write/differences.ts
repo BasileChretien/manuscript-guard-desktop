@@ -99,6 +99,24 @@ export function placesIn(was: string, now: string, places: readonly Span[]): Spa
   return places.map((one) => moved(one, changes));
 }
 
+/** Whether something of the one text went or came at this place of it, or right beside it. */
+export const isTouched = (was: string, now: string, place: Span): boolean =>
+  was !== now && differences(was, now).some((one) => one.from <= place.to && one.to >= place.from);
+
+/** Every place where these words stand in the text. */
+export function placesOf(text: string, words: string): Span[] {
+  const found: Span[] = [];
+  if (words === "") return found;
+  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
+    found.push({ from: at, to: at + words.length });
+  }
+  return found;
+}
+
+/** Whether the one place has all of the other in it. */
+export const holds = (one: Span, other: Span): boolean =>
+  one.from <= other.from && one.to >= other.to;
+
 /** Where it is after these changes. */
 export function moved({ from, to }: Span, changes: ChangeSet): Span {
   const start = changes.mapPos(from, 1);

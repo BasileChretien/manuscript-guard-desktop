@@ -146,8 +146,22 @@ describe("the person's answer", () => {
     // The button that was pressed is gone, and what is said has the focus.
     expect(document.activeElement?.className).toBe("answered");
     await press(say("see"));
-    expect(text.shows).toEqual([[MAIN, PROPOSAL.words]]);
+    expect(text.made).toEqual([[MAIN, PROPOSAL.words]]);
     expect(went.write).toBe(1);
+  });
+
+  test("where nobody can tell the place, the page says so, and the text is a press away", async () => {
+    const { press, text, went } = await waiting(PROPOSAL);
+    text.knows = "not-known";
+    await press(say("see"));
+    expect(went.write).toBe(0);
+    expect(screen.getByRole("alert").textContent).toContain(say("no_place"));
+    await press(i18n.t("build.to_text"));
+    expect(went.write).toBe(1);
+    // It is not said once the place is known.
+    text.knows = "led";
+    await press(say("see"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("leaving it out writes nothing, and the next one has the focus", async () => {
@@ -303,6 +317,35 @@ describe("where nothing is written", () => {
     await press(words("talk.fresh"));
   });
 
+  test("words the person typed can be had where their change has gone", async () => {
+    const own = "We counted all the visits by hand.";
+    const { press, engine, user } = await waiting(PROPOSAL, TWO);
+    await user.click(first(say("word")));
+    const field = screen.getByRole("textbox", { name: say("own") });
+    await user.clear(field);
+    await user.type(field, own);
+    expect(document.querySelector(".typed")).toBeNull();
+    await act(async () => engine.becomes("starting"));
+    expect(change()).toBeNull();
+    expect(told()).toBe(say("answered.over"));
+    expect(document.querySelector(".typed")?.textContent).toBe(say("typed") + own);
+    expect(document.activeElement?.className).toBe("answered");
+    // The next conversation is another one, and says that what waits goes.
+    await act(async () => engine.becomes("ready"));
+    await press(words("talk.fresh"));
+    expect(document.querySelector(".typed")).toBeNull();
+  });
+
+  test("they can too where the engine holds the change no more", async () => {
+    const { press, answers, user } = await waiting(PROPOSAL);
+    await press(say("word"));
+    await user.type(screen.getByRole("textbox", { name: say("own") }), " By hand.");
+    await press(say("accept"));
+    await answers("accept", refused(-32005, { why: "gone", report: null }));
+    expect(told()).toBe(say("answered.gone"));
+    expect(document.querySelector(".typed")?.textContent).toContain("We counted twice. By hand.");
+  });
+
   test("a new conversation says that it takes along what waits", async () => {
     const { press, engine } = await waiting(PROPOSAL);
     expect(page()).toContain(words("talk.fresh_waits"));
@@ -343,6 +386,9 @@ describe("what an engine that stopped had left", () => {
       [ASK.passage, ASK.passage],
       [ASK.words, ASK.words],
     ]);
+    // The new words can be in the text for another reason, and are looked for with those they replace.
+    await all.user.click(first(say("ask.look")));
+    expect(all.text.shows).toEqual([[MAIN, ASK.words, ASK.passage]]);
     await all.user.click(first(say("ask.no")));
     expect(all.engine.of("settle")[0]?.params).toMatchObject({ change: ASK.change, is_in: false });
     await all.gives("settle", null);
@@ -424,6 +470,16 @@ const STATES: [string, (all: Page) => Promise<unknown>][] = [
       await proposed(all, PROPOSAL, { ...PROPOSAL, words: 3 });
       await all.press(say("accept"));
       await all.gives("accept", TAKEN);
+    },
+  ],
+  [
+    "words the person typed for a change that has gone, and a place nobody can tell",
+    async (all) => {
+      await proposed(all, PROPOSAL);
+      all.text.knows = "not-known";
+      await all.press(say("word"));
+      await all.press(say("see"));
+      await act(async () => all.engine.becomes("starting"));
     },
   ],
   [

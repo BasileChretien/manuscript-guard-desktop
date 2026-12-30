@@ -1015,6 +1015,8 @@
       "save_and_accept": "Save and accept",
       "leave": "Leave it out",
       "see": "See it in the text",
+      "no_place": "The app cannot tell which place in the text this is. The words are there more than once, or no longer as they are shown here.",
+      "typed": "The words you typed for a change that is gone. They are kept nowhere else, so copy them if you want them.",
       "unsaved": "There is text in this file that you typed and have not saved. It is saved with the change.",
       "doing": {
         "taking": "Writing it in the text.",

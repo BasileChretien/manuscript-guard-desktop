@@ -1303,9 +1303,13 @@ main:has(.answers) {
   font: 600 1.05rem / 1.3 var(--sans);
 }
 
-.changed {
+:is(.changed, .typed blockquote) {
   margin: 0 0 0.9rem;
   white-space: pre-wrap;
+}
+
+.typed {
+  margin-bottom: 1rem;
 }
 
 .legend {
@@ -1364,6 +1368,15 @@ main:has(.answers) {
 
 .answered + .quiet-button {
   margin-bottom: 1rem;
+}
+
+/* On a line of its own among the buttons, one of which it is about. */
+.no-place {
+  flex-basis: 100%;
+}
+
+:is(.no-place, .typed) > :first-child {
+  margin-top: 0;
 }
 
 /* Said by a screen reader, and seen by nobody. */

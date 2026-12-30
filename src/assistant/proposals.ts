@@ -27,6 +27,11 @@ export type Answer =
   | "over"
   | "not-known";
 
+/** Whether a change is gone with no answer that was carried out. The words the person typed for it are then
+ * nowhere but here. */
+export const isLeft = ({ answer }: Offer): boolean =>
+  answer === "gone" || answer === "over" || answer === "not-known";
+
 /** Why it is not answered, though the person did. */
 export type NotTaken = Exclude<Took, { kind: "taken" }> | NotOpened;
 
@@ -149,7 +154,12 @@ export class Proposals extends Store<ProposalsState> {
       one.answer === null
         ? { ...one, doing: null, answer: one.doing === "taking" ? "not-known" : "over" }
         : one;
-    this.become({ offers: this.state.offers.map(ended), asks: [], unread: [], failed: null });
+    // What came of them is said, as if the person had answered: first of all of one that may be in the text.
+    const { waiting } = this;
+    const said = waiting.find((one) => one.doing === "taking") ?? waiting[0];
+    const last = said?.proposal.id ?? this.state.last;
+    const offers = this.state.offers.map(ended);
+    this.become({ offers, last, asks: [], unread: [], failed: null });
   }
 
   /** Those that wait for an answer now. */

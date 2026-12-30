@@ -12,7 +12,7 @@ import { aloneAt, isIn } from "./alone.ts";
 import type { Aside, Whose } from "./aside.ts";
 import { codesIn } from "./codes.ts";
 import { CodesInText, type Using } from "./codes-in-text.ts";
-import { placesIn } from "./differences.ts";
+import { holds, isTouched, placesIn, placesOf } from "./differences.ts";
 import type { Given } from "./editor.ts";
 import { FoundInText, type Marked } from "./found-in-text.ts";
 import { readOffers } from "./offers.ts";
@@ -91,6 +91,10 @@ export interface TextState {
   unkept: string | null;
 }
 
+/** Whether the person is led to a place in the text: where it is not known which it is, or the text could
+ * not be opened, they are not. */
+export type Led = "led" | "not-known" | "not-opened";
+
 /** What became of a change that the person accepted. */
 export type Took =
   | Accepted
@@ -150,6 +154,8 @@ export class OpenText {
   #written: { on: string; changes: readonly Change[] } | null = null;
   /** The words the person is to be led to. */
   #led: Span | null = null;
+  /** Where the last change that they accepted was written, and the text it was then in. */
+  #made: { at: Span; text: string } | null = null;
   #saves = 0;
   /** Whether the person typed on what was found, as they can while its file is away. */
   #isTypedOn = false;
@@ -211,10 +217,37 @@ export class OpenText {
     this.#led = null;
   }
 
-  /** Leads the person to these words when it is shown next, where they are in it. */
-  lead(words: string): void {
-    const from = words === "" ? -1 : this.text.indexOf(words);
-    this.#led = from < 0 ? null : { from, to: from + words.length };
+  /** Leads the person to these words when it is shown next, where they are in it once. Of a change that may
+   * not have been written, `passage` is what the words take the place of. The one can be a part of the
+   * other, and stand elsewhere for another reason: they are led to it where only one place can be meant,
+   * since they answer by what they see. */
+  lead(words: string, passage = ""): Led {
+    const { text } = this;
+    const [long, short] = words.length < passage.length ? [passage, words] : [words, passage];
+    const whole = placesOf(text, long);
+    const parts = placesOf(text, short).filter((one) => !whole.some((all) => holds(all, one)));
+    const [place, ...others] = [...whole, ...parts];
+    return this.#leads(place && others.length === 0 ? place : null);
+  }
+
+  /** Leads them to the change that they accepted last, as long as it stands: to the words it is a part of,
+   * as they read with it, or to where words were taken out. */
+  leadToMade(words: string): Led {
+    const { text } = this;
+    if (!this.#made) return this.lead(words);
+    const { at, text: then } = this.#made;
+    const [now = at] = placesIn(then, text, [at]);
+    const isThere =
+      at.from === at.to
+        ? !isTouched(then, text, at)
+        : text.slice(now.from, now.to) === then.slice(at.from, at.to);
+    if (!isThere) return this.#leads(null);
+    return this.#leads(placesOf(text, words).find((one) => holds(one, now)) ?? now);
+  }
+
+  #leads(to: Span | null): Led {
+    this.#led = to;
+    return to ? "led" : "not-known";
   }
 
   /** Whether they are to be led to some, and so to the text itself. */
@@ -368,7 +401,12 @@ export class OpenText {
     const change = changeTo(was, file.text);
     const now = this.#accepted;
     const [{ from, to } = change] = placesIn(was, now, [change]);
-    if (now.slice(from, to) !== was.slice(change.from, change.to)) {
+    // Of words that are only added, nothing they replace says whether their place is still there.
+    const isOver =
+      change.from === change.to
+        ? isTouched(was, now, change)
+        : now.slice(from, to) !== was.slice(change.from, change.to);
+    if (isOver) {
       // They typed over these words, and which it is to be is theirs to say.
       this.#settle({ trouble: null, other: { kind: "changed", ...file } });
       return;
@@ -376,6 +414,7 @@ export class OpenText {
     this.#file = file;
     const placed = { from, to, text: change.text, cursor: from + change.text.length };
     const made = now.slice(0, from) + change.text + now.slice(to);
+    this.#made = { at: { from, to: placed.cursor }, text: made };
     if (!this.#editor) {
       const { on, changes } = this.#written ?? { on: was, changes: [] };
       this.#written = { on, changes: [...changes, placed] };

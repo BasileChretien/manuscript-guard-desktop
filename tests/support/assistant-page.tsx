@@ -14,6 +14,7 @@ import { i18n } from "../../src/i18n/index.ts";
 import { CLOSED, type ProjectState } from "../../src/project/project.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Store } from "../../src/settings/store.ts";
+import type { Led } from "../../src/write/open-text.ts";
 import { ASSISTANT, SENDING, StandInEngine, settled } from "./assistant.ts";
 import { MISTRAL, PROVIDERS, StandInKeys } from "./keys.ts";
 
@@ -62,13 +63,23 @@ class StandInText extends Store<{ unsaved: string[]; fails: boolean }> {
   };
 
   readonly root = FOLDER;
-  /** The words the person was led to, each with its file. */
-  readonly shows: [file: string, words: string][] = [];
+  /** The words the person was led to, each with its file, and what they would take the place of. */
+  readonly shows: [file: string, words: string, passage?: string][] = [];
+  /** The changes that were made, to which they were led. */
+  readonly made: [file: string, words: string][] = [];
+  /** Whether it is known where they are. */
+  knows: Led = "led";
   /** Why no change can go in the text now. */
   instead: NotTaken | null = null;
 
-  lead = async (file: string, words: string): Promise<void> => {
-    this.shows.push([file, words]);
+  lead = async (...words: [file: string, words: string, passage?: string]): Promise<Led> => {
+    this.shows.push(words);
+    return this.knows;
+  };
+
+  leadToMade = async (file: string, words: string): Promise<Led> => {
+    this.made.push([file, words]);
+    return this.knows;
   };
 
   take = async (_file: string, write: (typed: ReadText) => Promise<Accepted>) => {

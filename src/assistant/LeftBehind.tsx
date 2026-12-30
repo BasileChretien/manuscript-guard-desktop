@@ -79,10 +79,8 @@ function Ask({ ask, proposals, text, write }: Given & { ask: Asked }) {
           {t("assistant.proposed.ask.no")}
         </Button>
         <Shows
-          file={file}
-          words={words}
+          lead={() => text.lead(file, words, passage)}
           says={t("assistant.proposed.ask.look")}
-          text={text}
           write={write}
         />
       </div>

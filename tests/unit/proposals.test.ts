@@ -188,6 +188,24 @@ test("an engine that stops takes them with it, and does not say what it was writ
   expect(proposals.waiting).toEqual([]);
 });
 
+test("of those that waited as the engine stopped, the last word is that they are over", () => {
+  const { proposals, offer } = offered(PROPOSAL, TWO);
+  proposals.word(TWO.proposal, "We counted by hand.");
+  proposals.lost();
+  expect(proposals.state.last).toBe(PROPOSAL.proposal);
+  expect(offer(TWO.proposal)).toMatchObject({ answer: "over", own: "We counted by hand." });
+});
+
+test("where one of them was being written, that one is said, wherever it stood among them", async () => {
+  const { proposals, offer } = offered(PROPOSAL, TWO);
+  void proposals.take(TWO.proposal, text());
+  await settled();
+  proposals.lost();
+  expect([offer().answer, offer(TWO.proposal).answer]).toEqual(["over", "not-known"]);
+  // That none of them is in the text is not known.
+  expect(proposals.state.last).toBe(TWO.proposal);
+});
+
 test("what an engine had left is asked of the next one, before anything else", async () => {
   const { engine, proposals } = offered();
   proposals.open(ROOT);

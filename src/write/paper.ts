@@ -8,7 +8,7 @@ import type { Failure, ReadText, TextFile, TextFiles, Texts } from "../engine/te
 import type { Finding } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import type { Aside, Copy, Version } from "./aside.ts";
-import { type Edit, OpenText, type Took } from "./open-text.ts";
+import { type Edit, type Led, OpenText, type Took } from "./open-text.ts";
 import type { SafetyCopies } from "./unsaved.ts";
 import { UsableNow } from "./usable-now.ts";
 
@@ -193,9 +193,20 @@ export class Paper {
     return { kind: "not-opened", why: unopened?.file === file ? unopened.why : failed };
   }
 
-  /** Has the page show these words of a file when the person comes to it. */
-  async lead(file: string, words: string): Promise<void> {
-    if (this.#parts.before.isKnown()) (await this.#opened(file))?.lead(words);
+  /** Has the page show these words of a file when the person comes to it, or what they would take the place
+   * of. */
+  lead(file: string, words: string, passage?: string): Promise<Led> {
+    return this.#leads(file, (text) => text.lead(words, passage));
+  }
+
+  /** Has it show the change that they accepted last in this file, in which the passage has these words. */
+  leadToMade(file: string, words: string): Promise<Led> {
+    return this.#leads(file, (text) => text.leadToMade(words));
+  }
+
+  async #leads(file: string, lead: (text: OpenText) => Led): Promise<Led> {
+    const text = this.#parts.before.isKnown() ? await this.#opened(file) : undefined;
+    return text ? lead(text) : "not-opened";
   }
 
   async #opened(file: string): Promise<OpenText | undefined> {

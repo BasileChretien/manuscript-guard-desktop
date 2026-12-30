@@ -305,11 +305,127 @@ test("the person is led to words of the text, once it is on the page", async () 
   expect(more.selected).toBeNull();
 });
 
-test("words that are no longer there lead to the text, and to none of it", async () => {
+test("words that are no longer there lead to none of the text, which is said", async () => {
   const { its, at, shown } = await open();
-  await its.lead(MAIN, "They asked.");
+  expect(await its.lead(MAIN, "They asked.")).toBe("not-known");
   expect(at().isLed).toBe(false);
   expect(shown().selected).toBeNull();
+});
+
+test("a file that cannot be opened leads to where that is said", async () => {
+  const { engine, its } = await paper();
+  engine.held.add(MAIN);
+  expect(await its.lead(MAIN, "We counted.")).toBe("not-opened");
+});
+
+/** The paper with this text on the screen, and the change of the one to the other. */
+async function saying(text: string) {
+  const all = await paper();
+  all.engine.files.set(MAIN, text);
+  await all.its.enter();
+  const editor = all.shown();
+  const change = (was: string, now: string, held: Promise<unknown> = Promise.resolve()) =>
+    all.its.take(MAIN, async (one): Promise<Accepted> => {
+      await held;
+      const text = one.text.replace(was, now);
+      all.engine.files.set(MAIN, text);
+      return { kind: "taken", how: "as proposed", text, digest: digestOf(text) };
+    });
+  /** The text, with what the person is led to in brackets. */
+  const ledTo = () => {
+    Object.assign(editor, { selected: null });
+    all.shown();
+    const { selected, text } = editor;
+    if (!selected) return null;
+    const [from, to] = selected;
+    return `${text.slice(0, from)}[${text.slice(from, to)}]${text.slice(to)}`;
+  };
+  return { ...all, editor, change, ledTo };
+}
+
+test("the person is led to the change that was made, and not to the same letters elsewhere", async () => {
+  const { its, change, editor, ledTo } = await saying("The prose is short.\n\nThe rate fell.\n");
+  await change("fell", "rose");
+  expect(await its.leadToMade(MAIN, "rose")).toBe("led");
+  expect(ledTo()).toBe("The prose is short.\n\nThe rate [rose].\n");
+  // Also once they typed before it, and as long as it is there.
+  editor.type("Here the prose is short.\n\nThe rate rose.\n");
+  expect(await its.leadToMade(MAIN, "rose")).toBe("led");
+  expect(ledTo()).toBe("Here the prose is short.\n\nThe rate [rose].\n");
+  editor.type("Here the prose is short.\n\nThe rate held.\n");
+  expect(await its.leadToMade(MAIN, "rose")).toBe("not-known");
+  expect(ledTo()).toBeNull();
+});
+
+test("they are shown all of the passage as it reads now, and not only what is new in it", async () => {
+  const { its, change, ledTo } = await saying("We counted twice.\n\nWe counted.\n");
+  await change("\nWe counted.", "\nWe counted twice.");
+  await its.leadToMade(MAIN, "We counted twice.");
+  expect(ledTo()).toBe("We counted twice.\n\n[We counted twice.]\n");
+});
+
+test("of words that were taken out they are led to where they stood", async () => {
+  const { its, change, ledTo, editor } = await saying("We counted. Soon. Then we asked.\n");
+  await change("Soon. ", "");
+  expect(await its.leadToMade(MAIN, "")).toBe("led");
+  expect(ledTo()).toBe("We counted. []Then we asked.\n");
+  editor.type("Then we asked.\n");
+  expect(await its.leadToMade(MAIN, "")).toBe("not-known");
+});
+
+test("a change that was written in a text nobody has opened leads to it as well", async () => {
+  const { its, writes, at, shown } = await paper();
+  await its.take(MAIN, writes());
+  expect(await its.leadToMade(MAIN, WORDS)).toBe("led");
+  shown();
+  expect(at().here).toMatchObject({ from: 11, to: 28 });
+});
+
+// Of a change that only the person can say whether it is in the text: what it would take the place of can
+// hold the new words, or the other way round, and it is where the one of them stands.
+test.each([
+  ["Rates declined sharply.", "declined", "declined sharply", "Rates [declined sharply]."],
+  ["Rates declined.", "declined", "declined sharply", "Rates [declined]."],
+  ["We counted.", "We counted twice.", "We counted.", "[We counted.]"],
+  ["We counted twice.", "We counted twice.", "We counted.", "[We counted twice.]"],
+  ["We counted. Then.", "", " Then.", "We counted.[ Then.]"],
+  // Nothing of it is there, or in two places, and nobody can tell which it is.
+  ["We counted.", "", " Then.", null],
+  ["The prose fell.", "rose", "fell", null],
+  ["They fell. We fell.", "rose", "fell", null],
+])("in %j, %j or %j is looked for where it can only be", async (text, words, passage, led) => {
+  const { its, ledTo } = await saying(text);
+  expect(await its.lead(MAIN, words, passage)).toBe(led === null ? "not-known" : "led");
+  expect(ledTo()).toBe(led);
+});
+
+test.each([
+  ["the line it would stand in is gone", "\n"],
+  ["the word after it is", "We counted .\n"],
+  ["the words on both sides of it are", "We .\n"],
+  ["other words were typed at the same place", "We counted some visits.\n"],
+])("words that are only added wait for the person where %s", async (_, typed) => {
+  const { engine, at, change, editor, soon } = await saying("We counted visits.\n");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const taking = change("visits", "all visits", promise);
+  await soon();
+  editor.type(typed);
+  resolve();
+  await taking;
+  expect(editor.text).toBe(typed);
+  expect(at().two).toEqual({ mine: typed, theirs: "We counted all visits.\n", same: false });
+  expect(engine.files.get(MAIN)).toBe("We counted all visits.\n");
+});
+
+test("and stand where they belong where only the rest was typed at", async () => {
+  const { at, change, editor, soon } = await saying("We counted visits.\n");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const taking = change("visits", "all visits", promise);
+  await soon();
+  editor.type("They counted visits.\n\nThen.\n");
+  resolve();
+  await taking;
+  expect([editor.text, at().two]).toEqual(["They counted all visits.\n\nThen.\n", null]);
 });
 
 test.each([
