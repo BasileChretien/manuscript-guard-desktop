@@ -9,6 +9,7 @@ import { Box } from "../box.tsx";
 import { Card } from "../card.tsx";
 import type { Desk } from "../commands/desk.ts";
 import { PathInput } from "../commands/FieldInput.tsx";
+import { Doing } from "../commands/InUse.tsx";
 import { At, Printed, Progress } from "../commands/RunView.tsx";
 import type { Outcome } from "../engine/client.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
@@ -134,8 +135,13 @@ function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; provider
   return (
     <section ref={section} className="run" aria-label={t(titles[phase.kind])} tabIndex={-1}>
       <p role="status" className="status">
-        {phase.kind === "looking" && t("panel.looking")}
-        {phase.kind === "sending" && t(phase.stopping ? "run.ending" : "panel.sending")}
+        {phase.kind === "looking" && <Doing says={t("panel.looking")} waitsFor={phase.waitsFor} />}
+        {phase.kind === "sending" &&
+          (phase.stopping ? (
+            t("run.ending")
+          ) : (
+            <Doing says={t("panel.sending")} waitsFor={phase.waitsFor} />
+          ))}
         {phase.kind === "ended" && <Ended outcome={phase.outcome} />}
       </p>
       {(phase.kind === "sending" || phase.kind === "ended") && (
@@ -171,7 +177,7 @@ function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; provider
       )}
       {phase.kind === "sending" && (
         <>
-          <Progress step={phase.step} />
+          {phase.waitsFor === null && <Progress step={phase.step} />}
           {phase.step && <At step={phase.step} word={null} />}
           <Button className="quiet-button" onPress={panel.stop} aria-disabled={phase.stopping}>
             {t(phase.stopping ? "run.stopping" : "run.stop")}

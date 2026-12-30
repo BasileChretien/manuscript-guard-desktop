@@ -3,7 +3,7 @@
 // yes writes a declaration.
 
 import { samePath } from "../commands/paths.ts";
-import type { Outcome } from "../engine/client.ts";
+import { type Outcome, waitsAfter } from "../engine/client.ts";
 import type { NotDone } from "../panel/models.ts";
 import type { Project } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
@@ -31,6 +31,8 @@ export interface UseState {
   failed: NotDone | null;
   /** What runs that the person asked for. */
   doing: "reading" | "declaring" | null;
+  /** The command of an AI agent that this waits for, or `null` where it waits for none. */
+  waitsFor: string | null;
   /** What the person has filled in and not declared. */
   draft: Draft | null;
   last: Last | null;
@@ -50,7 +52,7 @@ export class UseOfAi extends Store<UseState> {
   #isOn = false;
 
   constructor(engine: Engine, root: string) {
-    super({ told: null, failed: null, doing: null, draft: null, last: null });
+    super({ told: null, failed: null, doing: null, waitsFor: null, draft: null, last: null });
     this.#engine = engine;
     this.root = root;
   }
@@ -138,11 +140,13 @@ export class UseOfAi extends Store<UseState> {
     const running = this.#engine[whose](
       job,
       (event) => {
-        if (event.kind === "output" && event.stream === "stderr") said += event.text;
+        if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
+        else if (whose === "run") this.become({ waitsFor: waitsAfter(event) });
       },
       () => {},
     );
     const outcome = await running.ended;
+    if (whose === "run") this.become({ waitsFor: null });
     return { outcome, said };
   }
 }

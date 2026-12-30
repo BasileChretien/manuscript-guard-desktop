@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Card } from "../card.tsx";
+import { Doing } from "../commands/InUse.tsx";
 import type { Command } from "../engine/capabilities.ts";
 import { Not } from "../panel/NotRun.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
@@ -28,7 +29,7 @@ export function AiUseScreen({ command, use, project, back, write }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(use.subscribe, () => use.state);
   useEffect(() => use.enter(project), [use, project]);
-  const { told, failed, doing, draft, last } = state;
+  const { told, failed, doing, waitsFor, draft, last } = state;
   return (
     <Card title={t("ai_use.title")} focused>
       <p>{t("ai_use.says")}</p>
@@ -48,7 +49,7 @@ export function AiUseScreen({ command, use, project, back, write }: Given) {
         </Button>
       </div>
       <p role="status" className="status">
-        {doing && t(`ai_use.doing.${doing}`)}
+        {doing && <Doing says={t(`ai_use.doing.${doing}`)} waitsFor={waitsFor} />}
         {!doing &&
           last?.kind === "declared" &&
           t(draft === null ? "ai_use.written" : "ai_use.written_but")}

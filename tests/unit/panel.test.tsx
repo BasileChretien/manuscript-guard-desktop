@@ -56,6 +56,10 @@ const PARTLY: Partial<Sending> = {
   ],
 };
 
+/** The engine says that what was asked last waits for an agent's tool. */
+const waits = (page: Opened) =>
+  page.says({ method: "job/waiting", params: { id: page.runs().at(-1).id, command: "bind" } });
+
 const STATES: Record<string, (page: Opened) => Promise<void>> = {
   "the form": async () => {},
   "no folder": async ({ press }) => press(words("panel.look")),
@@ -76,6 +80,15 @@ const STATES: Record<string, (page: Opened) => Promise<void>> = {
     const text = "manuscript-guard: paper.yaml lists no models to read the panel.\n";
     await page.says({ method: "job/output", params: { id, stream: "stderr", text } });
     await page.answers({ result: { exit: 2, line: [], json: null } });
+  },
+  "a paper that an agent works in": async (page) => {
+    await page.shows();
+    await page.press(words("panel.look"));
+    await waits(page);
+  },
+  "a panel that waits for an agent's tool": async (page) => {
+    await page.sends();
+    await waits(page);
   },
   "a panel that reads": async (page) => {
     await page.sends();
@@ -467,6 +480,21 @@ test("the engine's reason is shown where it cannot say what it would send", asyn
   await STATES["a paper with no models"]?.(page);
   expect(screen.getByRole("alert")).toHaveTextContent("did not say what it would send");
   expect(screen.getByText(/lists no models/)).toHaveAttribute("lang", "en");
+});
+
+test.each([
+  ["a paper that an agent works in", "panel.looking"],
+  ["a panel that waits for an agent's tool", "panel.sending"],
+])("%s is said to be, and then what the engine does", async (state, then) => {
+  const page = await opened();
+  await STATES[state]?.(page);
+  const said = words("run.waiting", { command: "bind" });
+  expect(said).toMatch(/^It has not started\. An AI agent runs bind /);
+  expect(screen.getByText(said)).toBeInTheDocument();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  await page.says({ method: "job/begun", params: { id: page.runs().at(-1).id } });
+  expect(screen.queryByText(said)).toBeNull();
+  expect(screen.getByText(words(then))).toBeInTheDocument();
 });
 
 test("a run is stopped by the engine, and what that means for what was sent is said", async () => {

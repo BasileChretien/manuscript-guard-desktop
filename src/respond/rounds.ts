@@ -133,6 +133,7 @@ export class Rounds {
     let printed = "";
     const hear = (event: JobEvent) => {
       if (event.kind === "output" && event.stream === "stderr") printed += event.text;
+      if (event.kind === "waiting" && visit === this.#visit) this.#become({ waiting: true });
     };
     const begun = () => {
       if (visit !== this.#visit) return;

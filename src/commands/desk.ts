@@ -2,7 +2,13 @@
 // that going to another and back loses neither a form nor a job that runs.
 
 import type { Command } from "../engine/capabilities.ts";
-import type { EngineClient, JobEvent, Outcome, RunningJob } from "../engine/client.ts";
+import {
+  type EngineClient,
+  type JobEvent,
+  type Outcome,
+  type RunningJob,
+  waitsAfter,
+} from "../engine/client.ts";
 import { type Report, readReport } from "../findings/findings.ts";
 import { begin, type Entries, type Entry, filled } from "./form.ts";
 import { pathFrom } from "./paths.ts";
@@ -34,7 +40,12 @@ export type Asked = Pick<Kept, "folder" | "more"> & { values: Readonly<Record<st
 
 export type Run = Kept &
   (
-    | { kind: "running"; stopping: boolean }
+    | {
+        kind: "running";
+        stopping: boolean;
+        /** The command of an AI agent that it waits for, or `null` once it runs. */
+        waitsFor: string | null;
+      }
     | {
         kind: "ended";
         outcome: Outcome;
@@ -114,8 +125,8 @@ export class Desk {
       more: {},
     };
     if (folder === "" || !sound || this.#jobs.has(command.name)) return Promise.resolve();
-    const start = { folder, more, printed: "", cut: false, step: null, stopping: false };
-    this.#put(command, { run: { kind: "running", ...start } });
+    const start = { folder, more, printed: "", cut: false, step: null };
+    this.#put(command, { run: { kind: "running", ...start, stopping: false, waitsFor: null } });
     const job = this.#engine.run(
       { command: command.name, values: { ...values, ...more }, folder },
       (event) => this.#hear(command, event),
@@ -152,6 +163,10 @@ export class Desk {
     if (event.kind === "step") {
       const { kind: _, ...step } = event;
       this.#put(command, { run: { ...run, step } });
+      return;
+    }
+    if (event.kind !== "output") {
+      this.#put(command, { run: { ...run, waitsFor: waitsAfter(event) } });
       return;
     }
     this.#gathered.set(command.name, (this.#gathered.get(command.name) ?? "") + event.text);

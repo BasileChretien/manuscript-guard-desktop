@@ -135,10 +135,15 @@ so where that computer is away for a while. Where a folder cannot be watched, th
 and it is tried again every 15 seconds and at the next look. In a folder that is no project, which
 can be any folder, only what is added to it or taken from it makes the app look again.
 
-The engine runs one job at a time in a folder. A command the person starts, on any page, stops the
-app's own run, waits for the engine to say that it has ended, and goes first. The run that was
-stopped is made again once nothing of the person's runs, and the screen says that the app waits. A
-command that ran while the app did nothing makes it look again only by the files it changed.
+The engine runs one job at a time in a paper, whichever program started it (0.2.581). While a tool of
+an AI agent's runs there, through the engine's `mcp`, a job waits and goes next: the page says that it
+has not started, and for what it waits, and it can be stopped. Where another window has the paper, a job
+is refused, and the page says that it is not one of this window's.
+
+In the app's own window, a command the person starts, on any page, stops the app's own run, waits for the
+engine to say that it has ended, and goes first. The run that was stopped is made again once nothing of
+the person's runs, and the screen says that the app waits. A command that ran while the app did nothing
+makes it look again only by the files it changed.
 
 **Building the paper.** A button on the project's screen leads to a page of its own. The engine runs
 its checks first and builds nothing where one fails. The build is made with `--offline`, the

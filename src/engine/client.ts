@@ -39,14 +39,24 @@ export interface Job extends Call {
 export type JobEvent =
   | { kind: "output"; stream: "stdout" | "stderr"; text: string }
   /** `done` and `total` are both 0 for a step the engine does not count. */
-  | { kind: "step"; step: string; done: number; total: number };
+  | { kind: "step"; step: string; done: number; total: number }
+  /** It has not begun: an AI agent's tool runs `command` in the paper, and it goes next. The name is
+   * empty where the engine does not know it. */
+  | { kind: "waiting"; command: string }
+  /** It waited, and has begun. */
+  | { kind: "begun" };
+
+/** What a job waits for once it has said this, or `null` where it runs. */
+export const waitsAfter = (event: JobEvent): string | null =>
+  event.kind === "waiting" ? event.command : null;
 
 export type Outcome =
   /** `line` is what a person would type at a terminal for the same, after the program's name. */
   | { kind: "done"; exit: number; line: string[]; json: unknown }
   | { kind: "stopped" }
-  /** Another job, of `command`, runs in the folder. */
-  | { kind: "busy"; command: string }
+  /** Another job of the person's, of `command`, runs in the paper: one of this window's, or one that
+   * another window or program started, of which the name can be empty. */
+  | { kind: "busy"; command: string; isElsewhere: boolean }
   | { kind: "late" }
   /** The engine did not run it, or failed over it, and says why. */
   | { kind: "refused"; said: string }
@@ -112,6 +122,10 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
   connection.onNotification("job/step", ({ id, step, done, total }) =>
     jobs.get(id)?.({ kind: "step", step, done, total }),
   );
+  connection.onNotification("job/waiting", ({ id, command }) =>
+    jobs.get(id)?.({ kind: "waiting", command }),
+  );
+  connection.onNotification("job/begun", ({ id }) => jobs.get(id)?.({ kind: "begun" }));
   connection.listen();
   return {
     capabilities: () => connection.sendRequest("capabilities"),
@@ -154,13 +168,16 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
 }
 
 /** Whether the engine said it, and not the library of an engine that is gone. */
-const isAnswer = (error: unknown): error is ResponseError<{ command?: string }> =>
+const isAnswer = (error: unknown): error is ResponseError<{ id?: Id | null; command?: string }> =>
   error instanceof ResponseError && !UNANSWERED.includes(error.code);
 
 function outcomeOf(error: unknown): Outcome {
   if (!isAnswer(error)) return { kind: "lost" };
   if (error.code === CANCELLED) return { kind: "stopped" };
-  if (error.code === BUSY) return { kind: "busy", command: String(error.data?.command) };
+  if (error.code === BUSY) {
+    const { id, command } = error.data ?? {};
+    return { kind: "busy", command: String(command), isElsewhere: id === null };
+  }
   if (error.code === LATE) return { kind: "late" };
   return { kind: "refused", said: error.message };
 }

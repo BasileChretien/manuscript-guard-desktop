@@ -12,6 +12,7 @@ import { isObject, isText } from "../findings/findings.ts";
 import { EngineText } from "../quoted.tsx";
 import { FaultWords } from "../settings/KeyAt.tsx";
 import type { Run, Step } from "./desk.ts";
+import { Busy, Doing } from "./InUse.tsx";
 
 interface Given {
   command: Command;
@@ -48,9 +49,14 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
   }, [kind]);
   return (
     <section ref={section} className="run" aria-label={own?.label ?? t("run.title")} tabIndex={-1}>
-      {run?.kind === "running" && <Progress step={run.step} />}
+      {run?.kind === "running" && run.waitsFor === null && <Progress step={run.step} />}
       <p role="status" className="status">
-        {run?.kind === "running" && t(run.stopping ? "run.ending" : "run.running")}
+        {run?.kind === "running" &&
+          (run.stopping ? (
+            t("run.ending")
+          ) : (
+            <Doing says={t("run.running")} waitsFor={run.waitsFor} />
+          ))}
         {run?.kind === "ended" &&
           (own?.ended ?? <Ended outcome={run.outcome} found={run.report !== null} />)}
       </p>
@@ -125,7 +131,7 @@ export function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) 
       }
       return outcome.exit === 0 ? t("run.done") : t("run.failed", { exit: outcome.exit });
     case "busy":
-      return t("run.busy", { command: outcome.command });
+      return <Busy outcome={outcome} />;
     case "refused":
       return (
         <>

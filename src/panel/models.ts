@@ -1,6 +1,6 @@
 // Who reads a paper's panel: the list in the paper's own settings, which the engine reads and writes.
 
-import type { EngineClient, Outcome } from "../engine/client.ts";
+import { type EngineClient, type Outcome, waitsAfter } from "../engine/client.ts";
 import { type PaperReaders, paperReadersOf } from "../engine/providers.ts";
 import type { Sending } from "../engine/sending.ts";
 import { Store } from "../settings/store.ts";
@@ -66,6 +66,8 @@ export interface ModelsState {
   /** The folder whose list it is reading, where it is. */
   reading: string | null;
   change: Change | null;
+  /** The command of an AI agent that this waits for, or `null` where it waits for none. */
+  waitsFor: string | null;
 }
 
 export class Models extends Store<ModelsState> {
@@ -74,7 +76,7 @@ export class Models extends Store<ModelsState> {
 
   /** `changes` is called as the list begins to change. */
   constructor(engine: Pick<EngineClient, "run">, changes: () => void) {
-    super({ list: { kind: "none" }, reading: null, change: null });
+    super({ list: { kind: "none" }, reading: null, change: null, waitsFor: null });
     this.#engine = engine;
     this.#changes = changes;
   }
@@ -194,8 +196,10 @@ export class Models extends Store<ModelsState> {
   async #run(command: string, values: Record<string, unknown>, folder: string): Promise<NotDone> {
     let said = "";
     const outcome = await this.#engine.run({ command, values, folder }, (event) => {
-      if (event.kind === "output" && event.stream === "stderr") said += event.text;
+      if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
+      else this.become({ waitsFor: waitsAfter(event) });
     }).ended;
+    this.become({ waitsFor: null });
     return { outcome, said };
   }
 }

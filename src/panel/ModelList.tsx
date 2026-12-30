@@ -11,6 +11,7 @@ import {
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { TextInput } from "../commands/FieldInput.tsx";
+import { Doing } from "../commands/InUse.tsx";
 import type { PaperReaders, Provider, Reader } from "../engine/providers.ts";
 import { Pick } from "../pick.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
@@ -57,7 +58,11 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
       </h2>
       <p>{t("models.says")}</p>
       <p role="status" className="status">
-        <Status list={list} change={change} reading={state.reading === folder} />
+        <Status
+          {...{ list, change }}
+          reading={state.reading === folder}
+          waitsFor={state.waitsFor}
+        />
       </p>
       {list?.kind === "no-paper" && <p role="alert">{t("models.no_paper")}</p>}
       {list?.kind === "unread" && <Not title={t("models.unread")} done={list} />}
@@ -122,12 +127,13 @@ interface StatusGiven {
   list: List | null;
   change: Change | null;
   reading: boolean;
+  waitsFor: string | null;
 }
 
-function Status({ list, change, reading }: StatusGiven) {
+function Status({ list, change, reading, waitsFor }: StatusGiven) {
   const { t } = useTranslation();
-  if (reading) return t("models.reading");
-  if (change?.kind === "writing") return t("models.writing");
+  if (reading) return <Doing says={t("models.reading")} waitsFor={waitsFor} />;
+  if (change?.kind === "writing") return <Doing says={t("models.writing")} waitsFor={waitsFor} />;
   const count = list?.kind === "read" ? list.paper.models.length : null;
   return (
     <>

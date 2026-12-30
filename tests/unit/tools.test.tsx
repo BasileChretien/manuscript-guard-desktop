@@ -215,6 +215,12 @@ const SCREENS: Record<string, (app: Ready) => Promise<void>> = {
     await app.says({ method: "job/step", params: { id, step: "lookup", done: 2, total: 9 } });
     await screen.findByText("Reading");
   },
+  "a run that waits for an agent's tool": async (app) => {
+    await SCREENS["the question before a run"]?.(app);
+    await app.press(words("ask.yes"));
+    const id = app.runs()[0]?.id;
+    await app.says({ method: "job/waiting", params: { id, command: "bind" } });
+  },
   "a run that has ended": async (app) => {
     await SCREENS["a run"]?.(app);
     const line = ["check", "--", "my paper.docx"];
@@ -357,6 +363,28 @@ test("stopped, it says that it is stopping until the engine says that it has end
   expect(screen.getByRole("status")).toHaveTextContent("You stopped it");
 });
 
+test("a run that waits for an agent's tool says for what, and can be stopped", async () => {
+  const app = await ready();
+  await SCREENS["a run that waits for an agent's tool"]?.(app);
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent(
+    /^It has not started\. An AI agent runs bind in the same paper or folder, and this goes next once that has ended\.$/,
+  );
+  // Nothing moves on yet.
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  const id = app.runs()[0]?.id;
+  await app.says({ method: "job/begun", params: { id } });
+  expect(status).toHaveTextContent(/^Running\.$/);
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  // The engine cannot always say which command it is.
+  await app.says({ method: "job/waiting", params: { id, command: "" } });
+  expect(status).toHaveTextContent(/^It has not started\. An AI agent works in the same paper/);
+  await app.press("Stop");
+  expect(status).toHaveTextContent("Stopping.");
+  await app.says({ id, error: { code: -32800, message: "cancelled" } });
+  expect(status).toHaveTextContent("You stopped it");
+});
+
 test("the keyboard keeps its place when a run starts, when it is stopped and when it ends", async () => {
   const app = await ready();
   await SCREENS["the question before a run"]?.(app);
@@ -396,7 +424,21 @@ const answer = (code: number, data = {}) => ({ error: { code, message: "why: 論
 test.each([
   ["it succeeded", { result: { exit: 0, line: [], json: null } }, /finished without an error/],
   ["it did not", { result: { exit: 1, line: [], json: null } }, /exit status 1/],
-  ["another job is there", answer(-32001, { command: "build" }), /build.*still runs/],
+  [
+    "another job is there",
+    answer(-32001, { id: 4, command: "build" }),
+    /^It did not run, because build still runs in the same paper or folder\. Wait for it, or stop it first\.$/,
+  ],
+  [
+    "one of another window is",
+    answer(-32001, { id: null, command: "build" }),
+    /^It did not run, because build runs in the same paper or folder, in another window or program\. Try again once that has ended\.$/,
+  ],
+  [
+    "one of another window is, and not known which",
+    answer(-32001, { id: null, command: "" }),
+    /^It did not run, because another window or program works in the same paper or folder\. Try again once that has ended\.$/,
+  ],
   ["it took too long", answer(-32002), /time/],
   ["the engine refused", answer(-32602), /did not run it.*why: 論文/],
 ])("how a run ended is said: %s", async (_, end, said) => {

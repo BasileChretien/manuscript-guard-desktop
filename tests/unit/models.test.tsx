@@ -416,6 +416,25 @@ test("a name that is no longer on the page is not written", async () => {
   expect(screen.getByText("This is needed.")).toBeInTheDocument();
 });
 
+test("a list that waits for an agent's tool is said to, while it is read and while it is changed", async () => {
+  const { shows, press, says, runs, answers } = await page();
+  await shows([LARGE, SMALL]);
+  const said = words("run.waiting", { command: "bind" });
+  const waits = () =>
+    says({ method: "job/waiting", params: { id: runs().at(-1).id, command: "bind" } });
+  await press("Remove mistral/large");
+  await waits();
+  expect(screen.getByText(said)).toBeInTheDocument();
+  await answers({ error: { code: -32603, message: "it broke" } });
+  // What was waited for is not said of what comes after it.
+  await press("Remove mistral/large");
+  expect(screen.getByText(words("models.writing"))).toBeInTheDocument();
+  await waits();
+  await says({ method: "job/begun", params: { id: runs().at(-1).id } });
+  expect(screen.queryByText(said)).toBeNull();
+  expect(screen.getByText(words("models.writing"))).toBeInTheDocument();
+});
+
 test("a change that could not begin is said not to be made, and the list stays", async () => {
   const { shows, press, answers, runs } = await page();
   await shows([LARGE, SMALL]);

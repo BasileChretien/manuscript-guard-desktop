@@ -1,6 +1,6 @@
 import "vscode-jsonrpc/node";
 import { expect, test, vi } from "vitest";
-import { connect, type JobEvent } from "../../src/engine/client.ts";
+import { connect, type JobEvent, waitsAfter } from "../../src/engine/client.ts";
 import { type EngineEvent, ShellReader, ShellWriter } from "../../src/engine/shell.ts";
 import { StandInShell } from "../support/shell.ts";
 
@@ -55,6 +55,20 @@ test("what a job prints and its steps go to it, and those of another job do not"
   expect(second).toEqual([{ kind: "output", stream: "stderr", text: "two\n" }]);
 });
 
+test("a job that waits for an agent's tool says so, for which command, and that it has begun", async () => {
+  const { client, sent, says } = await connected();
+  const heard: JobEvent[] = [];
+  const job = client.run(JOB, (event) => heard.push(event));
+  const { id } = sent()[0];
+  says({ method: "job/waiting", params: { id, command: "bind" } });
+  says({ method: "job/begun", params: { id } });
+  says({ method: "job/waiting", params: { id: 99, command: "of another job" } });
+  says({ id, result: { exit: 0, line: [], json: null } });
+  await job.ended;
+  expect(heard).toEqual([{ kind: "waiting", command: "bind" }, { kind: "begun" }]);
+  expect(heard.map(waitsAfter)).toEqual(["bind", null]);
+});
+
 test("stopped, the engine is told which job, and the job ends when the engine says so", async () => {
   const { client, sent, says } = await connected();
   const job = client.run(JOB, () => {});
@@ -70,9 +84,14 @@ test("stopped, the engine is told which job, and the job ends when the engine sa
 
 test.each([
   [
-    "another job runs in the folder",
+    "another job runs in the paper",
     { code: -32001, message: "busy", data: { id: 4, command: "build", folder: "C:/papers/one" } },
-    { kind: "busy", command: "build" },
+    { kind: "busy", command: "build", isElsewhere: false },
+  ],
+  [
+    "one of another window runs in the paper",
+    { code: -32001, message: "busy", data: { id: null, command: "build", folder: "C:/papers" } },
+    { kind: "busy", command: "build", isElsewhere: true },
   ],
   [
     "it ran past its limit",
