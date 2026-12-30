@@ -43,6 +43,9 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
    provider's site there are as many calls as the page said.
 5. Press **See what would be sent** again, change a word of the paper in another program, then send it.
    It says that nothing was sent, since the paper has changed.
+6. Look at **What they wrote**, further down: the readings that came back are there, though nobody asked
+   for them. Take the words that one point is about out of the paper in another program, and press **Read
+   it again**. That point says that its words are no longer in the paper, and it still has no answer.
 
 ## The assistant
 
