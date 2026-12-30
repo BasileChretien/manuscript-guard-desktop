@@ -196,12 +196,14 @@ the editor, before the next one begins.
 **The risk** is that one person makes CodeMirror. The app pins its versions, and keeps the editor behind
 one module of ours, so that another could take its place.
 
-**One fault of it is repaired as the app is built** (`scripts/codemirror-repair.ts`), since no version
-without it was out on 2026-12-30, with 6.44.5 of its view. In a paper longer than the window, text with a
-line end in it that the browser drew by itself could cost the text an empty line elsewhere, and nothing
-said so. Nothing is written in `node_modules`, and the build stops at a version where the repair no
-longer fits, for somebody to see whether it is still needed. Such text that comes in one piece, as voice
-typing may bring it, is put in by the app and not by the browser.
+**One fault of it is repaired as the app is built** (`scripts/codemirror-repair.ts`). In a paper longer
+than the window, text with a line end in it that the browser drew by itself, as an input method may bring
+it, cost the text the end of a line elsewhere: an empty line went, or two lines became one, and nothing
+said so. CodeMirror's author repaired it in the source on 2026-12-27, after the newest version there is
+(6.44.5 of its view), and the app has that same statement until the next one is out. Nothing is written
+in `node_modules`, and the build stops at a version where the repair no longer fits, for somebody to take
+it out. Such text that comes in one piece, as voice typing may bring it, is put in by the app and not by
+the browser.
 
 The app talks to the language server with vscode-jsonrpc, which it has already. CodeMirror's own client
 (`@codemirror/lsp-client` 6.3.2) does not say when a file is saved, as far as its code shows, and the
