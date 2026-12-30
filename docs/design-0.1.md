@@ -28,6 +28,9 @@ By Basile, between 2026-12-17 and 2026-12-23, and not asked again:
   first.
 - Findings are shown in English in 0.1.
 
+By Basile, on 2026-12-31: "The tester file has to be available for anyone who wish to do the tests." So the
+testers' package is no longer for people who were asked: it has [a public page](installer.md#giving-it-to-testers).
+
 ## Basile's answers of 2026-12-23
 
 Each was put to him in a question box with the recommended option first. The words in quotation
