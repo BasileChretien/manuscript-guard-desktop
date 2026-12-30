@@ -445,12 +445,12 @@ test.each([
   [
     "one of another window is",
     answer(-32001, { id: null, command: "build" }),
-    /^It did not run, because build runs in the same paper or folder, in another window or program\. Try again once that has ended\.$/,
+    /^It did not run, because build is under way, or waits its turn, in the same paper or folder, in another window or program\. Try again once that has ended\.$/,
   ],
   [
     "one of another window is, and not known which",
     answer(-32001, { id: null, command: "" }),
-    /^It did not run, because another window or program works in the same paper or folder\. Try again once that has ended\.$/,
+    /^It did not run, because another window or program works, or waits its turn, in the same paper or folder\. Try again once that has ended\.$/,
   ],
   ["it took too long", answer(-32002), /time/],
   ["the engine refused", answer(-32602), /did not run it.*why: 論文/],

@@ -55,9 +55,9 @@ export type Outcome =
   | { kind: "done"; exit: number; line: string[]; json: unknown }
   /** `isUnbegun` where it was stopped while it waited for an agent's tool, so that nothing was run. */
   | { kind: "stopped"; isUnbegun?: true }
-  /** Another job of the person's, of `command`, has the paper: one of this window's, which can be one that
-   * waits its turn itself, or one that
-   * another window or program started, of which the name can be empty. */
+  /** Another job of the person's, of `command`, has the paper, or waits for an agent's tool there itself.
+   * It is one of this window's, or one that another window or program started, of which the name can be
+   * empty. */
   | { kind: "busy"; command: string; isElsewhere: boolean }
   | { kind: "late" }
   /** The engine did not run it, or failed over it, and says why. */
