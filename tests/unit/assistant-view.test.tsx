@@ -10,6 +10,7 @@ import {
   asks as asked,
   ended,
   HERE,
+  HOLDS,
   LAB,
   LETTER,
   MISTRAL,
@@ -18,7 +19,7 @@ import {
   words as told,
   without,
 } from "../support/assistant.ts";
-import { opened, words } from "../support/assistant-page.tsx";
+import { LARGE, opened, words } from "../support/assistant-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 
 const button = (name: string) => screen.queryByRole("button", { name });
@@ -39,6 +40,14 @@ describe("before anything is sent", () => {
     expect(shown).toContain("what Mistral says of training");
     expect(document.querySelector(".provider details")).toBeNull();
     expect(engine.requests.map((one) => one.method)).toEqual(["assistant/ask"]);
+  });
+
+  test("what a kind holds that its name does not say stands with it, before the yes", async () => {
+    const { asks } = await opened();
+    await asks();
+    const kinds = within(screen.getByRole("list", { name: words("question.sends") }));
+    const shown = kinds.getAllByRole("listitem").map((one) => one.textContent);
+    expect(shown).toEqual(SENDING.sends.map(({ kind, says }) => says + (HOLDS[kind] ?? "")));
   });
 
   test("nothing begins before the person's own press", async () => {
@@ -127,6 +136,35 @@ describe("the conversation", () => {
     expect(said?.textContent).toBe(odd);
     expect(said?.children).toHaveLength(0);
     expect(document.querySelectorAll(".talk :is(img, a, b, strong)")).toHaveLength(0);
+  });
+
+  test("an answer keeps the name of the model that gave it", async () => {
+    const small = { ...LARGE, reader: "mistral/small", model: "small" };
+    const { begins, says, tells, gives, press } = await opened({ models: [LARGE, small] });
+    /** The names over the answers, each with what stands under it. */
+    const answers = () =>
+      [...document.querySelectorAll(".turn h3 ~ h3")].map((one) => [
+        one.textContent,
+        one.nextElementSibling?.textContent,
+      ]);
+    await begins();
+    await says("one");
+    await tells(told("From the large one."), asked("1"), answered("1"), told("Half of"));
+    await gives("turn", ended("steps", { waits: true }));
+    expect(answers()).toEqual([["mistral/large", "From the large one."]]);
+    await press(words("question.another"));
+    await press(words("choose.use_for", { model: "mistral/small" }));
+    await gives("ask", { ...SENDING, model: "mistral/small", fingerprint: "d".repeat(64) });
+    await press(words("question.yes_same"));
+    expect(answers()).toEqual([["mistral/large", "From the large one."]]);
+    // The same turn goes on with the other, whose words begin where its own answer does.
+    await press(words("ended.go_on"));
+    await tells(told("From the small one."));
+    expect(answers()).toEqual([
+      ["mistral/large", "From the large one."],
+      ["mistral/small", "From the small one."],
+    ]);
+    expect(talk()?.textContent).not.toContain("Half of");
   });
 
   test("each tool has a line, which opens to all that the model was given", async () => {

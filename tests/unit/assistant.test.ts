@@ -13,6 +13,7 @@ import {
   HERE,
   LAB,
   LETTER,
+  MISTRAL,
   SENDING,
   StandInEngine,
   settled,
@@ -31,18 +32,20 @@ class StandInProject extends Store<ProjectState> {
 }
 
 interface Given {
-  /** Null where the engine cannot say them. */
+  /** Null where the engine cannot say them. A test can change them meanwhile. */
   rounds?: number[] | null;
   keys?: (typeof KEY)[];
 }
 
 /** The assistant of a paper that is open, with a key for Mistral and rounds of review where it has them. */
-function made({ rounds = [], keys = [KEY] }: Given = {}) {
+function made(given: Given = {}) {
+  const { keys = [KEY] } = given;
   const engine = new StandInEngine();
   const jobs: Job[] = [];
   const run = (job: Job) => {
     jobs.push(job);
     const schema = "manuscript-guard/respond/1";
+    const { rounds = [] } = given;
     const json = rounds && { schema, rounds: rounds.map((round) => ({ round })) };
     const outcome: Outcome = { kind: "done", exit: 0, line: [], json };
     return { ended: Promise.resolve(outcome), stop: () => {} };
@@ -236,9 +239,9 @@ test("gone on with, the turn says nothing more, and half an answer gives way to 
   expect(state().talk?.turns).toHaveLength(1);
   const again = engine.of("turn").at(-1);
   again?.tell(words("\n"));
-  expect(last()?.pieces).toEqual([{ kind: "words", text: "We inclu" }]);
+  expect(last()?.pieces).toMatchObject([{ kind: "words", text: "We inclu" }]);
   again?.tell(words("We included"));
-  expect(last()?.pieces).toEqual([{ kind: "words", text: "\nWe included" }]);
+  expect(last()?.pieces).toMatchObject([{ kind: "words", text: "\nWe included" }]);
 });
 
 test("a turn with nothing that waits is not gone on with", async () => {
@@ -410,6 +413,76 @@ test("a yes to a letter holds for what it was given to, and not for another prov
   expect((await says("one"))?.params.letters).toEqual([]);
 });
 
+/** A conversation that was given a letter the person said yes to, and has something left to do. */
+async function givenTheLetter() {
+  const given: Given = {
+    rounds: [1],
+    keys: [KEY, { variable: "LAB_KEY", address: LAB.base_url }],
+  };
+  const all = await talking(given);
+  await all.engine.gives("ask-letter", LETTER);
+  all.assistant.yesToLetter(LETTER);
+  await all.says("one");
+  await all.engine.gives("turn", ended("steps", { waits: true }));
+  /** The person goes on with another model, before the engine has said anything of the letters. */
+  const others = async (sending: object) => {
+    all.assistant.another();
+    void all.assistant.choose("mistral/small");
+    await all.engine.gives("ask", { ...SENDING, model: "mistral/small", ...sending });
+    void all.assistant.yes();
+    await settled();
+  };
+  const goesOn = async () => {
+    void all.assistant.goOn();
+    await settled();
+    return all.engine.of("turn").at(-1)?.params.letters;
+  };
+  return { ...all, given, others, goesOn };
+}
+const AGREED = [{ round: 1, agreed: LETTER.fingerprint }];
+
+test("a letter that was agreed to goes on with another model of the same provider at once", async () => {
+  const { others, goesOn, engine, state } = await givenTheLetter();
+  await others({});
+  expect(engine.of("ask-letter")).toHaveLength(2);
+  // What is asked about it meanwhile names the model that would read it.
+  expect(state().talk?.letters).toEqual([{ ...LETTER, model: "mistral/small" }]);
+  expect(await goesOn()).toEqual(AGREED);
+});
+
+test.each([
+  ["another provider", LAB],
+  ["the same address, from which it is passed on", { ...MISTRAL, goes: "passed-on" }],
+])("it does not go to %s", async (_, to) => {
+  const { others, goesOn, state } = await givenTheLetter();
+  await others({ to });
+  expect(state().talk?.letters).toEqual([]);
+  expect(await goesOn()).toEqual([]);
+});
+
+test("a letter that was agreed to goes again with the provider the person comes back to", async () => {
+  const { others, goesOn, state } = await givenTheLetter();
+  await others({ to: LAB });
+  await others({});
+  expect(state().talk?.letters).toEqual([{ ...LETTER, model: "mistral/small" }]);
+  expect(await goesOn()).toEqual(AGREED);
+});
+
+test.each([
+  ["what rounds there are", null],
+  ["what is asked about one", [1]],
+])("where the engine no longer says %s, what it said before holds", async (_, now) => {
+  const { others, goesOn, engine, state, given } = await givenTheLetter();
+  given.rounds = now;
+  await others({});
+  if (now) {
+    const got = { kind: "refused", code: -32602, said: "no", data: null } as const;
+    await engine.answers("ask-letter", got);
+  }
+  expect(state().talk?.letters).toEqual([{ ...LETTER, model: "mistral/small" }]);
+  expect(await goesOn()).toEqual(AGREED);
+});
+
 test("a letter that may not go is not said yes to, and says why", async () => {
   const { assistant, engine, says, state } = await talking({ rounds: [1] });
   const kept = { ...LETTER, fingerprint: null, stops: ["the custodian says no"] };
@@ -440,7 +513,8 @@ test("a page that goes with the engine is one the person was at, and one they le
   expect(assistant.here).toBe(false);
 });
 
-const told = (...events: Parameters<typeof heard>[1][]) => events.reduce(heard, begun("one"));
+const told = (...events: Parameters<typeof heard>[1][]) =>
+  events.reduce(heard, begun("one", "mistral/large"));
 
 test("a tool that waits says for what, until it begins", () => {
   const waiting = told(asks("1"), { event: "tool-waits", call: "1", command: "build" });
@@ -475,16 +549,16 @@ test("the tokens of each request are added up, and none is none", () => {
 
 test("a turn that ended in a tool goes on after it, and keeps what it said before", () => {
   const turn: Turn = { ...told(words("Let me look."), asks("1"), answers("1")), ended: null };
-  const { pieces } = heard(resumed(turn), words("412."));
+  const { pieces } = heard(resumed(turn, turn.model), words("412."));
   expect(pieces).toMatchObject([{ text: "Let me look." }, { kind: "tool" }, { text: "412." }]);
 });
 
 test("half an answer stays where the new one has a tool first", () => {
-  const turn = heard(resumed(told(words("We inclu"))), asks("1"));
+  const turn = heard(resumed(told(words("We inclu")), "mistral/small"), asks("1"));
   expect(heard(turn, words("412.")).pieces).toMatchObject([
-    { text: "We inclu" },
-    { kind: "tool" },
-    { text: "412." },
+    { text: "We inclu", model: "mistral/large" },
+    { kind: "tool", model: "mistral/small" },
+    { text: "412.", model: "mistral/small" },
   ]);
 });
 

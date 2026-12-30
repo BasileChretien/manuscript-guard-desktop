@@ -24,7 +24,8 @@ export interface Use {
   } | null;
 }
 
-export type Piece = { kind: "words"; text: string } | Use;
+/** `model` is the one it is of: a turn can go on with another. */
+export type Piece = ({ kind: "words"; text: string } | Use) & { model: string };
 
 export type Ending =
   | Pick<Ended, "how" | "why" | "kind" | "waits">
@@ -34,6 +35,8 @@ export type Ending =
 
 export interface Turn {
   said: string;
+  /** The model that answers, or was the last to. */
+  model: string;
   pieces: readonly Piece[];
   /** The tokens of all its requests and answers, as far as the provider counted them. */
   sent: number | null;
@@ -45,8 +48,9 @@ export interface Turn {
   anew: string | null;
 }
 
-export const begun = (said: string): Turn => ({
+export const begun = (said: string, model: string): Turn => ({
   said,
+  model,
   pieces: [],
   sent: null,
   received: null,
@@ -54,9 +58,11 @@ export const begun = (said: string): Turn => ({
   anew: null,
 });
 
-/** The same turn, that goes on with nothing more said. The model begins its answer again. */
-export const resumed = (turn: Turn): Turn => ({
+/** The same turn, that goes on with nothing more said. The model begins its answer again, and it can be
+ * another one than before. */
+export const resumed = (turn: Turn, model: string): Turn => ({
   ...turn,
+  model,
   ended: null,
   anew: turn.pieces.at(-1)?.kind === "words" ? "" : null,
 });
@@ -72,7 +78,7 @@ export function heard(turn: Turn, event: TurnEvent): Turn {
     case "tool-asked": {
       const { call, tool, given } = event;
       const use: Use = { kind: "tool", call, tool, given, waits: null, answer: null };
-      return { ...turn, pieces: [...turn.pieces, use], anew: null };
+      return { ...turn, pieces: [...turn.pieces, { ...use, model: turn.model }], anew: null };
     }
     case "tool-waits":
       return inUse(turn, event.call, { waits: event.command });
@@ -93,14 +99,17 @@ export function heard(turn: Turn, event: TurnEvent): Turn {
 }
 
 function withWords(turn: Turn, text: string): Turn {
-  const { pieces, anew } = turn;
+  const { pieces, anew, model } = turn;
   const last = pieces.at(-1);
   if (anew !== null) {
     const now = anew + text;
     if (now.trim() === "") return { ...turn, anew: now };
-    return { ...turn, pieces: [...pieces.slice(0, -1), { kind: "words", text: now }], anew: null };
+    const words: Piece = { kind: "words", text: now, model };
+    return { ...turn, pieces: [...pieces.slice(0, -1), words], anew: null };
   }
-  if (last?.kind !== "words") return { ...turn, pieces: [...pieces, { kind: "words", text }] };
+  if (last?.kind !== "words") {
+    return { ...turn, pieces: [...pieces, { kind: "words", text, model }] };
+  }
   return { ...turn, pieces: [...pieces.slice(0, -1), { ...last, text: last.text + text }] };
 }
 

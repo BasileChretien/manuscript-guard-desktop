@@ -132,7 +132,11 @@ export class StandInShell implements Shell {
 
 /** The files of an audit, in a folder that is not there, and none saved. */
 export const FILES: AuditFiles = {
-  make: async () => ({ report: "C:/temp/audit.pdf", commented: "C:/temp/audit.docx" }),
+  make: async () => ({
+    report: "C:/temp/audit.pdf",
+    commented: "C:/temp/audit.docx",
+    cited: "C:/temp/audit.html",
+  }),
   save: async () => false,
 };
 

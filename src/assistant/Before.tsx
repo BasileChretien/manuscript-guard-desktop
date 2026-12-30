@@ -161,9 +161,20 @@ function Kinds({ sending, leaveOut }: KindsGiven) {
   const named = new Map([...sends, ...left_out].map((one) => [one.kind, one.says]));
   return (
     <>
-      <h3>{t("assistant.question.sends")}</h3>
+      <h3 id="assistant-sends">{t("assistant.question.sends")}</h3>
       <p>{t("assistant.question.sends_says")}</p>
-      <Said each={sends.map((one) => one.says)} />
+      <ul aria-labelledby="assistant-sends">
+        {sends.map(({ kind, says, holds }) => (
+          <li key={kind}>
+            <EngineText>{says}</EngineText>
+            {holds !== null && (
+              <p className="holds">
+                <EngineText>{holds}</EngineText>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
       {mind !== null && (
         <p>
           <EngineText>{mind}</EngineText>

@@ -1,7 +1,8 @@
 // One turn: what the person said, the model's words as plain text, and a line for each use of a tool,
-// which opens to what the model was given of it, and says what became of a change it proposed.
+// which opens to what the model was given of it, and says what became of a change it proposed. Each
+// stands under the name of the model it is of.
 
-import { memo, type ReactNode, useSyncExternalStore } from "react";
+import { Fragment, memo, type ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
 import { EngineText, ModelText, PersonText } from "../quoted.tsx";
@@ -10,13 +11,12 @@ import type { Turn, Use } from "./turns.ts";
 
 interface Given {
   turn: Turn;
-  model: string;
   tools: ReadonlyMap<string, string>;
   proposals: Proposals;
   children: ReactNode;
 }
 
-export const Said = memo(({ turn, model, tools, proposals, children }: Given) => {
+export const Said = memo(({ turn, tools, proposals, children }: Given) => {
   const { t } = useTranslation();
   const { said, pieces, sent, received, ended } = turn;
   return (
@@ -25,22 +25,23 @@ export const Said = memo(({ turn, model, tools, proposals, children }: Given) =>
       <p className="spoken" dir="auto">
         <PersonText>{said}</PersonText>
       </p>
-      {pieces.length > 0 && (
-        <h3>
-          <PersonText>{model}</PersonText>
-        </h3>
-      )}
-      {pieces.map((one, at) =>
-        one.kind === "words" ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a piece stays where it is, and has no name
-          <p key={at} className="spoken">
-            <ModelText>{one.text}</ModelText>
-          </p>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the same
-          <Used key={at} use={one} tools={tools} proposals={proposals} over={ended !== null} />
-        ),
-      )}
+      {pieces.map((one, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a piece stays where it is, and has no name
+        <Fragment key={at}>
+          {one.model !== pieces[at - 1]?.model && (
+            <h3>
+              <PersonText>{one.model}</PersonText>
+            </h3>
+          )}
+          {one.kind === "words" ? (
+            <p className="spoken">
+              <ModelText>{one.text}</ModelText>
+            </p>
+          ) : (
+            <Used use={one} tools={tools} proposals={proposals} over={ended !== null} />
+          )}
+        </Fragment>
+      ))}
       {children}
       {(sent !== null || received !== null) && (
         <p className="counted">

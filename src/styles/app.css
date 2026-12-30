@@ -132,6 +132,10 @@ a {
   background: var(--teal-soft);
 }
 
+.note > p {
+  margin: 0 0 0.6rem;
+}
+
 .main-button {
   padding: 0.5rem 1.25rem;
   border: 0;
@@ -1029,10 +1033,6 @@ main:has(.answers) {
   margin: 0;
 }
 
-.write-text .note > p {
-  margin: 0 0 0.6rem;
-}
-
 .write-text > div.note {
   margin-bottom: 0.75rem;
 }
@@ -1395,6 +1395,10 @@ main:has(.answers) {
 }
 
 /* What can be left out is named in the engine's words, which are no command's here. */
+.holds {
+  margin: 0 0 0.35rem;
+}
+
 .statement .switch [data-from="engine"] {
   font-family: inherit;
 }

@@ -67,7 +67,7 @@ export function Talking({ assistant, providers, talk, tools, text, write }: Give
       <p>
         {t("assistant.talk.with")} <PersonText>{sending.model}</PersonText>
       </p>
-      <Spoken turns={turns} model={sending.model} tools={tools} proposals={assistant.proposals} />
+      <Spoken turns={turns} tools={tools} proposals={assistant.proposals} />
       <p role="status" className="status">
         {doing ? <Doing talk={talk} /> : !trouble && last && <How turn={last} />}
       </p>
@@ -158,14 +158,13 @@ function isAboutKey(assistant: Assistant, { sending, turns }: Talk, trouble: Tro
 
 interface SpokenGiven {
   turns: readonly Turn[];
-  model: string;
   tools: ReadonlyMap<string, string>;
   proposals: Proposals;
 }
 
 /** All that was said. Its end stays in view as it grows, unless the person scrolled away. A screen
  * reader would read all of it again at each word, so it is read when the person goes to it. */
-function Spoken({ turns, model, tools, proposals }: SpokenGiven) {
+function Spoken({ turns, tools, proposals }: SpokenGiven) {
   const { t } = useTranslation();
   const box = useRef<HTMLElement>(null);
   const follows = useRef(true);
@@ -194,7 +193,6 @@ function Spoken({ turns, model, tools, proposals }: SpokenGiven) {
           // biome-ignore lint/suspicious/noArrayIndexKey: a turn stays where it is, and has no name
           key={at}
           turn={one}
-          model={model}
           tools={tools}
           proposals={proposals}
         >

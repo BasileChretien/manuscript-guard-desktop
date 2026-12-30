@@ -16,7 +16,18 @@ import { basename, join } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
-import { Audit, asked, KNOWN, parted, STEPS } from "../../src/audit/audit.ts";
+import {
+  Audit,
+  asked,
+  filesOf,
+  KNOWN,
+  lookedUp,
+  parted,
+  type Said,
+  STEPS,
+  STUDIES,
+  WHOSE,
+} from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { type Entry, fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
@@ -68,10 +79,14 @@ afterAll(async () => {
 async function audited(
   during: (folder: string) => void = () => {},
   also: Record<string, Entry> = {},
+  said: Said = { whose: "mine", cites: false },
 ) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(home, "files-"));
-  const places = { report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") };
+  const places = {
+    ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
+    cited: join(folder, "audit.html"),
+  };
   const audit = new Audit(desk, { make: async () => places, save: async () => false });
   desk.fill(command, "paper", [paper]);
   desk.fill(command, "against", [join(home, "results.csv")]);
@@ -86,13 +101,13 @@ async function audited(
     }
     if (run?.kind === "ended") resolve();
   });
-  const { audit: wanted } = asked(command, desk);
+  const { audit: wanted } = asked(command, desk, said);
   if (!wanted) throw new Error("the form does not stand");
   await audit.start(command, wanted);
   await promise;
   const { run } = desk.of(command);
   if (run?.kind !== "ended") throw new Error("it has not ended");
-  return { run, places, seen: [...seen] };
+  return { run, places, wanted, seen: [...seen] };
 }
 
 test("what the screen asks for by name is an argument of the audit, of the kind it takes", () => {
@@ -100,12 +115,102 @@ test("what the screen asks for by name is an argument of the audit, of the kind 
   expect(kinds).toMatchObject({ paper: "list", against: "list", lookup: "switch" });
   expect(kinds).toMatchObject({ json: "switch", pdf: "path", commented: "path" });
   expect(kinds).toMatchObject({ [KNOWN.dry]: "switch" });
-  const { first, others } = parted(command);
+  const { first, others } = parted(command, "mine");
   expect(first.map((one) => one.name)).toEqual(KNOWN.first);
   // Each argument is asked for, or given by the screen: none is lost.
   expect(first.length + others.length + KNOWN.given.length).toBe(Object.keys(kinds).length);
   // What a person agrees to when they turn the lookup on.
   expect(first.at(-1)?.argument.description).toMatch(/nothing is sent without it/);
+});
+
+test("each argument is asked for or given once, whosever the paper is", () => {
+  const every = fieldsOf(command).map((one) => one.name);
+  for (const whose of WHOSE) {
+    const { first, others } = parted(command, whose);
+    const theirs = whose === "theirs" ? [KNOWN.dry] : [];
+    const all = [...first, ...others].map((one) => one.name);
+    expect([...all, ...KNOWN.given, ...theirs].sort()).toEqual(every.toSorted());
+  }
+});
+
+test("the app has words for each kind of study the engine knows", () => {
+  const { properties } = command.arguments;
+  expect(properties[KNOWN.kind]?.enum?.toSorted()).toEqual(STUDIES.toSorted());
+});
+
+const REVIEWED = `# Abstract
+
+Of 120 participants, 45 improved. The exposure causes improvement.
+
+# Methods
+
+It is registered as NCT01234567.
+
+# Results
+
+Of 120 participants, 45 improved, as others found [1].
+
+# References
+
+1. Smith A. An invented title. J Invent. 2020;1:1-2. doi:10.1000/invented.1
+`;
+/** The audit of an invented paper that a journal sent, as the screen makes it. */
+async function reviewed(also: Record<string, Entry> = {}, cites = false) {
+  const itself = join(mkdtempSync(join(home, "theirs-")), "paper.md");
+  writeFileSync(itself, REVIEWED);
+  const more = { paper: [itself], against: [], ...also };
+  return { itself, ...(await audited(undefined, more, { whose: "theirs", cites })) };
+}
+const codes = (run: Awaited<ReturnType<typeof reviewed>>["run"]) =>
+  run.report?.findings.map((one) => one.code);
+
+test("a study that only observes has a claim of cause pointed out, and another has not", async () => {
+  const { run: told } = await reviewed({ [KNOWN.kind]: "observational" });
+  expect(codes(told)).toContain("causal-word-observational");
+  const { run } = await reviewed();
+  expect(codes(run)).not.toContain("causal-word-observational");
+});
+
+test("each citation is beside its sentence in a file to save, with what it does not list", async () => {
+  const { run, places } = await reviewed({}, true);
+  expect(filesOf(run)).toEqual({ written: ["report", "cited"], missing: [] });
+  const page = readFileSync(places.cited, "utf-8");
+  expect(page).toMatch(/^<!doctype html>/i);
+  expect(page).toMatch(/<td>Of 120 participants, 45 improved, as others found \[1\]\.<\/td>/);
+  expect(page).toMatch(/not listed/);
+  // The last column is the person's to fill.
+  expect(page).toMatch(/<td><\/td><\/tr>/);
+  expect(readFileSync(places.report).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("a lookup of somebody else's paper first says all it would send, and sends nothing", async () => {
+  const { run, wanted, itself } = await reviewed({ lookup: true }, true);
+  expect(wanted).toMatchObject({ tells: true, sends: false });
+  expect(run.more).toMatchObject({ dry_run: true });
+  const would = run.report?.findings.filter((one) => /would ask/.test(one.message)) ?? [];
+  const said = would.map((one) => one.message).join("\n");
+  // The reference at the registries, its abstract for the file of citations, and the trial's number.
+  expect(said).toMatch(/Crossref.*10\.1000\/invented\.1/);
+  expect(said).toMatch(/Europe PMC.*10\.1000\/invented\.1/);
+  expect(said).toMatch(/NCT01234567.*ClinicalTrials\.gov/);
+  // The page says that they are under "To know".
+  expect(new Set(would.map((one) => one.severity))).toEqual(new Set(["info"]));
+  // Nothing was asked, so nothing is said to have been answered.
+  expect(codes(run)).not.toContain("looked-up");
+  expect(lookedUp(wanted)).toMatchObject({ paper: itself, tells: false, sends: true });
+});
+
+test("of a paper with nothing to look up, no finding says that something would be asked", async () => {
+  const { itself, ...first } = await reviewed({ lookup: true });
+  expect(first.run.report?.findings.some((one) => /would ask/.test(one.message))).toBe(true);
+  writeFileSync(itself, "# Results\n\nOf 120 participants, 45 improved.\n");
+  const { run } = await audited(
+    undefined,
+    { paper: [itself], against: [], lookup: true },
+    { whose: "theirs", cites: true },
+  );
+  expect(run.outcome).toMatchObject({ kind: "done", exit: 0 });
+  expect(run.report?.findings.filter((one) => /would ask/.test(one.message))).toEqual([]);
 });
 
 test("the app has words for each step of an audit", () => {

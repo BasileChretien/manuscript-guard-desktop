@@ -47,7 +47,7 @@ which installs the pinned engine in `engine/.venv`.
   and what it tells meanwhile, are known to `src/engine/assistant.ts` alone, and those for a change it
   proposes to `src/engine/proposed.ts`. `proposals.ts` holds the changes that wait and the person's
   answers; only its `take` has one written, on their own yes.
-- `src/audit/`: "Audit a paper".
+- `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
   and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.

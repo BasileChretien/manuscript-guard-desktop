@@ -54,6 +54,11 @@ const KINDS = {
   code: "the analysis code",
 };
 type Kind = keyof typeof KINDS;
+/** What two of them hold that their names do not say. */
+export const HOLDS: Partial<Record<string, string>> = {
+  paper: "The paper holds its authors' names and its co-authors' comments too.",
+  code: "The scripts that draw the figures are part of the code.",
+};
 
 export const SENDING: Sending & { schema: string; tool_version: string } = {
   schema: "manuscript-guard/assistant-sending/1",
@@ -61,7 +66,10 @@ export const SENDING: Sending & { schema: string; tool_version: string } = {
   project: "C:\\papers\\論文",
   model: "mistral/large",
   to: MISTRAL,
-  sends: Object.entries(KINDS).map(([kind, says]) => ({ kind, says })),
+  sends: Object.entries(KINDS).map(([kind, says]) => ({
+    ...{ kind, says },
+    holds: HOLDS[kind] ?? null,
+  })),
   left_out: [],
   can_leave_out: ["code"],
   never: ["your data files"],

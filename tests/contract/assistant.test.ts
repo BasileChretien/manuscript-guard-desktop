@@ -88,6 +88,10 @@ test("it says what a conversation would send, in the parts the page shows, and s
   expect(sending.to).toMatchObject({ builtin: false, base_url: lab.address, terms: null });
   expect(sending.to.key).toEqual({ variable: VARIABLE });
   expect(sending.sends.map((one) => one.kind)).toEqual(SENDING.sends.map((one) => one.kind));
+  for (const one of sending.sends) expect(partsOf(one)).toEqual(partsOf(SENDING.sends[0] ?? {}));
+  // The paper's name does not say that it holds its authors' names, so the engine does.
+  const paper = sending.sends.find((one) => one.kind === "paper");
+  expect(paper?.holds).toMatch(/authors' names/);
   const less = given(await calls.ask(lab.folder, MODEL, ["code"]));
   expect(less.left_out).toEqual([
     { kind: "code", says: expect.any(String), by: "person", why: expect.any(String) },
@@ -181,6 +185,8 @@ test("the letter of a round is asked about apart, and the check runs without its
   const letter = given(await calls.askLetter(lab.folder, MODEL, 1));
   expect(partsOf(letter)).toEqual(partsOf(LETTER));
   expect(letter).toMatchObject({ round: 1, stops: [] });
+  // By which the page knows whom a yes to it is for.
+  expect(letter.to).toEqual(given(await calls.ask(lab.folder, MODEL, [])).to);
   const { heard, turn } = await begun();
   const checks = async (letters: Asked["letters"]) => {
     lab.replies.push(call("check", {}), { role: "assistant", content: "Done." });
