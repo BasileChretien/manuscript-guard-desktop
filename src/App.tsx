@@ -10,7 +10,7 @@ import type { Builds } from "./build/build.ts";
 import { Card } from "./card.tsx";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
-import { DropHere, useDrops } from "./dropped/dropping.tsx";
+import { DropHere, Unknown, useDrops } from "./dropped/dropping.tsx";
 import { type Drops, landing, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Session, SessionState } from "./engine/session.ts";
@@ -89,18 +89,28 @@ export function App({
   const commands = ready ? state.capabilities.commands : [];
   const has = (name: string) => commands.some((one) => one.name === name);
   const auditing = commands.find((one) => one.name === "audit");
+  const comparing = commands.find((one) => one.name === "compare");
   const pages = PAGES.filter((one) => WITH[one].every(has));
   const at = ready && !pages.includes(page) ? "start" : page;
   const openProject = (folder: string) => {
     project.open(folder);
     go("project", { tool: null });
   };
+  // What is said there changes with no word to this one, so it is asked as it is needed.
+  const form = () =>
+    at === "audit" && auditing
+      ? {
+          named: audit.isNamed(auditing),
+          again: comparing !== undefined && audit.said(auditing).again,
+        }
+      : null;
   const take = (things: readonly Thing[]): boolean => {
-    const form = at === "audit" && auditing ? { named: audit.isNamed(auditing) } : null;
-    const where = landing(things, form);
-    if (where === null || !pages.includes(where.to)) return false;
+    const where = landing(things, form());
+    if (where === null || (where.to !== "again" && !pages.includes(where.to))) return false;
     if (where.to === "project") openProject(where.folder);
-    else if (auditing) {
+    else if (where.to === "again") {
+      if (auditing) audit.revise(auditing, where.paper);
+    } else if (auditing) {
       audit.take(auditing, where);
       if (at !== "audit") go("audit", { tool: null });
     }
@@ -117,12 +127,8 @@ export function App({
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && at !== "start" ? "off" : "polite"}>
-          {over && <DropHere auditing={at === "audit"} />}
-          {ready && unknown && (
-            <p role="alert" className="note unknown">
-              {t(at === "audit" ? "drop.audit_nothing" : "drop.nothing")}
-            </p>
-          )}
+          {over && <DropHere form={form()} />}
+          {ready && unknown && <Unknown form={form()} />}
           {ready && at === "tools" && (
             <Tools
               capabilities={state.capabilities}
@@ -137,6 +143,7 @@ export function App({
           {ready && at === "audit" && auditing && (
             <AuditScreen
               command={auditing}
+              comparing={comparing}
               capabilities={state.capabilities}
               audit={audit}
               choose={choose}

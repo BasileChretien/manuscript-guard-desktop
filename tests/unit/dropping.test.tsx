@@ -14,6 +14,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { COMPARE } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
@@ -53,6 +54,7 @@ const CAPABLE = {
   ...DOCUMENT,
   commands: [command("check", "run every gate"), AUDIT, command("next", "say what to do")],
 };
+const COMPARES = { ...CAPABLE, commands: [...CAPABLE.commands, COMPARE] };
 const next = (root: string, kind = "project") => ({
   schema: "manuscript-guard/next/2",
   root,
@@ -237,6 +239,54 @@ test("so it is where the field was emptied before the other one was dropped", as
   expect(whose("mine")).toBeChecked();
   await app.drops("C:\\papers\\second.docx");
   expect(whose("mine")).not.toBeChecked();
+});
+
+test("on the form of a revised version a paper is that version, and nothing else is guessed", async () => {
+  const app = await ready({ document: COMPARES });
+  await app.goTo("Audit a paper");
+  await app.user.click(whose("theirs"));
+  const again = () =>
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.version.again")}`) });
+  await app.user.click(again());
+  const revised = () => screen.getByLabelText(new RegExp(`^${words("audit.again.new")}`));
+  await app.drags({ kind: "over" });
+  expect(screen.getByText(words("drop.again_says"))).toBeInTheDocument();
+  await app.drops("C:\\reviews\\v2.md");
+  expect(revised()).toHaveValue("C:\\reviews\\v2.md");
+  await app.drops("C:\\reviews\\v3.docx");
+  expect(revised()).toHaveValue("C:\\reviews\\v3.docx");
+  expect(again()).toBeChecked();
+  // Which of two is the letter is the person's to say, and a comparison takes no results.
+  for (const those of [["C:\\v4.docx", "C:\\letter.docx"], ["C:\\t.csv"], ["C:\\results"]]) {
+    await app.drops(...those);
+    expect(screen.getByRole("alert")).toHaveTextContent(words("drop.again_nothing"));
+    expect(revised()).toHaveValue("C:\\reviews\\v3.docx");
+  }
+  // Dropped anywhere else, a paper is one to audit: whose it is, is asked. So it is of the same one,
+  // or the results beside it would go where nobody sees them.
+  await app.goTo("Start");
+  await app.drops("C:\\reviews\\v3.docx", "C:\\reviews\\results");
+  expect(outputs()).toHaveValue("C:\\reviews\\results");
+  for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
+  await app.user.click(whose("theirs"));
+  await app.user.click(again());
+  await app.goTo("Start");
+  await app.drops("C:\\papers\\mine.docx");
+  expect(paper()).toHaveValue("C:\\papers\\mine.docx");
+  for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
+});
+
+test("so it is where no version was named on that form", async () => {
+  const app = await ready({ document: COMPARES });
+  await app.goTo("Audit a paper");
+  await app.user.click(whose("theirs"));
+  await app.user.click(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.version.again")}`) }),
+  );
+  await app.goTo("Start");
+  await app.drops("C:\\papers\\mine.docx");
+  expect(paper()).toHaveValue("C:\\papers\\mine.docx");
+  for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
 });
 
 test("a Markdown file beside a paper is where its numbers come from, and nothing is lost", async () => {

@@ -22,7 +22,8 @@ interface Given {
   open: (command: Command) => void;
   /** What a screen of its own adds: what it calls this, where it can show two of them, what it calls a
    * step, how it says that the run ended and whether anything must be fixed, where it has a word for
-   * it, what it offers then, and whether no AI agent is to read the paper. */
+   * it, what it offers then, whether no AI agent is to read the paper, and what was found, where it
+   * shows that in a way of its own. */
   own?: {
     label?: string;
     noAgent?: boolean;
@@ -30,6 +31,7 @@ interface Given {
     ended?: string | null;
     verdict?: string | null;
     after: ReactNode;
+    found?: ReactNode;
   };
 }
 
@@ -63,7 +65,8 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
         </>
       )}
       {run?.kind === "ended" && own?.after}
-      {run?.kind === "ended" && run.report && (
+      {run?.kind === "ended" && run.report && own?.found}
+      {run?.kind === "ended" && run.report && !own?.found && (
         <Findings
           report={run.report}
           before={run.before}

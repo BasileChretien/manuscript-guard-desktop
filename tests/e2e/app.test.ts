@@ -213,10 +213,26 @@ describe("the app", () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  /** Answers the window in which Windows asks where a copy goes, and sees that it is there. */
+  const saveAs = async (path: string) => {
+    const script = join(import.meta.dirname, "../support/save-as.ps1");
+    const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    const proposed = execFileSync("powershell.exe", [...shell, "-Path", path], {
+      encoding: "utf8",
+    });
+    await app.page.getByText("It is saved.").waitFor();
+    const documents = join(homedir(), "Documents");
+    const there = existsSync(documents) ? readdirSync(documents) : [];
+    assert.ok(
+      existsSync(path),
+      `Saved, and not as ${path}. The window proposed ${proposed.trim()}. In Documents: ${there.filter((one) => /audit|report/.test(one))}`,
+    );
+  };
+
   /** The folders that audits have among the computer's temporary files. */
   const auditFolders = () =>
     readdirSync(tmpdir()).filter((one) => one.startsWith("manuscript-guard-audit-"));
-  /** That of the audit below. */
+  /** That of the audits below, the last of them. */
   let kept: string | undefined;
 
   test("a paper is audited from its own screen, and its report is saved", LONG, async () => {
@@ -249,20 +265,41 @@ describe("the app", () => {
 
     await press("Save the report as a PDF");
     const report = join(folder, "報告.pdf");
-    const script = join(import.meta.dirname, "../support/save-as.ps1");
-    const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
-    const proposed = execFileSync("powershell.exe", [...shell, "-Path", report], {
-      encoding: "utf8",
-    });
-    await app.page.getByText("It is saved.").waitFor();
-    const documents = join(homedir(), "Documents");
-    const there = existsSync(documents) ? readdirSync(documents) : [];
-    assert.ok(
-      existsSync(report),
-      `Saved, and not as ${report}. The window proposed ${proposed.trim()}. In Documents: ${there.filter((one) => one.endsWith(".pdf") && one.includes("audit"))}`,
-    );
+    await saveAs(report);
     assert.equal(readFileSync(report).subarray(0, 5).toString(), "%PDF-");
     await readable("an audit that has ended");
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  test("a revised version is set beside the one before, and a report is begun", LONG, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+    const at = (name: string) => join(folder, name);
+    const version = (others: number) =>
+      `# Results\n\nOf 120 patients, 45 fell (Table 1).\n\nTable 1. Falls by arm.\n\n| Arm | Falls |\n|---|---|\n| Treated | 20 |\n| Others | ${others} |\n`;
+    writeFileSync(at("v1.md"), version(24));
+    writeFileSync(at("v2.md"), version(25));
+    writeFileSync(at("mine.txt"), "1. Table 1: the rows do not add up to the total.\n");
+    const say = (words: string) => app.page.getByText(words, { exact: true }).click();
+    await say("Somebody else’s, sent to me to review");
+    await say("A revised version of a paper I read before");
+    await readable("the form for a revised version");
+    await app.page.getByLabel(/^The revised version/).fill(at("v2.md"));
+    await app.page.getByLabel(/^The version you read before/).fill(at("v1.md"));
+    await app.page.getByLabel(/^Your own comments on that version/).fill(at("mine.txt"));
+    const before = auditFolders();
+    await press("Compare the two versions");
+    await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
+    const said = await app.page.getByRole("main").innerText();
+    assert.match(said, /comment 1: it names Table 1/);
+    await readable("what a comparison found");
+    // The files of the audit before went with it.
+    kept = auditFolders().find((one) => !before.includes(one));
+    assert.notEqual(kept, undefined);
+    await press("Start my report");
+    await saveAs(at("報告.md"));
+    assert.match(readFileSync(at("報告.md"), "utf-8"), /'24' in v1, '25' in v2/);
+    // What follows is about a paper of one's own.
+    await say("Mine");
     rmSync(folder, { recursive: true, force: true });
   });
 
