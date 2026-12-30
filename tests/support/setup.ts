@@ -6,3 +6,6 @@ import { afterEach } from "vitest";
 Element.prototype.scrollIntoView = () => undefined;
 
 afterEach(cleanup);
+
+// The tests' browser draws nothing, and has no view to bring anything into.
+Element.prototype.scrollIntoView = () => {};

@@ -4,6 +4,7 @@
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { build } from "vite";
+import { codeMirrorRepair } from "../../scripts/codemirror-repair.ts";
 import tauri from "../../src-tauri/tauri.conf.json" with { type: "json" };
 
 const TYPES: Record<string, string> = {
@@ -47,6 +48,7 @@ async function built(): Promise<Map<string, string | Uint8Array>> {
     root,
     configFile: false,
     logLevel: "warn",
+    plugins: [codeMirrorRepair()],
     build: {
       write: false,
       target: "chrome130",
