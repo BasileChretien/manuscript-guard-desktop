@@ -136,6 +136,7 @@ export const FILES: AuditFiles = {
     report: "C:/temp/audit.pdf",
     commented: "C:/temp/audit.docx",
     cited: "C:/temp/audit.html",
+    draft: "C:/temp/draft.md",
   }),
   save: async () => false,
 };

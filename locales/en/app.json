@@ -77,6 +77,11 @@
       "theirs": "Somebody else’s, sent to me to review",
       "unsaid": "Say whose paper it is."
     },
+    "version": {
+      "ask": "Which version of it is this?",
+      "first": "The first I read",
+      "again": "A revised version of a paper I read before"
+    },
     "stays": "The paper stays on this computer. Looking its references up is all that sends anything from this page, and only once you have seen what would be sent and said yes.",
     "kind": {
       "ask": "What kind of study is it?",
@@ -89,7 +94,10 @@
     "cited": "Set each citation beside its sentence",
     "cited_help": "In a file with an empty column for your own judgement: does the work say what the sentence says it does? The engine does not judge it.",
     "cited_is": "The file of citations opens in a browser. To write in its last column, open it in Word. What it could not list is said at its top.",
-    "quote_it": "These files quote the paper. Keep them as safe as the paper itself. The app’s own copies go when another audit begins and when the app closes, so save what you want to keep.",
+    "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a text file, which Word or any text editor opens.",
+    "quote_it": "What you save here quotes the paper. Keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep.",
+    "files_went": "The files of this one are gone: another paper was read after it. To have them again, run it again.",
+    "waits": "Another paper is being read. This can start once that has ended.",
     "would_send": "Nothing was sent. What a lookup would send is among the findings below, under “To know”: each says what would be asked, and of whom. Where none of them says so, a lookup has nothing to ask.",
     "about": "The paper this is about:",
     "look_up": "Look the references up now",
@@ -97,6 +105,53 @@
     "more": "More options",
     "more_help": "The engine’s other options for an audit, in its own words.",
     "run": "Audit the paper",
+    "again": {
+      "stays": "The papers stay on this computer. A comparison sends nothing.",
+      "new": "The revised version",
+      "new_help": "A Word, PDF, LaTeX or Markdown file. Compare a supplement by itself, with its own version before.",
+      "old": "The version you read before",
+      "old_help": "A file of the same kinds. Two Word files are compared best: of a PDF the app can tell less.",
+      "response": "The authors’ letter",
+      "response_help": "Where there is one: a Word, Markdown or text file. What it quotes is looked for in both versions.",
+      "comments": "Your own comments on that version",
+      "comments_help": "Where you have them: a Word, Markdown or text file, numbered or a paragraph each. The app then shows what became of what each one quotes or names.",
+      "more_help": "The engine’s other options for a comparison, in its own words.",
+      "run": "Compare the two versions",
+      "found": "What the comparison found",
+      "v1_v2": "The two that were compared, by the names the engine gives them below:",
+      "v1": "v1, the version you read before:",
+      "v2": "v2, the revised version:",
+      "yours": "The app cannot tell whether a comment was answered. That is yours to say.",
+      "number_one": "({{count, number}} line)",
+      "number_other": "({{count, number}} lines)",
+      "new_there_zero": "Each of these was found in the version before too, in the same words.",
+      "new_there_one": "{{count, number}} of these was not found in the version before in the same words. It can be older: where a line or a page has moved, the words differ.",
+      "new_there_other": "{{count, number}} of these were not found in the version before in the same words. Some can be older: where a line or a page has moved, the words differ.",
+      "stood_one": "{{count, number}} that stood in the version before too",
+      "stood_other": "{{count, number}} that stood in the version before too",
+      "same_one": "{{count, number}} in which nothing that was compared has changed",
+      "same_other": "{{count, number}} in which nothing that was compared has changed",
+      "parts": {
+        "comments": "Your own comments",
+        "letter": "The authors’ letter: what it quotes and names",
+        "audited": "What the checks found in the revised version",
+        "claims": "What is claimed",
+        "tables": "The tables",
+        "figures": "The figures",
+        "numbers": "The numbers and citations",
+        "sections": "The sections",
+        "versions": "How each version was read"
+      },
+      "steps": {
+        "versions": "Reading both versions",
+        "differences": "Looking for what changed",
+        "before": "Checking the version before",
+        "after": "Checking the revised version",
+        "letter": "Reading the authors’ letter",
+        "comments": "Reading your comments",
+        "written": "Writing the report"
+      }
+    },
     "ask": "Look the references up on the internet?",
     "ask_says": "This sends something off this computer. The engine says what, and to whom:",
     "steps": {
@@ -109,18 +164,21 @@
     "save_report": "Save the report as a PDF",
     "save_commented": "Save a copy of the paper with comments",
     "save_cited": "Save the citations",
+    "save_draft": "Start my report",
     "name_report": "{{paper}} - audit",
     "name_commented": "{{paper}} - with comments",
     "name_cited": "{{paper}} - citations",
+    "name_draft": "{{paper}} - my report",
     "saved": "It is saved.",
     "partly": "The audit has finished, but not every file it was asked for was written. What it found is below.",
     "not_written": "Files that were not written",
     "missing_report": "The report as a PDF:",
     "missing_commented": "The copy of the paper with comments:",
     "missing_cited": "The citations beside their sentences:",
+    "missing_draft": "The start of your report:",
     "unread_files": "The app cannot read which files were written, so it offers none to save. What the audit printed, below, says it.",
     "faults": {
-      "no-folder": "Windows made no folder for the files of the audit, so there is nothing to save. This is what it said:",
+      "no-folder": "Windows made no folder for the files, so there is nothing to save. This is what it said:",
       "not-saved": "Windows could not save it. This is what it said:"
     }
   },
@@ -214,8 +272,10 @@
   "drop": {
     "says": "Drop a paper to audit it, or the folder of a project to open it.",
     "audit_says": "Drop the paper here, and the files or the folder its numbers come from.",
+    "again_says": "Drop the revised version of the paper here.",
     "nothing": "The app cannot tell what to do with that. Drop one paper (a Word, PDF, LaTeX or Markdown file) to audit it, or the folder of one project to open it.",
-    "audit_nothing": "The app cannot tell what to do with that. Drop one paper (a Word, PDF, LaTeX or Markdown file), and the files or the folder its numbers come from."
+    "audit_nothing": "The app cannot tell what to do with that. Drop one paper (a Word, PDF, LaTeX or Markdown file), and the files or the folder its numbers come from.",
+    "again_nothing": "The app cannot tell what to do with that. Drop one file here, the revised version of the paper, and choose the others with their buttons."
   },
   "project": {
     "open_title": "Open a project",
