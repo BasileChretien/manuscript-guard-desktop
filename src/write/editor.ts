@@ -138,6 +138,7 @@ export class Editor {
           ]),
           // With nothing selected CodeMirror takes the whole line, which here is a paragraph.
           EditorView.domEventHandlers({ cut: nothingSelected, copy: nothingSelected }),
+          EditorView.domEventHandlers({ beforeinput: withLines }),
           EditorView.domEventObservers({
             compositionstart: () => this.#beginWord(),
             compositionend: () => this.#endWord(),
@@ -357,6 +358,17 @@ export class Editor {
 
 const isTyped = (one: Transaction) => one.docChanged && !one.annotation(Transaction.remote);
 const nothingSelected = (_: Event, view: EditorView) => view.state.selection.main.empty;
+
+/** Puts in text of several lines that comes in one piece, as voice typing may bring it. Left to the
+ * browser, it is drawn in lines of its own, of which CodeMirror reads one too few at the end of the text.
+ * What an input method writes is the browser's all the same: to take it would break the word. */
+function withLines({ data, inputType, isComposing }: InputEvent, view: EditorView): boolean {
+  if (inputType !== "insertText" || isComposing || !data || !/[\r\n]/.test(data)) return false;
+  const { state } = view;
+  const change = state.replaceSelection(state.toText(data.replace(/\r\n?/g, "\n")));
+  view.dispatch(change, { userEvent: "input.type", scrollIntoView: true });
+  return true;
+}
 
 /** Where the cursor goes when something is put exactly there: before it (-1) or after it (1). What the
  * person types next must not go into somebody else's paragraph. */
