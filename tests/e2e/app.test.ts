@@ -174,25 +174,33 @@ describe("the app", () => {
     await readable("a run that has ended");
   });
 
-  test("a tool waits for an AI agent's, and is refused beside another window's", LONG, async () => {
-    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
-    await press("All tools");
-    await app.page.getByRole("searchbox").fill("each stage means");
-    await press(/^stages /);
-    await app.page.getByLabel(/^Folder to work in/).fill(folder);
-    const agent = await inUse(folder, { command: "bind", by: "agent" });
-    await press("Run");
-    await app.page.getByText(/^It has not started\. An AI agent runs bind /).waitFor(LONG);
-    await readable("a run that waits for an agent's tool");
-    await agent();
-    await app.page.getByText("It finished without an error.").waitFor(LONG);
-    const other = await inUse(folder, { command: "build", by: "person" });
-    await press("Run");
-    const refused = /^It did not run, because build runs in the same paper or folder, in another/;
-    await app.page.getByText(refused).waitFor(LONG);
-    await other();
-    rmSync(folder, { recursive: true, force: true });
-  });
+  test(
+    "a tool waits for an AI agent's, and is refused beside another window's",
+    LONG,
+    async (t) => {
+      const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+      await press("All tools");
+      await app.page.getByRole("searchbox").fill("each stage means");
+      await press(/^stages /);
+      await app.page.getByLabel(/^Folder to work in/).fill(folder);
+      const agent = await inUse(folder, { command: "bind", by: "agent" });
+      // One that is held after a failure would keep the whole run from ending.
+      t.after(agent);
+      await press("Run");
+      await app.page.getByText(/^It has not started\. An AI agent runs bind /).waitFor(LONG);
+      await readable("a run that waits for an agent's tool");
+      await agent();
+      await app.page.getByText("It finished without an error.").waitFor(LONG);
+      const other = await inUse(folder, { command: "build", by: "person" });
+      t.after(other);
+      await press("Run");
+      const refused =
+        /^It did not run, because build is under way, or waits its turn, in the same paper or folder, in another/;
+      await app.page.getByText(refused).waitFor(LONG);
+      await other();
+      rmSync(folder, { recursive: true, force: true });
+    },
+  );
 
   test(
     "a tool that sends something says what before it runs, and a no runs nothing",
