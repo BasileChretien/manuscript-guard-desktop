@@ -122,10 +122,12 @@ function useWhy(wrong: Wrong | null): string | null {
   if (!wrong) return null;
   if (wrong.kind === "together") return t("wrong.together", { others: wrong.others.join(", ") });
   if (wrong.kind === "choices") return t("wrong.choices", { choices: wrong.choices.join(", ") });
-  if (wrong.kind === "limits") {
+  if (wrong.kind === "limits" || wrong.kind === "numbers") {
     const { least, most } = wrong;
-    if (most === null) return t("wrong.or_more", { least });
-    return least === null ? t("wrong.or_less", { most }) : t("wrong.from_to", { least, most });
+    const at = wrong.kind === "limits" ? "wrong" : "wrong.each";
+    if (least === null && most === null) return t("wrong.each.number");
+    if (most === null) return t(`${at}.or_more`, { least });
+    return least === null ? t(`${at}.or_less`, { most }) : t(`${at}.from_to`, { least, most });
   }
   if (wrong.kind !== "count") return t(`wrong.${wrong.kind}`);
   const { least, most } = wrong;

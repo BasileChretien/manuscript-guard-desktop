@@ -495,6 +495,29 @@ describe("the page for writing", () => {
     },
   );
 
+  // The app is built with a repair of CodeMirror (`scripts/codemirror-repair.ts`), and so is the page of
+  // the editor's own tests: each by its own settings.
+  test("in a long paper no line is lost to what an input method brings", LONG, async () => {
+    const lines = Array.from({ length: 140 }, (_, at) => `Plain words, the ${at}th time.\n`);
+    // An empty line would be lost in the first, and in the second two lines would become one.
+    for (const paper of [lines.join("\n"), lines.join("")]) {
+      writeFileSync(manuscript, paper);
+      await says(/^This file was changed outside the app\. You had nothing unsaved/);
+      await press("I have seen it");
+      await text().click();
+      await app.page.keyboard.press("Control+End");
+      const input = await app.page.context().newCDPSession(app.page);
+      const word = { text: "ろ", selectionStart: 1, selectionEnd: 1 };
+      await input.send("Input.imeSetComposition", word);
+      await input.send("Input.insertText", { text: "論\n文" });
+      await input.detach();
+      await says(UNSAVED);
+      await app.page.keyboard.press("Control+s");
+      await says(SAVED);
+      assert.equal(inFile(), `${paper}論\n文`);
+    }
+  });
+
   test("a page that stands still keeps no window open", LONG, async () => {
     await app.page.evaluate("setTimeout(() => { for (;;); }) && null");
     await app.close();

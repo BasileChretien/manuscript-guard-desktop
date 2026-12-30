@@ -194,7 +194,7 @@ function useOllama(providers: Providers): readonly OllamaModel[] {
 
 /** Whether a text stays on this computer, and if it does not, what is done with it. A person can give
  * a model of Ollama's servers any name, so of Ollama's the engine asks Ollama. */
-function Goes({ model, by }: { model: Reader; by: Provider | undefined }) {
+export function Goes({ model, by }: { model: Reader; by: Provider | undefined }) {
   const { t } = useTranslation();
   const { goes, where, terms } = model;
   if (!isOllama(by)) return <Trains terms={terms} />;
@@ -226,9 +226,12 @@ interface AddGiven {
   add: (reader: string) => Promise<boolean>;
   /** Why the last change was not written, where it was not. */
   refused: ReactNode;
+  /** What a page of its own calls the form and its button, and says of a model of Ollama's. */
+  own?: { title: string; does: string; ollama: string };
 }
 
-function Add({ paper, providers, again, held, add, refused }: AddGiven) {
+/** A form that names a model: its provider, and its name there. */
+export function Add({ paper, providers, again, held, add, refused, own }: AddGiven) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -260,7 +263,7 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
   const wrong = tried && named === "" ? missing : null;
   return (
     <form onSubmit={submit} noValidate aria-labelledby="add-model">
-      <h3 id="add-model">{t("models.add_title")}</h3>
+      <h3 id="add-model">{own?.title ?? t("models.add_title")}</h3>
       <Pick
         label={t("models.provider")}
         help={t("models.provider_help")}
@@ -276,7 +279,9 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
           return { id: one.name, text: says, shown: <Option says={says} /> };
         })}
       />
-      {by && <p>{isOllama(by) ? t("models.of_ollama") : <Trains terms={by.terms} />}</p>}
+      {by && (
+        <p>{isOllama(by) ? (own?.ollama ?? t("models.of_ollama")) : <Trains terms={by.terms} />}</p>
+      )}
       {by && !by.builtin && (
         <p className="wrong">
           <Added to={by} />
@@ -317,7 +322,7 @@ function Add({ paper, providers, again, held, add, refused }: AddGiven) {
       )}
       {refused}
       <Button className="quiet-button" type="submit" aria-disabled={held}>
-        {t("models.add")}
+        {own?.does ?? t("models.add")}
       </Button>
     </form>
   );

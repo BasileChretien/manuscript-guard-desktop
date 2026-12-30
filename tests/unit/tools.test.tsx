@@ -15,6 +15,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
@@ -100,6 +101,7 @@ async function ready(document: unknown = WITH_SERVE) {
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       providers={providers}
@@ -727,6 +729,11 @@ const WIDE = {
       },
       least: { type: "integer" as const, minimum: 1, "x-argv": { option: "--least" } },
       most: { type: "integer" as const, maximum: 9, "x-argv": { option: "--most" } },
+      round: {
+        type: "array" as const,
+        items: { type: "integer", minimum: 1 },
+        "x-argv": { option: "--round", each: true },
+      },
       flagged: {
         type: "string" as const,
         "x-kind": "text",
@@ -813,6 +820,21 @@ test("a list that has its choices says them, and takes no other line", async () 
   await app.press("Run");
   await app.press("Run it");
   expect(app.runs()[0]?.params.values).toEqual({ purpose: ["drafting", "drafting"] });
+});
+
+test("a list of numbers takes a number on each line, and gives them as numbers", async () => {
+  const app = await wide();
+  await app.user.type(screen.getByLabelText(/^Folder/), "C:/papers");
+  const round = screen.getByLabelText(/^--round/);
+  await app.user.type(round, "1{Enter}two");
+  await app.press("Run");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByText("Each line has to be a whole number, 1 or more.")).toBeInTheDocument();
+  await app.user.clear(round);
+  await app.user.type(round, "1{Enter}2");
+  await app.press("Run");
+  await app.press("Run it");
+  expect(app.runs()[0]?.params.values).toEqual({ round: [1, 2] });
 });
 
 test("what is wrong with a list, a number or two options together is said beside each", async () => {

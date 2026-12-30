@@ -138,11 +138,13 @@ export function Answer({
   capabilities,
   tool,
   open,
+  noAgent = false,
 }: {
   finding: Finding;
   capabilities: Capabilities;
   tool: string;
   open: (command: Command) => void;
+  noAgent?: boolean | undefined;
 }) {
   const { t } = useTranslation();
   const route = own === undefined ? routeOf(code, capabilities) : own;
@@ -152,7 +154,7 @@ export function Answer({
   );
   return (
     <>
-      {route?.skill && (
+      {route?.skill && !noAgent && (
         <p>
           {t(route.who === "author" ? "findings.skill_author" : "findings.skill")}{" "}
           <EngineText>{route.skill}</EngineText>

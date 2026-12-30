@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { AiUses } from "./ai-use/ai-use.ts";
+import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
 import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
@@ -55,6 +56,7 @@ const rounds = new Rounds(turns, { text: session.text, store: tauriLetters });
 tauriClosing(async () => {
   await Promise.all([writing.keepNow(), rounds.letter.keepNow()]);
 });
+const assistant = new Assistant(session, turns, providers);
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(
@@ -67,6 +69,7 @@ createRoot(root).render(
       builds={builds}
       aiUses={new AiUses(turns)}
       writing={writing}
+      assistant={assistant}
       rounds={rounds}
       recent={recent}
       drops={tauriDrops}

@@ -14,6 +14,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
@@ -42,6 +43,8 @@ const AUDIT = {
       paper: { ...list("paper"), "x-argv": { position: 0 } },
       against: list("against"),
       lookup: { type: "boolean", default: false, "x-argv": { option: "--lookup", sets: true } },
+      design: { type: "string", enum: ["trial"], "x-argv": { option: "--design" } },
+      cited: { type: "string", "x-kind": "path", "x-argv": { option: "--cited" } },
     },
     additionalProperties: false,
     required: [],
@@ -87,6 +90,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
+      assistant={noAssistant()}
       recent={new Recent(kept)}
       drops={(on) => {
         tell = on;
@@ -121,6 +125,8 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
 
 const paper = () => screen.getByLabelText(new RegExp(`^${words("audit.paper")}`));
 const outputs = () => screen.getByLabelText(new RegExp(`^${words("audit.against")}`));
+const whose = (one: "mine" | "theirs") =>
+  screen.getByRole("radio", { name: new RegExp(`^${words(`audit.whose.${one}`)}`) });
 const title = () => screen.getByRole("heading", { level: 1 });
 
 afterEach(() => i18n.changeLanguage("en"));
@@ -195,6 +201,44 @@ test("on the audit's page what is no paper is added to the results, once", async
   await app.drops("C:\\papers\\two.docx");
   expect(paper()).toHaveValue("C:\\papers\\two.docx");
   expect(outputs()).toHaveValue("");
+});
+
+test("whose paper it is, is asked again of another paper, and not of what goes with it", async () => {
+  const app = await ready();
+  await app.goTo("Audit a paper");
+  await app.user.click(whose("theirs"));
+  await app.drops("C:\\papers\\one.docx");
+  await app.user.click(screen.getByLabelText(new RegExp(`^${words("audit.cited")}`)));
+  await app.user.click(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.kind.trial")}`) }),
+  );
+  await app.drops("C:\\papers\\t.csv");
+  expect(whose("theirs")).toBeChecked();
+  await app.drops("C:\\papers\\two.docx");
+  for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
+  await app.user.click(whose("theirs"));
+  // Nor is what was said of the paper before said of this one.
+  expect(screen.getByLabelText(new RegExp(`^${words("audit.cited")}`))).not.toBeChecked();
+  expect(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.kind.neither")}`) }),
+  ).toBeChecked();
+});
+
+test("so it is where the field was emptied before the other one was dropped", async () => {
+  const app = await ready();
+  await app.drops("C:\\papers\\mine.docx");
+  await app.user.click(whose("mine"));
+  await app.user.clear(paper());
+  await app.drops("C:\\reviews\\theirs.docx");
+  expect(paper()).toHaveValue("C:\\reviews\\theirs.docx");
+  for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
+  // Said before any paper is named, it is of the one that is dropped first.
+  await app.user.clear(paper());
+  await app.user.click(whose("mine"));
+  await app.drops("C:\\papers\\first.docx");
+  expect(whose("mine")).toBeChecked();
+  await app.drops("C:\\papers\\second.docx");
+  expect(whose("mine")).not.toBeChecked();
 });
 
 test("a Markdown file beside a paper is where its numbers come from, and nothing is lost", async () => {
@@ -282,6 +326,7 @@ test("a project is called what its folder is called, whatever it ends with", asy
 test("nothing is taken while the app asks something, nor where the engine lacks the page", async () => {
   const app = await ready();
   await app.drops("C:\\papers\\one.docx");
+  await app.user.click(whose("mine"));
   await app.user.click(screen.getByLabelText(new RegExp(`^${words("audit.lookup")}`)));
   await app.press(words("audit.run"));
   await screen.findByRole("alertdialog");
