@@ -1274,6 +1274,10 @@ main:has(.answers) {
 }
 
 /* What can be left out is named in the engine's words, which are no command's here. */
+.holds {
+  margin: 0 0 0.35rem;
+}
+
 .statement .switch [data-from="engine"] {
   font-family: inherit;
 }

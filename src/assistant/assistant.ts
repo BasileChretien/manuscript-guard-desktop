@@ -11,6 +11,7 @@ import {
   type Letter,
   roundsOf,
   type Sending,
+  type To,
   type TurnEvent,
 } from "../engine/assistant.ts";
 import type { Session } from "../engine/session.ts";
@@ -62,8 +63,8 @@ export interface AssistantState {
   /** What the person types. */
   draft: string;
   trouble: Trouble | null;
-  /** Each letter the person let the assistant read, by what stands for that yes. */
-  agreed: readonly string[];
+  /** Each letter the person let the assistant read, with who is sent it and what stands for that yes. */
+  agreed: readonly Letter[];
 }
 
 const NONE: AssistantState = {
@@ -215,7 +216,8 @@ export class Assistant extends Store<AssistantState> {
       return;
     const { sending } = step;
     if (talk && !talk.over) {
-      this.become({ step: { kind: "talking" }, talk: { ...talk, sending, letters: [] } });
+      const letters = this.#lettersFor(sending, talk);
+      this.become({ step: { kind: "talking" }, talk: { ...talk, sending, letters } });
       await this.#lookForLetters();
       return;
     }
@@ -231,7 +233,7 @@ export class Assistant extends Store<AssistantState> {
       this.become({ step: { ...step, busy: false }, trouble: { kind: "not-given", got } });
       return;
     }
-    const more = { turns: [], doing: null, letters: [], over: false };
+    const more = { turns: [], doing: null, letters: this.#lettersFor(sending), over: false };
     this.become({
       step: { kind: "talking" },
       talk: { name: got.value, sending, ...more },
@@ -262,8 +264,8 @@ export class Assistant extends Store<AssistantState> {
     const last = before.at(-1);
     const turns =
       said === null && last
-        ? [...before.slice(0, -1), resumed(last)]
-        : [...before, begun(said ?? "")];
+        ? [...before.slice(0, -1), resumed(last, sending.model)]
+        : [...before, begun(said ?? "", sending.model)];
     this.become({
       talk: { ...talk, turns, doing: "answering" },
       draft: said === null ? draft : "",
@@ -311,13 +313,23 @@ export class Assistant extends Store<AssistantState> {
   };
 
   /** Lets the assistant read a letter. To be called on the person's own yes to it, and by nothing else. */
-  yesToLetter({ fingerprint }: Letter): void {
-    if (fingerprint !== null) this.become({ agreed: [...this.state.agreed, fingerprint] });
+  yesToLetter(letter: Letter): void {
+    if (letter.fingerprint !== null) this.become({ agreed: [...this.state.agreed, letter] });
   }
 
   /** Whether the person let the assistant read this letter. */
   isAgreed({ fingerprint }: Letter): boolean {
-    return fingerprint !== null && this.state.agreed.includes(fingerprint);
+    return fingerprint !== null && this.state.agreed.some((one) => one.fingerprint === fingerprint);
+  }
+
+  /** The letters as they are known before the engine has said them for this model: those of the
+   * conversation there is, or else those the person agreed to. A yes to one is for whoever is sent it, on
+   * their terms, whichever of their models reads it. A turn that begins before the engine has said more
+   * would go without a letter that the conversation has read, and be refused for it. */
+  #lettersFor({ to, model }: Sending, talk?: Talk): Letter[] {
+    const isSent = (one: { to: To }) => JSON.stringify(one.to) === JSON.stringify(to);
+    const known = talk && isSent(talk.sending) ? talk.letters : null;
+    return (known ?? this.state.agreed.filter(isSent)).map((one) => ({ ...one, model }));
   }
 
   #agreedLetters({ letters }: Talk): { round: number; agreed: string }[] {
@@ -329,7 +341,8 @@ export class Assistant extends Store<AssistantState> {
   }
 
   /** Reads which rounds of review there are, and what the person is asked about the letter of each. A yes
-   * given to one holds as long as what stands for it is the same. */
+   * given to one holds as long as what stands for it is the same. Where the engine does not say, what was
+   * known before holds. */
   async #lookForLetters(): Promise<void> {
     const { folder, talk } = this.state;
     if (folder === null || !talk) return;
@@ -347,7 +360,9 @@ export class Assistant extends Store<AssistantState> {
     const now = this.state.talk;
     if (now?.name !== name || now.sending !== sending) return;
     const letters = got.flatMap((one) => (one.kind === "given" ? [one.value] : []));
-    this.#talks({ letters: rounds?.length === letters.length ? letters : null });
+    const isSaid = rounds?.length === letters.length;
+    const before = now.letters?.length ? now.letters : null;
+    this.#talks({ letters: isSaid ? letters : before });
   }
 
   #hear(name: string, event: TurnEvent): void {

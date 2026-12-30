@@ -36,7 +36,9 @@ export interface Sending {
   /** The provider, a slash and the model. */
   model: string;
   to: To;
-  sends: { kind: string; says: string }[];
+  /** `holds` is what a kind holds that its name does not say. A yes is to that too, so the person is
+   * shown it with the kind. */
+  sends: { kind: string; says: string; holds: string | null }[];
   /** What does not go, by whose word, and why. */
   left_out: { kind: string; says: string; by: "person" | "custodian"; why: string }[];
   can_leave_out: string[];
