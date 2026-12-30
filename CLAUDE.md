@@ -45,7 +45,7 @@ which installs the pinned engine in `engine/.venv`.
   live checks (`live.ts`), which are the engine's language server.
 - `src/assistant/`: "Ask the assistant", a page of the project that is open. The engine's requests for it,
   and what it tells meanwhile, are known to `src/engine/assistant.ts` alone.
-- `src/audit/`: "Audit a paper".
+- `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
   and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.

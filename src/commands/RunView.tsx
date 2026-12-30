@@ -22,9 +22,10 @@ interface Given {
   open: (command: Command) => void;
   /** What a screen of its own adds: what it calls this, where it can show two of them, what it calls a
    * step, how it says that the run ended and whether anything must be fixed, where it has a word for
-   * it, and what it offers then. */
+   * it, what it offers then, and whether no AI agent is to read the paper. */
   own?: {
     label?: string;
+    noAgent?: boolean;
     step: (step: string) => string | null;
     ended?: string | null;
     verdict?: string | null;
@@ -67,6 +68,7 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
           report={run.report}
           before={run.before}
           verdict={own?.verdict}
+          noAgent={own?.noAgent}
           folder={run.folder}
           capabilities={capabilities}
           tool={command.name}

@@ -225,6 +225,10 @@ describe("the app", () => {
     writeFileSync(join(folder, "results.csv"), "group,n,improved\nall,120,46\n");
     await press("Audit a paper");
     await heading(/^Audit a paper$/).waitFor();
+    await readable("the page that asks whose paper it is");
+    await app.page.getByText("Somebody else’s, sent to me to review", { exact: true }).click();
+    await readable("the form of an audit for a reviewer");
+    await app.page.getByText("Mine", { exact: true }).click();
     await readable("the form of an audit");
     // As Windows copies a path.
     await app.page.getByLabel(/^The paper/).fill(`"${join(folder, "paper.md")}"`);

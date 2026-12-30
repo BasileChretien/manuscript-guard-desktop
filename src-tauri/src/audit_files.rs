@@ -1,9 +1,9 @@
-//! The files that go with an audit: its report as a PDF, and the paper with its findings as Word
-//! comments. The engine writes them as it audits, to a folder made here for that audit alone. The
-//! person saves a copy of one, and Windows asks them where: the window says which file, and never
-//! names a place. The files hold what the paper says, so the folder goes when another audit begins
-//! and when the app ends. One that a crash left goes when the app starts again. An empty one
-//! goes at the first audit or start once it is a minute old: another app may be making it.
+//! The files that go with an audit: its report as a PDF, the paper with its findings as Word comments,
+//! and each citation beside its sentence. The engine writes them as it audits, to a folder made here
+//! for that audit alone. The person saves a copy of one, and Windows asks them where: the window says
+//! which file, and never names a place. The files hold what the paper says, so the folder goes when
+//! another audit begins and when the app ends. One that a crash left goes when the app starts again. An
+//! empty one goes at the first audit or start once it is a minute old: another app may be making it.
 
 use std::fs::{self, DirEntry, File, OpenOptions};
 use std::io::{Error, ErrorKind, Result as Done};
@@ -31,6 +31,7 @@ const BEING_MADE: Duration = Duration::from_secs(60);
 pub enum Which {
     Report,
     Commented,
+    Cited,
 }
 
 impl Which {
@@ -38,6 +39,7 @@ impl Which {
         match self {
             Self::Report => "pdf",
             Self::Commented => "docx",
+            Self::Cited => "html",
         }
     }
 
@@ -51,6 +53,7 @@ impl Which {
 pub struct Places {
     report: PathBuf,
     commented: PathBuf,
+    cited: PathBuf,
 }
 
 struct Folder {
@@ -150,6 +153,7 @@ impl AuditFiles {
         Ok(Places {
             report: Which::Report.within(&folder.path),
             commented: Which::Commented.within(&folder.path),
+            cited: Which::Cited.within(&folder.path),
         })
     }
 
@@ -237,16 +241,33 @@ mod tests {
     }
 
     #[test]
-    fn an_audit_has_a_folder_of_its_own_where_neither_file_is_yet() {
+    fn an_audit_has_a_folder_of_its_own_where_none_of_its_files_is_yet() {
         let among = Among::new("own");
         let files = AuditFiles::default();
         let places = files.make(&among.0).unwrap();
-        for place in [&places.report, &places.commented] {
+        for place in [&places.report, &places.commented, &places.cited] {
             assert!(place.parent().unwrap().is_dir());
             assert!(!place.exists());
         }
         assert_eq!(places.report.extension().unwrap(), "pdf");
         assert_eq!(places.commented.extension().unwrap(), "docx");
+        assert_eq!(places.cited.extension().unwrap(), "html");
+    }
+
+    #[test]
+    fn each_file_is_saved_under_the_name_the_page_has_for_it() {
+        let among = Among::new("each");
+        let files = AuditFiles::default();
+        let places = serde_json::to_value(files.make(&among.0).unwrap()).unwrap();
+        for name in ["report", "commented", "cited"] {
+            fs::write(places[name].as_str().unwrap(), name).unwrap();
+        }
+        for name in ["report", "commented", "cited"] {
+            let which: Which = serde_json::from_value(Value::from(name)).unwrap();
+            let to = among.0.join("saved").with_extension(which.ending());
+            files.copy(which, &to).unwrap();
+            assert_eq!(fs::read_to_string(&to).unwrap(), name);
+        }
     }
 
     #[test]
