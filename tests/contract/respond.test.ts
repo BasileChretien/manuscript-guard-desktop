@@ -82,7 +82,7 @@ test("what the page gives by name is there", () => {
       ["json", "switch"],
       ["open", "switch"],
       // Its words name this one.
-      ["sent", "path"],
+      ["sent", "list"],
     ]),
   );
 });
