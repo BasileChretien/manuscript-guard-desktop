@@ -70,14 +70,24 @@ export function Ending({
   const act = asked && sent.act?.kind === "letter" ? sent.act : null;
   const building = build ? builds.desk.of(build).run : null;
   const isAtWork = isWriting || building?.kind === "running";
+  /** Whether the text was saved last for a draft of the paper, and not for the letter. */
+  const [isForPaper, setForPaper] = useState(false);
   const start = async (draft: boolean, copy: Marked | null) => {
-    if (isAtWork || !(await save())) return;
+    if (isAtWork) return;
+    setForPaper(false);
+    if (!(await save())) return;
     // What was made before is not of this letter.
     if (build && !draft) builds.desk.forget(build);
     const isDone = await sent.start(command, root, { kind: "letter", draft, copy });
     const { run } = sent.desk.of(command);
     if (!isDone || !copy || !build || !run || wentHow(run) !== "made") return;
+    // Of the text that the letter was made from: what was typed meanwhile is saved the next time.
     await builds.start(build, root, { live: false, unchecked: false, marked: copy });
+  };
+  const rebuild = async (command: Command, wanted: Wanted) => {
+    if (isAtWork) return;
+    setForPaper(true);
+    if (await save()) await builds.start(command, root, wanted);
   };
   if (told.rounds.every((one) => one.readable && listed(one).length === 0)) return null;
   const hasCopy = build !== undefined && !isLatex;
@@ -114,7 +124,9 @@ export function Ending({
       {building?.kind === "running" && !isCopy && (
         <p className="note">{t("respond.end.building")}</p>
       )}
-      {isHeld && <NotAllSaved text={text} says={t("respond.end.not_saved")} write={write} />}
+      {isHeld && !isForPaper && (
+        <NotAllSaved text={text} says={t("respond.end.not_saved")} write={write} />
+      )}
       {act && asked && (
         <RunView
           command={command}
@@ -136,12 +148,15 @@ export function Ending({
       {build && copying && (
         <>
           <h2>{t("respond.end.copy")}</h2>
+          {isHeld && isForPaper && (
+            <NotAllSaved text={text} says={t("respond.end.paper_not_saved")} write={write} />
+          )}
           <OfCopy
             run={copying}
             asking={asking}
             builds={builds}
             command={build}
-            start={(wanted) => void builds.start(build, root, wanted)}
+            start={(wanted) => void rebuild(build, wanted)}
           />
         </>
       )}
@@ -357,8 +372,10 @@ function OfCopy({
   const { t } = useTranslation();
   const step = useStep();
   const went = wentCopy(run);
-  const built = toldOf(run)?.built ?? [];
-  const isWithout = built.length > 0 && !built.some(({ kind }) => kind === "marked-up");
+  const { built, against } = toldOf(run) ?? { built: [], against: [] };
+  const hasNone = built.length > 0 && !built.some(({ kind }) => kind === "marked-up");
+  // The engine gives why there is no copy last. A reason beside it is one not to send the paper.
+  const isWithout = hasNone && against.length === 1;
   return (
     <RunView
       command={command}
