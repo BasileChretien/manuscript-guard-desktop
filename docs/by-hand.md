@@ -2,7 +2,7 @@
 
 The tests use invented keys and a stand-in for each provider, on the computer they run on. These steps
 need a real account, so the person whose account it is does them, before a release that changes keys,
-the sign-in or the review panel. Use a paper you may show to the provider, and not one that is
+the sign-in, the review panel or the assistant. Use a paper you may show to the provider, and not one that is
 confidential. Never put a key in an issue, a chat or a file.
 
 The worked example of manuscript-guard will do. Copy its folder `example`, and delete the folder `review`
@@ -43,6 +43,29 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
    provider's site there are as many calls as the page said.
 5. Press **See what would be sent** again, change a word of the paper in another program, then send it.
    It says that nothing was sent, since the paper has changed.
+
+## The assistant
+
+It is on the page of a project that is open, with an engine that has one. Each message is charged to your
+account with the provider.
+
+1. Open the copy of the example and press **Ask the assistant**. Choose a model. Read the page: the
+   provider and its terms, what can be sent, what is never sent. Press **Choose another model**. On the
+   provider's site, your use has not changed.
+2. Choose the model again and press **Yes, start the conversation**. Ask "What does the paper
+   conclude?". The words come as the model writes them. Each thing it read has a line: open one, and
+   it has the text that was sent. The tokens agree with what the provider's site says.
+3. Ask for something long, such as a comment on every paragraph, and press **Stop** while it writes. It
+   stops within a second or two. Press **Try again**: it answers from the start of that answer.
+4. Ask it to write its answer with a picture from a website and a table in Markdown. The page shows the
+   characters it wrote, and no picture.
+5. Start a message, press **Back to the project**, then **Ask the assistant**. The conversation and the
+   words you typed are there. Leave the project and open it again: they are gone.
+6. In **All tools**, run `respond` in the copy with its option for opening a round, then come back to the
+   conversation. The page has a button for the letter of round 1. Before you press it, ask the model to
+   check the paper: the line of that tool says "not done". After your yes to the letter, it runs.
+7. In **Write**, change a sentence and do not save it. Go to the conversation: the button reads
+   "Save and send". Press it and ask what that sentence says. The answer has the changed one.
 
 ## Ollama
 

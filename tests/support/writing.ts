@@ -22,7 +22,7 @@ export const THEN = Date.UTC(2026, 11, 27, 5);
 
 export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-const refused = (code: number, said: string, data: unknown = null): Answer => ({
+export const refused = (code: number, said: string, data: unknown = null): Answer => ({
   kind: "refused",
   code,
   said,

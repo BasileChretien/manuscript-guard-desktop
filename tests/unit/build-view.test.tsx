@@ -15,6 +15,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "../support/assistant.ts";
 import {
   FINDING,
   file,
@@ -110,6 +111,7 @@ async function ready(document: unknown = CAPABLE) {
       aiUses={new AiUses(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}

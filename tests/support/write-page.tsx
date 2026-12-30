@@ -12,6 +12,7 @@ import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { LiveChecks } from "../../src/engine/live.ts";
 import { Session } from "../../src/engine/session.ts";
+import { noAssistant } from "./assistant.ts";
 import "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said } from "../../src/project/project.ts";
@@ -46,7 +47,12 @@ export const TYPED = "# Methods\n\nWe counted everybody.\n";
 export const THEIRS = "# Methods\n\nWe counted.\n\nThen we asked.\n";
 
 /** The app at the page of a project that was opened, with a paper whose text is in the test's hands. */
-export async function opened(folder = new StandInFolder(), live = noChecks(), can = CAPABLE) {
+export async function opened(
+  folder = new StandInFolder(),
+  live = noChecks(),
+  can = CAPABLE,
+  assistant = noAssistant(),
+) {
   const shell = new StandInShell();
   shell.document = can;
   const session = new Session(shell);
@@ -72,6 +78,7 @@ export async function opened(folder = new StandInFolder(), live = noChecks(), ca
       aiUses={new AiUses(turns)}
       rounds={new Rounds(turns)}
       writing={new Writing(session, folder.unsaved, folder.aside, live, edit)}
+      assistant={assistant}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
