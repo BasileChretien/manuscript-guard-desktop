@@ -127,13 +127,9 @@ test("a point can be left out, and what was left out made a point or added to th
   const without = leaveOut(DIVISION, 2);
   expect(at(without, 2)).toMatchObject({ kind: "left-out", says: null, doubts: [] });
   const back = makePoint(without, 2);
-  // It takes the reviewer of the point nearest to it, and a name that is free.
-  expect(at(back, 2)).toMatchObject({
-    kind: "point",
-    reviewer: "reviewer-1",
-    id: "1.1b",
-    label: "",
-  });
+  // It is the point it was, which the person has looked at now.
+  expect(at(back, 2)).toEqual({ ...at(DIVISION, 2), doubts: [] });
+  // One that the engine left out takes the reviewer of the point nearest to it, and a name that is free.
   expect(at(makePoint(DIVISION, 7), 7)).toMatchObject({ reviewer: "reviewer-2", id: "2.1b" });
   const more = takeIn(DIVISION, 5);
   expect(at(more, 4).text).toBe("2. Say how the ages were taken.\n\nReviewer #2:\n");
@@ -141,6 +137,20 @@ test("a point can be left out, and what was left out made a point or added to th
   // There is no point above the first.
   expect(takeIn(DIVISION, 0)).toBe(DIVISION);
   for (const one of [without, back, more]) expect(whole(one)).toBe(LETTER);
+});
+
+test("a point that was left out is the same reviewer's, with its number, once it is one again", () => {
+  // Of the second reviewer, whose first point it is: the one above it is of the first.
+  const back = makePoint(leaveOut(DIVISION, 6), 6);
+  expect(at(back, 6)).toMatchObject({ kind: "point", reviewer: "reviewer-2", id: "2.1" });
+  // Also where the app was closed between the two.
+  const kept = readDivision(JSON.parse(JSON.stringify(leaveOut(DIVISION, 4)))) as Division;
+  expect(at(makePoint(kept, 4), 4)).toEqual({ ...at(DIVISION, 4), doubts: [] });
+  expect(at(DIVISION, 4)).toMatchObject({ id: "1.2", label: "2. " });
+  // Its name can have been given to another meanwhile.
+  const given = rename(leaveOut(DIVISION, 4), 3, { reviewer: "reviewer-1", id: "1.2" });
+  expect(at(makePoint(given, 4), 4)).toMatchObject({ id: "1.2b", label: "2. " });
+  expect(whole(makePoint(given, 4))).toBe(LETTER);
 });
 
 test("a letter in which the engine found no point can be given one", () => {

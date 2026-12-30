@@ -70,9 +70,10 @@ program that runs as you can read it.
 
 A letter from a journal that you divide into the reviewers' points is kept in the app's private folder too,
 with the changes you make, from the moment it is divided. It goes when its points are in the round of
-review, or when you throw it away on the page. If you do neither, or rename or move the paper's folder, it
-stays there for as long as the app is installed. Reviewers write in confidence, and any program that runs
-as you can read it.
+review, or when you throw it away on the page. Where Windows does not let it be removed at once, the page
+says so, and the app tries again. If you do neither, or rename or move the paper's folder, it stays there for
+as long as the app is installed. So does one that the app cannot read any more, until you divide another
+letter for that paper. Reviewers write in confidence, and any program that runs as you can read it.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

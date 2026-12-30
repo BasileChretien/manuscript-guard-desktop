@@ -35,7 +35,7 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
   const { lead, title, done, ask } = useLead(isThere, entered !== null);
   // How the last one went is not said again to who comes back.
   useEffect(() => () => letter.forget(), [letter]);
-  if (doing === "held" || (round === null && !isThere)) return null;
+  if (doing === "held" || (round === null && !isThere && fault === null)) return null;
   const given = (start: Promise<void>) => {
     lead.current = true;
     void start;
@@ -68,7 +68,8 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
       )}
       {fault !== null && (
         <p className="wrong">
-          {t("respond.letter.not_kept")} <OutsideText>{fault}</OutsideText>
+          {t(isThere ? "respond.letter.not_kept" : "respond.letter.not_removed")}{" "}
+          <OutsideText>{fault}</OutsideText>
         </p>
       )}
       {failed && <Why fault={failed} />}

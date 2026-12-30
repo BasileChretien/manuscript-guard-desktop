@@ -19,12 +19,16 @@ export interface Name {
   id: string;
 }
 
-export type PointOf = Name & {
+/** What a point is known by. */
+type Known = Name & {
+  /** The number that the reviewer wrote, at the start of the text. It is no part of the comment. */
+  label: string;
+};
+
+export type PointOf = Known & {
   kind: "point";
   text: string;
   doubts: Doubt[];
-  /** The number that the reviewer wrote, at the start of the text. It is no part of the comment. */
-  label: string;
 };
 
 export type LeftOutOf = {
@@ -33,6 +37,8 @@ export type LeftOutOf = {
   doubts: Doubt[];
   /** Why it is no point, in the engine's words, or `null` where the person left it out. */
   says: string | null;
+  /** The point it was, where the person left it out. The engine reads nothing of this. */
+  was?: Known;
 };
 
 export type Piece = PointOf | LeftOutOf;
@@ -59,14 +65,22 @@ export function readDivision(json: unknown): Division | null {
 
 function readPiece(json: unknown): Piece | null {
   if (!isObject(json) || !isText(json.text)) return null;
-  const { kind, text, reviewer, id, label } = json;
+  const { kind, text } = json;
   const says = json.says ?? null;
   const doubts = every(json.doubts, readDoubt);
   if (!doubts) return null;
-  if (kind === "left-out")
-    return says === null || isText(says) ? { kind, text, doubts, says } : null;
-  if (kind !== "point" || !isPlain(reviewer) || !isPlain(id) || !isPlain(label)) return null;
-  return { kind, text, doubts, reviewer, id, label };
+  if (kind === "left-out") {
+    const was = readKnown(json.was);
+    return says === null || isText(says) ? { kind, text, doubts, says, ...(was && { was }) } : null;
+  }
+  const known = readKnown(json);
+  return kind === "point" && known ? { kind, text, doubts, ...known } : null;
+}
+
+function readKnown(json: unknown): Known | null {
+  if (!isObject(json)) return null;
+  const { reviewer, id, label } = json;
+  return isPlain(reviewer) && isPlain(id) && isPlain(label) ? { reviewer, id, label } : null;
 }
 
 /** Most points of a letter without numbers have no label, and a name can be empty as it is typed. */
@@ -133,31 +147,41 @@ const SENTENCES = new Intl.Segmenter(undefined, { granularity: "sentence" });
 export function leaveOut(division: Division, at: number): Division {
   const one = division.pieces[at];
   if (one?.kind !== "point") return division;
-  return become(division, at, at + 1, { kind: "left-out", text: one.text, doubts: [], says: null });
+  const { text, reviewer, id, label } = one;
+  const was = { reviewer, id, label };
+  return become(division, at, at + 1, { kind: "left-out", text, doubts: [], says: null, was });
 }
 
-/** What was left out at `at` as a point, by the reviewer of the point nearest above it. */
+/** What was left out at `at` as a point: the one it was, or a new one. */
 export function makePoint(division: Division, at: number): Division {
-  const { pieces } = division;
-  const one = pieces[at];
+  const one = division.pieces[at];
   if (one?.kind !== "left-out") return division;
+  const { text, was } = one;
+  const known = was
+    ? { ...was, id: isTaken(division, was) ? free(division, was) : was.id }
+    : newAt(division, at);
+  return become(division, at, at + 1, { kind: "point", text, doubts: [], ...known });
+}
+
+/** By the reviewer of the point nearest above it, or else below. */
+function newAt(division: Division, at: number): Known {
+  const { pieces } = division;
   const isPoint = (piece: Piece): piece is PointOf => piece.kind === "point";
   const near = pieces.slice(0, at).findLast(isPoint) ?? pieces.slice(at).find(isPoint);
-  const { reviewer, id } = near
-    ? { reviewer: near.reviewer, id: free(division, near) }
-    : { reviewer: "reviewer-1", id: "1.1" };
-  const { text } = one;
-  return become(division, at, at + 1, { kind: "point", text, doubts: [], label: "", reviewer, id });
+  return near
+    ? { reviewer: near.reviewer, id: free(division, near), label: "" }
+    : { reviewer: "reviewer-1", id: "1.1", label: "" };
 }
 
 /** A name after this one's that no point of the reviewer has: 1.2b after 1.2. */
-function free({ pieces }: Division, { reviewer, id }: Name): string {
-  const isTaken = (name: string) =>
-    pieces.some((one) => one.kind === "point" && one.reviewer === reviewer && one.id === name);
+function free(division: Division, { reviewer, id }: Name): string {
   const letters = [..."bcdefghijklmnopqrstuvwxyz"].map((letter) => `${id}${letter}`);
-  const name = letters.find((one) => !isTaken(one));
-  return name ?? free({ pieces } as Division, { reviewer, id: `${id}z` });
+  const name = letters.find((one) => !isTaken(division, { reviewer, id: one }));
+  return name ?? free(division, { reviewer, id: `${id}z` });
 }
+
+const isTaken = ({ pieces }: Division, { reviewer, id }: Name): boolean =>
+  pieces.some((one) => one.kind === "point" && one.reviewer === reviewer && one.id === id);
 
 export function rename(division: Division, at: number, { reviewer, id }: Name): Division {
   const one = division.pieces[at];

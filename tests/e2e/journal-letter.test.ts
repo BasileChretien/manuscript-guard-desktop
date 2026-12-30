@@ -110,7 +110,7 @@ describe("the letter of the journal", () => {
 
   test("its points go in the round, and nothing of it is kept", LONGER, async () => {
     await press("Put the points in round 1");
-    await says(/^4 points of the letter are now in round 1\./);
+    await says(/^4 points of the letter were added to round 1\./);
     await says("4 points: 0 answered, 0 refused by the checks, 4 not answered.");
     // Where the example stood, by its name, is now the reviewer's own point.
     const point = app.page.getByRole("region", { name: "Point 1.1 of reviewer-1", exact: true });

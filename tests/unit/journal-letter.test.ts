@@ -254,6 +254,55 @@ test("a letter that cannot be read or kept is said, with what Windows says", asy
   expect(letter.state.failed).toEqual({ what: "held", said: null });
 });
 
+test("a letter that could not be kept is as the person left it after a visit to another project", async () => {
+  const { letter, store } = await page();
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  store.says = "The disk is full.";
+  letter.change(join(division(letter), 3));
+  const left = letter.state.division;
+  await letter.enter(OTHER);
+  expect(letter.state).toMatchObject({ division: null, fault: null });
+  await letter.enter(ROOT);
+  // And not as it is on the disk, from before the change.
+  expect(letter.state).toMatchObject({ failed: null, fault: "The disk is full." });
+  expect(letter.state.division).toEqual(left);
+  store.says = null;
+  await letter.keepNow();
+  expect(letter.state.fault).toBeNull();
+  expect(JSON.parse(store.kept.get(ROOT) as string).division).toEqual(left);
+});
+
+test("a letter that was thrown away and could not go is not shown again, and goes once it can", async () => {
+  const { letter, store } = await page();
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  store.says = "Another program has it open.";
+  letter.discard();
+  await letter.keepNow();
+  const none = { division: null, failed: null, fault: "Another program has it open." };
+  expect(letter.state).toMatchObject(none);
+  await letter.enter(OTHER);
+  await letter.enter(ROOT);
+  expect(letter.state).toMatchObject(none);
+  expect(store.kept.size).toBe(1);
+  store.says = null;
+  await letter.keepNow();
+  expect(letter.state.fault).toBeNull();
+  expect(store.kept.size).toBe(0);
+});
+
+test("that a letter could not go is said also where the last change of it could not be kept", async () => {
+  const { letter, store } = await page();
+  store.says = "Access is denied.";
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  letter.discard();
+  await letter.keepNow();
+  // In the same words of Windows.
+  expect(letter.state).toMatchObject({ division: null, fault: "Access is denied." });
+});
+
 test("what an engine says of one project's letter is not heard at another's page", async () => {
   const { promise, resolve } = Promise.withResolvers<Answer>();
   const { letter } = await page(promise);

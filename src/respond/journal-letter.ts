@@ -51,7 +51,8 @@ export interface LetterState {
   failed: Fault | null;
   /** The round its points went in, how many they were, and how many it had already. */
   entered: { round: number; added: number; kept: number } | null;
-  /** Why the letter could not be kept the last time, where it could not. */
+  /** Why the letter could not be kept the last time, or could not be removed where there is none here,
+   * if that is so. */
   fault: string | null;
 }
 
@@ -113,7 +114,7 @@ export class JournalLetter {
     const copy = this.#copy(root);
     this.#unfollow = copy.subscribe(() => this.#become({ fault: copy.fault }));
     this.#past = [];
-    this.#become({ ...NONE, doing: "held" });
+    this.#become({ ...NONE, doing: "held", fault: copy.fault });
     const visit = this.#visit;
     const change = await this.#held(root);
     if (visit === this.#visit) this.#become({ doing: null, ...change });
@@ -123,7 +124,9 @@ export class JournalLetter {
     try {
       // The last change of it can be on its way there.
       await this.#safety.now();
-      const held = await this.#store.held(root);
+      const copy = this.#copy(root);
+      // Where it could not, the disk still has the letter of before that, or one that was thrown away.
+      const held = copy.fault === null ? await this.#store.held(root) : copy.unsaved;
       if (held === null) return {};
       const read = readKept(held);
       if (!read) return { failed: { what: "held", said: null } };
@@ -212,10 +215,16 @@ export class JournalLetter {
   }
 
   #drop(entered: LetterState["entered"]): void {
-    if (this.#root === null) return;
+    const root = this.#root;
+    if (root === null) return;
     this.#past = [];
     this.#become({ ...NONE, entered });
-    this.#copy(this.#root).settled();
+    const copy = this.#copy(root);
+    copy.settled();
+    // The copy tells only of a fault that is another than the last.
+    void copy.now().then(() => {
+      if (this.#root === root) this.#become({ fault: copy.fault });
+    });
   }
 
   /** Has the engine put the points in this round, unless it was saved since it was read. */

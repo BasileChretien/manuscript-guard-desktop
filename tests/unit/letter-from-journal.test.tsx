@@ -60,6 +60,16 @@ async function letter(change: object = {}, given: Parameters<typeof answering>[1
   return app;
 }
 
+/** Whether everyone can read the page, and every word of it can be translated. */
+async function look(app: { view: { container: HTMLElement } }) {
+  await act(() => i18n.changeLanguage("en"));
+  const { violations } = await axe.run(app.view.container);
+  expect(violations).toEqual([]);
+  await act(() => i18n.changeLanguage(INVENTED));
+  expect(notTranslated(app.view.container)).toEqual([]);
+  await act(() => i18n.changeLanguage("en"));
+}
+
 test("a pasted letter is shown whole, by point, with what is not sure of it", async () => {
   const { asked } = await letter();
   expect(asked()[0]).toMatchObject({ method: "letter/divide", params: { text: LETTER } });
@@ -204,7 +214,7 @@ test("a point is left out, and what was left out is made one or added to the one
   await press("It is no point");
   expect(names()[2]).toBe("No point");
   await press("Make it a point");
-  expect(names()[2]).toBe("reviewer-1, point 1.1b");
+  expect(names()[2]).toBe("reviewer-1, point 1.0");
   const heading = pieces().getAllByRole("button", { name: "No point" })[2] as HTMLElement;
   await user.click(heading);
   await press("Add it to the point above");
@@ -227,15 +237,24 @@ test("the points go in the last round, and the page says how many", async () => 
   expect(screen.getByText("Putting the points in the round.")).toBeVisible();
   expect(button(PUT)).toHaveAttribute("aria-disabled", "true");
   await answers({ result: { file: "a", digest: "1", added: 3, kept: 1 } });
-  const done = await screen.findByText(/^3 points of the letter are now in round 2/);
+  const done = await screen.findByText(/^3 points of the letter were added to round 2\./);
   expect(done).toHaveTextContent("1 was there already, and stays with its answer.");
   expect(done).toHaveFocus();
   expect(screen.queryByRole("button", { name: PUT })).toBeNull();
   await ends("respond", TWO, 1);
   // Of the next letter that is not said.
   await press("Put the journal’s letter in round 2");
-  expect(screen.queryByText(/of the letter are now in round 2/)).toBeNull();
+  expect(screen.queryByText(/of the letter were added to round 2/)).toBeNull();
   expect(screen.getByLabelText("The text of the letter")).toHaveValue("");
+});
+
+test("where the round has all the points already, the page does not say that it has none", async () => {
+  const { press, answers } = await letter();
+  await press(PUT);
+  await answers({ result: { file: "a", digest: "1", added: 0, kept: 4 } });
+  expect(await screen.findByText(/^No point of the letter/)).toHaveTextContent(
+    /^No point of the letter had to be added to round 2\. 4 were there already, and stay with their answers\.$/,
+  );
 });
 
 test("where the round was saved since, the page says to press once more", async () => {
@@ -322,20 +341,40 @@ test("a letter that could not be read or kept is said", async () => {
   expect(screen.getByText("Access is denied.")).toBeVisible();
 });
 
+test.each([
+  ["a round is open", TWO],
+  ["none is", said([])],
+])("a letter that could not be removed is not said to be lost, where %s", async (_, json) => {
+  const letters = new StandInStore();
+  letters.kept.set(ROOT, JSON.stringify({ text: LETTER, division: divided() }));
+  const app = await page(json, { letters });
+  letters.says = "The file is in use.";
+  await app.press("Throw the letter away");
+  await app.press("Yes, throw it away");
+  expect(await screen.findByText(/^The letter could not be removed/)).toHaveTextContent(
+    "The letter could not be removed from this computer yet. The app tries again. If you close it before that is done, the letter is here again the next time. The file is in use.",
+  );
+  expect(screen.queryByText(/could not be kept on this computer/)).toBeNull();
+  await look(app);
+});
+
+test("a letter that could not be kept is said to be lost if the app is closed", async () => {
+  const letters = new StandInStore();
+  letters.kept.set(ROOT, JSON.stringify({ text: LETTER, division: divided() }));
+  const { press } = await page(TWO, { letters });
+  letters.says = "The disk is full.";
+  await press("reviewer-1, point 1.0");
+  await press("It is no point");
+  const said = await screen.findByText(/could not be kept on this computer/, {}, { timeout: 8000 });
+  expect(said).toHaveTextContent("The disk is full.");
+}, 20_000);
+
 test("no letter is asked for where no round is open", async () => {
   await page(said([]));
   expect(screen.queryByRole("button", { name: /the journal’s letter/ })).toBeNull();
 });
 
 test("everyone can read it, and every word of it can be translated", async () => {
-  const look = async (app: { view: { container: HTMLElement } }) => {
-    await act(() => i18n.changeLanguage("en"));
-    const { violations } = await axe.run(app.view.container);
-    expect(violations).toEqual([]);
-    await act(() => i18n.changeLanguage(INVENTED));
-    expect(notTranslated(app.view.container)).toEqual([]);
-    await act(() => i18n.changeLanguage("en"));
-  };
   const hidden = { said: ["12 words in white, on line 3"] };
   const doubts = [{ code: "one-voice", says: "No reviewer is named in it." }];
   const app = await letter({ screened: hidden, doubts });
