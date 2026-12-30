@@ -13,10 +13,9 @@ const FILE = createRequire(import.meta.url)
   .resolve("@codemirror/view")
   .replace(/cjs$/, "js");
 const code = readFileSync(FILE, "utf-8");
-const REPAIR = "if (tile.breakAfter && !this.isAtDocEnd(cur)) this.lineBreak();";
+const REPAIR = "if (tile.breakAfter) this.lineBreak();";
 /** The same, as a bundler writes it. */
-const WRITTEN =
-  /tile\.breakAfter && !this\.isAtDocEnd\(cur\)\) this\.lineBreak\(\);\s*\} else if \(isText/;
+const WRITTEN = /if \(tile\.breakAfter\) this\.lineBreak\(\);\s*\} else if \(isText/;
 
 test("the pinned CodeMirror is repaired, in one place, and each line keeps its number", () => {
   const [before, now] = [code.split("\n"), repaired(code).split("\n")];

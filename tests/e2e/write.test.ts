@@ -498,9 +498,9 @@ describe("the page for writing", () => {
   // The app is built with a repair of CodeMirror (`scripts/codemirror-repair.ts`), and so is the page of
   // the editor's own tests: each by its own settings.
   test("in a long paper no line is lost to what an input method brings", LONG, async () => {
-    const paragraphs = Array.from({ length: 70 }, (_, at) => `Plain words, the ${at}th time.\n`);
-    // The last line that is not drawn is empty in one of these two.
-    for (const paper of [paragraphs.join("\n"), paragraphs.toSpliced(60, 0, "").join("\n")]) {
+    const lines = Array.from({ length: 140 }, (_, at) => `Plain words, the ${at}th time.\n`);
+    // An empty line would be lost in the first, and in the second two lines would become one.
+    for (const paper of [lines.join("\n"), lines.join("")]) {
       writeFileSync(manuscript, paper);
       await says(/^This file was changed outside the app\. You had nothing unsaved/);
       await press("I have seen it");
