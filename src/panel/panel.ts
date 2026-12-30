@@ -14,6 +14,7 @@ import {
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
 import { Models } from "./models.ts";
+import { Wrote } from "./wrote.ts";
 
 interface Printed {
   printed: string;
@@ -25,7 +26,8 @@ export type Phase =
   | { kind: "none" }
   /** The engine makes the requests, and sends none. */
   | { kind: "looking"; folder: string }
-  | { kind: "shown"; folder: string; sending: Sending }
+  /** `asked` is the round that the person asked about, where they named one. */
+  | { kind: "shown"; folder: string; sending: Sending; asked: number | undefined }
   /** The engine could not say what it would send. `said` is why, in its words. */
   | { kind: "unshown"; folder: string; outcome: Outcome; said: string }
   | ({ kind: "sending"; folder: string; step: Step | null; stopping: boolean } & Printed)
@@ -42,6 +44,8 @@ export interface PanelState {
 export class Panel extends Store<PanelState> {
   /** Who reads. Another list makes other requests. */
   readonly models: Models;
+  /** What the readers wrote. */
+  readonly wrote: Wrote;
   readonly #engine: Pick<EngineClient, "run">;
   readonly #providers: Providers;
   #job: RunningJob | undefined;
@@ -51,6 +55,7 @@ export class Panel extends Store<PanelState> {
     this.#engine = engine;
     this.#providers = providers;
     this.models = new Models(engine, () => this.choose({}));
+    this.wrote = new Wrote(engine);
   }
 
   get busy(): boolean {
@@ -58,18 +63,25 @@ export class Panel extends Store<PanelState> {
     return kind === "looking" || kind === "sending";
   }
 
+  /** Whether the engine does something for the page, so that nothing else can begin. */
+  get held(): boolean {
+    return this.busy || this.models.busy || this.wrote.busy;
+  }
+
   /** Another choice makes other requests, so what was shown of the last is taken away. */
   choose(choice: { design?: boolean; oneEach?: boolean }): void {
     if (!this.busy) this.become({ ...choice, phase: { kind: "none" } });
   }
 
-  /** Asks the engine what it would send, which sends nothing. */
-  async look(folder: string): Promise<void> {
-    if (this.busy || this.models.busy) return;
+  /** Asks the engine what it would send, which sends nothing. Where no round is `asked` about, it takes
+   * the first that waits for somebody, or else the next. */
+  async look(folder: string, asked?: number): Promise<void> {
+    if (this.held) return;
     const { design, oneEach } = this.state;
     this.become({ phase: { kind: "looking", folder } });
     let said = "";
-    const values = { run: true, dry_run: true, json: true, ...options(design, oneEach) };
+    const of = asked === undefined ? {} : { round: asked };
+    const values = { run: true, dry_run: true, json: true, ...of, ...options(design, oneEach) };
     const outcome = await this.#run(folder, values, undefined, (event) => {
       if (event.kind === "output" && event.stream === "stderr") said += event.text;
     });
@@ -81,7 +93,7 @@ export class Panel extends Store<PanelState> {
       void this.#providers.lookForOllama();
       await this.models.again();
     }
-    this.become({ phase: { kind: "shown", folder, sending } });
+    this.become({ phase: { kind: "shown", folder, sending, asked } });
     await this.#providers.lookForKeys(placesOf(sending.to));
   }
 
@@ -103,7 +115,7 @@ export class Panel extends Store<PanelState> {
   /** Sends what is shown. To be called on the person's own yes to it, and by nothing else. */
   async send(): Promise<void> {
     const { phase } = this.state;
-    if (phase.kind !== "shown" || !this.sendable(phase.sending)) return;
+    if (this.held || phase.kind !== "shown" || !this.sendable(phase.sending)) return;
     const { folder, sending } = phase;
     const { design, one_each, fingerprint: agreed, round } = sending;
     const values = { run: true, yes: true, agreed, round, ...options(design, one_each) };
@@ -114,6 +126,8 @@ export class Panel extends Store<PanelState> {
     );
     const { printed, cut } = this.#sending ?? begun;
     this.become({ phase: { kind: "ended", folder, outcome, printed, cut } });
+    // One that was stopped can have filed some of the readings.
+    if (!design && SENT.includes(outcome.kind)) await this.wrote.look(folder);
   }
 
   readonly stop = (): void => {
@@ -156,6 +170,9 @@ export class Panel extends Store<PanelState> {
     this.become({ phase: { ...sending, printed: all.slice(-PRINTED_KEPT), cut } });
   }
 }
+
+/** How a run ends that can have sent something, where the engine is still there to be asked. */
+const SENT: readonly Outcome["kind"][] = ["done", "stopped", "late"];
 
 const options = (design: boolean, one_each: boolean) => ({
   ...(design && { design }),

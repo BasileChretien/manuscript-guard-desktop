@@ -9,12 +9,12 @@ import { join } from "node:path";
 
 export const VARIABLE = "MANUSCRIPT_GUARD_DESKTOP_TEST_KEY";
 
-const READING = JSON.stringify({
+const READING = {
   verdict: "minor-revision",
   summary: "What was counted is not said.",
   rejection_tests: [{ test: "Nothing was counted.", holds: false, evidence: "It says so." }],
-  findings: [{ severity: "minor", where: "Methods", finding: "Say what was counted." }],
-});
+  findings: [{ severity: "minor", where: "Methods", finding: "Say what was counted." }] as object[],
+};
 
 export class Lab {
   readonly calls: { key: string | undefined; asked: string }[] = [];
@@ -23,6 +23,7 @@ export class Lab {
   readonly #server: Server;
   #models = ["lab/a-model"];
   #more = "";
+  #reading = READING;
 
   private constructor(server: Server) {
     this.#server = server;
@@ -58,6 +59,11 @@ export class Lab {
     this.#settle();
   }
 
+  /** What the models find from now on. */
+  finds(...findings: object[]): void {
+    this.#reading = { ...READING, findings };
+  }
+
   /** Adds a line to the paper's settings. */
   settings(line: string): void {
     this.#more = `${line}\n`;
@@ -80,7 +86,7 @@ export class Lab {
       });
       asked.on("end", () => {
         lab.calls.push({ key: asked.headers.authorization, asked: read });
-        const message = { role: "assistant", content: READING };
+        const message = { role: "assistant", content: JSON.stringify(lab.#reading) };
         const choices = [{ message, finish_reason: "stop" }];
         answer.setHeader("Content-Type", "application/json");
         answer.end(JSON.stringify({ id: "a", model: "a-model", choices }));
