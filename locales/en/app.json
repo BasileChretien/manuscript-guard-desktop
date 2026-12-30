@@ -159,6 +159,12 @@
     "from_to": "This takes a whole number from {{least}} to {{most}}.",
     "or_more": "This takes a whole number, {{least}} or more.",
     "or_less": "This takes a whole number, {{most}} or less.",
+    "each": {
+      "number": "Each line has to be a whole number.",
+      "from_to": "Each line has to be a whole number from {{least}} to {{most}}.",
+      "or_more": "Each line has to be a whole number, {{least}} or more.",
+      "or_less": "Each line has to be a whole number, {{most}} or less."
+    },
     "at_least_one": "This takes at least {{count, number}} line.",
     "at_least_other": "This takes at least {{count, number}} lines.",
     "exactly_one": "This takes {{count, number}} line, no more and no less.",
