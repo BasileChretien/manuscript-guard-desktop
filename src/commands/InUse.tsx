@@ -4,12 +4,20 @@
 import { useTranslation } from "react-i18next";
 import type { Outcome } from "../engine/client.ts";
 
+interface DoingGiven {
+  says: string;
+  waitsFor: string | null;
+  /** Whether the engine has answered what the person asked, and it is the reading after it that waits. */
+  isAnswered?: boolean;
+}
+
 /** What a job does, or that it has not begun, since an agent's tool runs the command `waitsFor` in the
  * paper. The engine cannot always say which that is, and gives an empty name then. */
-export function Doing({ says, waitsFor }: { says: string; waitsFor: string | null }) {
+export function Doing({ says, waitsFor, isAnswered = false }: DoingGiven) {
   const { t } = useTranslation();
   if (waitsFor === null) return says;
-  return waitsFor === "" ? t("run.waiting_unnamed") : t("run.waiting", { command: waitsFor });
+  const waiting = isAnswered ? "run.waiting_after" : "run.waiting";
+  return waitsFor === "" ? t(`${waiting}_unnamed`) : t(waiting, { command: waitsFor });
 }
 
 /** Why a job was refused: the person's own command that runs there, and where. */

@@ -18,7 +18,7 @@ import { EngineText, PersonText } from "../quoted.tsx";
 import type { OllamaModel, Providers } from "../settings/providers.ts";
 import { eachOnce, OnThisComputer } from "../settings/Settings.tsx";
 import { Trains } from "../settings/TermsOf.tsx";
-import { type Change, knownOf, type List, type Models } from "./models.ts";
+import { type Change, isUnderWay, knownOf, type List, type Models } from "./models.ts";
 import { Not } from "./NotRun.tsx";
 import { Added, Aside } from "./Statement.tsx";
 
@@ -46,7 +46,7 @@ export function ModelList({ models, providers, folder, held, show }: Given) {
     if (!held) read();
     void providers.lookForOllama();
   };
-  const over = change !== null && change.kind !== "writing";
+  const over = change !== null && !isUnderWay(change);
   useEffect(() => {
     // What was pressed can have gone with the change, and the focus with it.
     if (over && document.activeElement === document.body) title.current?.focus();
@@ -133,7 +133,10 @@ interface StatusGiven {
 function Status({ list, change, reading, waitsFor }: StatusGiven) {
   const { t } = useTranslation();
   if (reading) return <Doing says={t("models.reading")} waitsFor={waitsFor} />;
-  if (change?.kind === "writing") return <Doing says={t("models.writing")} waitsFor={waitsFor} />;
+  if (isUnderWay(change)) {
+    const isAnswered = change?.kind === "answered";
+    return <Doing says={t("models.writing")} waitsFor={waitsFor} isAnswered={isAnswered} />;
+  }
   const count = list?.kind === "read" ? list.paper.models.length : null;
   return (
     <>

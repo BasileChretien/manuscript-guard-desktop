@@ -49,7 +49,13 @@ export function AiUseScreen({ command, use, project, back, write }: Given) {
         </Button>
       </div>
       <p role="status" className="status">
-        {doing && <Doing says={t(`ai_use.doing.${doing}`)} waitsFor={waitsFor} />}
+        {doing && (
+          <Doing
+            says={t(doing === "reading" ? "ai_use.doing.reading" : "ai_use.doing.declaring")}
+            waitsFor={waitsFor}
+            isAnswered={doing === "answered"}
+          />
+        )}
         {!doing &&
           last?.kind === "declared" &&
           t(draft === null ? "ai_use.written" : "ai_use.written_but")}

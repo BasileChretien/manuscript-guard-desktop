@@ -384,7 +384,18 @@ test("a run that waits for an agent's tool says for what, and can be stopped", a
   await app.press("Stop");
   expect(status).toHaveTextContent("Stopping.");
   await app.says({ id, error: { code: -32800, message: "cancelled" } });
-  expect(status).toHaveTextContent("You stopped it");
+  expect(status).toHaveTextContent(/^You stopped it before it started\. Nothing was run\.$/);
+});
+
+test("the list of tools says of one that waits that it does, and not that it runs", async () => {
+  const app = await ready();
+  await SCREENS["a run that waits for an agent's tool"]?.(app);
+  await app.press(words("form.back"));
+  await screen.findByRole("searchbox");
+  expect(screen.queryByText(words("tools.running"))).toBeNull();
+  expect(screen.getByText(words("tools.waiting"))).toBeInTheDocument();
+  await app.says({ method: "job/begun", params: { id: app.runs()[0]?.id } });
+  expect(screen.getByText(words("tools.running"))).toBeInTheDocument();
 });
 
 test("the keyboard keeps its place when a run starts, when it is stopped and when it ends", async () => {
@@ -429,7 +440,7 @@ test.each([
   [
     "another job is there",
     answer(-32001, { id: 4, command: "build" }),
-    /^It did not run, because build still runs in the same paper or folder\. Wait for it, or stop it first\.$/,
+    /^It did not run, because build is under way, or waits its turn, in the same paper or folder\. Wait for it, or stop it first\.$/,
   ],
   [
     "one of another window is",

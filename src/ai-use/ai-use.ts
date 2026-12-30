@@ -29,8 +29,9 @@ export interface UseState {
   told: AiUse | null;
   /** Why it could not be read the last time, where it could not. */
   failed: NotDone | null;
-  /** What runs that the person asked for. */
-  doing: "reading" | "declaring" | null;
+  /** What runs that the person asked for. It is `answered` once the engine is done with a declaration, and
+   * reads what is on record after it. */
+  doing: "reading" | "declaring" | "answered" | null;
   /** The command of an AI agent that this waits for, or `null` where it waits for none. */
   waitsFor: string | null;
   /** What the person has filled in and not declared. */
@@ -90,7 +91,8 @@ export class UseOfAi extends Store<UseState> {
 
   /** The person leaves the declaration as it is, which nobody can while another is written. */
   keep(): void {
-    if (this.state.doing === "declaring") return;
+    const { doing } = this.state;
+    if (doing === "declaring" || doing === "answered") return;
     this.become({ draft: null, last: null });
   }
 
@@ -100,6 +102,7 @@ export class UseOfAi extends Store<UseState> {
     const { draft } = this.state;
     this.become({ doing: "declaring", last: null });
     const done = await this.#run("run", "declare", asked.values);
+    this.become({ doing: "answered" });
     const now = await this.#read("run");
     const last = lastOf(asked, done, now.failed ? null : now.told);
     // What was filled in since the yes is no part of it, and stays.

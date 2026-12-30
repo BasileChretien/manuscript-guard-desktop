@@ -231,7 +231,9 @@ test("where the rounds cannot be read after one was stopped, none is opened befo
 test("one that did not run is said not to have, and opened nothing", async () => {
   const app = await opening();
   await app.fails(-32001, "busy", { command: "build" });
-  expect(went()).toHaveTextContent(/build still runs in the same paper or folder/);
+  expect(went()).toHaveTextContent(
+    /build is under way, or waits its turn, in the same paper or folder/,
+  );
   expect(screen.queryByText(/^A round may have been opened/)).toBeNull();
 });
 

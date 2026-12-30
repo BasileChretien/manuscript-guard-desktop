@@ -35,6 +35,8 @@ export interface NotDone {
 /** The last change the person made to the list. */
 export type Change = { reader: string; adds: boolean } & (
   | { kind: "writing" }
+  /** The engine has answered, and the list is read again to see what it holds. */
+  | { kind: "answered" }
   | { kind: "written" }
   /** Not made, since the engine finds another paper for the folder than the one that was shown. */
   | { kind: "other-paper" }
@@ -43,6 +45,10 @@ export type Change = { reader: string; adds: boolean } & (
   /** `isJudged` where the engine looked at the list it was to write, and would not have it. */
   | ({ kind: "refused"; isJudged: boolean } & NotDone)
 );
+
+/** Whether the engine is still at work on it. */
+export const isUnderWay = (change: Change | null): boolean =>
+  change?.kind === "writing" || change?.kind === "answered";
 
 /** What still holds of the last change once the list is read again, which nobody asked to see: that it
  * was not made, unless what it was not made for is over by now. */
@@ -83,7 +89,7 @@ export class Models extends Store<ModelsState> {
 
   get busy(): boolean {
     const { reading, change } = this.state;
-    return reading !== null || change?.kind === "writing";
+    return reading !== null || isUnderWay(change);
   }
 
   /** Reads the list, which the person asked to see. */
@@ -167,6 +173,7 @@ export class Models extends Store<ModelsState> {
       this.become({ list: now, change: refused });
       return false;
     }
+    this.become({ change: { kind: "answered", reader, adds } });
     const after = await this.#read(folder);
     // It can have been written with no answer to say so.
     const holds =

@@ -53,8 +53,10 @@ export const waitsAfter = (event: JobEvent): string | null =>
 export type Outcome =
   /** `line` is what a person would type at a terminal for the same, after the program's name. */
   | { kind: "done"; exit: number; line: string[]; json: unknown }
-  | { kind: "stopped" }
-  /** Another job of the person's, of `command`, runs in the paper: one of this window's, or one that
+  /** `isUnbegun` where it was stopped while it waited for an agent's tool, so that nothing was run. */
+  | { kind: "stopped"; isUnbegun?: true }
+  /** Another job of the person's, of `command`, has the paper: one of this window's, which can be one that
+   * waits its turn itself, or one that
    * another window or program started, of which the name can be empty. */
   | { kind: "busy"; command: string; isElsewhere: boolean }
   | { kind: "late" }
@@ -151,11 +153,21 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
       );
       // The library writes a request as it is made, and does not say which number it gave it.
       const id = noting.last;
-      if (id !== undefined) jobs.set(id, on);
+      let isWaiting = false;
+      const hear = (event: JobEvent) => {
+        isWaiting = event.kind === "waiting";
+        on(event);
+      };
+      if (id !== undefined) jobs.set(id, hear);
       const ended = answer
         .then(
           ({ exit, line, json }): Outcome => ({ kind: "done", exit, line, json }),
-          (error): Outcome => noting.keyFault(id) ?? outcomeOf(error),
+          (error): Outcome => {
+            const outcome = noting.keyFault(id) ?? outcomeOf(error);
+            return outcome.kind === "stopped" && isWaiting
+              ? { ...outcome, isUnbegun: true }
+              : outcome;
+          },
         )
         .finally(() => {
           if (id !== undefined) jobs.delete(id);

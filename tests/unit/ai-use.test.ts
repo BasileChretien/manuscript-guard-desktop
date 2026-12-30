@@ -242,9 +242,11 @@ test("a declaration that waits for an agent's tool says for which, and what is r
   void use.declare(no(NOTHING_SAID));
   jobs.at(-1)?.say({ kind: "waiting", command: "bind" });
   expect(use.state).toMatchObject({ doing: "declaring", waitsFor: "bind" });
-  await ends({ kind: "late" });
-  expect(use.state).toMatchObject({ doing: "declaring", waitsFor: null });
-  await ends(says(NOTHING_SAID));
+  await ends(done());
+  // The declaration is in the file by now. What waits is the reading after it.
+  jobs.at(-1)?.say({ kind: "waiting", command: "build" });
+  expect(use.state).toMatchObject({ doing: "answered", waitsFor: "build" });
+  await ends(says(SAID_NONE));
   expect(use.state).toMatchObject({ doing: null, waitsFor: null });
 });
 

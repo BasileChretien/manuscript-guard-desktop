@@ -130,6 +130,8 @@ export function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) 
         );
       }
       return outcome.exit === 0 ? t("run.done") : t("run.failed", { exit: outcome.exit });
+    case "stopped":
+      return t(outcome.isUnbegun ? "run.unbegun" : "run.stopped");
     case "busy":
       return <Busy outcome={outcome} />;
     case "refused":

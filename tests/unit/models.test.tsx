@@ -435,13 +435,29 @@ test("a list that waits for an agent's tool is said to, while it is read and whi
   expect(screen.getByText(words("models.writing"))).toBeInTheDocument();
 });
 
+test("a list that is written is not said not to have started, where the reading after it waits", async () => {
+  const { shows, lists, wrote, press, says, runs } = await page();
+  await shows([LARGE, SMALL]);
+  const waits = () =>
+    says({ method: "job/waiting", params: { id: runs().at(-1).id, command: "bind" } });
+  await press("Remove mistral/large");
+  await lists([LARGE, SMALL]);
+  await waits();
+  // It is not written yet.
+  expect(screen.getByText(words("run.waiting", { command: "bind" }))).toBeInTheDocument();
+  await wrote();
+  await waits();
+  expect(screen.queryByText(words("run.waiting", { command: "bind" }))).toBeNull();
+  expect(screen.getByText(words("run.waiting_after", { command: "bind" }))).toBeInTheDocument();
+});
+
 test("a change that could not begin is said not to be made, and the list stays", async () => {
   const { shows, press, answers, runs } = await page();
   await shows([LARGE, SMALL]);
   await press("Remove mistral/large");
   await answers({ error: { code: -32001, message: "busy", data: { command: "build" } } });
   expect(screen.getByRole("alert")).toHaveTextContent("The paper’s list was not changed.");
-  expect(screen.getByRole("alert")).toHaveTextContent("build still runs");
+  expect(screen.getByRole("alert")).toHaveTextContent("build is under way");
   expect(listed()).toHaveLength(2);
   expect(document.body).not.toHaveFocus();
   expect(runs()).toHaveLength(2);
@@ -715,14 +731,14 @@ test("a list that could not be read is read again once what would be sent is kno
   await picks("Provider", "Ollama");
   await press("Read the list again");
   await answers(BUSY);
-  expect(screen.getByText(/build still runs/)).toBeInTheDocument();
+  expect(screen.getByText(/build is under way/)).toBeInTheDocument();
   keys.found = withOllama().found;
   await press("See what would be sent");
   const stays = { ...UNTOLD, goes: "this-machine", where: STAYS } as const;
   await answers(answered(sendingTo(stays)));
   expect(runs().at(-1).params).toEqual(READS);
   await lists([stays]);
-  expect(screen.queryByText(/build still runs/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/build is under way/)).not.toBeInTheDocument();
   expect(listed()[0]).toContain(RUNS_HERE);
   await waitFor(() => expect(screen.queryByText(/^Ollama is not running/)).not.toBeInTheDocument());
 });
@@ -765,8 +781,8 @@ test("where a list cannot be read twice, the last reason is given, and not the o
   await answers(BUSY);
   expect(screen.queryByText(/mapping values/)).not.toBeInTheDocument();
   const [list, change, ...others] = screen.getAllByRole("alert");
-  expect(list).toHaveTextContent(/could not read the paper’s list.*build still runs/);
-  expect(change).toHaveTextContent(/list was not changed.*build still runs/);
+  expect(list).toHaveTextContent(/could not read the paper’s list.*build is under way/);
+  expect(change).toHaveTextContent(/list was not changed.*build is under way/);
   expect(others).toEqual([]);
 });
 
@@ -1031,7 +1047,7 @@ test("while the panel reads, the list stays as it is", async () => {
 });
 
 const LOST: Record<string, [object, RegExp]> = {
-  busy: [{ code: -32001, message: "busy", data: { command: "build" } }, /build still runs/],
+  busy: [{ code: -32001, message: "busy", data: { command: "build" } }, /build is under way/],
   refused: [{ code: -32602, message: "folder: unknown" }, /folder: unknown/],
 };
 test.each(Object.entries(LOST))("a list that is %s says why", async (_, [error, said]) => {

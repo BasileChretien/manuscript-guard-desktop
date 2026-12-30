@@ -78,7 +78,7 @@ describe("in a paper that another program works in", () => {
     const free = await inUse(paper, { command: "bind", by: "agent" });
     const { job, events } = await started();
     job.stop();
-    expect(await job.ended).toEqual({ kind: "stopped" });
+    expect(await job.ended).toEqual({ kind: "stopped", isUnbegun: true });
     expect(events).toHaveLength(1);
     await free();
   }, 60_000);

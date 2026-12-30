@@ -69,12 +69,15 @@ test("a second press while the first is at work opens no second round", async ()
   expect(sent.act).toEqual(FIRST);
 });
 
-test("where the engine refuses, nothing was written, and no file is said to have changed", async () => {
+test.each<[string, Outcome, string]>([
+  ["the engine refuses", done(said([]), 1), `taken of ${ROOT}`],
+  ["it was stopped before it had begun", { kind: "stopped", isUnbegun: true }, "read again"],
+])("where %s, nothing was written, and no file is said to have changed", async (_, how, then) => {
   const { jobs, heard, sent } = made();
   const ended = sent.start(RESPOND, ROOT, FIRST);
-  jobs[0]?.end(done(said([]), 1));
+  jobs[0]?.end(how);
   expect(await ended).toBe(false);
-  expect(heard).toEqual([`saving in ${ROOT}`, `taken of ${ROOT}`]);
+  expect(heard).toEqual([`saving in ${ROOT}`, then]);
 });
 
 test.each<Outcome>([

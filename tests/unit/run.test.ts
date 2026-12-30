@@ -55,6 +55,20 @@ test("what a job prints and its steps go to it, and those of another job do not"
   expect(second).toEqual([{ kind: "output", stream: "stderr", text: "two\n" }]);
 });
 
+test.each([
+  ["while it waits", [], true],
+  ["once it has begun", ["job/begun"], undefined],
+])("a job that is stopped %s says whether anything ran", async (_, then, isUnbegun) => {
+  const { client, sent, says } = await connected();
+  const job = client.run(JOB, () => {});
+  const { id } = sent()[0];
+  says({ method: "job/waiting", params: { id, command: "bind" } });
+  for (const method of then) says({ method, params: { id } });
+  job.stop();
+  says({ id, error: { code: -32800, message: "cancelled" } });
+  expect(await job.ended).toEqual({ kind: "stopped", ...(isUnbegun && { isUnbegun }) });
+});
+
 test("a job that waits for an agent's tool says so, for which command, and that it has begun", async () => {
   const { client, sent, says } = await connected();
   const heard: JobEvent[] = [];

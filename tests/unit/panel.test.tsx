@@ -482,6 +482,16 @@ test("the engine's reason is shown where it cannot say what it would send", asyn
   expect(screen.getByText(/lists no models/)).toHaveAttribute("lang", "en");
 });
 
+test("a panel that is stopped while it waits says that nothing was sent", async () => {
+  const page = await opened();
+  await STATES["a panel that waits for an agent's tool"]?.(page);
+  const { id } = page.runs().at(-1);
+  await page.press(words("run.stop"));
+  await page.says({ id, error: { code: -32800, message: "cancelled" } });
+  expect(screen.getByText(words("panel.unbegun"))).toBeInTheDocument();
+  expect(screen.queryByText(words("panel.stopped"))).toBeNull();
+});
+
 test.each([
   ["a paper that an agent works in", "panel.looking"],
   ["a panel that waits for an agent's tool", "panel.sending"],
@@ -543,7 +553,7 @@ test("a run the shell had no key for says what is missing, and that nothing went
 });
 
 test.each([
-  ["busy", { code: -32001, message: "busy", data: { command: "build" } }, /build still runs/],
+  ["busy", { code: -32001, message: "busy", data: { command: "build" } }, /build is under way/],
   ["refused", { code: -32602, message: "agreed: unknown" }, /agreed: unknown/],
 ])("a run that is %s says why", async (_, error, said) => {
   const page = await opened();

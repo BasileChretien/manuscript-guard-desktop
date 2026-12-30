@@ -226,7 +226,7 @@ function Ended({ outcome }: { outcome: Outcome }) {
       if (outcome.exit === 1) return t("panel.waits");
       return outcome.exit === 0 ? t("panel.done") : t("panel.failed", { exit: outcome.exit });
     case "stopped":
-      return t("panel.stopped");
+      return t(outcome.isUnbegun ? "panel.unbegun" : "panel.stopped");
     case "lost":
       return t("panel.lost");
     default:
