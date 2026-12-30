@@ -331,7 +331,9 @@ describe("what a comparison found", () => {
     const says = "Figure 1: its caption is the same in both versions (its picture is not compared)";
     await compared({ ...COMPARED, findings: [line("Figures", "figure-same", says)] });
     const { details } = under("figures");
-    const [, folded] = details.querySelectorAll("summary");
+    const [heading, folded] = details.querySelectorAll("summary");
+    // Nobody opens a part of 0 lines, and what is said of the picture is inside.
+    expect(heading?.textContent).toBe("The figures (1 line)");
     expect(folded?.textContent).toBe("1 in which nothing that was compared has changed");
     expect(details).toHaveTextContent("its picture is not compared");
   });

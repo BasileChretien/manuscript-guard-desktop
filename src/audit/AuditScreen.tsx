@@ -143,7 +143,7 @@ export function AuditScreen(given: Given) {
   return (
     <Card title={t("audit.title")} focused={focused}>
       <p>{t("audit.says")}</p>
-      <form ref={form} onSubmit={submit} onBlur={() => audit.settle(command)} noValidate>
+      <form ref={form} onSubmit={submit} onBlur={() => audit.settle(command, comparing)} noValidate>
         <WhosePaper
           whose={said.whose}
           say={(whose) => audit.say(command, { whose }, comparing)}

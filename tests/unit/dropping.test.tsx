@@ -472,3 +472,47 @@ test("each word of it can be translated, and each part be read by everyone", asy
   });
   expect(violations.map((one) => one.id)).toEqual([]);
 });
+
+const first = () =>
+  screen.getByRole("radio", { name: new RegExp(`^${words("audit.version.first")}`) });
+const kind = (name: string) =>
+  screen.getByRole("radio", { name: new RegExp(`^${words(`audit.kind.${name}`)}`) });
+
+test("nor where the revised version was emptied before the other one is typed", async () => {
+  const app = await comparing();
+  await app.user.clear(app.field("new"));
+  await app.user.click(first());
+  // The kind of study was said of the first one. What is said from here on is of the next.
+  expect(kind("neither")).toBeChecked();
+  await app.user.click(kind("trial"));
+  await app.user.click(paper());
+  await app.user.paste("C:/reviews/B.docx");
+  await app.again();
+  expect(app.field("new")).toHaveValue("C:/reviews/B.docx");
+  for (const name of OF_A) expect(app.field(name), name).toHaveValue("");
+  await app.user.click(first());
+  expect(kind("trial")).toBeChecked();
+});
+
+test("nor where results are dropped while the other one is still being typed", async () => {
+  const app = await comparing();
+  await app.user.click(first());
+  await app.user.clear(paper());
+  await app.user.click(paper());
+  await app.user.paste("C:/reviews/B.docx");
+  await app.drops("C:\\reviews\\results");
+  await app.again();
+  expect(app.field("new")).toHaveValue("C:/reviews/B.docx");
+  for (const name of OF_A) expect(app.field(name), name).toHaveValue("");
+});
+
+test("they stay where the name of their own paper was emptied and is typed again", async () => {
+  const app = await comparing();
+  await app.user.click(first());
+  await app.user.clear(paper());
+  await app.user.click(whose("theirs"));
+  await app.user.click(paper());
+  await app.user.paste("C:/reviews/A-v2.docx");
+  await app.again();
+  for (const name of OF_A) expect(app.field(name), name).not.toHaveValue("");
+});

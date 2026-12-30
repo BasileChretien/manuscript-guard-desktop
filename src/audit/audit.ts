@@ -187,6 +187,9 @@ export class Audit {
   /** What was said of the folder for its files, where there was none. */
   #refused: string | null = null;
   #starting = false;
+  /** The last paper that was named, whatever the form names now: what is in the form of a comparison is
+   * of this one. */
+  #compared = "";
 
   constructor(desk: Desk, files: AuditFiles) {
     this.desk = desk;
@@ -225,25 +228,32 @@ export class Audit {
     const before = this.#answer;
     const next = { ...this.said(command), ...said, of: this.#named(command) };
     const now = { ...next, again: next.again && next.whose === "theirs" };
-    // The kind of study was said of the paper before. A reviewer sees it as said of this one.
-    const isAnother = before.of !== "" && !samePath(before.of, now.of);
+    // The kind of study was said of the paper before. A reviewer sees it as said of this one. Where the
+    // revised version was emptied, that is the paper the comparison was of.
+    const was = before.of === "" && before.again ? this.#compared : before.of;
+    const isAnother = was !== "" && !samePath(was, now.of);
     if (isAnother && [before.whose, now.whose].includes("theirs")) {
       this.desk.fill(command, KNOWN.kind, "");
     }
-    if (isAnother) this.#forget(comparing);
+    this.#holdTo(now.of, comparing);
     this.#become(now);
   }
 
   /** Empties the form of a comparison, for another paper. The version before, the letter and the comments
-   * there are of one paper, and the report on another would quote them. */
-  #forget(comparing: Command | undefined): void {
-    if (comparing) this.desk.refill(comparing, {});
+   * there are of one paper, and the report on another would quote them. While none is named, nothing is
+   * known of the next. */
+  #holdTo(paper: string, comparing: Command | undefined): void {
+    if (paper === "") return;
+    const isAnother = this.#compared !== "" && !samePath(this.#compared, paper);
+    if (isAnother && comparing) this.desk.refill(comparing, {});
+    this.#compared = paper;
   }
 
   /** Holds what was said before a paper was named to the one that is named now. A path is typed letter
    * by letter, so this waits until the person has left it. */
-  settle(command: Command): void {
+  settle(command: Command, comparing?: Command): void {
     const of = this.#named(command);
+    this.#holdTo(of, comparing);
     if (this.#answer.of === "" && of !== "") this.#become({ ...this.#answer, of });
   }
 
@@ -251,7 +261,9 @@ export class Audit {
    * type, and whatever they name. */
   revise(command: Command, paper: string): void {
     this.desk.fill(command, "paper", [paper]);
-    this.#become({ ...this.#answer, of: this.#named(command) });
+    const of = this.#named(command);
+    if (of !== "") this.#compared = of;
+    this.#become({ ...this.#answer, of });
   }
 
   #become(answer: Said & { of: string }): void {
@@ -286,7 +298,7 @@ export class Audit {
     dropped: { paper: string | null; outputs: readonly string[] },
     comparing?: Command,
   ): void {
-    this.settle(command);
+    this.settle(command, comparing);
     const { entries } = this.desk.of(command);
     const named = pathsIn(entries.paper);
     const { paper, outputs } = dropped;
@@ -296,14 +308,17 @@ export class Audit {
       this.#become({ ...UNSAID, of: "" });
       if (isNew) this.desk.fill(command, KNOWN.kind, "");
     }
-    if (isNew) this.#forget(comparing);
+    if (isNew) {
+      if (comparing) this.desk.refill(comparing, {});
+      this.#compared = paper;
+    }
     const papers = isNew ? [paper] : named;
     const before = isNew && named.length > 0 ? [] : pathsIn(entries.against);
     if (isNew) this.desk.fill(command, "paper", papers);
     const against = outputs.reduce(withPath, before);
     const others = against.filter((one) => !papers.some((itself) => samePath(itself, one)));
     this.desk.fill(command, "against", others);
-    this.settle(command);
+    this.settle(command, comparing);
   }
 
   /** Audits or compares what was asked for. The form can change while the shell makes the folder, and

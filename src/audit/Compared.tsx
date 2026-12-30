@@ -61,7 +61,7 @@ function OnePart({ part, ...given }: Shown & { part: Part }) {
     <details className="part" open={OPEN.has(id)}>
       <summary>
         {id === null ? <EngineText>{name}</EngineText> : t(`audit.again.parts.${id}`)}{" "}
-        {t("audit.again.number", { count: read.length })}
+        {t("audit.again.number", { count: read.length + same.length })}
         {those.map(({ one, number }) => (
           <Fragment key={one}>
             {" "}
