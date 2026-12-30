@@ -139,7 +139,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
     });
   const ends = (result: object) =>
     says({ id: runs().at(-1)?.id, result: { exit: 0, line: ["audit"], json: null, ...result } });
-  return { view, user, press, runs, says, ends, files, choose, shell };
+  return { view, user, press, runs, says, ends, files, choose, shell, audit };
 }
 
 export type Ready = Awaited<ReturnType<typeof ready>>;

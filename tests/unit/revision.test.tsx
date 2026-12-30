@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
@@ -369,6 +369,43 @@ describe("a comparison and an audit", () => {
     await app.ends({ json: COMPARED });
     expect(screen.queryByText(words("audit.waits"))).toBeNull();
     await run(app, 2);
+  });
+
+  test("asked for twice at one moment, run once: the second would empty the folder of the first", async () => {
+    const app = await reviewing("C:/reviews/v2.docx");
+    await run(app);
+    await app.ends({ json: FOUND });
+    const last = app.audit.last(AUDIT);
+    if (!last) throw new Error("nothing was audited");
+    await act(async () => {
+      await Promise.all([app.audit.start(AUDIT, last), app.audit.start(AUDIT, last)]);
+    });
+    expect(app.files.make).toHaveBeenCalledTimes(2);
+    expect(app.runs()).toHaveLength(2);
+  });
+
+  test("have the lookup of the one wait while the other reads", async () => {
+    const app = await reviewing("C:/reviews/v2.docx");
+    await app.user.click(label("audit.lookup"));
+    await run(app);
+    await app.ends({ json: FOUND });
+    const lookUp = () => screen.getByRole("button", { name: words("audit.look_up") });
+    expect(lookUp()).not.toHaveAttribute("aria-disabled", "true");
+    await app.user.click(radio("audit.version.again"));
+    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
+    await compare(app, 2);
+    await app.user.click(radio("audit.version.first"));
+    expect(lookUp()).toHaveAttribute("aria-disabled", "true");
+    await app.user.click(lookUp());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  test("have what is wrong in one form said in that form alone", async () => {
+    const app = await revising("");
+    await app.press(words("audit.again.run"));
+    expect(screen.getByRole("alert")).toHaveTextContent(words("form.wrong", { count: 2 }));
+    await app.user.click(radio("audit.version.first"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("keep what each found, and offer the files of the last alone", async () => {
