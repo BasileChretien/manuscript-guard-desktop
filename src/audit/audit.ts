@@ -163,7 +163,8 @@ export class Audit {
   readonly desk: Desk;
   readonly files: AuditFiles;
   readonly #watchers = new Set<() => void>();
-  #said = UNSAID;
+  /** What was said last, and of which paper: of none yet where it was said before one was named. */
+  #answer: Said & { of: string } = { ...UNSAID, of: "" };
   /** The last run, whatever is filled in since. */
   #last: Asked | null = null;
   /** What was said of the folder for its files, where there was none. */
@@ -184,13 +185,39 @@ export class Audit {
     return () => this.#watchers.delete(watcher);
   };
 
-  get said(): Said {
-    return this.#said;
+  /** What the person said of the paper that the form names. Of another one, however it came there, they
+   * have said nothing. */
+  said(command: Command): Said {
+    const { of } = this.#answer;
+    return of === "" || samePath(of, this.#named(command)) ? this.#answer : UNSAID;
   }
 
-  say(said: Partial<Said>): void {
-    this.#said = { ...this.#said, ...said };
+  say(command: Command, said: Partial<Said>): void {
+    const before = this.#answer;
+    const now = { ...this.said(command), ...said, of: this.#named(command) };
+    // The kind of study was said of the paper before. A reviewer sees it as said of this one.
+    const isAnother = before.of !== "" && !samePath(before.of, now.of);
+    if (isAnother && [before.whose, now.whose].includes("theirs")) {
+      this.desk.fill(command, KNOWN.kind, "");
+    }
+    this.#become(now);
+  }
+
+  /** Holds what was said before a paper was named to the one that is named now. A path is typed letter
+   * by letter, so this waits until the person has left it. */
+  settle(command: Command): void {
+    const of = this.#named(command);
+    if (this.#answer.of === "" && of !== "") this.#become({ ...this.#answer, of });
+  }
+
+  #become(answer: Said & { of: string }): void {
+    this.#answer = answer;
     for (const watcher of this.#watchers) watcher();
+  }
+
+  /** The paper itself, as the form names it. */
+  #named(command: Command): string {
+    return pathsIn(this.desk.of(command).entries.paper)[0] ?? "";
   }
 
   get refused(): string | null {
@@ -199,28 +226,24 @@ export class Audit {
 
   /** Whether the form names a paper. */
   isNamed(command: Command): boolean {
-    return pathsIn(this.desk.of(command).entries.paper).length > 0;
+    return this.#named(command) !== "";
   }
 
   /** Puts in the form what was dropped on the window. What it held already goes with this paper, and
-   * not with another one, whose the person is asked again. A paper is never where its own numbers come
-   * from. */
+   * not with another one. A paper is never where its own numbers come from. */
   take(command: Command, dropped: { paper: string | null; outputs: readonly string[] }): void {
+    this.settle(command);
     const { entries } = this.desk.of(command);
     const named = pathsIn(entries.paper);
     const { paper, outputs } = dropped;
     const isNew = paper !== null && !named.some((one) => samePath(one, paper));
     const papers = isNew ? [paper] : named;
-    const isAnother = isNew && named.length > 0;
-    const before = isAnother ? [] : pathsIn(entries.against);
-    if (isAnother) {
-      if (this.#said.whose === "theirs") this.desk.fill(command, KNOWN.kind, "");
-      this.say(UNSAID);
-    }
+    const before = isNew && named.length > 0 ? [] : pathsIn(entries.against);
     if (isNew) this.desk.fill(command, "paper", papers);
     const against = outputs.reduce(withPath, before);
     const others = against.filter((one) => !papers.some((itself) => samePath(itself, one)));
     this.desk.fill(command, "against", others);
+    this.settle(command);
   }
 
   /** Audits what was asked for. The form can change while the shell makes the folder, and what the
@@ -231,7 +254,8 @@ export class Audit {
     this.#refused = null;
     const places = await this.#places(audit);
     this.#starting = false;
-    this.#last = audit;
+    // A lookup asks more with the citations, so one that follows this asks no more than this said.
+    this.#last = { ...audit, cites: OPTION.cited in places };
     const { folder, values, tells } = audit;
     const more = { json: true, ...(tells && { [KNOWN.dry]: true }), ...places };
     this.desk.run(command, { folder, values, more });

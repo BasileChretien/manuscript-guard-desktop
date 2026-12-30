@@ -33,7 +33,7 @@ import {
   STEPS,
 } from "./audit.ts";
 import { Save } from "./Save.tsx";
-import { KindOfStudy, WhosePaper, WouldSend } from "./TheirPaper.tsx";
+import { KindOfStudy, ThePaper, WhosePaper, WouldSend } from "./TheirPaper.tsx";
 
 interface Given {
   /** The engine's `audit`. */
@@ -54,7 +54,7 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
   const { t } = useTranslation();
   const { desk } = audit;
   useSyncExternalStore(desk.subscribe, () => desk.state);
-  const said = useSyncExternalStore(audit.subscribe, () => audit.said);
+  const said = useSyncExternalStore(audit.subscribe, () => audit.said(command));
   const isTheirs = said.whose === "theirs";
   const { entries, run } = desk.of(command);
   const { wrong, audit: wanted } = asked(command, desk, said);
@@ -109,7 +109,7 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
           label={t("audit.cited")}
           help={t("audit.cited_help")}
           on={said.cites}
-          turn={(cites) => audit.say({ cites })}
+          turn={(cites) => audit.say(command, { cites })}
           wrong={null}
         />
       );
@@ -125,10 +125,10 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
   return (
     <Card title={t("audit.title")} focused={focused}>
       <p>{t("audit.says")}</p>
-      <form ref={form} onSubmit={submit} noValidate>
+      <form ref={form} onSubmit={submit} onBlur={() => audit.settle(command)} noValidate>
         <WhosePaper
           whose={said.whose}
-          say={(whose) => audit.say({ whose })}
+          say={(whose) => audit.say(command, { whose })}
           unsaid={tries > 0 && said.whose === null}
         />
         {isTheirs && <p className="note">{t("audit.stays")}</p>}
@@ -154,6 +154,7 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
         capabilities={capabilities}
         open={open}
         own={{
+          noAgent: audit.last?.whose === "theirs",
           step,
           ended: run?.kind === "ended" && run.report && isPartly(run) ? t("audit.partly") : null,
           after: run && <After run={run} audit={audit} ask={setAsking} />,
@@ -169,6 +170,7 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
         yes={t("ask.yes")}
         no={t("ask.no")}
       >
+        {asking && <ThePaper audit={asking} />}
         {asking?.whose === "theirs" && <p>{t("audit.ask_theirs")}</p>}
         <p>{t("audit.ask_says")}</p>
         <p>{sent}</p>
@@ -189,7 +191,7 @@ function After(given: { run: Run; audit: Audit; ask: (audit: Asked) => void }) {
   if (run.kind !== "ended" || !run.report || !last) return null;
   return (
     <>
-      {last.tells && <WouldSend lookUp={() => ask(lookedUp(last))} />}
+      {last.tells && <WouldSend audit={last} lookUp={() => ask(lookedUp(last))} />}
       <TheFiles run={run} audit={audit} last={last} />
     </>
   );

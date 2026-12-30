@@ -91,6 +91,7 @@
     "cited_is": "The file of citations opens in a browser. To write in its last column, open it in Word. What it could not list is said at its top.",
     "quote_it": "These files quote the paper. Keep them as safe as the paper itself. The app’s own copies go when another audit begins and when the app closes, so save what you want to keep.",
     "would_send": "Nothing was sent. What a lookup would send is among the findings below, under “To know”: each says what would be asked, and of whom. Where none of them says so, a lookup has nothing to ask.",
+    "about": "The paper this is about:",
     "look_up": "Look the references up now",
     "ask_theirs": "This paper was sent to you in confidence. What is sent can point to it, the number of a trial most of all.",
     "more": "More options",
@@ -119,7 +120,7 @@
     "missing_cited": "The citations beside their sentences:",
     "unread_files": "The app cannot read which files were written, so it offers none to save. What the audit printed, below, says it.",
     "faults": {
-      "no-folder": "Windows made no folder for the report and the copy with comments, so there is nothing to save. This is what it said:",
+      "no-folder": "Windows made no folder for the files of the audit, so there is nothing to save. This is what it said:",
       "not-saved": "Windows could not save it. This is what it said:"
     }
   },

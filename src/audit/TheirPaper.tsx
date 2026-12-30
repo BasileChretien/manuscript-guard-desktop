@@ -7,7 +7,8 @@ import { FieldError } from "react-aria-components/FieldError";
 import { Label } from "react-aria-components/Label";
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup";
 import { useTranslation } from "react-i18next";
-import { STUDIES, WHOSE, type Whose } from "./audit.ts";
+import { PersonText } from "../quoted.tsx";
+import { type Asked, STUDIES, WHOSE, type Whose } from "./audit.ts";
 
 export function WhosePaper({
   whose,
@@ -88,13 +89,32 @@ function Choice<One extends string>({
   );
 }
 
+/** The paper that is meant, with what goes with it: by then the form can name another. */
+export function ThePaper({ audit: { values } }: { audit: Asked }) {
+  const { t } = useTranslation();
+  const papers = new Set(values.paper as readonly string[]);
+  return (
+    <>
+      <p>{t("audit.about")}</p>
+      <ul>
+        {[...papers].map((one) => (
+          <li key={one}>
+            <PersonText>{one}</PersonText>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** After an audit that says what a lookup would send: it is among the findings, and the person can go
  * on. */
-export function WouldSend({ lookUp }: { lookUp: () => void }) {
+export function WouldSend({ audit, lookUp }: { audit: Asked; lookUp: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="note">
       <p>{t("audit.would_send")}</p>
+      <ThePaper audit={audit} />
       <Button className="quiet-button" onPress={lookUp}>
         {t("audit.look_up")}
       </Button>

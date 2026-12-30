@@ -222,6 +222,23 @@ test("whose paper it is, is asked again of another paper, and not of what goes w
   ).toBeChecked();
 });
 
+test("so it is where the field was emptied before the other one was dropped", async () => {
+  const app = await ready();
+  await app.drops("C:\\papers\\mine.docx");
+  await app.user.click(whose("mine"));
+  await app.user.clear(paper());
+  await app.drops("C:\\reviews\\theirs.docx");
+  expect(paper()).toHaveValue("C:\\reviews\\theirs.docx");
+  for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
+  // Said before any paper is named, it is of the one that is dropped first.
+  await app.user.clear(paper());
+  await app.user.click(whose("mine"));
+  await app.drops("C:\\papers\\first.docx");
+  expect(whose("mine")).toBeChecked();
+  await app.drops("C:\\papers\\second.docx");
+  expect(whose("mine")).not.toBeChecked();
+});
+
 test("a Markdown file beside a paper is where its numbers come from, and nothing is lost", async () => {
   const app = await ready();
   await app.goTo("Audit a paper");

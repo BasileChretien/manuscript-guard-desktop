@@ -586,6 +586,70 @@ describe("whose paper it is", () => {
     expect(label("audit.paper")).toHaveValue("C:/papers/theirs.pdf");
   });
 
+  const NEXT = "C:/reviews/theirs.pdf";
+  const naming: [string, (app: Ready) => Promise<void>][] = [
+    ["typed", (app) => app.user.type(label("audit.paper"), NEXT)],
+    [
+      "chosen",
+      async (app) => {
+        app.choose.file.mockResolvedValueOnce(NEXT);
+        await app.press("Choose a file: The paper");
+      },
+    ],
+    [
+      "pasted over the one before",
+      async ({ user }) => {
+        await user.tripleClick(label("audit.paper"));
+        await user.paste(NEXT);
+      },
+    ],
+  ];
+  test.each(naming)("is asked again of another paper that is %s", async (how, name) => {
+    const app = await auditing();
+    await app.user.type(label("audit.paper"), "C:/papers/mine.docx");
+    await app.user.click(label("audit.lookup"));
+    expect(radio("audit.whose.mine")).toBeChecked();
+    if (!how.startsWith("pasted")) await app.user.clear(label("audit.paper"));
+    await name(app);
+    expect(label("audit.paper")).toHaveValue(NEXT);
+    for (const one of ["mine", "theirs"]) expect(radio(`audit.whose.${one}`)).not.toBeChecked();
+    await app.press("Audit the paper");
+    expect(screen.getByText("Say whose paper it is.")).toBeInTheDocument();
+    expect(app.runs()).toEqual([]);
+    await app.user.click(radio("audit.whose.theirs"));
+    await run(app);
+    expect(app.runs()[0].params.values).toMatchObject({ lookup: true, dry_run: true });
+  });
+
+  test("holds for the paper as it is typed, and for what is named after it", async () => {
+    const app = await reviewing("C:/papers/theirs.pdf{Enter}C:/papers/supplement.pdf");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+    await app.user.click(label("audit.cited"));
+    await app.user.type(label("audit.paper"), "{Enter}C:/papers/figures.pdf");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+    expect(label("audit.cited")).toBeChecked();
+    // Written in capitals it is the same file.
+    await app.user.clear(label("audit.paper"));
+    await app.user.type(label("audit.paper"), "c:/PAPERS/theirs.pdf");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+  });
+
+  test("what is said of one paper is not said of the next, and stays with the same one", async () => {
+    const app = await reviewing("C:/papers/one.pdf");
+    await app.user.click(radio("audit.kind.trial"));
+    await app.user.click(label("audit.cited"));
+    await app.user.clear(label("audit.paper"));
+    await app.user.type(label("audit.paper"), "C:/papers/two.pdf");
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(radio("audit.kind.neither")).toBeChecked();
+    expect(label("audit.cited")).not.toBeChecked();
+    // Said again of the same paper, it stays.
+    await app.user.click(radio("audit.kind.trial"));
+    await app.user.click(radio("audit.whose.mine"));
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(radio("audit.kind.trial")).toBeChecked();
+  });
+
   test("the person's own paper is asked nothing that only a reviewer is", async () => {
     await auditing();
     expect(screen.queryByRole("radio", { name: new RegExp(words("audit.kind.trial")) })).toBeNull();
@@ -672,10 +736,15 @@ describe("somebody else's paper", () => {
     expect(question).toHaveTextContent(/can point to it/);
     await app.press("Not now");
     expect(app.runs()).toHaveLength(1);
-    // What is filled in since is not what the person has seen.
+    // What is filled in since is not what the person has seen, and each place says which paper it is.
     await app.user.clear(label("audit.paper"));
     await app.user.type(label("audit.paper"), "C:/others/two.pdf");
+    const told = screen.getByText(/^Nothing was sent\./).parentElement;
+    expect(told).toHaveTextContent("C:/papers/theirs.pdf");
     await app.press("Look the references up now");
+    const again = await screen.findByRole("alertdialog");
+    expect(again).toHaveTextContent("C:/papers/theirs.pdf");
+    expect(again).not.toHaveTextContent("two.pdf");
     await app.press("Run it");
     await waitFor(() => expect(app.runs()).toHaveLength(2));
     const { folder, values } = app.runs()[1].params;
@@ -685,6 +754,40 @@ describe("somebody else's paper", () => {
     await app.ends({ json: FOUND });
     expect(screen.queryByText(/^Nothing was sent\./)).toBeNull();
     expect(screen.queryByRole("button", { name: "Look the references up now" })).toBeNull();
+  });
+
+  test("is looked up for no more than what was said, where its citations found no folder", async () => {
+    const app = await reviewing();
+    app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
+    await app.user.click(label("audit.lookup"));
+    await app.user.click(label("audit.cited"));
+    await run(app);
+    expect(app.runs()[0].params.values).not.toHaveProperty("cited");
+    await app.ends({ json: TOLD });
+    await app.press("Look the references up now");
+    await app.press("Run it");
+    await waitFor(() => expect(app.runs()).toHaveLength(2));
+    // With it, the engine would ask one registry more, for the abstracts.
+    expect(app.runs()[1].params.values).not.toHaveProperty("cited");
+  });
+
+  test("has no skill of an AI agent for a finding, and one's own paper has", async () => {
+    const skill = () => screen.queryByText(new RegExp(`^${words("findings.skill")}`));
+    const app = await reviewing();
+    await run(app);
+    await app.ends({ json: FOUND });
+    // The code has one, whether the finding brings its own or not.
+    expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
+    expect(skill()).toBeNull();
+    const [finding] = FOUND.findings;
+    const route = { skill: "paper-audit", command: null, who: "author" };
+    await run(app, 2);
+    await app.ends({ json: { ...FOUND, findings: [{ ...finding, route }] } });
+    expect(screen.queryByText("paper-audit")).toBeNull();
+    app.view.unmount();
+    const own = await audited();
+    await own.ends({ json: FOUND });
+    expect(skill()).toBeInTheDocument();
   });
 
   test("that was not audited is not offered to be looked up", async () => {
