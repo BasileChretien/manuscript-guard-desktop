@@ -184,17 +184,18 @@ describe("the text", () => {
 
 /** The lines above the window are not drawn. Text that the browser draws by itself has CodeMirror read
  * all of it back, and without a repair (`scripts/codemirror-repair.ts`) it lost the end of the last line
- * that is not drawn, where that line is empty. */
+ * that is not drawn. The cases with an input method hold that repair. What comes in one piece is put in by
+ * the app, so that those cases hold this instead. */
 describe("a paper longer than the window", () => {
-  /** With one more empty line in the part that is drawn, another line is the last that is not. */
-  const papers = ["", "\n"].map((more) => {
-    const paragraphs = Array.from(
-      { length: 70 },
-      (_, at) => `Paragraph ${at + 1} of plain words.\n`,
-    );
-    return `# One\n\n${paragraphs.map((one, at) => (at === 60 ? more + one : one)).join("\n")}`;
-  });
+  const paragraphs = Array.from({ length: 70 }, (_, at) => `Paragraph ${at + 1} of plain words.\n`);
+  /** What would be lost is an empty line in the first, and in the second two lines would become one. */
+  const papers = [
+    `# One\n\n${paragraphs.join("\n")}`,
+    `# One\n\n${paragraphs.map((one, at) => (at < 60 ? one : `\n${one}`)).join("")}`,
+  ];
   type Place = (at: (paragraph: number) => number, length: number) => [number, number];
+  const START = "at the start";
+  const SCROLLED = "at the start, with the end on the screen";
   const PLACES: [string, Place][] = [
     ["at the end", (_, length) => [length, length]],
     ["on an empty line", (at) => [at(66) - 1, at(66) - 1]],
@@ -202,7 +203,8 @@ describe("a paper longer than the window", () => {
     ["over a paragraph and its end", (at) => [at(64), at(65)]],
     ["over some of three paragraphs", (at) => [at(64) + 5, at(66) + 12]],
     // The line of the cursor is drawn wherever it is, with others that are not on both sides.
-    ["at the start, with the end on the screen", (at) => [at(3) - 1, at(3) - 1]],
+    [SCROLLED, (at) => [at(3) - 1, at(3) - 1]],
+    [START, (at) => [at(3) - 1, at(3) - 1]],
   ];
   const WAYS: [string, (what: string) => Promise<void>][] = [
     ["in one piece", (what) => page.keyboard.insertText(what)],
@@ -225,29 +227,28 @@ describe("a paper longer than the window", () => {
   );
 
   test.each(cases)("keeps each line where two come $way, $place", async ({ place, of, put }) => {
-    let isAfterEmpty = false;
     for (const paper of papers) {
       const [from, to] = of((paragraph) => paper.indexOf(`Paragraph ${paragraph} `), paper.length);
       await page.evaluate((paper) => window.trial.open(paper), paper);
       await page.evaluate((to) => window.trial.editor.select(to), { from, to });
       await framesPassed();
-      if (place.startsWith("at the start")) {
+      if (place === SCROLLED) {
         await box().evaluate((element) => {
           const scroller = element.parentElement as HTMLElement;
           scroller.scrollTop = scroller.scrollHeight;
         });
       }
-      // The end is on the screen in every one of them.
-      await box().getByText("Paragraph 70 of").waitFor();
+      await box()
+        .getByText(`Paragraph ${place === START ? 1 : 70} of`)
+        .waitFor();
       await framesPassed();
-      const drawn = await box().locator(".cm-gap + .cm-line").last().textContent();
-      isAfterEmpty ||= drawn !== "";
+      // Or the fault would not have been there to be seen.
+      const undrawn = place === START ? ".cm-line + .cm-gap" : ".cm-gap + .cm-line";
+      expect(await box().locator(undrawn).count()).toBeGreaterThan(0);
       await put("one\ntwo");
       await page.waitForTimeout(50);
-      expect(await text()).toBe(`${paper.slice(0, from)}one\ntwo${paper.slice(to)}`);
+      expect.soft(await text()).toBe(`${paper.slice(0, from)}one\ntwo${paper.slice(to)}`);
     }
-    // Or the fault would not have been there to be seen.
-    expect(isAfterEmpty).toBe(true);
   });
 });
 

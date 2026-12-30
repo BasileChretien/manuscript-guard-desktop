@@ -3,8 +3,11 @@
 //
 // Text that the browser draws by itself, such as what comes from an input method, has CodeMirror read
 // the text back from the page. The page has one element for all the lines that are not drawn, and its
-// text is taken from the document. Where the last of these lines is empty, as it is between two
-// paragraphs, its end was not read, so that the line went from the text, far from where the person was.
+// text is taken from the document, but the end of the last of them was not read. So an empty line went
+// from the text, or two lines became one, far from where the person was.
+//
+// The statement is CodeMirror's own of 27 December 2026 (its commit 0516f5d8), which 6.44.5 does not have
+// yet. The version after it makes this file unneeded, and the build stops there.
 
 import type { Plugin } from "vite";
 
@@ -21,9 +24,9 @@ const READS = `                if (fromTile != null) {
                         else
                             this.append(i.value);
                     }`;
-/** What was left out, which CodeMirror does after any other element. It is put on a line there is
- * already, so that each line of the file keeps its number. */
-const AND_ITS_END = " if (tile.breakAfter && !this.isAtDocEnd(cur)) this.lineBreak();";
+/** What was left out. It is put on a line there is already, so that each line of the file keeps its
+ * number. */
+const AND_ITS_END = " if (tile.breakAfter) this.lineBreak();";
 const THEN = `
                 }
                 else if (isText(cur)) {`;
