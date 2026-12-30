@@ -232,9 +232,22 @@ test("one with no answer is written where the file has it, not where it has not,
 test("one that another command kept from running was not written, whatever can be read since", async () => {
   const { ends, use } = await read();
   void use.declare(no(NOTHING_SAID));
-  await ends({ kind: "busy", command: "build" });
-  await ends({ kind: "busy", command: "build" });
+  await ends({ kind: "busy", command: "build", isElsewhere: false });
+  await ends({ kind: "busy", command: "build", isElsewhere: false });
   expect(use.state.last).toMatchObject({ kind: "refused", why: "engine" });
+});
+
+test("a declaration that waits for an agent's tool says for which, and what is run next does not", async () => {
+  const { ends, jobs, use } = await read();
+  void use.declare(no(NOTHING_SAID));
+  jobs.at(-1)?.say({ kind: "waiting", command: "bind" });
+  expect(use.state).toMatchObject({ doing: "declaring", waitsFor: "bind" });
+  await ends(done());
+  // The declaration is in the file by now. What waits is the reading after it.
+  jobs.at(-1)?.say({ kind: "waiting", command: "build" });
+  expect(use.state).toMatchObject({ doing: "answered", waitsFor: "build" });
+  await ends(says(SAID_NONE));
+  expect(use.state).toMatchObject({ doing: null, waitsFor: null });
 });
 
 test("what was said of the last declaration goes with the next thing the person does", async () => {

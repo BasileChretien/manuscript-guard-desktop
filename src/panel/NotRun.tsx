@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
+import { Busy } from "../commands/InUse.tsx";
 import type { Outcome } from "../engine/client.ts";
 import { EngineText } from "../quoted.tsx";
 import { FaultWords } from "../settings/KeyAt.tsx";
@@ -11,7 +12,7 @@ export function NotRun({ outcome }: { outcome: Exclude<Outcome, { kind: "done" }
   const { t } = useTranslation();
   switch (outcome.kind) {
     case "busy":
-      return t("run.busy", { command: outcome.command });
+      return <Busy outcome={outcome} />;
     case "refused":
       return (
         <>

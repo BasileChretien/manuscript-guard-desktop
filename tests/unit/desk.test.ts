@@ -142,6 +142,7 @@ test("what a job prints is kept in order, with the step it is at, and then how i
     folder: "C:/papers/one",
     more: {},
     stopping: false,
+    waitsFor: null,
     printed: "one\ntwo\n",
     cut: false,
     step: { step: "lookup", done: 2, total: 9 },
@@ -218,6 +219,15 @@ test("a step and a stop are told at once, whatever has just been printed", () =>
   expect(desk.of(CHECK).run).toMatchObject({ stopping: true });
   vi.advanceTimersByTime(TOLD_EVERY);
   expect(desk.of(CHECK).run).toMatchObject({ printed: "one", stopping: true });
+});
+
+test("a job that waits for an agent's tool is said to, until it has begun", () => {
+  const { desk, job } = running();
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "running", waitsFor: null });
+  job.say({ kind: "waiting", command: "bind" });
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "running", waitsFor: "bind", printed: "" });
+  job.say({ kind: "begun" });
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "running", waitsFor: null, printed: "" });
 });
 
 test("a command that runs is not started a second time", () => {

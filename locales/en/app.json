@@ -187,14 +187,15 @@
     "look": "Look for a tool",
     "none": "No tool has these words in its name or its short description.",
     "no_stage": "Other tools",
-    "running": "Running"
+    "running": "Running",
+    "waiting": "Waiting"
   },
   "form": {
     "back": "Back to all tools",
     "more": "More about this tool",
     "waits": "This tool waits for another program to talk to it, such as an editor, so there is nothing to start here.",
     "folder": "Folder to work in",
-    "folder_help": "The folder of the paper’s project, or the one that holds your files. The engine runs one tool at a time in a folder.",
+    "folder_help": "The folder of the paper’s project, or the one that holds your files. The engine runs one tool at a time in a paper.",
     "run": "Run",
     "wrong_one": "{{count, number}} field needs something before this can run.",
     "wrong_other": "{{count, number}} fields need something before this can run."
@@ -843,6 +844,10 @@
   "run": {
     "title": "How it goes",
     "running": "Running.",
+    "waiting": "It has not started. An AI agent runs {{command}} in the same paper or folder, and this goes next once that has ended.",
+    "waiting_unnamed": "It has not started. An AI agent works in the same paper or folder, and this goes next once that has ended.",
+    "waiting_after": "The engine has answered. What is shown here is read again once {{command}} has ended, which an AI agent runs in the same paper or folder.",
+    "waiting_after_unnamed": "The engine has answered. What is shown here is read again once an AI agent has ended its work in the same paper or folder.",
     "counted": "{{done, number}} of {{total, number}}",
     "stop": "Stop",
     "stopping": "Stopping",
@@ -851,7 +856,10 @@
     "found": "It has finished. What it found is below.",
     "failed": "It finished with exit status {{exit}}. For a check, that can mean it found something to put right. What it printed says more.",
     "stopped": "You stopped it. What it had already written is still there.",
-    "busy": "It did not run: {{command}} still runs in this folder. Wait for it, or stop it first.",
+    "unbegun": "You stopped it before it started. Nothing was run.",
+    "busy": "It did not run, because {{command}} is under way, or waits its turn, in the same paper or folder. Wait for it, or stop it first.",
+    "busy_elsewhere": "It did not run, because {{command}} is under way, or waits its turn, in the same paper or folder, in another window or program. Try again once that has ended.",
+    "busy_elsewhere_unnamed": "It did not run, because another window or program works, or waits its turn, in the same paper or folder. Try again once that has ended.",
     "late": "It ran past its time limit, and the engine ended it.",
     "refused": "The engine did not run it, and says why:",
     "not_done": "It was not done. The engine says why:",
@@ -912,6 +920,7 @@
     "unsent": "Nothing was sent.",
     "failed": "It did not finish as asked (exit status {{exit}}). What it printed says why, and which readings came back. To go on, see again what would be sent.",
     "stopped": "You stopped it. What had been sent cannot be called back, and a provider can charge for it. The readings that had come back are kept.",
+    "unbegun": "You stopped it before it started. Nothing was sent.",
     "lost": "The engine stopped, and the panel with it. What had been sent cannot be called back. The readings that had come back are kept.",
     "of": "The paper in this folder:"
   },
