@@ -18,3 +18,13 @@ export function OutsideText({ children }: { children: ReactNode }) {
 export function PersonText({ children }: { children: ReactNode }) {
   return <span data-from="person">{children}</span>;
 }
+
+/** What an AI model wrote. It is plain text, whatever it looks like: a picture or a link in it could
+ * carry what the model read to another address. */
+export function ModelText({ children }: { children: string }) {
+  return (
+    <span data-from="model" dir="auto">
+      {children}
+    </span>
+  );
+}

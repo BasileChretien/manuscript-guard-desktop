@@ -132,6 +132,10 @@ a {
   background: var(--teal-soft);
 }
 
+.note > p {
+  margin: 0 0 0.6rem;
+}
+
 .main-button {
   padding: 0.5rem 1.25rem;
   border: 0;
@@ -1039,10 +1043,6 @@ main:has(.answers) {
   margin: 0;
 }
 
-.write-text .note > p {
-  margin: 0 0 0.6rem;
-}
-
 .write-text > div.note {
   margin-bottom: 0.75rem;
 }
@@ -1229,4 +1229,70 @@ main:has(.answers) {
 .tools-used legend {
   padding: 0 0.4rem;
   font-weight: 600;
+}
+
+/* What was said with the assistant has a height of its own and scrolls by itself, so that what it does
+   now, Stop and the field for the next message stay in view as it grows. */
+.talk {
+  height: max(14rem, 100vh - 28rem);
+  margin-bottom: 1rem;
+  padding: 0 1rem 0.75rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.talk:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.way {
+  margin-bottom: 1rem;
+}
+
+.turn + .turn {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.turn h3 {
+  margin: 0.9rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.spoken {
+  margin: 0 0 0.6rem;
+  white-space: pre-wrap;
+}
+
+.use {
+  margin: 0.4rem 0;
+  padding: 0.15rem 0 0.15rem 0.75rem;
+  border-left: 3px solid var(--line);
+}
+
+.letters {
+  margin: 1.25rem 0;
+}
+
+.use .note > p,
+.letters > h3 {
+  margin-top: 0;
+}
+
+/* What can be left out is named in the engine's words, which are no command's here. */
+.holds {
+  margin: 0 0 0.35rem;
+}
+
+.statement .switch [data-from="engine"] {
+  font-family: inherit;
+}
+
+.counted {
+  color: var(--muted);
+  font-size: 0.9rem;
 }

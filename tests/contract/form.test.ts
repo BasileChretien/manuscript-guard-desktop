@@ -86,6 +86,10 @@ function example({ kind, argument }: Field): Entry {
   if (kind === "switch") return true;
   if (kind === "choice") return argument.enum?.at(-1) ?? "";
   if (kind === "number") return String(Math.max(3, argument.minimum ?? 3));
+  if (kind === "list" && argument.items?.type === "integer") {
+    const { minimum = 3 } = argument.items;
+    return [String(minimum), String(minimum + 1)];
+  }
   if (kind === "list") {
     return Array(argument.minItems ?? 2).fill(argument.items?.enum?.at(-1) ?? "論文 one");
   }
@@ -186,14 +190,16 @@ test("the engine says of each path what it is, in words the app has a window for
 test("a number past its limits is refused by the form and by the engine", async () => {
   const past = commands.flatMap((command) =>
     fieldsOf(command)
-      .filter((one) => one.kind === "number")
-      .flatMap(({ name, argument: { minimum = Number.NaN, maximum } }) => {
+      .filter(({ kind, argument }) => kind === "number" || argument.items?.type === "integer")
+      .flatMap(({ name, argument }) => {
+        const { minimum = Number.NaN, maximum } = argument.items ?? argument;
         const title = `${command.name} ${name}`;
         const { values } = filledIn(command, [], title);
         return [minimum - 1, ...(maximum === undefined ? [] : [maximum + 1])].map((value) => {
-          const { wrong } = filled(command, { ...begin(command), [name]: String(value) });
-          expect(wrong[name], title).toMatchObject({ kind: "limits" });
-          const given = { ...values, [name]: value };
+          const typed = argument.items ? [String(value)] : String(value);
+          const { wrong } = filled(command, { ...begin(command), [name]: typed });
+          expect(wrong[name], title).toMatchObject({ kind: argument.items ? "numbers" : "limits" });
+          const given = { ...values, [name]: argument.items ? [value] : value };
           return { title, name: command.name, schema: command.arguments, values: given };
         });
       }),

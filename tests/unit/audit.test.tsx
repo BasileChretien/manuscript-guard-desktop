@@ -14,6 +14,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
@@ -45,6 +46,12 @@ const AUDIT: Command = {
       minimum: { type: "integer", description: "the least", "x-argv": { option: "--minimum" } },
       pdf: { type: "string", "x-kind": "path", "x-argv": { option: "--pdf" } },
       commented: { type: "string", "x-kind": "path", "x-argv": { option: "--commented" } },
+      design: {
+        type: "string",
+        enum: ["observational", "trial"],
+        "x-argv": { option: "--design" },
+      },
+      cited: { type: "string", "x-kind": "path", "x-argv": { option: "--cited" } },
     },
     additionalProperties: false,
   },
@@ -95,6 +102,7 @@ async function ready(document: unknown = WITH_AUDIT) {
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={choose}
@@ -121,12 +129,31 @@ const words = (key: string, given = {}) => i18n.t(key as "name", given);
 const label = (key: string) => screen.getByLabelText(new RegExp(`^${words(key)}`));
 
 /** The audit's page, as the menu leads to it. */
-async function auditing(document?: unknown) {
+async function opened(document?: unknown) {
   const app = await ready(document);
   const menu = await screen.findByRole("navigation");
   await app.user.click(within(menu).getByRole("button", { name: words("menu.audit") }));
   return app;
 }
+const radio = (key: string) => screen.getByRole("radio", { name: new RegExp(`^${words(key)}`) });
+
+/** The page once the person has said whose the paper is. */
+async function auditing(document?: unknown, whose = "mine") {
+  const app = await opened(document);
+  await app.user.click(radio(`audit.whose.${whose}`));
+  return app;
+}
+
+/** The page for a paper that a journal sent, with this one named. */
+async function reviewing(paper = "C:/papers/theirs.pdf") {
+  const app = await auditing(undefined, "theirs");
+  await app.user.type(label("audit.paper"), paper);
+  return app;
+}
+const run = async (app: Ready, count = 1) => {
+  await app.press(words("audit.run"));
+  await waitFor(() => expect(app.runs()).toHaveLength(count));
+};
 
 async function audited(paper = "C:/papers/論文.docx") {
   const app = await auditing();
@@ -136,7 +163,37 @@ async function audited(paper = "C:/papers/論文.docx") {
   return app;
 }
 
+const WOULD_ASK = {
+  ...{ gate: "G7", section: "References (G7)", code: "would-ask", severity: "info", key: "b" },
+  message: "entry 1: would ask Crossref for doi:10.1000/invented.1",
+};
+const TOLD = { ok: true, findings: [WOULD_ASK] };
+
 const SCREENS: Record<string, () => Promise<Ready>> = {
+  "the page before the person says whose it is": () => opened(),
+  "the page where they try to go on without": async () => {
+    const app = await opened();
+    await app.press(words("audit.run"));
+    return app;
+  },
+  "the form for somebody else's paper": () => reviewing(),
+  "somebody else's paper, with what a lookup would send": async () => {
+    const app = await reviewing();
+    await app.user.click(label("audit.lookup"));
+    await app.user.click(label("audit.cited"));
+    await run(app);
+    await app.ends({ json: TOLD });
+    return app;
+  },
+  "the question before the references of somebody else's paper": async () => {
+    const app = await reviewing();
+    await app.user.click(label("audit.lookup"));
+    await run(app);
+    await app.ends({ json: TOLD });
+    await app.press(words("audit.look_up"));
+    await screen.findByRole("alertdialog");
+    return app;
+  },
   "the form": () => auditing(),
   "the form with something missing": async () => {
     const app = await auditing();
@@ -316,7 +373,7 @@ test("what is changed after the press is not in the audit that was agreed to", a
   await user.click(label("audit.lookup"));
   await user.clear(label("audit.paper"));
   await user.type(label("audit.paper"), "C:/others/two.md");
-  resolve({ report: "C:/temp/audit.pdf", commented: "C:/temp/audit.docx" });
+  resolve(await FILES.make());
   await waitFor(() => expect(runs()).toHaveLength(1));
   expect(runs()[0].params).toMatchObject({
     folder: "C:/papers",
@@ -508,4 +565,274 @@ test("with an engine that has no audit, nothing leads to one", async () => {
   await ready({ ...WITH_AUDIT, commands: [CHECK] });
   await screen.findByRole("heading", { level: 1, name: "The engine is ready" });
   expect(screen.queryByRole("button", { name: "Audit a paper" })).toBeNull();
+});
+
+describe("whose paper it is", () => {
+  test("is asked first, with no answer given for the person, and nothing runs without one", async () => {
+    const { user, press, runs } = await opened();
+    for (const one of ["mine", "theirs"]) expect(radio(`audit.whose.${one}`)).not.toBeChecked();
+    await user.type(label("audit.paper"), "C:/papers/p.docx");
+    await press("Audit the paper");
+    expect(screen.getByText("Say whose paper it is.")).toBeInTheDocument();
+    expect(radio("audit.whose.mine")).toHaveFocus();
+    expect(runs()).toEqual([]);
+  });
+
+  test("is kept while the person looks at another page", async () => {
+    const { press, user } = await reviewing();
+    await user.click(label("audit.cited"));
+    await press("All tools");
+    await press("Audit a paper");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+    expect(label("audit.cited")).toBeChecked();
+    expect(label("audit.paper")).toHaveValue("C:/papers/theirs.pdf");
+  });
+
+  const NEXT = "C:/reviews/theirs.pdf";
+  const naming: [string, (app: Ready) => Promise<void>][] = [
+    ["typed", (app) => app.user.type(label("audit.paper"), NEXT)],
+    [
+      "chosen",
+      async (app) => {
+        app.choose.file.mockResolvedValueOnce(NEXT);
+        await app.press("Choose a file: The paper");
+      },
+    ],
+    [
+      "pasted over the one before",
+      async ({ user }) => {
+        await user.tripleClick(label("audit.paper"));
+        await user.paste(NEXT);
+      },
+    ],
+  ];
+  test.each(naming)("is asked again of another paper that is %s", async (how, name) => {
+    const app = await auditing();
+    await app.user.type(label("audit.paper"), "C:/papers/mine.docx");
+    await app.user.click(label("audit.lookup"));
+    expect(radio("audit.whose.mine")).toBeChecked();
+    if (!how.startsWith("pasted")) await app.user.clear(label("audit.paper"));
+    await name(app);
+    expect(label("audit.paper")).toHaveValue(NEXT);
+    for (const one of ["mine", "theirs"]) expect(radio(`audit.whose.${one}`)).not.toBeChecked();
+    await app.press("Audit the paper");
+    expect(screen.getByText("Say whose paper it is.")).toBeInTheDocument();
+    expect(app.runs()).toEqual([]);
+    await app.user.click(radio("audit.whose.theirs"));
+    await run(app);
+    expect(app.runs()[0].params.values).toMatchObject({ lookup: true, dry_run: true });
+  });
+
+  test("holds for the paper as it is typed, and for what is named after it", async () => {
+    const app = await reviewing("C:/papers/theirs.pdf{Enter}C:/papers/supplement.pdf");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+    await app.user.click(label("audit.cited"));
+    await app.user.type(label("audit.paper"), "{Enter}C:/papers/figures.pdf");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+    expect(label("audit.cited")).toBeChecked();
+    // Written in capitals it is the same file.
+    await app.user.clear(label("audit.paper"));
+    await app.user.type(label("audit.paper"), "c:/PAPERS/theirs.pdf");
+    expect(radio("audit.whose.theirs")).toBeChecked();
+  });
+
+  test("what is said of one paper is not said of the next, and stays with the same one", async () => {
+    const app = await reviewing("C:/papers/one.pdf");
+    await app.user.click(radio("audit.kind.trial"));
+    await app.user.click(label("audit.cited"));
+    await app.user.clear(label("audit.paper"));
+    await app.user.type(label("audit.paper"), "C:/papers/two.pdf");
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(radio("audit.kind.neither")).toBeChecked();
+    expect(label("audit.cited")).not.toBeChecked();
+    // Said again of the same paper, it stays.
+    await app.user.click(radio("audit.kind.trial"));
+    await app.user.click(radio("audit.whose.mine"));
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(radio("audit.kind.trial")).toBeChecked();
+  });
+
+  test("the person's own paper is asked nothing that only a reviewer is", async () => {
+    await auditing();
+    expect(screen.queryByRole("radio", { name: new RegExp(words("audit.kind.trial")) })).toBeNull();
+    expect(screen.queryByLabelText(new RegExp(`^${words("audit.cited")}`))).toBeNull();
+    // The engine's own options for them are where they were.
+    const more = screen.getByText("More options").closest("details") as HTMLElement;
+    for (const own of ["--design", "--cited", "--dry-run"]) expect(more).toHaveTextContent(own);
+  });
+});
+
+describe("somebody else's paper", () => {
+  test("is said to stay here, and is asked its kind, its references and its citations", async () => {
+    await reviewing();
+    expect(screen.getByText(/^The paper stays on this computer\./)).toBeInTheDocument();
+    // The kind of study first, and what can send something after it.
+    const kind = screen.getByRole("radiogroup", { name: words("audit.kind.ask") });
+    const after = kind.compareDocumentPosition(label("audit.lookup"));
+    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(radio("audit.kind.neither")).toBeChecked();
+    for (const one of ["lookup", "cited"]) expect(label(`audit.${one}`)).not.toBeChecked();
+    // Each is asked for once.
+    const more = screen.getByText("More options").closest("details") as HTMLElement;
+    for (const own of ["--design", "--cited", "--dry-run"]) expect(more).not.toHaveTextContent(own);
+    expect(more).toHaveTextContent("--minimum");
+  });
+
+  test("is audited as any other where the person asks for no more", async () => {
+    const app = await reviewing();
+    await run(app);
+    expect(app.runs()[0].params).toEqual({
+      command: "audit",
+      folder: "C:/papers",
+      values: { paper: ["C:/papers/theirs.pdf"], json: true, pdf: "C:/temp/audit.pdf" },
+    });
+  });
+
+  test.each(["trial", "observational"])("of the kind %s is audited as that", async (kind) => {
+    const app = await reviewing();
+    await app.user.click(radio(`audit.kind.${kind}`));
+    await run(app);
+    expect(app.runs()[0].params.values).toMatchObject({ design: kind });
+    // The person takes it back.
+    await app.ends({ json: FOUND });
+    await app.user.click(radio("audit.kind.neither"));
+    await run(app, 2);
+    expect(app.runs()[1].params.values).not.toHaveProperty("design");
+  });
+
+  test("has its citations beside their sentences in a file, to save under the paper's name", async () => {
+    const app = await reviewing();
+    await app.user.click(label("audit.cited"));
+    await run(app);
+    expect(app.runs()[0].params.values).toMatchObject({ cited: "C:/temp/audit.html" });
+    await app.ends({ json: FOUND });
+    expect(screen.getByText(/^These files quote the paper\./)).toBeInTheDocument();
+    await app.press("Save the citations");
+    expect(app.files.save).toHaveBeenLastCalledWith("cited", "theirs - citations");
+  });
+
+  test("has no file of citations to save where it could not be written", async () => {
+    const app = await reviewing();
+    await app.user.click(label("audit.cited"));
+    await run(app);
+    const why = "--cited C:/temp/audit.html could not be written: the disk is full";
+    const not_written = [{ option: "--cited", path: "C:/temp/audit.html", why }];
+    await app.ends({ exit: 2, json: { ...FOUND, not_written } });
+    expect(missing()).toEqual([`The citations beside their sentences: ${why}`]);
+    expect(screen.queryByRole("button", { name: "Save the citations" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save the report as a PDF" })).toBeInTheDocument();
+  });
+
+  test("is looked up only after the person has seen what would be sent, and said yes", async () => {
+    const app = await reviewing();
+    await app.user.click(label("audit.lookup"));
+    await run(app);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(app.runs()[0].params.values).toMatchObject({ lookup: true, dry_run: true });
+    await app.ends({ json: TOLD });
+    expect(screen.getByText(/^Nothing was sent\./)).toBeInTheDocument();
+    expect(screen.getByText(WOULD_ASK.message)).toBeInTheDocument();
+    await app.press("Look the references up now");
+    const question = await screen.findByRole("alertdialog");
+    expect(question).toHaveTextContent(LOOKS_UP);
+    expect(question).toHaveTextContent(/can point to it/);
+    await app.press("Not now");
+    expect(app.runs()).toHaveLength(1);
+    // What is filled in since is not what the person has seen, and each place says which paper it is.
+    await app.user.clear(label("audit.paper"));
+    await app.user.type(label("audit.paper"), "C:/others/two.pdf");
+    const told = screen.getByText(/^Nothing was sent\./).parentElement;
+    expect(told).toHaveTextContent("C:/papers/theirs.pdf");
+    await app.press("Look the references up now");
+    const again = await screen.findByRole("alertdialog");
+    expect(again).toHaveTextContent("C:/papers/theirs.pdf");
+    expect(again).not.toHaveTextContent("two.pdf");
+    await app.press("Run it");
+    await waitFor(() => expect(app.runs()).toHaveLength(2));
+    const { folder, values } = app.runs()[1].params;
+    expect(folder).toBe("C:/papers");
+    expect(values).toMatchObject({ lookup: true, paper: ["C:/papers/theirs.pdf"] });
+    expect(values).not.toHaveProperty("dry_run");
+    await app.ends({ json: FOUND });
+    expect(screen.queryByText(/^Nothing was sent\./)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Look the references up now" })).toBeNull();
+  });
+
+  test("is looked up for no more than what was said, where its citations found no folder", async () => {
+    const app = await reviewing();
+    app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
+    await app.user.click(label("audit.lookup"));
+    await app.user.click(label("audit.cited"));
+    await run(app);
+    expect(app.runs()[0].params.values).not.toHaveProperty("cited");
+    await app.ends({ json: TOLD });
+    await app.press("Look the references up now");
+    await app.press("Run it");
+    await waitFor(() => expect(app.runs()).toHaveLength(2));
+    // With it, the engine would ask one registry more, for the abstracts.
+    expect(app.runs()[1].params.values).not.toHaveProperty("cited");
+  });
+
+  test("has no skill of an AI agent for a finding, and one's own paper has", async () => {
+    const skill = () => screen.queryByText(new RegExp(`^${words("findings.skill")}`));
+    const app = await reviewing();
+    await run(app);
+    await app.ends({ json: FOUND });
+    // The code has one, whether the finding brings its own or not.
+    expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
+    expect(skill()).toBeNull();
+    const [finding] = FOUND.findings;
+    const route = { skill: "paper-audit", command: null, who: "author" };
+    await run(app, 2);
+    await app.ends({ json: { ...FOUND, findings: [{ ...finding, route }] } });
+    expect(screen.queryByText("paper-audit")).toBeNull();
+    app.view.unmount();
+    const own = await audited();
+    await own.ends({ json: FOUND });
+    expect(skill()).toBeInTheDocument();
+  });
+
+  test("said to be one's own by mistake has no skill of an AI agent once that is put right", async () => {
+    const app = await audited("C:/reviews/theirs.pdf");
+    await app.ends({ json: FOUND });
+    expect(document.body).toHaveTextContent(words("findings.skill"));
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(words("findings.skill"));
+    // What was audited as somebody else's stays so until it is audited again.
+    await run(app, 2);
+    await app.ends({ json: FOUND });
+    await app.user.click(radio("audit.whose.mine"));
+    expect(document.body).not.toHaveTextContent(words("findings.skill"));
+  });
+
+  test("that was not audited is not offered to be looked up", async () => {
+    const app = await reviewing();
+    await app.user.click(label("audit.lookup"));
+    await run(app);
+    await app.ends({ exit: 2, json: { ok: false, error: "it can read none of these:" } });
+    expect(screen.queryByRole("button", { name: "Look the references up now" })).toBeNull();
+  });
+
+  test("takes nothing of what was named under the options for one's own", async () => {
+    const app = await auditing();
+    await app.user.type(label("audit.paper"), "C:/papers/p.docx");
+    await app.user.type(screen.getByLabelText(/^--cited/), "cited.md");
+    await app.user.click(screen.getByLabelText(/^--dry-run/));
+    await app.user.click(radio("audit.whose.theirs"));
+    await run(app);
+    expect(app.runs()[0].params.values).not.toHaveProperty("cited");
+    expect(app.runs()[0].params.values).not.toHaveProperty("dry_run");
+  });
+});
+
+test("a file of citations the person named for their own paper is theirs, and not the app's to save", async () => {
+  const app = await auditing();
+  await app.user.type(label("audit.paper"), "C:/papers/p.pdf");
+  await app.user.type(screen.getByLabelText(/^--cited/), "C:/papers/cited.md");
+  await run(app);
+  expect(app.runs()[0].params.values).toMatchObject({ cited: "C:/papers/cited.md" });
+  await app.ends({ json: FOUND });
+  expect(screen.queryByRole("button", { name: "Save the citations" })).toBeNull();
+  expect(screen.queryByText(/^These files quote the paper\./)).toBeNull();
 });

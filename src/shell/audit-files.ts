@@ -1,6 +1,7 @@
-/** The files that go with an audit: its report as a PDF, and the paper with its findings as Word
- * comments. The engine writes them as it audits, to a folder the shell makes. */
-export const AUDIT_FILES = ["report", "commented"] as const;
+/** The files that go with an audit: its report as a PDF, the paper with its findings as Word comments,
+ * and each citation beside its sentence. The engine writes them as it audits, to a folder the shell
+ * makes. */
+export const AUDIT_FILES = ["report", "commented", "cited"] as const;
 export type AuditFile = (typeof AUDIT_FILES)[number];
 
 export interface AuditFiles {

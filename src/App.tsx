@@ -4,6 +4,7 @@ import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import map from "../engine/app-map.json" with { type: "json" };
 import type { AiUses } from "./ai-use/ai-use.ts";
+import type { Assistant } from "./assistant/assistant.ts";
 import { AuditScreen } from "./audit/AuditScreen.tsx";
 import type { Audit } from "./audit/audit.ts";
 import type { Builds } from "./build/build.ts";
@@ -37,6 +38,7 @@ interface Given {
   builds: Builds;
   aiUses: AiUses;
   writing: Writing;
+  assistant: Assistant;
   rounds: Rounds;
   recent: Recent;
   drops: Drops;
@@ -53,6 +55,7 @@ export function App({
   builds,
   aiUses,
   writing,
+  assistant,
   rounds,
   recent,
   drops,
@@ -80,6 +83,7 @@ export function App({
   useEffect(() => session.start(), [session]);
   useEffect(() => recent.follow(project), [recent, project]);
   useEffect(() => writing.follow(project), [writing, project]);
+  useEffect(() => assistant.follow(project), [assistant, project]);
   useEffect(() => rounds.follow(project), [rounds, project]);
   const ready = state.kind === "ready";
   if (!ready && page !== "start" && !lost) {
@@ -163,6 +167,8 @@ export function App({
               builds={builds}
               aiUses={aiUses}
               writing={writing}
+              assistant={assistant}
+              providers={providers}
               rounds={rounds}
               choose={choose}
               open={(tool, folder, filled) => {

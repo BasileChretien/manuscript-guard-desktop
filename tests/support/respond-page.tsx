@@ -14,6 +14,7 @@ import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
 import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
@@ -62,6 +63,7 @@ export async function ready({
       aiUses={AI_USES}
       rounds={new Rounds(turns)}
       writing={writing}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file, folder, newFile: async () => null }}

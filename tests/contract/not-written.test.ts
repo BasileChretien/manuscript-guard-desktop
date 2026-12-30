@@ -31,12 +31,15 @@ afterAll(async () => {
 /** The audit of the paper as the screen makes it, with its files in this folder, once it has ended. */
 async function audited(folder: string, cited = "") {
   const desk = new Desk(engine.client);
-  const places = { report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") };
+  const places = {
+    ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
+    cited: join(folder, "audit.html"),
+  };
   const audit = new Audit(desk, { make: async () => places, save: async () => false });
   desk.fill(command, "paper", [paper]);
   desk.fill(command, "against", [join(home, "results")]);
   desk.fill(command, "cited", cited);
-  const { audit: wanted } = asked(command, desk);
+  const { audit: wanted } = asked(command, desk, { whose: "mine", cites: false });
   if (!wanted) throw new Error("the form does not stand");
   const { promise, resolve } = Promise.withResolvers<void>();
   desk.subscribe(() => desk.of(command).run?.kind === "ended" && resolve());
@@ -85,7 +88,7 @@ interface Schemas {
   >;
 }
 
-test("the engine names the two files that can be saved as the screen does", async () => {
+test("the engine names the files that can be saved as the screen does", async () => {
   const { output_schemas } = (await engine.client.capabilities()) as Schemas;
   const { not_written } = output_schemas["audit.schema.json"]?.$defs ?? {};
   const options = not_written?.items.properties.option?.enum;

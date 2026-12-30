@@ -103,6 +103,12 @@ export class Session {
       ? this.#client.text(request, params)
       : { kind: "lost" };
 
+  /** Makes one of the assistant's requests of the engine that is ready. */
+  readonly talk: EngineClient["talk"] = async (request, params, on) =>
+    this.#client && this.#state.kind === "ready"
+      ? this.#client.talk(request, params, on)
+      : { kind: "lost" };
+
   /** Asks what the engine can do, and takes the answer only if the app knows its number. */
   async #ask(client: EngineClient, writer: ShellWriter, run: number, stop: Stop) {
     let document: unknown;

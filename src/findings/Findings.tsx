@@ -39,10 +39,12 @@ interface Given {
   old?: ReactNode;
   /** Said in place of whether anything must be fixed, where the report alone does not tell. */
   verdict?: string | null | undefined;
+  /** Whether no AI agent is to read the paper, so that none is said to have a skill for a finding. */
+  noAgent?: boolean | undefined;
 }
 
 export function Findings(given: Given) {
-  const { report, before, folder, capabilities, tool, open, old, verdict } = given;
+  const { report, before, folder, capabilities, tool, open, old, verdict, noAgent } = given;
   const { t } = useTranslation();
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [gate, setGate] = useState<string | null>(null);
@@ -85,7 +87,13 @@ export function Findings(given: Given) {
                   one.section === null ? named(one.gate) : <EngineText>{one.section}</EngineText>
                 }
               >
-                <Answer finding={one} capabilities={capabilities} tool={tool} open={open} />
+                <Answer
+                  finding={one}
+                  capabilities={capabilities}
+                  tool={tool}
+                  open={open}
+                  noAgent={noAgent}
+                />
               </OneFinding>
             </li>
           ))}

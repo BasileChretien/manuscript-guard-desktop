@@ -1,7 +1,8 @@
 //! The person's keys for AI providers, in the Windows Credential Manager. The window gives a key
 //! once, as it is typed, and is never given one back. It asks whether there is one, and it sends the
-//! request of a job with the variable and the address of each key it needs, to which the key is
-//! added here. The engine uses a key at its address alone, and has it only for that job.
+//! request of a job, or of a turn of the assistant, with the variable and the address of each key it
+//! needs, to which the key is added here. The engine uses a key at its address alone, and has it only
+//! for that job or that turn.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
@@ -126,19 +127,23 @@ impl Keys {
         self.change(place, Entry::delete_credential, gone)
     }
 
-    /// `message`, a request to run a job, with the key added to each place in its `keys`. Where one
-    /// is not kept nothing is sent, and the window is told which.
+    /// `message`, a request to run a job or for a turn of the assistant, with the key added to each
+    /// place in its `keys`. Where one is not kept nothing is sent, and the window is told which.
     ///
-    /// The run carries `agreed`, for which the engine sends only what the person was shown. And it is
+    /// Either carries `agreed`, for which the engine sends only what the person was shown. And it is
     /// a request as JSON-RPC has them: an engine writes one that is not in its log, whole, and the
     /// window is given the log.
     fn put_in(&self, message: &str) -> Result<String, Fault> {
         let no_run = || Fault::new("no-run", None);
         let mut message: Value = serde_json::from_str(message).map_err(|_| no_run())?;
         let named = message["id"].is_u64() || message["id"].is_string();
-        let agreed =
-            message["params"]["values"]["agreed"].as_str().is_some_and(|one| !one.is_empty());
-        if message["jsonrpc"] != "2.0" || message["method"] != "run" || !named || !agreed {
+        let agreed = match message["method"].as_str() {
+            Some("run") => &message["params"]["values"]["agreed"],
+            Some("assistant/turn") => &message["params"]["agreed"],
+            _ => &Value::Null,
+        };
+        let agreed = agreed.as_str().is_some_and(|one| !one.is_empty());
+        if message["jsonrpc"] != "2.0" || !named || !agreed {
             return Err(no_run());
         }
         let keys = message.pointer_mut("/params/keys").and_then(Value::as_array_mut);
@@ -195,7 +200,7 @@ pub fn key_forget(keys: State<'_, Keys>, place: Place) -> Result<(), Fault> {
     keys.forget(&place)
 }
 
-/// Sends the engine a request to run a job with the keys it names.
+/// Sends the engine a request to run a job, or for a turn of the assistant, with the keys it names.
 #[tauri::command(async)]
 pub fn engine_run_with_keys(
     running: State<'_, Running>,
@@ -259,6 +264,43 @@ mod tests {
         json!({"jsonrpc": "2.0", "id": 7, "method": "run", "params": {
             "command": "review", "values": {"run": true, "yes": true, "agreed": "a fingerprint"},
             "keys": [{"variable": variable, "address": address}]}})
+    }
+
+    /// A turn of the assistant, whose yes stands beside its conversation.
+    fn a_turn(variable: &str, address: &str) -> Value {
+        json!({"jsonrpc": "2.0", "id": 8, "method": "assistant/turn", "params": {
+            "conversation": "5f0c", "model": "mistral/a-model", "said": "Is it complete?",
+            "agreed": "a fingerprint", "leave_out": [], "letters": [],
+            "keys": [{"variable": variable, "address": address}]}})
+    }
+
+    #[test]
+    fn a_key_is_put_in_a_turn_of_the_assistant_on_the_same_conditions() {
+        let keys = Own::new();
+        let mut turn = a_turn(VARIABLE, ADDRESS);
+        let refused = keys.put_in(&turn.to_string());
+        assert_eq!(refused, Err(Fault::new("no-key", Some(VARIABLE.into()))));
+        keys.keep(&Place::new(VARIABLE, ADDRESS), KEY).unwrap();
+        let sent: Value = serde_json::from_str(&keys.put_in(&turn.to_string()).unwrap()).unwrap();
+        turn["params"]["keys"][0]["key"] = KEY.into();
+        assert_eq!(sent, turn);
+
+        // A turn nobody said yes to, and one whose yes stands where that of a run does: the engine
+        // would not see it. The other requests of the assistant take no key.
+        let mut elsewhere = a_turn(VARIABLE, ADDRESS);
+        elsewhere["params"]["values"] = json!({"agreed": "a fingerprint"});
+        elsewhere["params"]["agreed"] = Value::Null;
+        let mut a_run = asked(VARIABLE, ADDRESS);
+        a_run["params"]["agreed"] = "a fingerprint".into();
+        a_run["params"]["values"]["agreed"] = Value::Null;
+        let mut unsaid = a_turn(VARIABLE, ADDRESS);
+        unsaid["params"]["agreed"] = "".into();
+        let mut begins = a_turn(VARIABLE, ADDRESS);
+        begins["method"] = "assistant/begin".into();
+        for message in [elsewhere, a_run, unsaid, begins] {
+            let refused = keys.put_in(&message.to_string());
+            assert_eq!(refused, Err(Fault::new("no-run", None)), "{message}");
+        }
     }
 
     #[test]
