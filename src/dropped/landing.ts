@@ -17,17 +17,26 @@ export type Drops = (tell: (drag: Drag) => void) => void;
 export type Landing =
   | { to: "project"; folder: string }
   /** A paper, or none, and what its numbers come from. */
-  | { to: "audit"; paper: string | null; outputs: string[] };
+  | { to: "audit"; paper: string | null; outputs: string[] }
+  /** The revised version of a paper, for the form that asks for one. */
+  | { to: "again"; paper: string };
+
+/** The form of the audit's page, where that is shown. */
+export interface Form {
+  /** Whether it names a paper: what is dropped there and is no paper is where the numbers of one come
+   * from. */
+  named: boolean;
+  /** Whether it is for a revised version. */
+  again: boolean;
+}
 
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
 /** What the engine reads both as a paper and as the output of an analysis. */
 const EITHER = /\.md$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
-/** `null` where the app cannot tell what is meant. `form` is that of the audit where its page is
- * shown, and says whether it names a paper: what is dropped there and is no paper is where the numbers
- * of one come from. */
-export function landing(things: readonly Thing[], form: { named: boolean } | null): Landing | null {
+/** `null` where the app cannot tell what is meant. */
+export function landing(things: readonly Thing[], form: Form | null): Landing | null {
   const [first] = things;
   if (first === undefined) return null;
   const alone = things.length === 1;
@@ -36,6 +45,8 @@ export function landing(things: readonly Thing[], form: { named: boolean } | nul
     return folder === null ? null : { to: "project", folder };
   }
   const papers = things.filter((one) => !one.folder && PAPER.test(one.path));
+  // Of two, one can be the letter of the authors, and which it is is the person's to say.
+  if (form?.again) return alone && papers[0] ? { to: "again", paper: papers[0].path } : null;
   const sure = papers.filter((one) => !EITHER.test(one.path));
   // The engine reads numbers from Markdown as well, so beside a paper that is what it is for.
   const [paper, another] = sure.length > 0 || form?.named ? sure : papers;
