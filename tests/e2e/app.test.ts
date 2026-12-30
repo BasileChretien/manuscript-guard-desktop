@@ -232,7 +232,7 @@ describe("the app", () => {
   /** The folders that audits have among the computer's temporary files. */
   const auditFolders = () =>
     readdirSync(tmpdir()).filter((one) => one.startsWith("manuscript-guard-audit-"));
-  /** That of the audits below, the last of them. */
+  /** That of the audit below, and of the comparison after it. */
   let kept: string | undefined;
 
   test("a paper is audited from its own screen, and its report is saved", LONG, async () => {
@@ -278,7 +278,11 @@ describe("the app", () => {
       `# Results\n\nOf 120 patients, 45 fell (Table 1).\n\nTable 1. Falls by arm.\n\n| Arm | Falls |\n|---|---|\n| Treated | 20 |\n| Others | ${others} |\n`;
     writeFileSync(at("v1.md"), version(24));
     writeFileSync(at("v2.md"), version(25));
-    writeFileSync(at("mine.txt"), "1. Table 1: the rows do not add up to the total.\n");
+    // The engine numbers them where there are two or more.
+    writeFileSync(
+      at("mine.txt"),
+      "1. Table 1: the rows do not add up to the total.\n2. Say who counted the falls.\n",
+    );
     const say = (words: string) => app.page.getByText(words, { exact: true }).click();
     await say("Somebody else’s, sent to me to review");
     await say("A revised version of a paper I read before");
@@ -286,15 +290,13 @@ describe("the app", () => {
     await app.page.getByLabel(/^The revised version/).fill(at("v2.md"));
     await app.page.getByLabel(/^The version you read before/).fill(at("v1.md"));
     await app.page.getByLabel(/^Your own comments on that version/).fill(at("mine.txt"));
-    const before = auditFolders();
     await press("Compare the two versions");
     await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
     const said = await app.page.getByRole("main").innerText();
     assert.match(said, /comment 1: it names Table 1/);
     await readable("what a comparison found");
-    // The files of the audit before went with it.
-    kept = auditFolders().find((one) => !before.includes(one));
-    assert.notEqual(kept, undefined);
+    // The files of the audit before went, and the folder has its name again.
+    assert.deepEqual(readdirSync(join(tmpdir(), kept ?? "")).sort(), ["draft.md", "in-use"]);
     await press("Start my report");
     await saveAs(at("報告.md"));
     assert.match(readFileSync(at("報告.md"), "utf-8"), /'24' in v1, '25' in v2/);
