@@ -2,7 +2,14 @@
 // on their yes it sends that and nothing else. It goes on when the person looks at another page.
 
 import { PRINTED_KEPT, type Step } from "../commands/desk.ts";
-import type { EngineClient, JobEvent, Outcome, Place, RunningJob } from "../engine/client.ts";
+import {
+  type EngineClient,
+  type JobEvent,
+  type Outcome,
+  type Place,
+  type RunningJob,
+  waitsAfter,
+} from "../engine/client.ts";
 import {
   askedOf,
   keyOf,
@@ -21,14 +28,20 @@ interface Printed {
   cut: boolean;
 }
 
+interface Runs {
+  folder: string;
+  /** The command of an AI agent that it waits for, or `null` once it runs. */
+  waitsFor: string | null;
+}
+
 export type Phase =
   | { kind: "none" }
   /** The engine makes the requests, and sends none. */
-  | { kind: "looking"; folder: string }
+  | ({ kind: "looking" } & Runs)
   | { kind: "shown"; folder: string; sending: Sending }
   /** The engine could not say what it would send. `said` is why, in its words. */
   | { kind: "unshown"; folder: string; outcome: Outcome; said: string }
-  | ({ kind: "sending"; folder: string; step: Step | null; stopping: boolean } & Printed)
+  | ({ kind: "sending"; step: Step | null; stopping: boolean } & Runs & Printed)
   | ({ kind: "ended"; folder: string; outcome: Outcome } & Printed);
 
 export interface PanelState {
@@ -67,11 +80,12 @@ export class Panel extends Store<PanelState> {
   async look(folder: string): Promise<void> {
     if (this.busy || this.models.busy) return;
     const { design, oneEach } = this.state;
-    this.become({ phase: { kind: "looking", folder } });
+    this.become({ phase: { kind: "looking", folder, waitsFor: null } });
     let said = "";
     const values = { run: true, dry_run: true, json: true, ...options(design, oneEach) };
     const outcome = await this.#run(folder, values, undefined, (event) => {
-      if (event.kind === "output" && event.stream === "stderr") said += event.text;
+      if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
+      else this.become({ phase: { kind: "looking", folder, waitsFor: waitsAfter(event) } });
     });
     const sending = sendingOf(outcome);
     if (!sending) return this.become({ phase: { kind: "unshown", folder, outcome, said } });
@@ -102,13 +116,14 @@ export class Panel extends Store<PanelState> {
 
   /** Sends what is shown. To be called on the person's own yes to it, and by nothing else. */
   async send(): Promise<void> {
-    const { phase } = this.state;
-    if (phase.kind !== "shown" || !this.sendable(phase.sending)) return;
-    const { folder, sending } = phase;
+    const { phase: shown } = this.state;
+    if (shown.kind !== "shown" || !this.sendable(shown.sending)) return;
+    const { folder, sending } = shown;
     const { design, one_each, fingerprint: agreed, round } = sending;
     const values = { run: true, yes: true, agreed, round, ...options(design, one_each) };
-    const begun = { folder, step: null, stopping: false, printed: "", cut: false };
-    this.become({ phase: { kind: "sending", ...begun } });
+    const begun = { folder, printed: "", cut: false };
+    const phase = { ...begun, step: null, stopping: false, waitsFor: null };
+    this.become({ phase: { kind: "sending", ...phase } });
     const outcome = await this.#run(folder, values, this.#held(sending), (event) =>
       this.#hear(event),
     );
@@ -149,6 +164,10 @@ export class Panel extends Store<PanelState> {
     if (event.kind === "step") {
       const { step, done, total } = event;
       this.become({ phase: { ...sending, step: { step, done, total } } });
+      return;
+    }
+    if (event.kind !== "output") {
+      this.become({ phase: { ...sending, waitsFor: waitsAfter(event) } });
       return;
     }
     const all = sending.printed + event.text;

@@ -34,7 +34,7 @@ export interface ProjectState {
   /** The folder the person named, or `null` where no project is open. */
   folder: string | null;
   doing: Look | null;
-  /** Whether that waits for another command to end. */
+  /** Whether that waits for another command to end: the person's, or an agent's. */
   waiting: boolean;
   /** Whether files are changing, and have not been still since. */
   changing: boolean;
@@ -216,8 +216,13 @@ export class Project {
   async #run(command: Look, visit: number, joins = this.#joins()): Promise<Found | null> {
     let changes = this.#changes;
     let printed = "";
+    const wasRead = this.#read;
     const hear = (event: JobEvent) => {
       if (event.kind === "output" && event.stream === "stderr") printed += event.text;
+      if (event.kind !== "waiting" || visit !== this.#visit) return;
+      // It has read nothing yet.
+      this.#read = wasRead;
+      this.#become({ waiting: true });
     };
     const begun = () => {
       if (visit !== this.#visit) return;
