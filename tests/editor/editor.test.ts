@@ -1603,26 +1603,41 @@ describe("words that are read somewhere else", () => {
       (element.getRootNode() as unknown as Document).getSelection()?.toString(),
     );
 
+  /** Whether the line that begins with "We counted" is on the screen. */
+  const inView = () =>
+    box().evaluate((element) => {
+      const last = [...element.querySelectorAll(".cm-line")].find((line) =>
+        line.textContent?.startsWith("We counted"),
+      );
+      const [words, seen] = [last, element.parentElement].map((one) =>
+        one?.getBoundingClientRect(),
+      );
+      return words && seen && words.top > seen.top && words.bottom < seen.bottom;
+    });
+
   test("are selected and brought into view, and the person goes on from there", async () => {
     await open(`|${"A line of the text.\n\n".repeat(200)}We counted twice.\n`);
     // The person comes from a button beside the text.
     await box().blur();
     await select("We counted twice.");
     await expect.poll(selected).toBe("We counted twice.");
-    const inView = () =>
-      box().evaluate((element) => {
-        const last = [...element.querySelectorAll(".cm-line")].find((line) =>
-          line.textContent?.startsWith("We counted"),
-        );
-        const [words, seen] = [last, element.parentElement].map((one) =>
-          one?.getBoundingClientRect(),
-        );
-        return words && seen && words.top > seen.top && words.bottom < seen.bottom;
-      });
     await expect.poll(inView).toBe(true);
     expect((await counted()).typed).toBe(0);
     await page.keyboard.type("We asked");
     expect((await text()).endsWith("A line of the text.\n\nWe asked\n")).toBe(true);
+  });
+
+  test("that were taken out lead to where they stood, and the person goes on from there", async () => {
+    await open(`|${"A line of the text.\n\n".repeat(200)}We counted. Then we asked.\n`);
+    await box().blur();
+    await page.evaluate(() => {
+      const { editor } = window.trial;
+      const at = editor.text.indexOf(" Then we");
+      editor.select({ from: at, to: at });
+    });
+    await expect.poll(inView).toBe(true);
+    await page.keyboard.type(" Twice.");
+    expect((await text()).endsWith("We counted. Twice. Then we asked.\n")).toBe(true);
   });
 
   test("are selected with a value among them, whole", async () => {
