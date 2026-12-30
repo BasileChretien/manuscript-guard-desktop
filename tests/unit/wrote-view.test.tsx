@@ -401,3 +401,23 @@ test("a paper that nobody was asked to read says that", async () => {
   await tells({ rounds: [], rounds_complete: 0 });
   expect(within(section()).getByText(/^Nobody has been asked to read/)).toBeInTheDocument();
 });
+
+test("a reading that waits for an agent's tool is said to, until it begins", async () => {
+  const page = await opened();
+  await page.names();
+  await page.press(words("wrote.show"));
+  const said = words("run.waiting", { command: "bind" });
+  const id = () => page.runs().at(-1).id;
+  const waits = () => page.says({ method: "job/waiting", params: { id: id(), command: "bind" } });
+  await waits();
+  expect(screen.getByText(said)).toBeInTheDocument();
+  expect(screen.queryByText(words("wrote.reading"))).toBeNull();
+  await page.says({ method: "job/begun", params: { id: id() } });
+  expect(screen.getByText(words("wrote.reading"))).toBeInTheDocument();
+  // What was waited for is not said of what comes after it.
+  await waits();
+  await fails(page);
+  await page.press(words("wrote.show"));
+  expect(screen.queryByText(said)).toBeNull();
+  expect(screen.getByText(words("wrote.reading"))).toBeInTheDocument();
+});

@@ -241,6 +241,23 @@ test("while the engine is at something else the app says that it waits, and then
   expect(one.ran()).toEqual(["next", "check"]);
 });
 
+test("while an agent's tool has the paper the app says that it waits, and then reads once", async () => {
+  const one = await opened("C:/papers/one", { held: true });
+  one.begins[0]?.();
+  expect(one.project.state).toMatchObject({ doing: "next", waiting: false });
+  one.jobs[0]?.say({ kind: "waiting", command: "bind" });
+  expect(one.project.state).toMatchObject({ doing: "next", waiting: true });
+  // The tool writes in the project: what is read after it holds that already.
+  await one.changed();
+  one.begins[0]?.();
+  expect(one.project.state).toMatchObject({ doing: "next", waiting: false });
+  await one.end("next", done(next()));
+  expect(one.project.state).toMatchObject({ doing: "check", old: { next: false } });
+  one.begins[1]?.();
+  await one.end("check", done(found()));
+  expect(one.ran()).toEqual(["next", "check"]);
+});
+
 test("one that gave way to a command of the person's is made again", async () => {
   const one = await opened();
   await one.end("next", done(next()));
@@ -292,7 +309,7 @@ test("what cannot be read is said, with what the engine printed, and can be aske
   await settled();
   expect(one.project.state.failed).toBeNull();
   await one.end("next", done(next()));
-  await one.end("check", { kind: "busy", command: "audit" });
+  await one.end("check", { kind: "busy", command: "audit", isElsewhere: false });
   expect(one.project.state.failed).toMatchObject({ command: "check", outcome: { kind: "busy" } });
   expect(one.project.state.doing).toBeNull();
 });

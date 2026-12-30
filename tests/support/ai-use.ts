@@ -114,14 +114,19 @@ export const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 /** An engine that holds each job until the test ends it. */
 export function engine() {
-  const jobs: { job: Job; own: boolean; end: (how: Outcome, said?: string) => void }[] = [];
+  const jobs: {
+    job: Job;
+    own: boolean;
+    say: (event: JobEvent) => void;
+    end: (how: Outcome, said?: string) => void;
+  }[] = [];
   const start = (own: boolean) => (job: Job, on: (event: JobEvent) => void) => {
     const { promise, resolve } = Promise.withResolvers<Outcome>();
     const end = (how: Outcome, said = "") => {
       if (said) on({ kind: "output", stream: "stderr", text: said });
       resolve(how);
     };
-    jobs.push({ job, own, end });
+    jobs.push({ job, own, say: on, end });
     return { ended: promise, stop: () => {} };
   };
   /** Ends the last one begun. */

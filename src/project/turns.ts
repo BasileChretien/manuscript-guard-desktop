@@ -1,4 +1,4 @@
-// Whose job goes first. The engine runs one job at a time in a folder, and the app starts some by
+// Whose job goes first. The engine runs one job at a time in a paper, and the app starts some by
 // itself, when a file of the project changes. What the person starts stops the app's own, and goes
 // once the engine has said that it ended. The app's own waits until nothing of the person's runs, nor
 // one of its own that is still being stopped.
@@ -31,14 +31,17 @@ export class Turns {
     return running;
   };
 
-  /** Runs what the app starts by itself, one at a time, and tells when it begins. It can end as
-   * stopped with nobody having asked for that. */
+  /** Runs what the app starts by itself, one at a time, and tells when it begins: once more where it
+   * then waited for an agent's tool. It can end as stopped with nobody having asked for that. */
   readonly own = (job: Job, on: On, begun: () => void): RunningJob =>
     inTurn(
       () => (this.#theirs.size > 0 ? Promise.all(this.#theirs) : (this.#own?.ended ?? null)),
       () => {
         begun();
-        const running = this.#engine.run(job, on);
+        const running = this.#engine.run(job, (event) => {
+          if (event.kind === "begun") begun();
+          on(event);
+        });
         this.#own = running;
         void running.ended.then(() => {
           this.#own = null;

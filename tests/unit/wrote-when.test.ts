@@ -51,7 +51,9 @@ test.each<Outcome>([done(null), done(null, 1), { kind: "stopped" }, { kind: "lat
 
 test.each<Outcome>([
   { kind: "lost" },
-  { kind: "busy", command: "check" },
+  { kind: "busy", command: "check", isElsewhere: false },
+  // It waited for an agent's tool, and was stopped before it began.
+  { kind: "stopped", isUnbegun: true },
   { kind: "refused", said: "no" },
 ])("it is not where nothing was sent, or nobody is there to say it: %j", async (ending) => {
   const { jobs } = await sent(ending);

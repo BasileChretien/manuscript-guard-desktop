@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Job, Outcome } from "../../src/engine/client.ts";
+import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { Turns } from "../../src/project/turns.ts";
 
 const job = (command: string): Job => ({ command, values: {}, folder: "C:/papers/one" });
@@ -50,6 +50,20 @@ test("the app's own waits until nothing of the person's runs, whatever began mea
   expect(one.stopped).toEqual([]);
   await one.end("audit");
   expect(one.started()).toEqual(["build", "audit", "check"]);
+});
+
+test("where an agent's tool has the paper, the app's own begins again once it no longer has", async () => {
+  const heard: string[] = [];
+  let say: (event: JobEvent) => void = nothing;
+  const run = (_: Job, on: (event: JobEvent) => void) => {
+    say = on;
+    return { ended: new Promise<Outcome>(nothing), stop: nothing };
+  };
+  const tell = (event: JobEvent) => heard.push(event.kind);
+  new Turns({ run }).own(job("check"), tell, () => heard.push("read from now"));
+  say({ kind: "waiting", command: "bind" });
+  say({ kind: "begun" });
+  expect(heard).toEqual(["read from now", "waiting", "read from now", "begun"]);
 });
 
 test("two of the person's run side by side, as the engine lets them", () => {

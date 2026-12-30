@@ -4,6 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
+import { Doing } from "../commands/InUse.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import { Checked } from "./Checked.tsx";
 import { Not } from "./NotRun.tsx";
@@ -35,7 +36,7 @@ export function Wrote({ wrote, folder, held, show, ask }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(wrote.subscribe, () => wrote.state);
   // What was read of another paper is not shown for this one.
-  const { doing, told, failed } = state.folder === folder ? state : NOTHING;
+  const { doing, waitsFor, told, failed } = state.folder === folder ? state : NOTHING;
   const [came] = useState({ again: told !== null && !held });
   useEffect(() => {
     // The paper can have changed while the person was elsewhere.
@@ -52,7 +53,7 @@ export function Wrote({ wrote, folder, held, show, ask }: Given) {
         </Button>
       </div>
       <p role="status" className="status">
-        {doing && t("wrote.reading")}
+        {doing && <Doing says={t("wrote.reading")} waitsFor={waitsFor} />}
         {!doing && told && t("wrote.read", { count: told.rounds.length })}
       </p>
       {failed && <Not title={t("wrote.failed")} done={failed} />}
@@ -62,7 +63,7 @@ export function Wrote({ wrote, folder, held, show, ask }: Given) {
   );
 }
 
-const NOTHING = { doing: false, told: null, failed: null };
+const NOTHING = { doing: false, waitsFor: null, told: null, failed: null };
 
 type Shown = Pick<Given, "folder" | "held" | "ask">;
 
