@@ -79,7 +79,7 @@ export interface Part {
   found: Finding[];
   /** What the version before had too. */
   stood: Finding[];
-  /** What is the same in both versions. */
+  /** That in which nothing the engine compared has changed. Of a figure it compares the caption alone. */
   same: Finding[];
 }
 

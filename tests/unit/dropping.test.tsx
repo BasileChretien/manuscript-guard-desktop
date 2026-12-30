@@ -291,6 +291,74 @@ test("so it is where no version was named on that form", async () => {
   for (const one of ["mine", "theirs"] as const) expect(whose(one)).not.toBeChecked();
 });
 
+/** A comparison filled in for paper A, with the authors' letter and the person's comments. */
+async function comparing() {
+  const app = await ready({ document: COMPARES });
+  const field = (name: string) =>
+    screen.getByLabelText(new RegExp(`^${words(`audit.again.${name}`)}`));
+  const again = async () => {
+    await app.user.click(whose("theirs"));
+    await app.user.click(
+      screen.getByRole("radio", { name: new RegExp(`^${words("audit.version.again")}`) }),
+    );
+  };
+  await app.goTo("Audit a paper");
+  await app.user.click(whose("theirs"));
+  await app.user.click(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.kind.trial")}`) }),
+  );
+  await again();
+  for (const [name, path] of Object.entries({
+    ...{ new: "C:/reviews/A-v2.docx", old: "C:/reviews/A-v1.docx" },
+    ...{ response: "C:/reviews/A-letter.docx", comments: "C:/reviews/A-mine.docx" },
+  })) {
+    await app.user.click(field(name));
+    await app.user.paste(path);
+  }
+  return { ...app, field, again };
+}
+const OF_A = ["old", "response", "comments"] as const;
+
+test("the version before, the letter and the comments of one paper do not go with another", async () => {
+  const app = await comparing();
+  await app.goTo("Start");
+  await app.drops("C:\\reviews\\B.docx");
+  await app.user.click(whose("theirs"));
+  // Nor does the kind of study that was said of the first.
+  expect(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.kind.neither")}`) }),
+  ).toBeChecked();
+  await app.again();
+  expect(app.field("new")).toHaveValue("C:\\reviews\\B.docx");
+  for (const name of OF_A) expect(app.field(name), name).toHaveValue("");
+});
+
+test("nor do they where the other one is typed in the form of an audit", async () => {
+  const app = await comparing();
+  await app.user.click(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.version.first")}`) }),
+  );
+  await app.user.clear(paper());
+  await app.user.click(paper());
+  await app.user.paste("C:/reviews/B.docx");
+  await app.again();
+  expect(app.field("new")).toHaveValue("C:/reviews/B.docx");
+  for (const name of OF_A) expect(app.field(name), name).toHaveValue("");
+});
+
+test("they stay with their own paper, whichever form it is dropped or looked at in", async () => {
+  const app = await comparing();
+  await app.goTo("Start");
+  await app.drops("C:\\reviews\\A-v2.docx");
+  await app.again();
+  for (const name of OF_A) expect(app.field(name), name).not.toHaveValue("");
+  await app.user.click(
+    screen.getByRole("radio", { name: new RegExp(`^${words("audit.version.first")}`) }),
+  );
+  await app.again();
+  for (const name of OF_A) expect(app.field(name), name).not.toHaveValue("");
+});
+
 test("a Markdown file beside a paper is where its numbers come from, and nothing is lost", async () => {
   const app = await ready();
   await app.goTo("Audit a paper");

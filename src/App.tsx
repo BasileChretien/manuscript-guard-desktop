@@ -115,7 +115,7 @@ export function App({
     else if (where.to === "again") {
       if (auditing) audit.revise(auditing, where.paper);
     } else if (auditing) {
-      audit.take(auditing, where);
+      audit.take(auditing, where, comparing);
       if (at !== "audit") go("audit", { tool: null });
     }
     return true;

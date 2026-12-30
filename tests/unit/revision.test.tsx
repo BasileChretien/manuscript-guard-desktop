@@ -238,7 +238,7 @@ describe("what a comparison found", () => {
     const { details, says } = under("comments");
     expect(says.map((one) => one?.slice(0, 9))).toEqual(["comment 1", "comment 2", "comment 3"]);
     expect(details).toHaveTextContent(words("audit.again.yours"));
-    expect(details.querySelector("summary")).toHaveTextContent("(3)");
+    expect(details.querySelector("summary")).toHaveTextContent("(3 lines)");
     expect(details.querySelector("summary")).toHaveTextContent("To look at (1)");
     // What has nothing to say has no heading.
     expect(screen.queryByText(new RegExp(words("audit.again.parts.figures")))).toBeNull();
@@ -263,7 +263,7 @@ describe("what a comparison found", () => {
     ]);
   });
 
-  test("tells what is new in the revised version from what stood there before", async () => {
+  test("tells what the version before had too from what it did not have in these words", async () => {
     await compared();
     const { details, says } = under("audited");
     expect(says).toEqual(["P is above 0.05", "the rows add up to 119"]);
@@ -272,8 +272,38 @@ describe("what a comparison found", () => {
       .closest("details");
     expect(before).toHaveTextContent("the rows add up to 119");
     expect(before).not.toHaveTextContent("P is above 0.05");
-    // It says how many are new, whatever is folded, and what the engine calls the two versions.
-    expect(details).toHaveTextContent("1 of these is new in the revised version.");
+    expect(details).toHaveTextContent(
+      "1 of these was not found in the version before in the same words.",
+    );
+  });
+
+  test("calls none of them new: a line that moved gives an old one other words", async () => {
+    const moved = [12, 30, 41].map((at) =>
+      line("v2 audited", "ci-p", `line ${at}: P is above 0.05`, { mark: "new in v2" }),
+    );
+    await compared({ ...COMPARED, findings: moved });
+    const { details } = under("audited");
+    expect(details).toHaveTextContent("3 of these were not found in the version before");
+    expect(details).toHaveTextContent("Some can be older");
+    expect(details.querySelector("p")).not.toHaveTextContent(/\bnew\b/);
+  });
+
+  test("says in no heading that something changed, or how many things there are", async () => {
+    await compared({
+      ...COMPARED,
+      findings: [
+        line("Tables", "displays-not-compared", "the tables are not compared: v2 is a PDF"),
+        ...["Table 1", "Table 2", "Results"].map((name) =>
+          line("Your comments", "comment-named", `comment 1: it names ${name}`),
+        ),
+        line("Your comments", "comment-named", "comment 2: it names Introduction"),
+      ],
+    });
+    const heading = (part: string) => under(part).details.querySelector("summary")?.textContent;
+    expect(heading("tables")).toBe("The tables (1 line)");
+    expect(heading("comments")).toBe("Your own comments (4 lines)");
+    const parts = ["claims", "tables", "figures", "numbers", "sections"];
+    for (const part of parts) expect(words(`audit.again.parts.${part}`)).not.toMatch(/chang/i);
   });
 
   test("says which two files it is about, whatever the form names since", async () => {
@@ -286,13 +316,24 @@ describe("what a comparison found", () => {
     expect(revised).toHaveTextContent(`${words("audit.again.v2")} C:/reviews/v2.docx`);
   });
 
-  test("sets apart what is the same in both", async () => {
+  test("sets apart that in which nothing it compared has changed", async () => {
     await compared();
     const { details, says } = under("sections");
     expect(says[0]).toMatch(/Methods/);
-    const same = within(details).getByText(/the same in both versions$/, { selector: "summary" });
+    const same = within(details).getByText(/nothing that was compared has changed$/, {
+      selector: "summary",
+    });
     expect(same.closest("details")).toHaveTextContent("Abstract");
     expect(same.closest("details")).not.toHaveTextContent("Methods");
+  });
+
+  test("does not say of a figure that it is the same, whose picture nobody compared", async () => {
+    const says = "Figure 1: its caption is the same in both versions (its picture is not compared)";
+    await compared({ ...COMPARED, findings: [line("Figures", "figure-same", says)] });
+    const { details } = under("figures");
+    const [, folded] = details.querySelectorAll("summary");
+    expect(folded?.textContent).toBe("1 in which nothing that was compared has changed");
+    expect(details).toHaveTextContent("its picture is not compared");
   });
 
   test("names no skill of an AI agent, whatever the engine gives", async () => {

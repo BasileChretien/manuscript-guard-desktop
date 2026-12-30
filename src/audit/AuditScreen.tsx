@@ -122,7 +122,7 @@ export function AuditScreen(given: Given) {
           label={t("audit.cited")}
           help={t("audit.cited_help")}
           on={said.cites}
-          turn={(cites) => audit.say(command, { cites })}
+          turn={(cites) => audit.say(command, { cites }, comparing)}
           wrong={null}
         />
       );
@@ -146,7 +146,7 @@ export function AuditScreen(given: Given) {
       <form ref={form} onSubmit={submit} onBlur={() => audit.settle(command)} noValidate>
         <WhosePaper
           whose={said.whose}
-          say={(whose) => audit.say(command, { whose })}
+          say={(whose) => audit.say(command, { whose }, comparing)}
           unsaid={tries > 0 && said.whose === null}
         />
         {isTheirs && comparing && (
@@ -155,7 +155,7 @@ export function AuditScreen(given: Given) {
             say={(again) => {
               // What is wrong in one form is not in the other.
               setTries(0);
-              audit.say(command, { again });
+              audit.say(command, { again }, comparing);
             }}
           />
         )}

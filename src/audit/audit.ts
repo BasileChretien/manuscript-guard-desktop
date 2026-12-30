@@ -220,7 +220,8 @@ export class Audit {
     return of === "" || samePath(of, this.#named(command)) ? this.#answer : UNSAID;
   }
 
-  say(command: Command, said: Partial<Said>): void {
+  /** `comparing` is the engine's `compare`, where it has one. */
+  say(command: Command, said: Partial<Said>, comparing?: Command): void {
     const before = this.#answer;
     const next = { ...this.said(command), ...said, of: this.#named(command) };
     const now = { ...next, again: next.again && next.whose === "theirs" };
@@ -229,7 +230,14 @@ export class Audit {
     if (isAnother && [before.whose, now.whose].includes("theirs")) {
       this.desk.fill(command, KNOWN.kind, "");
     }
+    if (isAnother) this.#forget(comparing);
     this.#become(now);
+  }
+
+  /** Empties the form of a comparison, for another paper. The version before, the letter and the comments
+   * there are of one paper, and the report on another would quote them. */
+  #forget(comparing: Command | undefined): void {
+    if (comparing) this.desk.refill(comparing, {});
   }
 
   /** Holds what was said before a paper was named to the one that is named now. A path is typed letter
@@ -273,14 +281,22 @@ export class Audit {
 
   /** Puts in the form what was dropped on the window. What it held already goes with this paper, and
    * not with another one. A paper is never where its own numbers come from. */
-  take(command: Command, dropped: { paper: string | null; outputs: readonly string[] }): void {
+  take(
+    command: Command,
+    dropped: { paper: string | null; outputs: readonly string[] },
+    comparing?: Command,
+  ): void {
     this.settle(command);
     const { entries } = this.desk.of(command);
     const named = pathsIn(entries.paper);
     const { paper, outputs } = dropped;
     const isNew = paper !== null && !named.some((one) => samePath(one, paper));
     // It was not dropped on the form for a revised version, which has no place for results.
-    if (this.#answer.again) this.#become({ ...UNSAID, of: "" });
+    if (this.#answer.again) {
+      this.#become({ ...UNSAID, of: "" });
+      if (isNew) this.desk.fill(command, KNOWN.kind, "");
+    }
+    if (isNew) this.#forget(comparing);
     const papers = isNew ? [paper] : named;
     const before = isNew && named.length > 0 ? [] : pathsIn(entries.against);
     if (isNew) this.desk.fill(command, "paper", papers);
