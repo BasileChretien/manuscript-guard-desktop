@@ -214,6 +214,12 @@ describe("a paper longer than the window", () => {
       },
     ],
   ];
+  /** CodeMirror goes to the cursor as the browser draws next, and would take back what is scrolled
+   * before that. */
+  const framesPassed = () =>
+    page.evaluate(
+      () => new Promise((passed) => requestAnimationFrame(() => requestAnimationFrame(passed))),
+    );
   const cases = PLACES.flatMap(([place, of]) =>
     WAYS.map(([way, put]) => ({ place, of, way, put })),
   );
@@ -224,14 +230,16 @@ describe("a paper longer than the window", () => {
       const [from, to] = of((paragraph) => paper.indexOf(`Paragraph ${paragraph} `), paper.length);
       await page.evaluate((paper) => window.trial.open(paper), paper);
       await page.evaluate((to) => window.trial.editor.select(to), { from, to });
+      await framesPassed();
       if (place.startsWith("at the start")) {
         await box().evaluate((element) => {
           const scroller = element.parentElement as HTMLElement;
           scroller.scrollTop = scroller.scrollHeight;
         });
       }
-      // Drawn again once the browser has said where it is scrolled to.
-      await page.waitForTimeout(100);
+      // The end is on the screen in every one of them.
+      await box().getByText("Paragraph 70 of").waitFor();
+      await framesPassed();
       const drawn = await box().locator(".cm-gap + .cm-line").last().textContent();
       isAfterEmpty ||= drawn !== "";
       await put("one\ntwo");
