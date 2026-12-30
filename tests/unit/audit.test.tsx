@@ -790,6 +790,20 @@ describe("somebody else's paper", () => {
     expect(skill()).toBeInTheDocument();
   });
 
+  test("said to be one's own by mistake has no skill of an AI agent once that is put right", async () => {
+    const app = await audited("C:/reviews/theirs.pdf");
+    await app.ends({ json: FOUND });
+    expect(document.body).toHaveTextContent(words("findings.skill"));
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(words("findings.skill"));
+    // What was audited as somebody else's stays so until it is audited again.
+    await run(app, 2);
+    await app.ends({ json: FOUND });
+    await app.user.click(radio("audit.whose.mine"));
+    expect(document.body).not.toHaveTextContent(words("findings.skill"));
+  });
+
   test("that was not audited is not offered to be looked up", async () => {
     const app = await reviewing();
     await app.user.click(label("audit.lookup"));

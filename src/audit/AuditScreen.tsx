@@ -154,7 +154,8 @@ export function AuditScreen({ command, capabilities, audit, choose, open, focuse
         capabilities={capabilities}
         open={open}
         own={{
-          noAgent: audit.last?.whose === "theirs",
+          // The answer can be put right after the run, and its findings are there still.
+          noAgent: isTheirs || audit.last?.whose === "theirs",
           step,
           ended: run?.kind === "ended" && run.report && isPartly(run) ? t("audit.partly") : null,
           after: run && <After run={run} audit={audit} ask={setAsking} />,
