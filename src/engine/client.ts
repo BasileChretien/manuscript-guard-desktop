@@ -68,6 +68,12 @@ export type Answer =
   /** The engine stopped. */
   | { kind: "lost" };
 
+/** The same of one of the assistant's requests, which can need a key. */
+export type Talked =
+  | Answer
+  /** The shell did not send it, for want of a key it needs. */
+  | { kind: "unsent"; fault: Fault<KeyFaultCode> };
+
 export interface RunningJob {
   ended: Promise<Outcome>;
   /** Asks the engine to stop it, which `ended` tells once it is done. */
@@ -85,6 +91,9 @@ export interface EngineClient {
   line: (call: Call) => Promise<Written | null>;
   /** Asks about the paper's text. No job is waited for, but by a save while one writes the text. */
   text: (request: TextRequest, params: object) => Promise<Answer>;
+  /** Makes one of the assistant's requests, which `assistant.ts` knows, and passes on what the engine
+   * tells of it until it answers. */
+  talk: (request: string, params: object, on?: (event: unknown) => void) => Promise<Talked>;
   /** Stops listening, and refuses the requests still waiting for an answer. */
   dispose: () => void;
 }
@@ -112,6 +121,8 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
   connection.onNotification("job/step", ({ id, step, done, total }) =>
     jobs.get(id)?.({ kind: "step", step, done, total }),
   );
+  const talks = new Map<Id, (event: unknown) => void>();
+  connection.onNotification("assistant/event", (event) => talks.get(event.id)?.(event));
   connection.listen();
   return {
     capabilities: () => connection.sendRequest("capabilities"),
@@ -142,13 +153,17 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
         (error) => (isAnswer(error) ? { said: error.message } : null),
       ),
     text: (request, params) =>
-      connection.sendRequest<unknown>(request, params).then(
-        (value): Answer => ({ kind: "given", value }),
-        (error): Answer =>
-          isAnswer(error)
-            ? { kind: "refused", code: error.code, said: error.message, data: error.data }
-            : { kind: "lost" },
-      ),
+      connection.sendRequest<unknown>(request, params).then(given, answerOf),
+    talk: (request, params, on) => {
+      const answer = connection.sendRequest<unknown>(request, params);
+      const id = noting.last;
+      if (id !== undefined && on) talks.set(id, on);
+      return answer
+        .then(given, (error): Talked => noting.keyFault(id) ?? answerOf(error))
+        .finally(() => {
+          if (id !== undefined) talks.delete(id);
+        });
+    },
     dispose: () => connection.dispose(),
   };
 }
@@ -156,6 +171,13 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
 /** Whether the engine said it, and not the library of an engine that is gone. */
 const isAnswer = (error: unknown): error is ResponseError<{ command?: string }> =>
   error instanceof ResponseError && !UNANSWERED.includes(error.code);
+
+const given = (value: unknown): Answer => ({ kind: "given", value });
+
+const answerOf = (error: unknown): Answer =>
+  isAnswer(error)
+    ? { kind: "refused", code: error.code, said: error.message, data: error.data }
+    : { kind: "lost" };
 
 function outcomeOf(error: unknown): Outcome {
   if (!isAnswer(error)) return { kind: "lost" };
@@ -192,7 +214,7 @@ class NotingWriter implements MessageWriter {
   }
 
   /** That request `id` was not sent for want of a key, where that is why. */
-  keyFault(id: Id | undefined): Outcome | undefined {
+  keyFault(id: Id | undefined): Extract<Talked, { kind: "unsent" }> | undefined {
     const error = this.#errors.get(id);
     this.#errors.delete(id);
     const fault = asKeyFault(error instanceof Error ? error.cause : undefined);

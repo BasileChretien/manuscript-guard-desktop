@@ -18,6 +18,8 @@ const READING = {
 
 export class Lab {
   readonly calls: { key: string | undefined; asked: string }[] = [];
+  /** The messages it answers with, in turn, before any reading. It never answers a null. */
+  readonly replies: (object | null)[] = [];
   readonly address: string;
   readonly folder: string;
   readonly #server: Server;
@@ -86,8 +88,11 @@ export class Lab {
       });
       asked.on("end", () => {
         lab.calls.push({ key: asked.headers.authorization, asked: read });
-        const message = { role: "assistant", content: JSON.stringify(lab.#reading) };
-        const choices = [{ message, finish_reason: "stop" }];
+        const next = lab.replies.shift();
+        if (next === null) return;
+        const message = next ?? { role: "assistant", content: JSON.stringify(lab.#reading) };
+        const finish_reason = "tool_calls" in message ? "tool_calls" : "stop";
+        const choices = [{ message, finish_reason }];
         answer.setHeader("Content-Type", "application/json");
         answer.end(JSON.stringify({ id: "a", model: "a-model", choices }));
       });

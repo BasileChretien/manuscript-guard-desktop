@@ -7,6 +7,8 @@ import { ProgressBar } from "react-aria-components/ProgressBar";
 import { useTranslation } from "react-i18next";
 import { AiUseScreen } from "../ai-use/AiUseScreen.tsx";
 import type { AiUses } from "../ai-use/ai-use.ts";
+import { AssistantScreen } from "../assistant/AssistantScreen.tsx";
+import type { Assistant } from "../assistant/assistant.ts";
 import { Box } from "../box.tsx";
 import { BuildScreen } from "../build/BuildScreen.tsx";
 import type { Builds } from "../build/build.ts";
@@ -14,6 +16,7 @@ import { Card } from "../card.tsx";
 import { PathInput } from "../commands/FieldInput.tsx";
 import type { Entries } from "../commands/form.ts";
 import { folderOf, pathFrom } from "../commands/paths.ts";
+import { toolsOf } from "../engine/assistant.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Findings } from "../findings/Findings.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
@@ -21,6 +24,7 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
 import { WriteScreen } from "../write/WriteScreen.tsx";
@@ -41,6 +45,8 @@ interface Given {
   builds: Builds;
   aiUses: AiUses;
   writing: Writing;
+  assistant: Assistant;
+  providers: Providers;
   rounds: Rounds;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
@@ -52,7 +58,13 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "ai-use" | "answer";
+type Beside = "build" | "write" | "ai-use" | "assistant" | "answer";
+
+/** Where the person was as the engine stopped, to be led back to. */
+function wasAt(writing: Writing, assistant: Assistant): Beside | null {
+  if (assistant.here) return "assistant";
+  return writing.on === null ? null : "write";
+}
 
 export function ProjectScreen({
   project,
@@ -62,6 +74,8 @@ export function ProjectScreen({
   builds,
   aiUses,
   writing,
+  assistant,
+  providers,
   rounds,
   choose,
   open,
@@ -72,8 +86,8 @@ export function ProjectScreen({
   // The button that leaves a project goes with its page.
   const [came, setCame] = useState(focused);
   const [last, setLast] = useState("");
-  // Who was writing when the engine stopped is led back to the text.
-  const [beside, setBeside] = useState<Beside | null>(back && writing.on !== null ? "write" : null);
+  // Who was writing or asking when the engine stopped is led back there.
+  const [beside, setBeside] = useState<Beside | null>(back ? wasAt(writing, assistant) : null);
   /** The code of the statement on AI, which the person takes along to the text. */
   const [statement, setStatement] = useState<string | null>(null);
   const toText = (code: string | null = null) => {
@@ -97,6 +111,7 @@ export function ProjectScreen({
   const command = capabilities.commands.find((one) => one.name === "build");
   const declare = capabilities.commands.find((one) => one.name === "declare");
   const root = state.next?.root ?? state.folder;
+  const tools = toolsOf(capabilities);
   const toProject = () => {
     setCame(true);
     setBeside(null);
@@ -110,6 +125,18 @@ export function ProjectScreen({
     if (point === null) return <WriteScreen {...page} />;
     return (
       <WriteForPoint {...page} rounds={rounds} at={point} toPoint={() => setBeside("answer")} />
+    );
+  }
+  if (beside === "assistant" && tools) {
+    return (
+      <AssistantScreen
+        assistant={assistant}
+        providers={providers}
+        tools={tools}
+        text={writing.of(root)}
+        write={() => toText()}
+        back={toProject}
+      />
     );
   }
   if (beside === "build" && command) {
@@ -165,6 +192,7 @@ export function ProjectScreen({
       build={command ? () => setBeside("build") : null}
       aiUse={declare ? () => setBeside("ai-use") : null}
       write={() => toText()}
+      ask={tools ? () => setBeside("assistant") : null}
       answer={answers ? () => setBeside("answer") : null}
       writing={writing}
       look={() => project.look()}
@@ -235,6 +263,8 @@ interface OpenedGiven {
   aiUse: (() => void) | null;
   /** Leads to where it is written. */
   write: () => void;
+  /** Leads to the assistant, where the engine has one. */
+  ask: (() => void) | null;
   /** Leads to where the reviewers are answered. */
   answer: (() => void) | null;
   writing: Writing;
@@ -250,6 +280,7 @@ function Opened({
   build,
   aiUse,
   write,
+  ask,
   answer,
   writing,
   look,
@@ -285,6 +316,11 @@ function Opened({
         {whole && aiUse && (
           <Button className="main-button" onPress={aiUse}>
             {t("ai_use.title")}
+          </Button>
+        )}
+        {whole && ask && (
+          <Button className="main-button" onPress={ask}>
+            {t("assistant.title")}
           </Button>
         )}
         {whole && answer && (

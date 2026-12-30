@@ -14,6 +14,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
+import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
@@ -48,6 +49,7 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}
+      assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={NO_CHOICE}
