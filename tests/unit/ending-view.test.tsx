@@ -12,6 +12,7 @@ import { answering, FOUND, NEXT, shown } from "../support/respond-page.tsx";
 import { noWriting } from "../support/shell.ts";
 
 const BOTH = "Make the letter and the copy";
+const SAVES = "Save, then make the letter and the copy";
 const ALONE = "Make the letter";
 const DRAFTED = "Make a draft of the letter";
 const SENT = "The Word file that the journal received";
@@ -207,14 +208,14 @@ test("text that is not saved is saved first, and where it cannot be, nothing is 
   const save = vi.fn(async () => false);
   const app = await complete({ writing: typed(["manuscript/main.md"], save) });
   expect(maybe(BOTH)).toBeNull();
-  await app.press("Save, then make the letter and the copy");
+  await app.press(SAVES);
   expect(save).toHaveBeenCalledOnce();
   expect(within(ending()).getByRole("alert")).toHaveTextContent(
     /^Not all of the text could be saved/,
   );
   expect(since(app)).toEqual([]);
   save.mockResolvedValue(true);
-  await app.press("Save, then make the letter and the copy");
+  await app.press(SAVES);
   expect(since(app)).toEqual([["respond", WHOLE]]);
   expect(within(ending()).queryByRole("alert")).toBeNull();
 });
@@ -246,6 +247,68 @@ test("where the checks refuse the paper, a draft of it still has its copy", asyn
   expect(asked(app)).toMatchObject({ command: "build", values: { ...MARKED, skip_checks: true } });
   // The letter is there all the same.
   expect(button("Open response-to-reviewers.docx")).toBeVisible();
+});
+
+test("a draft of the paper is built of text that was saved first, and of none that cannot be", async () => {
+  const save = vi.fn(async () => true);
+  const app = await complete({ writing: typed(["manuscript/main.md"], save) });
+  await app.press(SAVES);
+  await app.ends("respond", withLetter());
+  await app.ends("build", build.REFUSED, 1);
+  expect(save).toHaveBeenCalledOnce();
+  save.mockResolvedValue(false);
+  await app.press("Build a draft all the same");
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(since(app)).toHaveLength(2);
+  // The letter was made, so it is not said that nothing was.
+  expect(within(ending()).getByRole("alert")).toHaveTextContent(
+    /^Not all of the text could be saved, so the paper was not built. The letter is still there./,
+  );
+  expect(button("Open response-to-reviewers.docx")).toBeVisible();
+  save.mockResolvedValue(true);
+  await app.press("Build a draft all the same");
+  expect(save).toHaveBeenCalledTimes(3);
+  expect(asked(app)).toMatchObject({ command: "build", values: { ...MARKED, skip_checks: true } });
+  expect(within(ending()).queryByRole("alert")).toBeNull();
+});
+
+test("the letter and its copy are of one text: what is typed meanwhile waits for the next time", async () => {
+  const unsaved: string[] = [];
+  const save = vi.fn(async () => true);
+  const app = await complete({ writing: typed(unsaved, save) });
+  await app.press(BOTH);
+  unsaved.push("manuscript/main.md");
+  await app.ends("respond", withLetter());
+  expect(asked(app)?.values).toEqual(MARKED);
+  expect(save).toHaveBeenCalledOnce();
+  await app.ends("build", BUILT);
+  // And the page says that there is some.
+  expect(ending()).toHaveTextContent("There is text you typed and have not saved.");
+  expect(button(SAVES)).toBeVisible();
+});
+
+test("a paper that is not to be sent is said not to be, also where it has no copy", async () => {
+  const app = await complete();
+  await app.press(BOTH);
+  await app.ends("respond", withLetter());
+  const checks = "2 check(s) were failing, so this is named UNCHECKED.";
+  const why = "no marked-up copy: the document that was sent cannot be read";
+  const reasons = [
+    { code: "unchecked", says: checks },
+    { code: "stopped", says: why },
+  ];
+  const error = { code: "marked-up", says: why, instead: [] };
+  await app.ends("build", build.held(PAPER, "", "", { not_sendable: reasons, error }), 1);
+  expect(went(COPYING)).toHaveTextContent(
+    "The paper is built, and the engine says not to send it as it is. Why is said below.",
+  );
+  const list = within(how(COPYING)).getByRole("list", { name: "Why it is not to be sent" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((one) => one.textContent),
+  ).toEqual([checks, why]);
+  expect(within(how(COPYING)).queryByRole("list", { name: "Why there is no copy" })).toBeNull();
 });
 
 test("a round whose file has not the form of one lets no letter be made, and is named", async () => {

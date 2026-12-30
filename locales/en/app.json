@@ -602,6 +602,7 @@
       "save_and_run_alone": "Save, then make the letter",
       "unsaved": "There is text you typed and have not saved. The letter and the paper are made from what is saved, so the text is saved first.",
       "not_saved": "Not all of the text could be saved, so nothing was made. The page for writing says why.",
+      "paper_not_saved": "Not all of the text could be saved, so the paper was not built. The letter is still there. The page for writing says why.",
       "building": "The paper is being built. The letter can be made once that is done.",
       "how": "How making the letter goes",
       "went": {
