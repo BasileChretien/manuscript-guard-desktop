@@ -480,6 +480,15 @@ summary {
   cursor: pointer;
 }
 
+/* A part of a comparison, with what is folded once more inside it. */
+.part > summary {
+  font-weight: 600;
+}
+
+.part > details {
+  margin-left: 1rem;
+}
+
 a:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--teal);

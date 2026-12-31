@@ -39,14 +39,26 @@ export interface Job extends Call {
 export type JobEvent =
   | { kind: "output"; stream: "stdout" | "stderr"; text: string }
   /** `done` and `total` are both 0 for a step the engine does not count. */
-  | { kind: "step"; step: string; done: number; total: number };
+  | { kind: "step"; step: string; done: number; total: number }
+  /** It has not begun: an AI agent's tool runs `command` in the paper, and it goes next. The name is
+   * empty where the engine does not know it. */
+  | { kind: "waiting"; command: string }
+  /** It waited, and has begun. */
+  | { kind: "begun" };
+
+/** What a job waits for once it has said this, or `null` where it runs. */
+export const waitsAfter = (event: JobEvent): string | null =>
+  event.kind === "waiting" ? event.command : null;
 
 export type Outcome =
   /** `line` is what a person would type at a terminal for the same, after the program's name. */
   | { kind: "done"; exit: number; line: string[]; json: unknown }
-  | { kind: "stopped" }
-  /** Another job, of `command`, runs in the folder. */
-  | { kind: "busy"; command: string }
+  /** `isUnbegun` where it was stopped while it waited for an agent's tool, so that nothing was run. */
+  | { kind: "stopped"; isUnbegun?: true }
+  /** Another job of the person's, of `command`, has the paper, or waits for an agent's tool there itself.
+   * It is one of this window's, or one that another window or program started, of which the name can be
+   * empty. */
+  | { kind: "busy"; command: string; isElsewhere: boolean }
   | { kind: "late" }
   /** The engine did not run it, or failed over it, and says why. */
   | { kind: "refused"; said: string }
@@ -123,6 +135,11 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
   connection.onNotification("job/step", ({ id, step, done, total }) =>
     jobs.get(id)?.({ kind: "step", step, done, total }),
   );
+  connection.onNotification("job/waiting", ({ id, command }) =>
+    jobs.get(id)?.({ kind: "waiting", command }),
+  );
+  connection.onNotification("job/begun", ({ id }) => jobs.get(id)?.({ kind: "begun" }));
+
   const talks = new Map<Id, (event: unknown) => void>();
   connection.onNotification("assistant/event", (event) => talks.get(event.id)?.(event));
   connection.listen();
@@ -138,11 +155,21 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
       );
       // The library writes a request as it is made, and does not say which number it gave it.
       const id = noting.last;
-      if (id !== undefined) jobs.set(id, on);
+      let isWaiting = false;
+      const hear = (event: JobEvent) => {
+        isWaiting = event.kind === "waiting";
+        on(event);
+      };
+      if (id !== undefined) jobs.set(id, hear);
       const ended = answer
         .then(
           ({ exit, line, json }): Outcome => ({ kind: "done", exit, line, json }),
-          (error): Outcome => noting.keyFault(id) ?? outcomeOf(error),
+          (error): Outcome => {
+            const outcome = noting.keyFault(id) ?? outcomeOf(error);
+            return outcome.kind === "stopped" && isWaiting
+              ? { ...outcome, isUnbegun: true }
+              : outcome;
+          },
         )
         .finally(() => {
           if (id !== undefined) jobs.delete(id);
@@ -171,7 +198,7 @@ export function connect(reader: MessageReader, writer: MessageWriter): EngineCli
 }
 
 /** Whether the engine said it, and not the library of an engine that is gone. */
-const isAnswer = (error: unknown): error is ResponseError<{ command?: string }> =>
+const isAnswer = (error: unknown): error is ResponseError<{ id?: Id | null; command?: string }> =>
   error instanceof ResponseError && !UNANSWERED.includes(error.code);
 
 const given = (value: unknown): Answer => ({ kind: "given", value });
@@ -184,7 +211,10 @@ const answerOf = (error: unknown): Answer =>
 function outcomeOf(error: unknown): Outcome {
   if (!isAnswer(error)) return { kind: "lost" };
   if (error.code === CANCELLED) return { kind: "stopped" };
-  if (error.code === BUSY) return { kind: "busy", command: String(error.data?.command) };
+  if (error.code === BUSY) {
+    const { id, command } = error.data ?? {};
+    return { kind: "busy", command: String(command), isElsewhere: id === null };
+  }
   if (error.code === LATE) return { kind: "late" };
   return { kind: "refused", said: error.message };
 }

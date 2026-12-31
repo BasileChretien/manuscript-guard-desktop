@@ -1,7 +1,10 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
-import type { JobEvent } from "../../src/engine/client.ts";
+import type { JobEvent, Outcome } from "../../src/engine/client.ts";
+import { inUse } from "../support/in-use.ts";
 
 let engine: PinnedEngine;
 const folder = tmpdir();
@@ -38,9 +41,55 @@ test("a line the engine would not run is refused, with its words", async () => {
 test("a second job in the folder is refused, and a job that is stopped ends", async () => {
   const first = engine.client.run({ command: "stages", values: {}, folder }, () => {});
   const second = engine.client.run({ command: "palettes", values: {}, folder }, () => {});
-  expect(await second.ended).toEqual({ kind: "busy", command: "stages" });
+  expect(await second.ended).toEqual({ kind: "busy", command: "stages", isElsewhere: false });
   first.stop();
   expect(await first.ended).toEqual({ kind: "stopped" });
+});
+
+describe("in a paper that another program works in", () => {
+  const paper = mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-"));
+  afterAll(() => rmSync(paper, { recursive: true, force: true }));
+
+  /** A job there, and what is told of it until it waits or has ended. */
+  async function started() {
+    const events: JobEvent[] = [];
+    let ended: Outcome | null = null;
+    const job = engine.client.run({ command: "stages", values: {}, folder: paper }, (one) =>
+      events.push(one),
+    );
+    void job.ended.then((how) => {
+      ended = how;
+    });
+    await vi.waitFor(() => expect(ended ?? events.at(-1)).toBeTruthy(), 30_000);
+    return { job, events };
+  }
+
+  test("a job waits for an agent's tool, says for which, and goes once that has ended", async () => {
+    const free = await inUse(paper, { command: "bind", by: "agent" });
+    const { job, events } = await started();
+    expect(events).toEqual([{ kind: "waiting", command: "bind" }]);
+    await free();
+    expect(await job.ended).toMatchObject({ kind: "done", exit: 0 });
+    expect(events.slice(0, 2).map((one) => one.kind)).toEqual(["waiting", "begun"]);
+    expect(events.slice(2).every((one) => one.kind === "output")).toBe(true);
+  }, 60_000);
+
+  test("a job that waits can be stopped", async () => {
+    const free = await inUse(paper, { command: "bind", by: "agent" });
+    const { job, events } = await started();
+    job.stop();
+    expect(await job.ended).toEqual({ kind: "stopped", isUnbegun: true });
+    expect(events).toHaveLength(1);
+    await free();
+  }, 60_000);
+
+  test("one of another window's is said to be there", async () => {
+    const free = await inUse(paper, { command: "build", by: "person" });
+    const { job, events } = await started();
+    expect(await job.ended).toEqual({ kind: "busy", command: "build", isElsewhere: true });
+    expect(events).toEqual([]);
+    await free();
+  }, 60_000);
 });
 
 test("values the engine's description does not have are refused, with its words", async () => {

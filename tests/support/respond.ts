@@ -56,7 +56,7 @@ export const against = (code: string, message: string, context: string | null = 
 
 export const claim = (otherwise: object = {}) => ({
   ...{ kind: "text", name: null, quote: "We counted each case twice.", section: "Results" },
-  ...{ note: null, findings: [] },
+  ...{ note: null, unsure: null, findings: [] },
   ...otherwise,
 });
 

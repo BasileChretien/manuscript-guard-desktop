@@ -5,7 +5,7 @@ Who vouches for the program you install, and how to check it.
 | Build                          | Signed by                                   | For whom               |
 | ------------------------------ | ------------------------------------------- | ---------------------- |
 | The one in the Microsoft Store | Microsoft, once it has passed certification | everyone               |
-| The testers' package           | nobody                                      | people asked to try it |
+| The testers' package           | nobody                                      | anyone who will try it |
 
 - **From the Store**, Windows checks the signature by itself, before it installs the app and each time a
   file of it is read.

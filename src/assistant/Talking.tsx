@@ -128,7 +128,7 @@ export function Talking({ assistant, providers, talk, tools, text, write }: Give
           ))}
       </div>
       <p>
-        {t("assistant.talk.fresh_says")} {t("assistant.kept")}
+        {t("assistant.talk.fresh_says")} {t("assistant.kept")} {t("assistant.recorded")}
       </p>
     </>
   );

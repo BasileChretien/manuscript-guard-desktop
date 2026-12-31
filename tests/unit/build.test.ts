@@ -122,14 +122,15 @@ test.each([
   expect(wentHow(ended(json, { exit }))).toBe(how);
 });
 
-test.each<Outcome>([{ kind: "stopped" }, { kind: "lost" }, { kind: "busy", command: "check" }])(
-  "one that did not run to its end is said as any other: %s",
-  (outcome) => {
-    const run = ended(null, { outcome });
-    expect(wentHow(run)).toBeNull();
-    expect(toldOf(run)).toBeNull();
-  },
-);
+test.each<Outcome>([
+  { kind: "stopped" },
+  { kind: "lost" },
+  { kind: "busy", command: "check", isElsewhere: false },
+])("one that did not run to its end is said as any other: %s", (outcome) => {
+  const run = ended(null, { outcome });
+  expect(wentHow(run)).toBeNull();
+  expect(toldOf(run)).toBeNull();
+});
 
 const LIVE = { live: true, unchecked: false };
 test.each([
@@ -184,7 +185,7 @@ test.each<[boolean, string | null, string, Outcome]>([
   [false, "check", "", { kind: "lost" }],
   // It never began: it waited for another job, or the engine would not run it.
   [false, null, "", { kind: "stopped" }],
-  [false, null, "", { kind: "busy", command: "check" }],
+  [false, null, "", { kind: "busy", command: "check", isElsewhere: false }],
   [false, null, "", { kind: "refused", said: "the folder is not a folder" }],
 ])("whether it may have left a document half made is %s: at %s", (is, step, printed, outcome) => {
   expect(isUnfinished(ended(null, { step, printed, outcome }))).toBe(is);

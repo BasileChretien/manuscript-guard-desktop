@@ -2,6 +2,8 @@
 // a turn tells, and that a turn sends nothing without the person's yes. The model is a stand-in on this
 // computer.
 
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { Assistant } from "../../src/assistant/assistant.ts";
@@ -162,6 +164,19 @@ test("Stop ends a turn that waits, which can go on", async () => {
   expect(given(await turn({ said: null }))).toMatchObject({ how: "answered" });
 });
 
+test("the paper keeps that it took place, by its provider and its model, and nothing that was said", async () => {
+  const kept = join(lab.folder, "ai-use");
+  const { turn } = await begun({ said: "Who counted the zebra?" });
+  expect(existsSync(kept)).toBe(false);
+  lab.replies.push({ role: "assistant", content: "Nobody counted the giraffe." });
+  expect(given(await turn())).toMatchObject({ how: "answered" });
+  const records = readdirSync(kept).map((one) => readFileSync(join(kept, one), "utf-8"));
+  expect(records).toHaveLength(1);
+  expect(records[0]).toContain("provider: lab");
+  expect(records[0]).toMatch(/^model: .*a-model$/m);
+  expect(records[0]).not.toMatch(/zebra|giraffe/);
+});
+
 test("a conversation that ended is known by no name", async () => {
   const { conversation, turn } = await begun();
   calls.end(conversation);
@@ -169,13 +184,17 @@ test("a conversation that ended is known by no name", async () => {
   expect(lab.calls).toEqual([]);
 });
 
-test("the letter of a round is asked about apart, and the check waits for its yes", async () => {
+test("the letter of a round is asked about apart, and the check runs without its words until then", async () => {
   const run = (values: object) =>
     engine.client.run({ command: "respond", values: { ...values }, folder: lab.folder }, () => {})
       .ended;
   await run({ open: true });
   const outcome = await run({ json: true });
   expect(outcome.kind === "done" && roundsOf(outcome.json)).toEqual([1]);
+  const note = join(lab.folder, "revision/round-1.yaml");
+  const head = readFileSync(note, "utf-8").split("reviewers:\n")[0];
+  const point = '{id: "1", comment: "Who paid the zebra?"}';
+  writeFileSync(note, `${head}reviewers:\n- {id: reviewer-1, points: [${point}]}\n`);
   const letter = given(await calls.askLetter(lab.folder, MODEL, 1));
   expect(partsOf(letter)).toEqual(partsOf(LETTER));
   expect(letter).toMatchObject({ round: 1, stops: [] });
@@ -185,9 +204,14 @@ test("the letter of a round is asked about apart, and the check waits for its ye
   const checks = async (letters: Asked["letters"]) => {
     lab.replies.push(call("check", {}), { role: "assistant", content: "Done." });
     expect(given(await turn({ letters }))).toMatchObject({ how: "answered" });
-    return heard.filter((one) => one.event === "tool-answered").at(-1);
+    const told = heard.filter((one) => one.event === "tool-answered").at(-1);
+    expect(told).toMatchObject({ failed: false });
+    return told?.text ?? "";
   };
-  expect(await checks([])).toMatchObject({ failed: true, line: null });
+  const without = await checks([]);
+  expect(JSON.stringify(lab.calls)).not.toContain("zebra");
+  const { left_out } = JSON.parse(without).report;
+  expect(Object.values(left_out.letter as Record<string, number>).some((of) => of > 0)).toBe(true);
   const agreed = letter.fingerprint ?? "";
-  expect(await checks([{ round: 1, agreed }])).toMatchObject({ failed: false });
+  expect(await checks([{ round: 1, agreed }])).toContain("Who paid the zebra?");
 });

@@ -58,7 +58,11 @@ test.each<Outcome["kind"]>(["stopped", "late", "lost"])(
 );
 
 test("one that never began says nothing of a letter", () => {
-  expect(wentHow(ended(null, 0, { kind: "busy", command: "check" }))).toBeNull();
+  expect(
+    wentHow(ended(null, 0, { kind: "busy", command: "check", isElsewhere: false })),
+  ).toBeNull();
   expect(wentHow({ ...ended(null), kind: "running", stopping: false } as Run)).toBeNull();
+  // One that was stopped while it waited for an agent's tool had touched nothing.
+  expect(wentHow(ended(null, 0, { kind: "stopped", isUnbegun: true }))).toBeNull();
   expect(letterOf(ended(null, 0, { kind: "stopped" }))).toBeNull();
 });

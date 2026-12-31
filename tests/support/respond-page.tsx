@@ -93,6 +93,8 @@ export async function ready({
     says({ id: last(), error: { code, message, data } });
   const prints = (text: string, stream = "stderr") =>
     says({ method: "job/output", params: { id: last(), stream, text } });
+  /** An agent's tool is at work in the same paper, so what was asked for last has not begun. */
+  const waits = () => says({ method: "job/waiting", params: { id: last(), command: "bind" } });
   const hear = (what: Said) => act(async () => hears(what));
   const changes = async () => {
     await hear("changing");
@@ -105,7 +107,7 @@ export async function ready({
   await ends("check", FOUND);
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
-  return { view, shell, user, press, sent, says, runs, ends, fails, prints, hear, changes };
+  return { view, shell, user, press, sent, says, runs, ends, fails, prints, waits, hear, changes };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */

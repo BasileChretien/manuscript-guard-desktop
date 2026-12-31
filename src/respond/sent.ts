@@ -84,7 +84,7 @@ export function valuesOf(act: Act): Record<string, unknown> {
   return {
     json: true,
     ...(act.kind === "open" && { open: true }),
-    ...(act.sent !== null && { sent: act.sent }),
+    ...(act.sent !== null && { sent: [act.sent] }),
   };
 }
 
@@ -94,7 +94,8 @@ const isDone = (run: Run | null): boolean => run !== null && wentHow(run) === "d
 const toldBy = (run: Run): Told | null =>
   run.kind === "ended" && run.outcome.kind === "done" ? readRounds(run.outcome.json) : null;
 
-/** Whether it was done, was not, or may have been: one that was cut short can have written all the same.
+/** Whether it was done, was not, or may have been: one that was cut short can have written all the same,
+ * unless it had not begun.
  * `null` while it is at work. */
 export function wentHow(run: Run): "done" | "not" | "unsure" | null {
   if (run.kind !== "ended") return null;
@@ -103,6 +104,7 @@ export function wentHow(run: Run): "done" | "not" | "unsure" | null {
   // A refusal comes with the rounds. An engine that stops on an error of its own gives none, and can have
   // written the round before that.
   if (outcome.kind === "done") return toldBy(run) ? "not" : "unsure";
+  if (outcome.kind === "stopped" && outcome.isUnbegun) return "not";
   return ["stopped", "late", "lost"].includes(outcome.kind) ? "unsure" : "not";
 }
 

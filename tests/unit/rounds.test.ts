@@ -179,6 +179,21 @@ test("a reading that gave way to a command of the person's is begun again", asyn
   expect(rounds.state).toMatchObject({ doing: false, failed: null, told: { rounds: [] } });
 });
 
+test("a reading that waits for an agent's tool says so, and holds what that wrote", async () => {
+  const { jobs, of, rounds } = await read();
+  rounds.look();
+  jobs[1]?.begin();
+  jobs[1]?.say({ kind: "waiting", command: "bind" });
+  expect(rounds.state).toMatchObject({ doing: true, waiting: true });
+  of.become({ changing: true, old: OLD });
+  of.become({ changing: false });
+  jobs[1]?.begin();
+  expect(rounds.state).toMatchObject({ doing: true, waiting: false });
+  await jobs[1]?.end(done(said()));
+  expect(rounds.state).toMatchObject({ doing: false, old: false });
+  expect(jobs).toHaveLength(2);
+});
+
 test("what could not be read is said, beside what was read before", async () => {
   const { jobs, of, rounds } = await read();
   rounds.look();

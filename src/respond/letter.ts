@@ -44,6 +44,7 @@ export type Went = "made" | "draft" | "not" | "unread" | "unsure";
 export function wentHow(run: Run): Went | null {
   if (run.kind !== "ended") return null;
   const { outcome } = run;
+  if (outcome.kind === "stopped" && outcome.isUnbegun) return null;
   if (outcome.kind !== "done") {
     return ["stopped", "late", "lost"].includes(outcome.kind) ? "unsure" : null;
   }
