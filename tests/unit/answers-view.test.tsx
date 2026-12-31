@@ -1,11 +1,12 @@
 import "vscode-jsonrpc/node";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import type { Told } from "../../src/panel/told.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { type Opened, opened, words } from "../support/panel-page.tsx";
+import { StandInStore } from "../support/letters.ts";
+import { FOLDER, type Opened, opened, words } from "../support/panel-page.tsx";
 import { digest, FIRST, SECOND, TOLD } from "../support/panel-rounds.ts";
 
 const COUNT = "Say how the reports were counted.";
@@ -126,11 +127,38 @@ const STATES: Record<string, () => Promise<unknown>> = {
     await saves({ id: "s1", answer: { resolution: "Two of us counted.", ...NEW } });
   },
   "words of a point that has gone": () => orphan(),
+  "words from before the app was closed": () => backAgain(),
+  "words that could not be read": () => unread(),
   "a record that cannot be written in": async () => {
     const page = await opened();
     await page.tells({ rounds: [closed()] });
   },
 };
+const BUSY = "The process cannot access the file";
+
+/** What the app kept of the first two points as it was closed: one was changed, one is left as it is. */
+function keptStore(): StandInStore {
+  const store = new StandInStore();
+  const said = "Two of us counted.";
+  const all = [
+    { mark: { file: FILE, id: "s1", nth: 0 }, kind: "done", done: said, leave: "", from: null },
+    { mark: { file: FILE, id: "s2", nth: 0 }, kind: "leave", done: "", leave: said, from: null },
+  ];
+  store.kept.set(FOLDER, JSON.stringify({ all }));
+  return store;
+}
+async function backAgain() {
+  const page = await opened(undefined, keptStore());
+  await page.tells();
+  await waitFor(() => expect(last(page)).toMatchObject({ command: "approve" }));
+  await page.answers({ result: { exit: 0, line: [], json: AUTHORS } });
+}
+async function unread() {
+  const store = keptStore();
+  store.says = BUSY;
+  const page = await opened(undefined, store);
+  await page.tells();
+}
 /** A round whose first record gives no digest. */
 function closed() {
   const round = structuredClone(SECOND);
@@ -367,6 +395,59 @@ test("what is typed is there when the person comes back to the page", async () =
   await page.press(words("menu.panel"));
   await ends(TOLD);
   expect(point(COUNT).getByRole("textbox")).toHaveValue("Two of us counted.");
+});
+
+test("words from before the app was closed are said to be there, in a form that is not hidden", async () => {
+  await backAgain();
+  expect(screen.getByText(words("wrote.answer.is_back", { count: 2 }))).toBeInTheDocument();
+  // The one is among the most serious, and the other among those that are closed as the page comes.
+  for (const finding of [COUNT, SIZE]) {
+    expect(point(finding).getByRole("textbox")).toHaveValue("Two of us counted.");
+    expect(screen.getByText(finding).closest("details")).toHaveAttribute("open");
+  }
+  // Who decides is asked again.
+  expect(point(SIZE).getByRole("button", { name: /Who decides this/ })).toHaveTextContent(
+    words("models.choose"),
+  );
+});
+
+test("an earlier round is open where words from before are in it, and closed where none are", async () => {
+  const interval = "The interval is not given.";
+  const roundOf = () => screen.getByText(interval).closest(".panel-round")?.parentElement;
+  const store = new StandInStore();
+  const mark = { file: "review/round-1/statistics.yaml", id: "s1", nth: 0 };
+  const word = { mark, kind: "done", done: "It is now.", leave: "", from: null };
+  store.kept.set(FOLDER, JSON.stringify({ all: [word] }));
+  const page = await opened(undefined, store);
+  await page.tells();
+  expect(roundOf()).toHaveAttribute("open");
+  expect(point(interval).getByRole("textbox")).toHaveValue("It is now.");
+  cleanup();
+  await (await opened()).tells();
+  expect(roundOf()).not.toHaveAttribute("open");
+});
+
+test("nothing is said to be back that was typed since the app was opened", async () => {
+  const { chooses, types } = await form();
+  await chooses("done");
+  await types("done", "Two of us counted.");
+  expect(screen.queryByText(/before the app was closed/)).not.toBeInTheDocument();
+});
+
+test("where what was typed could not be read, that is said, with what Windows says", async () => {
+  await unread();
+  expect(screen.getByText(words("wrote.answer.not_kept.held"), { exact: false })).toHaveTextContent(
+    BUSY,
+  );
+});
+
+test("words for a point that cannot be answered are shown, and go when the person says", async () => {
+  const page = await opened(undefined, keptStore());
+  await page.tells({ rounds: [closed()] });
+  expect(point(COUNT).getByText("Two of us counted.")).toBeInTheDocument();
+  expect(point(COUNT).queryByRole("textbox")).not.toBeInTheDocument();
+  await page.press(words("wrote.answer.drop_for", { point: "s1" }));
+  expect(point(COUNT).queryByText("Two of us counted.")).not.toBeInTheDocument();
 });
 
 test("words of a point that is in no record any more are shown, and go when the person says", async () => {

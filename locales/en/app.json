@@ -1180,7 +1180,14 @@
       "closed": "This point cannot be answered from here, since its record could not be read as a file.",
       "form": "Your answer to: {{point}}",
       "kind": "Your answer",
-      "kept": "What you type stays here until you save it. It goes if you close the app before that.",
+      "kept": "What you type is kept on this computer until you save it here or throw it away.",
+      "is_back_one": "What you typed for {{count, number}} point before the app was closed is here again. It is not saved yet.",
+      "is_back_other": "What you typed for {{count, number}} points before the app was closed is here again. It is not saved yet.",
+      "not_kept": {
+        "keep": "What you typed could not be kept on this computer, and is lost if you close the app before you save it. The app tries again.",
+        "held": "What you typed the last time and did not save is kept on this computer, and could not be read. If you type an answer now, that takes its place.",
+        "drop": "A copy of an answer that you have saved or thrown away could not be removed from this computer. The app tries again."
+      },
       "kinds": {
         "done": "I changed the text",
         "leave": "I leave it as it is"

@@ -22,6 +22,7 @@ import type { Turns } from "../project/turns.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
 import { Answers } from "./answers.ts";
+import type { AnswerStore } from "./kept-answers.ts";
 import { Models } from "./models.ts";
 import { Wrote } from "./wrote.ts";
 
@@ -67,16 +68,18 @@ export class Panel extends Store<PanelState> {
   readonly #providers: Providers;
   #job: RunningJob | undefined;
 
-  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers) {
+  /** `store` is where what is typed for the points is kept until it is saved. */
+  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers, store: AnswerStore) {
     super({ design: false, oneEach: false, phase: { kind: "none" } });
     this.#engine = engine;
     this.#providers = providers;
     this.models = new Models(engine, () => this.choose({}));
     this.wrote = new Wrote(engine, {
       isHeld: () => this.answers.busy,
+      enters: (folder) => this.answers.enter(folder),
       heard: (folder, told) => this.answers.heard(folder, told),
     });
-    this.answers = new Answers(engine, this.wrote, () => this.held);
+    this.answers = new Answers(engine, this.wrote, () => this.held, store);
   }
 
   get busy(): boolean {

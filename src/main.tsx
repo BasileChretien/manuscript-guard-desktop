@@ -31,6 +31,7 @@ import {
   tauriKeys,
   tauriLetters,
   tauriLive,
+  tauriPanelAnswers,
   tauriRecent,
   tauriShell,
   tauriWatcher,
@@ -58,8 +59,14 @@ const rounds = new Rounds(turns, {
   store: tauriLetters,
   answers: tauriAnswers,
 });
+const panel = new Panel(turns, providers, tauriPanelAnswers);
 tauriClosing(async () => {
-  await Promise.all([writing.keepNow(), rounds.letter.keepNow(), rounds.drafts.keepNow()]);
+  await Promise.all([
+    writing.keepNow(),
+    rounds.letter.keepNow(),
+    rounds.drafts.keepNow(),
+    panel.answers.keepNow(),
+  ]);
 });
 const assistant = new Assistant(session, turns, providers);
 const root = document.getElementById("root");
@@ -80,7 +87,7 @@ createRoot(root).render(
       drops={tauriDrops}
       choose={tauriChoose}
       providers={providers}
-      panel={new Panel(turns, providers)}
+      panel={panel}
     />
   </StrictMode>,
 );

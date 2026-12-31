@@ -1,8 +1,8 @@
 //! The letter of a journal that a person divides into the points of its reviewers, kept in the app's own
 //! folder until its points are in the project, so that closing the app costs none of that work. There is
 //! one for each project. Reviewers write in confidence: it goes when the window says so, and the window
-//! says to the person that it is there. And what the person has typed for those points and not saved yet,
-//! which goes once it is in the project.
+//! says to the person that it is there. And what the person has typed for those points, or for those of the
+//! review panel, and not saved yet, which goes once it is in the project.
 //!
 //! Each is kept as the text that is not saved is (`unsaved`), in a folder of its own.
 
@@ -24,6 +24,7 @@ struct What {
 
 const LETTER: What = What { folder: "letters", file: "letter" };
 const ANSWERS: What = What { folder: "answers", file: "answers" };
+const PANEL: What = What { folder: "panel-answers", file: "panel" };
 
 /// The letter of this project as the window gave it last, if there is one.
 #[tauri::command(async)]
@@ -91,6 +92,39 @@ pub fn answers_drop(
     remove(&called(&folder(&app, &ANSWERS)?, &project, ANSWERS.file)).map_err(not_kept)
 }
 
+/// What was typed for the points of this project's review panel as the window gave it last, if there is any.
+#[tauri::command(async)]
+pub fn panel_answers_held(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<Option<String>, Fault> {
+    let _turn = unsaved.turn();
+    held(&folder(&app, &PANEL)?, &PANEL, &project).map_err(not_read)
+}
+
+#[tauri::command(async)]
+pub fn panel_answers_keep(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+    answers: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    keep(&folder(&app, &PANEL)?, &copy(&PANEL, project, answers)).map_err(not_kept)
+}
+
+/// All of it is in the project, or the person wants none of it.
+#[tauri::command(async)]
+pub fn panel_answers_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove(&called(&folder(&app, &PANEL)?, &project, PANEL.file)).map_err(not_kept)
+}
+
 fn folder(app: &AppHandle, what: &What) -> Result<PathBuf, Fault> {
     Ok(settings::folder(app)?.join(what.folder))
 }
@@ -145,9 +179,12 @@ mod tests {
         remove(&called(&folder, ONE, LETTER.file)).unwrap();
         assert_eq!(held(&folder, &LETTER, ONE).unwrap(), None);
         assert_eq!(held(&folder, &LETTER, "C:\\papers\\two").unwrap().unwrap(), "of another");
-        // What is typed for the points is of another folder, and neither is taken for the other.
+        // What is typed for the points is of other folders, and none is taken for another.
         assert_ne!(LETTER.folder, ANSWERS.folder);
+        assert_ne!(LETTER.folder, PANEL.folder);
+        assert_ne!(ANSWERS.folder, PANEL.folder);
         assert_eq!(held(&folder, &ANSWERS, "C:\\papers\\two").unwrap(), None);
+        assert_eq!(held(&folder, &PANEL, "C:\\papers\\two").unwrap(), None);
         // Nothing of the one that was dropped is left.
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
     }

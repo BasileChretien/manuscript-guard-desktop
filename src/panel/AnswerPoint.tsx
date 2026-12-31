@@ -19,7 +19,8 @@ import { TextInput } from "../commands/FieldInput.tsx";
 import { Doing } from "../commands/InUse.tsx";
 import { samePath } from "../commands/paths.ts";
 import { Pick as OneOf } from "../pick.tsx";
-import { PersonText } from "../quoted.tsx";
+import { OutsideText, PersonText } from "../quoted.tsx";
+import { Sure } from "../respond/Sure.tsx";
 import {
   type Answers,
   type AnswersState,
@@ -64,7 +65,14 @@ export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
   const { writing, last } = useAt(answers, folder, mark);
   const isForm = isOpen || typed !== null;
   const box = useGoingOn(isForm);
-  if (record.digest === null) return <p>{t("wrote.answer.closed")}</p>;
+  if (record.digest === null) {
+    return (
+      <>
+        <p>{t("wrote.answer.closed")}</p>
+        {typed && <TypedWords {...{ answers, folder, mark, typed }} />}
+      </>
+    );
+  }
   const named = { point: shortOf(raised.finding) };
   const isDone = last?.how.kind === "written";
   const close = () => {
@@ -232,35 +240,22 @@ function Form(given: FormGiven) {
         <Button className="main-button" type="submit" aria-disabled={held}>
           {t("wrote.answer.save")}
         </Button>
-        <Leave isTyped={isTyped && hasWords(typed, point.raised.answer)} close={close} />
+        {isTyped && hasWords(typed, point.raised.answer) ? (
+          <Sure
+            label={t("wrote.answer.cancel")}
+            says={t("wrote.answer.goes")}
+            yes={t("wrote.answer.drop")}
+            no={t("wrote.answer.keep")}
+            isHeld={false}
+            go={close}
+          />
+        ) : (
+          <Button className="quiet-button" onPress={close}>
+            {t("wrote.answer.cancel")}
+          </Button>
+        )}
       </div>
     </form>
-  );
-}
-
-/** Closes the form. What the person typed goes only once they have said so. */
-function Leave({ isTyped, close }: { isTyped: boolean; close: () => void }) {
-  const { t } = useTranslation();
-  const [isAsked, setAsked] = useState(false);
-  if (!isAsked || !isTyped) {
-    return (
-      <Button className="quiet-button" onPress={() => (isTyped ? setAsked(true) : close())}>
-        {t("wrote.answer.cancel")}
-      </Button>
-    );
-  }
-  return (
-    <fieldset className="sure">
-      <legend>{t("wrote.answer.goes")}</legend>
-      <div className="buttons">
-        <Button className="quiet-button" autoFocus onPress={() => setAsked(false)}>
-          {t("wrote.answer.keep")}
-        </Button>
-        <Button className="quiet-button" onPress={close}>
-          {t("wrote.answer.drop")}
-        </Button>
-      </div>
-    </fieldset>
   );
 }
 
@@ -333,6 +328,58 @@ function Unknown({
   );
 }
 
+/** What is typed for a point that has no form, until the person throws it away. */
+function TypedWords({
+  answers,
+  folder,
+  mark,
+  typed,
+}: InPaper & { mark: Mark; typed: Typed }): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <>
+      {[typed.done, typed.leave]
+        .filter((words) => words.trim() !== "")
+        .map((words) => (
+          <p key={words} className="description">
+            <PersonText>{words}</PersonText>
+          </p>
+        ))}
+      <Button
+        className="quiet-button"
+        aria-label={t("wrote.answer.drop_for", { point: mark.id })}
+        onPress={() => answers.drop(folder, mark)}
+      >
+        {t("wrote.answer.drop")}
+      </Button>
+    </>
+  );
+}
+
+/** What the app says of the words that are typed and not saved: that some were typed before it was
+ * closed, and what went wrong with keeping them. */
+export function NotSaved({
+  answers,
+  folder,
+  points,
+}: InPaper & { points: readonly Point[] }): ReactNode {
+  const { t } = useTranslation();
+  useSyncExternalStore(answers.subscribe, () => answers.state);
+  const wrong = answers.notKept(folder);
+  const count = points.filter(({ mark }) => answers.isBack(folder, mark)).length;
+  return (
+    <>
+      {wrong && (
+        <p className="wrong">
+          {t(`wrote.answer.not_kept.${wrong.what}`)}{" "}
+          {wrong.said !== null && <OutsideText>{wrong.said}</OutsideText>}
+        </p>
+      )}
+      {count > 0 && <p className="note">{t("wrote.answer.is_back", { count })}</p>}
+    </>
+  );
+}
+
 /** What is typed for points that are in no record any more, so that no word of the person's is lost. */
 export function LeftTyped({
   answers,
@@ -353,20 +400,7 @@ export function LeftTyped({
         {left.map(({ mark, typed }) => (
           <li key={`${mark.file} ${mark.id} ${mark.nth}`}>
             <PersonText>{`${mark.file}, ${mark.id}`}</PersonText>
-            {[typed.done, typed.leave]
-              .filter((words) => words.trim() !== "")
-              .map((words) => (
-                <p key={words} className="description">
-                  <PersonText>{words}</PersonText>
-                </p>
-              ))}
-            <Button
-              className="quiet-button"
-              aria-label={t("wrote.answer.drop_for", { point: mark.id })}
-              onPress={() => answers.drop(folder, mark)}
-            >
-              {t("wrote.answer.drop")}
-            </Button>
+            <TypedWords {...{ answers, folder, mark, typed }} />
           </li>
         ))}
       </ul>

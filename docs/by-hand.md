@@ -55,6 +55,9 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
 9. Type an answer to a third, and do not save it. Add an answer to the same point in that reader's file,
    in another program, then press **Save the answer**. The page says that nothing was saved, and has both
    the answer in the file and what you typed.
+10. Close the app with those words in the form, open it again, and press **Show what they wrote**. The page
+    says that what you typed is here again, and the form has it. Where you had chosen who decides, you are
+    asked again.
 
 ## The assistant
 

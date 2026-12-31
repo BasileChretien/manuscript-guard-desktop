@@ -1,12 +1,13 @@
 // What the authors answer to the points of the panel's readers. An answer goes in the record of the
 // reading, which the engine writes on the person's own press and on nothing else. What is typed and not
-// saved stays here as long as the app runs.
+// saved is kept on this computer until then (kept-answers.ts).
 
 import { samePath } from "../commands/paths.ts";
 import { type Outcome, type RunningJob, waitsAfter } from "../engine/client.ts";
 import { documentOf } from "../engine/providers.ts";
 import type { Turns } from "../project/turns.ts";
 import { Store } from "../settings/store.ts";
+import { type AnswerStore, KeptAnswers, type NotKept } from "./kept-answers.ts";
 import type { NotDone } from "./models.ts";
 import { type Answer, type Mark, type Point, pointsOf, sameMark, type Told } from "./told.ts";
 import type { Wrote } from "./wrote.ts";
@@ -94,9 +95,17 @@ export interface Authors {
   failed: NotDone | null;
 }
 
+/** What is typed for a point and not saved. */
+interface Begun extends At {
+  typed: Typed;
+  /** The answer that the point had when the person began, or since they last saved one. */
+  from: Answer | null;
+  /** Whether it was typed before the app was last closed. */
+  isBack: boolean;
+}
+
 export interface AnswersState {
-  /** With the answer that the point had when the person began, or since they last saved one. */
-  typed: readonly (At & { typed: Typed; from: Answer | null })[];
+  typed: readonly Begun[];
   /** What the engine writes now. */
   writing: (At & { act: Act["kind"]; waitsFor: string | null }) | null;
   last: (At & { act: Act["kind"]; how: How }) | null;
@@ -115,20 +124,48 @@ export class Answers extends Store<AnswersState> {
   readonly #engine: Pick<Turns, "run" | "own">;
   readonly #wrote: Wrote;
   readonly #isHeld: () => boolean;
+  readonly #kept: KeptAnswers;
   /** What `last` is about, until nothing more can be said of it. */
   #asked: Asked | null = null;
   #asking: RunningJob | null = null;
 
   /** `isHeld` says whether the engine does something else for the page. */
-  constructor(engine: Pick<Turns, "run" | "own">, wrote: Wrote, isHeld: () => boolean) {
+  constructor(
+    engine: Pick<Turns, "run" | "own">,
+    wrote: Wrote,
+    isHeld: () => boolean,
+    store: AnswerStore,
+  ) {
     super({ typed: [], writing: null, last: null, authors: null });
     this.#engine = engine;
     this.#wrote = wrote;
     this.#isHeld = isHeld;
+    this.#kept = new KeptAnswers(store, () => this.become({}));
   }
 
   get busy(): boolean {
     return this.state.writing !== null;
+  }
+
+  /** What was typed for this paper before the app was closed is there again. */
+  async enter(folder: string): Promise<void> {
+    const kept = await this.#kept.read(folder);
+    if (kept.length === 0) return;
+    const back = kept.map(({ mark, from, ...words }) => ({
+      ...{ folder, mark, from, isBack: true },
+      typed: { ...words, by: null },
+    }));
+    this.become({ typed: [...this.state.typed, ...back] });
+  }
+
+  /** What went wrong with keeping what is typed for this paper on this computer, if anything did. */
+  notKept(folder: string): NotKept | null {
+    return this.#kept.wrongIn(folder);
+  }
+
+  /** Keeps at once what is still to be kept, as the app closes. */
+  keepNow(): Promise<void> {
+    return this.#kept.now();
   }
 
   /** What is typed for this point and not saved. */
@@ -136,14 +173,31 @@ export class Answers extends Store<AnswersState> {
     return this.state.typed.find(isAt(folder, mark))?.typed ?? null;
   }
 
-  typedIn(folder: string): readonly { mark: Mark; typed: Typed }[] {
+  typedIn(folder: string): readonly Begun[] {
     return this.state.typed.filter((one) => samePath(one.folder, folder));
+  }
+
+  /** Whether the point has words that were typed before the app was last closed. */
+  isBack(folder: string, mark: Mark): boolean {
+    return this.state.typed.find(isAt(folder, mark))?.isBack ?? false;
   }
 
   type(folder: string, mark: Mark, typed: Typed): void {
     const known = this.state.typed.find(isAt(folder, mark));
-    const from = known ? known.from : this.#answerOf(folder, mark);
-    this.become({ typed: [...this.#without(folder, mark), { folder, mark, typed, from }] });
+    const { from, isBack } = known ?? { from: this.#answerOf(folder, mark), isBack: false };
+    this.#becomes(folder, [...this.#without(folder, mark), { folder, mark, typed, from, isBack }]);
+  }
+
+  /** What is typed is now this, here and on this computer. What changed is of this paper. */
+  #becomes(folder: string, typed: AnswersState["typed"], more: Partial<AnswersState> = {}): void {
+    this.become({ ...more, typed });
+    const words = this.typedIn(folder).filter((one) => hasWords(one.typed, one.from));
+    this.#kept.keep(
+      folder,
+      words.map(({ mark, from, typed: { kind, done, leave } }) => ({
+        ...{ mark, kind, done, leave, from },
+      })),
+    );
   }
 
   /** Whether the point has another answer than when the person began. Theirs would take its place. */
@@ -163,7 +217,7 @@ export class Answers extends Store<AnswersState> {
   drop(folder: string, mark: Mark): void {
     const { last } = this.state;
     const isOfIt = last !== null && isAt(folder, mark)(last);
-    this.become({ typed: this.#without(folder, mark), ...(isOfIt && { last: null }) });
+    this.#becomes(folder, this.#without(folder, mark), isOfIt ? { last: null } : {});
   }
 
   #without(folder: string, mark: Mark): AnswersState["typed"] {
@@ -216,9 +270,26 @@ export class Answers extends Store<AnswersState> {
     return false;
   }
 
-  /** The records of this folder were read again. They say how the last one went where the engine did
-   * not, and whether what is said of it still holds. */
-  readonly heard = (folder: string, told: Told): void => {
+  /** The records of this folder were read again. */
+  heard(folder: string, told: Told): void {
+    this.#went(folder, told);
+    this.#meets(folder, told);
+  }
+
+  /** What was saved as the app was closed can still have been kept, and is not typed anew. */
+  #meets(folder: string, told: Told): void {
+    const { typed: all } = this.state;
+    const left = all.filter(({ folder: of, mark, typed, from, isBack }) => {
+      if (!isBack || !samePath(of, folder)) return true;
+      const now = pointIn(told, mark)?.raised.answer ?? null;
+      return now === null || isSame(from, now) || !isIn(now, typed, from);
+    });
+    if (left.length < all.length) this.#becomes(folder, left);
+  }
+
+  /** They say how the last one went where the engine did not, and whether what is said of it still
+   * holds. */
+  #went(folder: string, told: Told): void {
     const asked = this.#asked;
     const { last } = this.state;
     if (!asked || !last || !samePath(asked.folder, folder)) return;
@@ -233,7 +304,7 @@ export class Answers extends Store<AnswersState> {
     if (how.why === "not-known" && isThere) this.#isWritten(asked);
     if (how.why !== "engine" || now?.record.digest === asked.digest) return;
     this.become({ last: { ...last, how: { ...how, why: "changed" } } });
-  };
+  }
 
   /** It is in the record. What was typed since the press is no part of it, and stays. */
   #isWritten(asked: Asked): void {
@@ -247,7 +318,9 @@ export class Answers extends Store<AnswersState> {
     // The answer there is now is the person's own, and the next begins from it.
     const from = this.#answerOf(folder, mark);
     const others = this.#without(folder, mark);
-    this.become({ typed: typed ? [...others, { folder, mark, typed, from }] : others });
+    // What was kept is saved, or is typed anew.
+    const its = { folder, mark, from, isBack: false };
+    this.#becomes(folder, typed ? [...others, { ...its, typed }] : others);
   }
 
   /** Asks who the authors are, by itself: the last list stays meanwhile. */
@@ -296,6 +369,15 @@ const isSame = (one: Answer | null, other: Answer | null): boolean =>
   one?.resolution === other?.resolution &&
   one?.overridden === other?.overridden &&
   one?.overridden_by === other?.overridden_by;
+
+/** Whether the point's answer has all that was typed, which began from another. */
+function isIn(now: Answer, typed: Typed, from: Answer | null): boolean {
+  if (typed.kind === null) return false;
+  const [was, is] = [begun(from), begun(now)];
+  const other = typed.kind === "done" ? "leave" : "done";
+  const isLeft = typed[other].trim() === "" || typed[other] === was[other];
+  return isLeft && is.kind === typed.kind && folded(is[typed.kind]) === folded(typed[typed.kind]);
+}
 
 const isAt = (folder: string, mark: Mark) => (one: At) =>
   sameMark(one.mark, mark) && samePath(one.folder, folder);

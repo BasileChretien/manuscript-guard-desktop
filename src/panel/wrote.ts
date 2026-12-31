@@ -23,6 +23,8 @@ export interface WroteState {
 interface Hearing {
   /** Whether an answer is being written in what this reads. */
   isHeld: () => boolean;
+  /** The person comes to what was written of this paper, before it is shown. */
+  enters: (folder: string) => Promise<void>;
   /** The engine has read it, and says this. */
   heard: (folder: string, told: Told) => void;
 }
@@ -50,10 +52,11 @@ export class Wrote extends Store<WroteState> {
     const told = this.state.folder === folder ? this.state.told : null;
     this.become({ folder, doing: true, told, failed: null });
     let said = "";
-    const outcome = await this.#engine.run(jobIn(folder), (event) => {
+    const { ended } = this.#engine.run(jobIn(folder), (event) => {
       if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
       else this.become({ waitsFor: waitsAfter(event) });
-    }).ended;
+    });
+    const [outcome] = await Promise.all([ended, this.#hearing.enters(folder)]);
     this.become({ doing: false, waitsFor: null });
     this.#shows(folder, { outcome, said });
   }
