@@ -92,6 +92,7 @@ test.each<[string, unknown]>([
     { claims: [claim({ unsure: unsure({ finding: undefined }) })] },
     { claims: [claim({ unsure: unsure({ signed: undefined }) })] },
     { claims: [claim({ unsure: unsure({ nearest: 1 }) })] },
+    { claims: [claim({ unsure: unsure({ filled: 1 }) })] },
     { claims: [claim({ unsure: unsure({ signed: { by: "Ada" } }) })] },
   ].map((wrong): [string, unknown] => [
     `a point with ${JSON.stringify(wrong)}`,

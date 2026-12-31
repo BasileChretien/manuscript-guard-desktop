@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import { NOTHING_SAID } from "../support/ai-use.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { claim, point, ROOT, round, said, unsure } from "../support/respond.ts";
+import { against, claim, point, ROOT, round, said, unsure } from "../support/respond.ts";
 import { answering, shown } from "../support/respond-page.tsx";
 
 const SAY = "An author says that these words are new";
@@ -22,8 +22,8 @@ const how = () =>
 const asks = () => screen.getByRole("alertdialog");
 
 /** The page with one change that the engine is not sure of, and the names of the authors asked for. */
-async function asked(authors: string[] | null = NOTHING_SAID.authors) {
-  const app = await answering(now("refused", UNSURE));
+async function asked(authors: string[] | null = NOTHING_SAID.authors, one: object = UNSURE) {
+  const app = await answering(now("refused", one));
   await app.press(SAY);
   expect(app.runs().at(-1)?.params).toMatchObject({ values: { ai_use: true, json: true } });
   const schema = "manuscript-guard/ai-use/1";
@@ -62,6 +62,28 @@ test("an author gives their word on a yes to all they say, and the answer then r
   expect(screen.queryByRole("button", { name: SAY })).toBeNull();
   // The button went with the doubt, and the focus is not lost.
   expect(how()).toHaveFocus();
+});
+
+const VALUE = "The mean age, was {{results.age.mean}} years.";
+const PRINTED = "The mean age, was 63.4 years.";
+const found = (context: string) => [
+  against("quoted-text-unsure", "Whether it is new cannot be told.", context),
+];
+
+test.each([
+  ["as the engine fills it in", claim({ quote: VALUE, unsure: unsure({ filled: PRINTED }) })],
+  ["as its finding has it", claim({ quote: VALUE, unsure: unsure(), findings: found(PRINTED) })],
+])("an author is shown the number that they vouch for, %s", async (_, one) => {
+  await chosen(await asked(NOTHING_SAID.authors, one));
+  expect(within(asks()).getByText(PRINTED)).toBeVisible();
+  expect(asks()).not.toHaveTextContent("{{");
+});
+
+test("nobody is asked to vouch for words with a value that the app knows in part alone", async () => {
+  const one = claim({ quote: VALUE, unsure: unsure(), findings: found("x".repeat(140)) });
+  await answering(now("refused", one));
+  expect(screen.queryByRole("button", { name: SAY })).toBeNull();
+  expect(shown()).toHaveTextContent("asks nobody to vouch for words that it cannot show");
 });
 
 test("a no says nothing, and who closes the question has said no", async () => {

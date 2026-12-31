@@ -80,7 +80,6 @@ export function OnePoint({
                   <AuthorsWord
                     key={one.unsure.finding}
                     asking={writing.asking}
-                    words={one.quote ?? ""}
                     unsure={one.unsure}
                   />
                 )}

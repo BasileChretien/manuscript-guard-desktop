@@ -23,6 +23,7 @@ import { commandsOf } from "../../src/respond/asking.tsx";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { type Act, valuesOf, wentHow } from "../../src/respond/sent.ts";
 import { keyOf, listed } from "../../src/respond/told.ts";
+import { analysed } from "../support/analysis.ts";
 import { noLetters } from "../support/letters.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
 
@@ -39,7 +40,10 @@ authors:
   - {given: Björn, family: Beispiel}
 `;
 /** The text has changed since it was sent, before any round was opened. */
-const NOW = "# Results\n\nWe counted each case, twice.\n\nThen we asked again.\n";
+const NOW = [
+  ...["# Results", "We counted each case, twice.", "Then we asked again."],
+  "The mean age, was {{results.age.mean}} years.\n",
+].join("\n\n");
 let engine: PinnedEngine;
 let commands: (Command | undefined)[];
 let rounds: Rounds;
@@ -50,9 +54,10 @@ beforeAll(async () => {
   commands = commandsOf((await engine.client.capabilities()) as Capabilities);
   const values = { title: "An invented paper" };
   await engine.client.run({ command: "init", values, folder: root }, () => {}).ended;
+  await analysed(root);
   writeFileSync(join(root, "authors.yaml"), AUTHORS);
   writeFileSync(MAIN, NOW);
-  const body = "\\section{Results}\nWe counted each case twice.\n";
+  const body = "\\section{Results}\nWe counted each case twice.\n\nThe mean age was 63.4 years.\n";
   writeFileSync(SENT, `\\documentclass{article}\n\\begin{document}\n${body}\\end{document}\n`);
   turns = new Turns(engine.client);
   rounds = new Rounds(turns, noLetters());
@@ -141,6 +146,17 @@ test("the word is for those words alone", async () => {
   );
   expect(first().point.claims[1]?.unsure?.signed).toBeNull();
   expect(readFileSync(SENT, "utf-8")).toContain("We counted each case twice.");
+});
+
+test("of words with a value in them an author vouches for the number, which they are shown", async () => {
+  await does(change({ kind: "reads", words: "The mean age", file: "manuscript/main.md", line: 7 }));
+  const claim = first().point.claims[2];
+  expect(claim?.quote).toContain("{{results.age.mean}}");
+  expect(claim?.unsure).toMatchObject({ filled: "The mean age, was 63.4 years.", signed: null });
+  const finding = claim?.unsure?.finding as string;
+  expect((await does({ kind: "word", finding, by: ANA })).how).toBe("done");
+  await reads();
+  expect(first().point.claims[2]?.unsure?.signed?.by).toBe(ANA);
 });
 
 test.runIf(HAS_PANDOC)(

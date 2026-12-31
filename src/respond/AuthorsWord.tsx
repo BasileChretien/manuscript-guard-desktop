@@ -16,18 +16,25 @@ import { Beside, Words } from "./Words.tsx";
 
 interface Given {
   asking: Asking;
-  /** The words of the change. */
-  words: string;
   unsure: Unsure;
 }
 
-export function AuthorsWord({ asking, words, unsure }: Given) {
+export function AuthorsWord({ asking, unsure }: Given) {
+  const { t } = useTranslation();
   const { sign } = asking;
+  const { filled, signed } = unsure;
   // An engine that has no such command asks for no word either.
-  return sign ? <TheWord asking={{ ...asking, command: sign }} {...{ words, unsure }} /> : null;
+  if (!sign) return null;
+  // Nobody is asked to vouch for words that they are not shown.
+  if (filled === null) return signed ? null : <p>{t("respond.word.in_part")}</p>;
+  return <TheWord asking={{ ...asking, command: sign }} {...{ unsure }} words={filled} />;
 }
 
-function TheWord({ asking, words, unsure: { finding, nearest, signed } }: Given) {
+function TheWord({
+  asking,
+  words,
+  unsure: { finding, nearest, signed },
+}: Given & { words: string }) {
   const { t } = useTranslation();
   const { command, sent, root, use } = asking;
   const [isAsked, setAsked] = useState(false);
@@ -107,7 +114,7 @@ function AskForWord({
   asks: string | null;
   words: string;
   answer: (isYes: boolean) => void;
-} & Omit<Unsure, "signed">) {
+} & Pick<Unsure, "finding" | "nearest">) {
   const { t } = useTranslation();
   const values = asks === null ? null : valuesOf(wordOf(finding, asks));
   const effects = (values && askedOf(command, values)?.effects) ?? [];
