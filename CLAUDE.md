@@ -44,7 +44,9 @@ which installs the pinned engine in `engine/.venv`.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read, and the
   live checks (`live.ts`), which are the engine's language server.
 - `src/assistant/`: "Ask the assistant", a page of the project that is open. The engine's requests for it,
-  and what it tells meanwhile, are known to `src/engine/assistant.ts` alone.
+  and what it tells meanwhile, are known to `src/engine/assistant.ts` alone, and those for a change it
+  proposes to `src/engine/proposed.ts`. `proposals.ts` holds the changes that wait and the person's
+  answers; only its `take` has one written, on their own yes.
 - `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review. `revision.ts` is
   for the revised version of the latter, set beside the one before it with the engine's `compare`.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,

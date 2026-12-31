@@ -67,6 +67,14 @@ account with the provider.
    reviewers' words is in it. After your yes to the letter, ask again: they are.
 7. In **Write**, change a sentence and do not save it. Go to the conversation: the button reads
    "Save and send". Press it and ask what that sentence says. The answer has the changed one.
+8. Ask it to shorten a sentence that has a result in it. Once it has ended, the change waits under the
+   conversation: what goes is struck through, what comes is underlined. **See it in the text** opens
+   the file at that sentence, which is as it was.
+9. Take off the tick of one difference where there are several, and press **Accept**. The file on the
+   disk has the rest. In **Write**, **Ctrl+Z** gives the old words back, as unsaved text. **How AI was
+   used** has the change.
+10. Ask for another change, press **Change the words**, take the result's code out and press **Accept**.
+    The page says why it is not taken, and the file is as it was. Press **Leave it out**.
 
 ## Ollama
 

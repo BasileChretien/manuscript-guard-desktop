@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { type Difference, differences } from "../../src/write/differences.ts";
+import {
+  type Difference,
+  differences,
+  wholeWords,
+  wordsBeside,
+} from "../../src/write/differences.ts";
 
 /** Numbers that look like chance and are the same at each run. */
 function chance(seed: number) {
@@ -287,4 +292,46 @@ describe("what differs", { timeout: 30_000 }, () => {
     expect(pieces.every(({ from, to, insert }) => from === to && insert === "New.\n\n")).toBe(true);
     expect(pieces).toHaveLength(200);
   });
+});
+
+test.each([
+  ["We counted.", "They counted.", ["We>They", " counted."]],
+  ["We counted.", "We counted twice.", ["We counted", "> twice", "."]],
+  ["Of 120 patients", "Of 12 patients", ["Of ", "120>12", " patients"]],
+  // No space between the words, and each sign by itself.
+  ["平均年齢は高い。", "平均年齢は低い。", ["平均年齢は", "高>低", "い。"]],
+  // A letter and its accent, written apart, are of one word.
+  ["Se\u0301nat", "Senat", ["Se\u0301nat>Senat"]],
+  ["{{results.n}} cats", "{{results.m}} cats", ["{{results.", "n>m", "}} cats"]],
+  ["a😀b", "a😁b", ["a", "😀>😁", "b"]],
+  ["", "One.", [">One."]],
+  ["One.", "", ["One.>"]],
+  ["", "", []],
+])("%j beside %j is cut between words", (was, now, shown) => {
+  const found = wordsBeside(was, now);
+  expect(found.map((one) => (one.was === one.now ? one.was : `${one.was}>${one.now}`))).toEqual(
+    shown,
+  );
+  expect(found.map((one) => one.was).join("")).toBe(was);
+  expect(found.map((one) => one.now).join("")).toBe(now);
+});
+
+test.each([
+  ["We counted 12 visits.", 12, 12, "12"],
+  ["We counted 12 visits.", 13, 17, "12 visits."],
+  ["We counted 12 visits.", 14, 14, "visits."],
+  ["We counted.", 0, 11, "We counted."],
+  ["共纳入12例。\n然后", 4, 5, "共纳入12例。"],
+  ["", 0, 0, ""],
+])("the whole words of %j from %i to %i are %j", (text, from, to, words) => {
+  const place = wholeWords(text, { from, to });
+  expect(text.slice(place.from, place.to)).toBe(words);
+});
+
+test("they are found at once in a text with no space, as a picture written in it is", () => {
+  const text = "A".repeat(2_000_000);
+  const start = process.cpuUsage();
+  expect(wholeWords(text, { from: 1_000_000, to: 1_000_000 })).toEqual({ from: 0, to: 2_000_000 });
+  const { user, system } = process.cpuUsage(start);
+  expect((user + system) / 1000).toBeLessThan(2000);
 });

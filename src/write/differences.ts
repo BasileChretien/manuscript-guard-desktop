@@ -54,6 +54,43 @@ export function differences(was: string, now: string): Difference[] {
   return found;
 }
 
+/** What is taken whole where words are compared: a word, or a sign; and in Chinese and Japanese, which
+ * put no space between words, a character. */
+const WHOLE =
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]|[[\p{L}\p{M}\p{N}]--[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]]+|\s+|[\s\S]/gv;
+
+/** The one passage beside the other, in stretches that are cut between words. Both sides of a stretch are
+ * the same where nothing differs. */
+export function wordsBeside(was: string, now: string): { was: string; now: string }[] {
+  const known = new Map<string, string>();
+  /** Each word as one letter, the same for the same word, so that no word is compared within. */
+  const spelt = (words: string[]) =>
+    words
+      .map((word) => {
+        const letter = known.get(word) ?? String.fromCharCode(known.size + 1);
+        known.set(word, letter);
+        return letter;
+      })
+      .join("");
+  const [before, after] = [was.match(WHOLE) ?? [], now.match(WHOLE) ?? []];
+  const found: { was: string; now: string }[] = [];
+  let next = 0;
+  const same = (to: number) => {
+    const text = before.slice(next, to).join("");
+    if (text !== "") found.push({ was: text, now: text });
+  };
+  for (const { fromA, toA, fromB, toB } of diff(spelt(before), spelt(after), COMPARED)) {
+    same(fromA);
+    found.push({
+      was: before.slice(fromA, toA).join(""),
+      now: after.slice(fromB, toB).join(""),
+    });
+    next = toA;
+  }
+  same(before.length);
+  return found;
+}
+
 /** Where these places of the one text are in the other. What was put at an edge of one is not in it, and
  * one whose words are gone is where they were. */
 export function placesIn(was: string, now: string, places: readonly Span[]): Span[] {
@@ -61,6 +98,35 @@ export function placesIn(was: string, now: string, places: readonly Span[]): Spa
   const changes = ChangeSet.of(differences(was, now), was.length, "\n");
   return places.map((one) => moved(one, changes));
 }
+
+/** Whether something of the one text went or came at this place of it, or right beside it. */
+export const isTouched = (was: string, now: string, place: Span): boolean =>
+  was !== now && differences(was, now).some((one) => one.from <= place.to && one.to >= place.from);
+
+const isSpace = (text: string, at: number): boolean => /\s/.test(text[at] ?? " ");
+
+/** The place with the rest of the words that it begins and ends in, or that it is right beside: up to the
+ * next space, which is far in a text that puts none between its words. */
+export function wholeWords(text: string, { from, to }: Span): Span {
+  let [start, end] = [from, to];
+  while (start > 0 && !isSpace(text, start - 1)) start -= 1;
+  while (end < text.length && !isSpace(text, end)) end += 1;
+  return { from: start, to: end };
+}
+
+/** Every place where these words stand in the text. */
+export function placesOf(text: string, words: string): Span[] {
+  const found: Span[] = [];
+  if (words === "") return found;
+  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
+    found.push({ from: at, to: at + words.length });
+  }
+  return found;
+}
+
+/** Whether the one place has all of the other in it. */
+export const holds = (one: Span, other: Span): boolean =>
+  one.from <= other.from && one.to >= other.to;
 
 /** Where it is after these changes. */
 export function moved({ from, to }: Span, changes: ChangeSet): Span {
