@@ -66,14 +66,7 @@ export function After({ run, documents, build, importing, open, why }: Given) {
       <Copies
         copied={copied}
         documents={documents}
-        more={(one) =>
-          importing &&
-          one.importable && (
-            <Button className="quiet-button" onPress={() => open(importing, filledFor(one))}>
-              {t("findings.tool", { command: importing.name })}
-            </Button>
-          )
-        }
+        more={(one) => <BringIn copied={one} importing={importing} open={open} />}
       />
     </>
   );
@@ -100,13 +93,24 @@ export function Copies({
   );
 }
 
-const filledFor = ({ path, force }: Copied): Entries => ({
-  [IMPORT.document]: path,
-  [IMPORT.force]: force,
-});
+/** Leads to the tool that brings the edits of a copy into the project, where the engine can. */
+export function BringIn({
+  copied: { path, importable, force },
+  importing,
+  open,
+}: Pick<Given, "importing" | "open"> & { copied: Copied }) {
+  const { t } = useTranslation();
+  if (!importing || !importable) return null;
+  const filled = { [IMPORT.document]: path, [IMPORT.force]: force };
+  return (
+    <Button className="quiet-button" onPress={() => open(importing, filled)}>
+      {t("findings.tool", { command: importing.name })}
+    </Button>
+  );
+}
 
 /** What the engine says, one below the other. */
-function Said({ title, all }: { title: string; all: readonly string[] }) {
+export function Said({ title, all }: { title: string; all: readonly string[] }) {
   if (all.length === 0) return null;
   return (
     <>
@@ -164,15 +168,7 @@ export function Files<File extends { path: string; format: string }>({
   more,
 }: FilesGiven<File>) {
   const { t } = useTranslation();
-  const [refused, setRefused] = useState<string | null>(null);
-  const press = async (what: (path: string) => Promise<void>, path: string) => {
-    setRefused(null);
-    try {
-      await what(path);
-    } catch (error) {
-      setRefused(saidOf(error));
-    }
-  };
+  const { refused, press } = usePressed();
   return (
     <>
       <h2>{title}</h2>
@@ -201,6 +197,29 @@ export function Files<File extends { path: string; format: string }>({
           );
         })}
       </ul>
+      <NotOpened refused={refused} />
+    </>
+  );
+}
+
+/** What Windows said of a file it could not open or show, the last time one was pressed. */
+export function usePressed() {
+  const [refused, setRefused] = useState<string | null>(null);
+  const press = async (what: (path: string) => Promise<void>, path: string): Promise<void> => {
+    setRefused(null);
+    try {
+      await what(path);
+    } catch (error) {
+      setRefused(saidOf(error));
+    }
+  };
+  return { refused, press };
+}
+
+export function NotOpened({ refused }: { refused: string | null }) {
+  const { t } = useTranslation();
+  return (
+    <>
       <p role="status" className="status">
         {refused !== null && t("build.not_opened")}
       </p>

@@ -1,0 +1,104 @@
+// The page "Send it" in the built app: a pack is made from the app alone, its list of files is the
+// folder's, and once a word of the paper is changed it is said to be of an earlier version.
+
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { RunningApp } from "../support/app.ts";
+import { APP_HAS_PANDOC } from "../support/pandoc.ts";
+import { fits, readable } from "../support/readable.ts";
+import { readyPaper, SENTENCE } from "../support/ready-paper.ts";
+
+const LONG = { timeout: 180_000 };
+/** Several of the engine's commands one after the other. Each wait ends before, and so says which. */
+const LONGER = { timeout: 420_000 };
+
+const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
+/** Its name is long and has no place to break, as many a person's has. */
+const folder = mkdtempSync(join(tmpdir(), "manuscript_guard_a_paper_that_has_a_long_name_論文-"));
+const manuscript = join(folder, "manuscript", "main.md");
+const packed = join(folder, "build", "submission");
+
+describe("the page where a paper is made ready to be sent", () => {
+  let app: RunningApp;
+  /** What the window's console says is wrong, which is where the content policy says what it refused. */
+  const faults: string[] = [];
+  const kept = process.env.MANUSCRIPT_GUARD_SETTINGS;
+
+  const press = (name: string | RegExp) => app.page.getByRole("button", { name }).click();
+  const says = (what: string | RegExp) => app.page.getByText(what).first().waitFor(LONG);
+  /** Holds each size of the window to what everyone can read and use. */
+  const looksRight = async (what: string) => {
+    for (const [width, height] of [
+      [1100, 780],
+      [1600, 900],
+      [640, 700],
+    ] as const) {
+      await app.page.setViewportSize({ width, height });
+      await readable(app.page, `${what}, ${width} pixels wide`);
+      await fits(app.page, width, `${what}, ${width} pixels wide`);
+    }
+  };
+
+  before(async () => {
+    process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
+    await readyPaper(folder);
+    app = await RunningApp.start();
+    app.page.on("console", (one) => {
+      if (one.type() === "error") faults.push(one.text());
+    });
+    app.page.on("pageerror", (error) => faults.push(String(error)));
+    await app.page.getByRole("heading", { name: /ready/i }).waitFor(LONG);
+    await press("Your project");
+    await app.page.getByLabel(/^The project’s folder/).fill(folder);
+    await press("Open the project");
+    await app.page.getByRole("button", { name: "Send it" }).click(LONG);
+  }, LONG);
+  after(async () => {
+    await app?.crash();
+    if (kept === undefined) delete process.env.MANUSCRIPT_GUARD_SETTINGS;
+    else process.env.MANUSCRIPT_GUARD_SETTINGS = kept;
+    for (const one of [settings, folder]) rmSync(one, { recursive: true, force: true });
+  });
+
+  test("it says that the app sends nothing, and everyone can read it", LONG, async () => {
+    await says(/The app sends nothing to a journal/);
+    await says(/cannot tell whether there is a pack of the paper as it is now/);
+    await looksRight("the page before a pack is made");
+  });
+
+  test("a pack is made, its files are the folder's, and it is old once a word is changed", {
+    ...LONGER,
+    skip: !APP_HAS_PANDOC,
+  }, async () => {
+    await press("Make the pack");
+    await says(/^The pack is made\. Read what is in it before you send it\./);
+    const list = app.page.getByRole("list", { name: "What is in the pack" });
+    const listed = await list.locator("[data-from=engine]").allTextContents();
+    const files = readdirSync(packed, { recursive: true, encoding: "utf8" })
+      .filter((one) => statSync(join(packed, one)).isFile())
+      .map((one) => one.replaceAll("\\", "/"));
+    assert.ok(files.includes("manuscript.docx"), files.join());
+    assert.deepEqual(listed.flatMap((one) => one.split(", ")).toSorted(), files.toSorted());
+    await says("The pack is made, and the engine finds no change to the paper since.");
+    await looksRight("the page with a pack");
+
+    // Somebody changes a word in another program.
+    const text = readFileSync(manuscript, "utf8");
+    writeFileSync(manuscript, text.replace(SENTENCE, "They are not very old."));
+    await says(/^the submission pack is of an earlier version/);
+    await says(/^To make again/);
+    // Nobody has read it as it is now, so there is no new one, and the one of before is as it was.
+    const before = readFileSync(join(packed, "MANIFEST.yaml"), "utf8");
+    await press("Make the pack");
+    await says("No pack was made. Why is said below.");
+    await looksRight("the page where no pack was made");
+    assert.equal(readFileSync(join(packed, "MANIFEST.yaml"), "utf8"), before);
+  });
+
+  test("the content policy refused nothing", () => {
+    assert.deepEqual(faults, []);
+  });
+});

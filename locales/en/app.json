@@ -861,6 +861,84 @@
     "found_claim": "What the checks found in this change",
     "found": "What the checks found"
   },
+  "send": {
+    "title": "Send it",
+    "says": "What a journal receives is made here, from your paper. The app sends nothing to a journal. You do that yourself, on the journal’s site.",
+    "lines": "What there is to do, from top to bottom",
+    "pack": {
+      "title": "The pack",
+      "is": {
+        "unknown": "Not known",
+        "making": "Being made",
+        "done": "Done",
+        "looking": "Being checked",
+        "unsure": "Not known",
+        "old": "To make again",
+        "held": "Not done",
+        "kept": "Not done",
+        "none": "Not done",
+        "part": "To make again",
+        "unread": "Not known"
+      },
+      "stands": {
+        "unknown": "The app cannot tell whether there is a pack of the paper as it is now: it knows that of one it has just made. If one is there and is of an earlier version, this page says so.",
+        "making": "The engine is making it.",
+        "done": "The pack is made, and the engine finds no change to the paper since.",
+        "looking": "The pack is made. The app is checking that it is of the paper as it is now.",
+        "unsure": "The pack is made. The app could not check the project since, so it cannot tell whether the pack is of the paper as it is now. The page of the project says why.",
+        "old": "The pack that is there is not of the paper as it is now. The engine says what has changed:",
+        "held": "A pack is there, and the engine says not to send it as it is. Why is said below.",
+        "kept": "No new pack was made. The one that was made before is still there.",
+        "none": "There is no pack.",
+        "part": "The pack was not finished, and its folder can hold a part of one. Use nothing that is in it, and make the pack again.",
+        "unread": "The app cannot read what the engine says of the pack. What it printed, below, says how it went."
+      },
+      "where": "Its folder:",
+      "says": "The engine checks the paper as it has to be when it is sent. Then it puts in one folder what a journal asks for: the paper, the title page, who did what, the declarations, the figures, and what else the project has for it.",
+      "replaces": "A new pack takes the place of the whole folder of the one before, with anything you put in it yourself. If the journal has the one that is there, keep a copy of its folder first.",
+      "run": "Make the pack",
+      "save_and_run": "Save and make the pack",
+      "unsaved": "There is text you typed and have not saved. The pack is made from what is saved, so the text is saved first.",
+      "not_saved": "Not all of the text could be saved, so no pack was made. The page for writing says why.",
+      "ask": "Make the pack with citations linked to Zotero?",
+      "yes": "Yes, make it",
+      "went": {
+        "made": "The pack is made. Read what is in it before you send it.",
+        "held": "A pack was made, and the engine says not to send it as it is. Why is said below.",
+        "not": "No pack was made. Why is said below.",
+        "unread": "It ended, and the app cannot read what the engine says of it. What it printed, below, says how it went."
+      },
+      "steps": {
+        "check": "Checking the paper as it has to be when it is sent",
+        "marked-up": "Making the copy that shows what changed",
+        "pack": "Putting the pack in its folder"
+      },
+      "apart": "Nothing listed below must be fixed now. Why there is no pack, or why it is not to be sent, is said above.",
+      "plain": "Make it with the citations as plain text",
+      "files": "What is in the pack",
+      "kinds": {
+        "manuscript": "The paper:",
+        "marked-up": "The copy that shows what changed since the paper was sent:",
+        "supplement": "The supplementary material:",
+        "box": "A box the journal takes as a file of its own:",
+        "title-page": "The title page:",
+        "credit-statement": "Who did what:",
+        "declarations": "The declarations:",
+        "abstract": "The abstract as plain text:",
+        "covering-letter": "The covering letter:",
+        "response-letter": "The answers to the reviewers:",
+        "journal-checklist": "The journal’s rules for you to read and tick:",
+        "reporting": "The reporting checklist:",
+        "figure": "The figures:",
+        "alternative-text": "The text for readers who cannot see the figures:",
+        "coauthor-verification": "What the co-authors confirmed:",
+        "latex-source": "The LaTeX source:",
+        "manifest": "The list of what is in the pack:"
+      },
+      "show": "Show the folder",
+      "absent": "What is not in it, and why"
+    }
+  },
   "ai_use": {
     "title": "How AI was used",
     "says": "Journals ask authors to say whether they used AI tools, and how. The engine keeps a record of what AI models do in this project. It cannot know of anything else, such as a chat in a browser, so an author declares that here. The statement for the paper is made from the two.",

@@ -25,6 +25,7 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import { SendScreen } from "../send/SendScreen.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
@@ -59,7 +60,7 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "ai-use" | "assistant" | "answer";
+type Beside = "build" | "write" | "ai-use" | "assistant" | "answer" | "send";
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -111,6 +112,7 @@ export function ProjectScreen({
   };
   const command = capabilities.commands.find((one) => one.name === "build");
   const declare = capabilities.commands.find((one) => one.name === "declare");
+  const submit = capabilities.commands.find((one) => one.name === "submit");
   const root = state.next?.root ?? state.folder;
   const tools = toolsOf(capabilities);
   const toProject = () => {
@@ -187,6 +189,21 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "send" && submit) {
+    return (
+      <SendScreen
+        submit={submit}
+        capabilities={capabilities}
+        builds={builds}
+        project={project}
+        text={writing.of(root)}
+        root={root}
+        back={toProject}
+        write={() => toText()}
+        open={(tool, filled) => open(tool, root, filled)}
+      />
+    );
+  }
   const answers = capabilities.commands.some((one) => one.name === ANSWERING);
   return (
     <Opened
@@ -197,6 +214,7 @@ export function ProjectScreen({
       write={() => toText()}
       ask={tools ? () => setBeside("assistant") : null}
       answer={answers ? () => setBeside("answer") : null}
+      send={submit ? () => setBeside("send") : null}
       assistant={assistant}
       writing={writing}
       look={() => project.look()}
@@ -271,6 +289,8 @@ interface OpenedGiven {
   ask: (() => void) | null;
   /** Leads to where the reviewers are answered. */
   answer: (() => void) | null;
+  /** Leads to what a journal receives. */
+  send: (() => void) | null;
   assistant: Assistant;
   writing: Writing;
   look: () => void;
@@ -287,6 +307,7 @@ function Opened({
   write,
   ask,
   answer,
+  send,
   assistant,
   writing,
   look,
@@ -333,6 +354,11 @@ function Opened({
         {whole && answer && (
           <Button className="main-button" onPress={answer}>
             {t("respond.title")}
+          </Button>
+        )}
+        {whole && send && (
+          <Button className="main-button" onPress={send}>
+            {t("send.title")}
           </Button>
         )}
         <Button className="quiet-button" onPress={look} aria-disabled={state.doing !== null}>

@@ -382,6 +382,10 @@ in a released engine: the two share no file but the list of English texts and th
 adds lines of its own. The new pages have their own folders, so 10 and 11 need `ProjectScreen.tsx` only for
 the button that opens them.
 
+**On 1 January 2027 the order of 11 to 16 changed**: the engine has R13, R15 and R16, and neither R11 nor
+R12 yet. So 15 comes first, with the page itself, then 13. The page shows a line once it is built, and none
+that is only planned.
+
 Testers get a package after 3, after 5, after 8 and after 15. The privacy page changes in the pull request
 that makes it true: 4 for the folder of somebody else's paper, 5 for the model that reads it, 11 for the
 journal's page.

@@ -84,7 +84,7 @@ export function wentHow(run: Run): Went | null {
 }
 
 /** Whether a build came to where it writes. The engine says each step, and checks the project first. */
-const hasWritten = ({ step, printed }: Run): boolean =>
+export const hasWritten = ({ step, printed }: Run): boolean =>
   step === null ? printed !== "" : step.step !== "check";
 
 /** Whether a build ended before its end, when it may have replaced a document already. The engine then
