@@ -349,6 +349,17 @@ test("a letter that was cut short is not said to be whole", async () => {
   expect(since(app)).toHaveLength(1);
 });
 
+test("a letter that was stopped while it waited is not said to be half written", async () => {
+  const app = await complete();
+  await app.press(BOTH);
+  await app.waits();
+  await app.press("Stop");
+  await app.fails(-32800, "cancelled");
+  expect(went()).toHaveTextContent("You stopped it before it started. Nothing was run.");
+  expect(how()).not.toHaveTextContent("half of this one");
+  expect(since(app)).toHaveLength(1);
+});
+
 test("the copy can be stopped, and the letter is still there", async () => {
   const app = await complete();
   await app.press(BOTH);
