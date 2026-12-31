@@ -31,8 +31,13 @@ const ended = (outcome: Outcome, at: string | null, more: Run["more"] = PLAIN): 
   ...{ kind: "ended", outcome, before: null, more, step: at === null ? null : step(at) },
   report: outcome.kind === "done" ? readReport(outcome.json) : null,
 });
-const done = (json: object, exit = 0, more: Run["more"] = PLAIN) =>
-  ended({ kind: "done", exit, line: [], json } as Outcome, "pack", more);
+/** What refuses a pack does so before its folder is touched, but for what goes wrong as it is filled. */
+const done = (json: object, exit = 0, more: Run["more"] = PLAIN, at?: string) =>
+  ended(
+    { kind: "done", exit, line: [], json } as Outcome,
+    at ?? ((json as { pack?: object | null }).pack ? "pack" : "check"),
+    more,
+  );
 const cut = (at: string | null) => ended({ kind: "stopped" }, at);
 
 /** The project as a look at it left it, with what that found. */
@@ -155,7 +160,7 @@ describe("where the line of the pack stands", () => {
   });
 
   test("one of an earlier version is said so in the engine's words, whoever made it", () => {
-    const stale = { kind: "old", says: STALE.message, folder: PACK };
+    const stale = { kind: "old", says: STALE.message, hint: STALE.hint, folder: PACK };
     expect(standing(null, looked([STALE]))).toEqual(stale);
     expect(standing(done(said()), looked([STALE]))).toEqual(stale);
     // What was found stays so while the app looks again.
@@ -208,6 +213,17 @@ describe("where the line of the pack stands", () => {
     // Before that the folder is as it was.
     expect(standing(cut("write"), looked())).toEqual({ kind: "unknown" });
     expect(standing(cut("write"), looked([STALE]))).toMatchObject({ kind: "old" });
+  });
+
+  test("one that failed as its folder was filled is part of a pack, whatever was there before", () => {
+    // The engine takes the folder of the one before away first, and tells the error to its end.
+    for (const earlier_pack of [PACK, null]) {
+      const failed = stopped("unexpected", "PermissionError: it is in use", [], { earlier_pack });
+      const run = done(failed, 2, PLAIN, "pack");
+      expect(wentHow(run)).toBe("not");
+      expect(standing(run, looked())).toEqual({ kind: "part" });
+      expect(standing(done(failed, 2, PLAIN, "write"), looked()).kind).not.toBe("part");
+    }
   });
 
   test("an answer the app cannot read is not taken for a pack", () => {

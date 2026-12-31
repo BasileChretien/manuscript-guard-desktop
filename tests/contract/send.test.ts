@@ -1,6 +1,8 @@
 // The pack that the page "Send it" has made, against the pinned engine: what the page gives by name is
 // there, it reads what `submit --json` says, and an old pack is not taken for one of the paper as it is.
 
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   mkdtempSync,
   readdirSync,
@@ -154,7 +156,10 @@ test.skipIf(!HAS_PANDOC)(
     expect(standing(run, await checked())).toEqual({ kind: "done" });
 
     change(SENTENCE, "They are not very old.");
-    const old = { kind: "old", says: expect.stringMatching(/the manuscript's text/), folder };
+    const old = {
+      ...{ kind: "old", says: expect.stringMatching(/the manuscript's text/), folder },
+      hint: expect.stringMatching(/makes it again, in place of this one/),
+    };
     expect(standing(run, await checked())).toEqual(old);
     // Nobody has read it since, so that none is made, and the one of before is still there.
     const refused = await pack();
@@ -164,7 +169,23 @@ test.skipIf(!HAS_PANDOC)(
     // And as it was, it is of this paper again.
     change("They are not very old.", SENTENCE);
     expect(standing(run, await checked())).toEqual({ kind: "done" });
+
+    // Windows takes no folder away in which a program works, and the files in it are gone by then.
+    if (process.platform !== "win32") return;
+    const works = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd: folder });
+    try {
+      await once(works, "spawn");
+      const failed = await pack();
+      expect(failed.went).toBe("not");
+      expect(failed.told.error).toMatch(/PermissionError/);
+      expect(readdirSync(folder)).toEqual([]);
+      expect(standing(failed.run, await checked())).toEqual({ kind: "part" });
+    } finally {
+      const gone = once(works, "exit");
+      works.kill();
+      await gone;
+    }
   },
-  // It is made once, refused once and checked three times.
+  // It is made twice, refused once and checked four times.
   400_000,
 );

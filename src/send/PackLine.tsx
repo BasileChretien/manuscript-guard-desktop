@@ -66,6 +66,7 @@ export function PackLine({
     void start(false);
   };
   const went = run && wentHow(run);
+  const isOld = stands.kind === "old";
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>{t("send.pack.title")}</h2>
@@ -116,7 +117,7 @@ export function PackLine({
         open={open}
         own={{
           step,
-          ended: went && t(`send.pack.went.${went}`),
+          ended: went && t(`send.pack.went.${went === "made" && isOld ? "old" : went}`),
           verdict: run && isApart(run) ? t("send.pack.apart") : null,
           after: run && (
             <AfterPack
@@ -159,6 +160,11 @@ function Stands({ stands, root }: { stands: Standing; root: string }) {
         {t(`send.pack.stands.${stands.kind}`)}{" "}
         {stands.kind === "old" && <EngineText>{stands.says}</EngineText>}
       </p>
+      {stands.kind === "old" && stands.hint !== null && (
+        <p>
+          {t("findings.hint")} <EngineText>{stands.hint}</EngineText>
+        </p>
+      )}
       {folder !== null && (
         <p>
           {t("send.pack.where")} <EngineText>{placed(folder, root)}</EngineText>

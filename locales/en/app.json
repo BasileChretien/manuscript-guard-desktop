@@ -915,6 +915,7 @@
       "yes": "Yes, make it",
       "went": {
         "made": "The pack is made. Read what is in it before you send it.",
+        "old": "A pack was made, and the paper has changed since. This is what was put in it.",
         "held": "A pack was made, and the engine says not to send it as it is. Why is said below.",
         "not": "No pack was made. Why is said below.",
         "unread": "It ended, and the app cannot read what the engine says of it. What it printed, below, says how it went."

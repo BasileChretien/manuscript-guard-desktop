@@ -155,17 +155,23 @@ test("a pack is done once a check made after it has nothing against it, and no l
   expect(stands()).toHaveTextContent(/^Being checked/);
   await app.looks();
   expect(stands()).toHaveTextContent(/^Done/);
+  expect(screen.getByText(/^The pack is made\. Read what is in it/)).toBeVisible();
   await app.changes();
   expect(stands()).toHaveTextContent(/^Being checked/);
   await app.looks(FOUND_OLD);
   expect(stands()).toHaveTextContent(/^To make again/);
   expect(stands()).toHaveTextContent(STALE.message);
+  // What is said of how it was made does not say the other thing.
+  expect(screen.queryByText(/^The pack is made\. Read what is in it/)).toBeNull();
+  expect(screen.getByText(/^A pack was made, and the paper has changed since/)).toBeVisible();
 });
 
 test("a pack of an earlier version is said so though the app did not make it, with where it is", async () => {
   await sending({}, FOUND_OLD);
   expect(stands()).toHaveTextContent(/^To make again/);
   expect(within(stands()).getByText(STALE.message)).toHaveAttribute("data-from", "engine");
+  // One that was made in another way is made again in that way, which this page's button is not.
+  expect(within(stands()).getByText(STALE.hint)).toHaveAttribute("data-from", "engine");
   expect(within(stands()).getByText("build\\submission")).toHaveAttribute("data-from", "engine");
   // It is the one the journal may have.
   expect(within(pack()).getByText(/keep a copy of its folder first/)).toBeVisible();

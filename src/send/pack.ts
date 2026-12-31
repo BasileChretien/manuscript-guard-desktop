@@ -85,20 +85,20 @@ export type Standing =
   /** The last run says nothing of one, and neither does the engine's check. */
   | { kind: "unknown" }
   | { kind: "making" }
-  /** The engine's last check has nothing against the one that was made here. */
+  /** The engine's last check finds no change to the paper since the one that was made here. */
   | { kind: "done" }
   /** One was made, and the project is to be looked at again. */
   | { kind: "looking" }
   /** One was made, and the project could not be checked since. */
   | { kind: "unsure" }
   /** It is of an earlier version of the paper. The engine says of which part. */
-  | { kind: "old"; says: string; folder: string | null }
+  | { kind: "old"; says: string; hint: string | null; folder: string | null }
   /** One was made, and it is not to be sent. */
   | { kind: "held" }
   /** None was made, and the one of before is there. */
   | { kind: "kept"; folder: string }
   | { kind: "none" }
-  /** It was cut short as its folder was filled. */
+  /** It was cut short, or failed, as its folder was filled. */
   | { kind: "part" }
   | { kind: "unread" };
 
@@ -107,7 +107,7 @@ export function standing(run: Run | null, project: ProjectState): Standing {
   const went = run && wentHow(run);
   if (went === "unread" || went === "held") return { kind: went };
   if (went === "made") return ofOneMade(project);
-  if (run && went === null && isPart(run)) return { kind: "part" };
+  if (run && isPart(run)) return { kind: "part" };
   const told = run && toldOf(run);
   const old = oldIn(project.report);
   if (old) return old;
@@ -130,10 +130,12 @@ function oldIn(report: Report | null): Standing | null {
   return {
     kind: "old",
     says: found.message,
+    hint: found.hint,
     folder: found.path === null ? null : folderOf(found.path),
   };
 }
 
-/** The engine empties the folder in its last step, and writes the list of the files last. */
+/** Whether it ended with no pack as its folder was filled. The engine empties the folder in its last
+ * step and writes the list of the files last, so that whatever was there before may be gone too. */
 const isPart = (run: Run): boolean =>
-  run.kind === "ended" && run.outcome.kind !== "done" && run.step?.step === "pack";
+  run.kind === "ended" && run.step?.step === "pack" && !toldOf(run)?.pack;

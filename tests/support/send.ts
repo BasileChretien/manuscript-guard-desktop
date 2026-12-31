@@ -100,4 +100,5 @@ export const STALE = {
   ...{ gate: "G1", code: "pack-stale", severity: "info", key: "G1|pack-stale|~1|-" },
   message: "the submission pack is of an earlier version: what has changed since is the text",
   path: `${PACK}\\MANIFEST.yaml`,
+  hint: "`manuscript-guard submit --latex` makes it again, in place of this one",
 };
