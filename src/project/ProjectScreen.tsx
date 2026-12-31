@@ -126,6 +126,7 @@ export function ProjectScreen({
     return (
       <WriteForPoint
         {...{ ...page, rounds, choose }}
+        use={aiUses.of(root)}
         named={state.folder}
         at={point}
         toPoint={() => setBeside("answer")}
@@ -178,6 +179,7 @@ export function ProjectScreen({
         text={writing.of(root)}
         write={() => toText()}
         choose={choose}
+        use={aiUses.of(root)}
         root={root}
         named={state.folder}
         isUnwatched={state.unwatched !== null}

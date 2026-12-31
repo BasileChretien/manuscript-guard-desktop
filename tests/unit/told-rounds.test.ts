@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import { firstOpen, listed, readRounds } from "../../src/respond/told.ts";
-import { against, claim, NOT_DONE, point, round, said, unreadable } from "../support/respond.ts";
+import {
+  against,
+  claim,
+  NOT_DONE,
+  point,
+  round,
+  said,
+  unreadable,
+  unsure,
+} from "../support/respond.ts";
 
 test("the rounds are read as the engine gives them", () => {
   const told = readRounds(said([round(), unreadable(2)]));
@@ -80,9 +89,10 @@ test.each<[string, unknown]>([
     { claims: [claim({ note: undefined })] },
     { claims: [claim({ findings: undefined })] },
     { claims: [claim({ unsure: undefined })] },
-    { claims: [claim({ unsure: { nearest: "a" } })] },
-    { claims: [claim({ unsure: { nearest: 1, signed: null } })] },
-    { claims: [claim({ unsure: { nearest: null, signed: { by: "Ada" } } })] },
+    { claims: [claim({ unsure: unsure({ finding: undefined }) })] },
+    { claims: [claim({ unsure: unsure({ signed: undefined }) })] },
+    { claims: [claim({ unsure: unsure({ nearest: 1 }) })] },
+    { claims: [claim({ unsure: unsure({ signed: { by: "Ada" } }) })] },
   ].map((wrong): [string, unknown] => [
     `a point with ${JSON.stringify(wrong)}`,
     said([round(1, { reviewers: [{ id: "a", points: [point("1"), point("2", wrong)] }] })]),

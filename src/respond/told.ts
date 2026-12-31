@@ -14,6 +14,8 @@ export type Kind = (typeof KINDS)[number];
 
 /** What the engine needs a person's word for: whether these words are new to what the journal received. */
 export interface Unsure {
+  /** What the engine calls it, by which an author gives their word. */
+  finding: string;
   /** The words of that file which come nearest, or `null` where none do. */
   nearest: string | null;
   /** The author who said that theirs are new, and the day. */
@@ -140,11 +142,11 @@ const readClaim: Read<Claim> = (one) => {
   return { kind, name, quote, section, note, unsure, findings };
 };
 
-const readUnsure: Read<Unsure> = ({ nearest, signed }) => {
-  if (!isSaid(nearest)) return null;
-  if (signed === null) return { nearest, signed };
+const readUnsure: Read<Unsure> = ({ finding, nearest, signed }) => {
+  if (!isText(finding) || !isSaid(nearest)) return null;
+  if (signed === null) return { finding, nearest, signed };
   if (!isObject(signed) || !isText(signed.by) || !isText(signed.on)) return null;
-  return { nearest, signed: { by: signed.by, on: signed.on } };
+  return { finding, nearest, signed: { by: signed.by, on: signed.on } };
 };
 
 /** Where the person is: at this point of this round. */

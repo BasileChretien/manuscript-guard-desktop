@@ -5,7 +5,16 @@ import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInStore } from "../support/letters.ts";
-import { claim, NOT_DONE, point, ROOT, round, said, UNANSWERED } from "../support/respond.ts";
+import {
+  claim,
+  NOT_DONE,
+  point,
+  ROOT,
+  round,
+  said,
+  UNANSWERED,
+  unsure,
+} from "../support/respond.ts";
 import { answering, shown } from "../support/respond-page.tsx";
 
 const FIRST = "0".repeat(64);
@@ -287,8 +296,8 @@ test("where what is typed cannot be kept on this computer the page says so", asy
 
 test("a sentence that is new by an author's word names them, and one that is not shows the nearest", async () => {
   const claims = [
-    claim({ unsure: { nearest: "We counted cases twice.", signed: null } }),
-    claim({ unsure: { nearest: "We counted.", signed: { by: "Ada Example", on: "2026-12-30" } } }),
+    claim({ unsure: unsure() }),
+    claim({ unsure: unsure({ signed: { by: "Ada Example", on: "2026-12-30" } }) }),
   ];
   await answering(now([point("1.1", { claims })]));
   const [first, second] = within(shown())
@@ -300,7 +309,7 @@ test("a sentence that is new by an author's word names them, and one that is not
 });
 
 test("the page is in the person's language, and has no fault that axe finds", async () => {
-  const claims = [claim({ unsure: { nearest: "We counted cases.", signed: null } })];
+  const claims = [claim({ unsure: unsure() })];
   const app = await answering(now([point("1.1", { state: "refused", claims }), NOT_DONE]));
   await write(app, ANSWER, "Mine.");
   await app.press("Change the comment");

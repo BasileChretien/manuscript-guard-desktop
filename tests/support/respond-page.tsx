@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 import { App } from "../../src/App.tsx";
+import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Builds, type Documents } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
@@ -18,7 +19,7 @@ import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
-import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
+import { FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
 /** What the engine says of the project at `ROOT`. */
 export const NEXT = {
@@ -64,7 +65,7 @@ export async function ready({
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
-      aiUses={AI_USES}
+      aiUses={new AiUses(turns)}
       rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
       writing={writing}
       assistant={noAssistant()}

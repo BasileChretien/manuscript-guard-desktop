@@ -35,7 +35,7 @@ beforeAll(async () => {
   await analysed(root);
   writeFileSync(join(root, MAIN), SENT);
   rounds = new Rounds(new Turns(engine.client), noLetters());
-  await rounds.sent.start(command, root, { kind: "open", sent: null });
+  await rounds.sent.start(command, root, { kind: "open", sent: [] });
   opened = readFileSync(NOTE, "utf-8");
 });
 /** The act by which the point is given this answer. */
