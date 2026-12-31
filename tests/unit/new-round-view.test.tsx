@@ -77,7 +77,7 @@ test("a project that has changed since gives the folder of what was sent", async
   await app.press(`Choose a folder: ${WHERE}`);
   expect(screen.getByLabelText(WHERE)).toHaveValue(SENT);
   await app.press("Open the round");
-  expect(asked(app)?.values).toEqual({ json: true, open: true, sent: SENT });
+  expect(asked(app)?.values).toEqual({ json: true, open: true, sent: [SENT] });
 });
 
 test("a folder that was given is not used where the person then says that nothing changed", async () => {
@@ -109,7 +109,7 @@ test("nothing is run before the person has said which it is, and where the folde
   await app.user.clear(screen.getByLabelText(WHERE));
   await app.user.type(screen.getByLabelText(WHERE), `"${SENT}"`);
   await app.press("Open the round");
-  expect(asked(app)?.values).toEqual({ json: true, open: true, sent: SENT });
+  expect(asked(app)?.values).toEqual({ json: true, open: true, sent: [SENT] });
 });
 
 test("a project that has changed is not itself what was sent", async () => {
@@ -315,7 +315,7 @@ test("a round with no copy of what was sent is given it, where it is said to hav
   expect(app.runs()).toHaveLength(before);
   await app.user.type(screen.getByLabelText(WHERE), SENT);
   await app.press("Keep this text");
-  expect(asked(app)?.values).toEqual({ json: true, sent: SENT });
+  expect(asked(app)?.values).toEqual({ json: true, sent: [SENT] });
   expect(isHeld("Keep this text")).toBe(true);
   // How it goes is said where it was asked for, and nowhere else.
   expect(went()).toHaveTextContent(/^$/);

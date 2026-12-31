@@ -1,5 +1,5 @@
 {
-  "engine": "0.2.581",
+  "engine": "0.2.582",
   "commands": [
     {"name":"approve","shows":"generic"},
     {"name":"audit","shows":"generic"},
@@ -808,6 +808,7 @@
     {"name":"quoted-text-in-part","shows":"generic"},
     {"name":"quoted-text-not-new","shows":"generic"},
     {"name":"quoted-text-unchecked","shows":"generic"},
+    {"name":"quoted-text-unsure","shows":"generic"},
     {"name":"r-emitter-older","shows":"generic"},
     {"name":"r-package-older","shows":"generic"},
     {"name":"ratio-interval-asymmetric","shows":"generic"},
@@ -1074,6 +1075,9 @@
     {"name":"vault-release-sends","shows":"generic"},
     {"name":"vault-result-unreleased","shows":"generic"},
     {"name":"vault-small-count","shows":"generic"},
+    {"name":"verbatim-lost","shows":"generic"},
+    {"name":"verbatim-moved","shows":"generic"},
+    {"name":"verbatim-new","shows":"generic"},
     {"name":"version-not-numbered","shows":"generic"},
     {"name":"version-pdf","shows":"generic"},
     {"name":"version-read","shows":"generic"},
