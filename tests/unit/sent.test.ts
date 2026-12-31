@@ -41,6 +41,13 @@ test.each<[string, Act, object]>([
   ["from a folder", { kind: "open", sent: "D:\\sent" }, { open: true, sent: ["D:\\sent"] }],
   // Alone, the folder opens no round.
   ["to one that is there", { kind: "give", round: 1, sent: "D:\\sent" }, { sent: ["D:\\sent"] }],
+  // The engine then writes no letter that is not ready, and leaves none that was there.
+  [
+    "a letter to send",
+    { kind: "letter", draft: false, copy: null },
+    { word: true, submission: true },
+  ],
+  ["a draft of the letter", { kind: "letter", draft: true, copy: null }, { word: true }],
 ])("what is asked of the engine: %s", async (_, act, values) => {
   const { jobs, sent } = made();
   void sent.start(RESPOND, ROOT, act);
@@ -102,4 +109,26 @@ test("what is for a program to read is not among what it printed", async () => {
   jobs[0]?.end(done(said()));
   await ended;
   expect(sent.desk.of(RESPOND).run?.printed).toBe("opened revision/round-1.yaml\n");
+});
+
+test("a letter writes nothing in the project's files, and the rounds are as they were", async () => {
+  const { jobs, heard, sent } = made();
+  const ended = sent.start(RESPOND, ROOT, { kind: "letter", draft: false, copy: null });
+  jobs[0]?.end(done(said([round()], { complete: true })));
+  expect(await ended).toBe(true);
+  expect(heard).toEqual([]);
+});
+
+test("how a round was opened can be forgotten, and a letter that was made stays to be opened", async () => {
+  const { jobs, sent } = made();
+  const opened = sent.start(RESPOND, ROOT, FIRST);
+  jobs[0]?.end(done(said()));
+  await opened;
+  sent.forget(RESPOND);
+  expect(sent.desk.of(RESPOND).run).toBeNull();
+  const written = sent.start(RESPOND, ROOT, { kind: "letter", draft: true, copy: null });
+  jobs[1]?.end(done(said()));
+  await written;
+  sent.forget(RESPOND);
+  expect(sent.desk.of(RESPOND).run?.kind).toBe("ended");
 });

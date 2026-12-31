@@ -93,7 +93,8 @@ export function readTold(json: unknown): Told | null {
 
 type Read<Item> = (one: Record<string, unknown>) => Item | null;
 
-function every<Item>(list: unknown, read: Read<Item>): Item[] | null {
+/** All of a list, or `null` where one of it cannot be read. */
+export function every<Item>(list: unknown, read: Read<Item>): Item[] | null {
   if (!Array.isArray(list)) return null;
   const all = list.map((one) => (isObject(one) ? read(one) : null));
   return all.every((one) => one !== null) ? all : null;
@@ -109,7 +110,7 @@ const readMade: Read<Made> = ({ path, kind, format, checked }) =>
     ? { path, kind: KINDS.find((one) => one === kind) ?? null, format, checked }
     : null;
 
-const readCopied: Read<Copied> = ({ copy: path, importable, force, says }) =>
+export const readCopied: Read<Copied> = ({ copy: path, importable, force, says }) =>
   isText(path) && isText(says) && typeof importable === "boolean" && typeof force === "boolean"
     ? { path, importable, force, says }
     : null;

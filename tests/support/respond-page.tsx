@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Audit } from "../../src/audit/audit.ts";
+import { Builds, type Documents } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { Panel } from "../../src/panel/panel.ts";
@@ -16,7 +17,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
-import { AI_USES, BUILDS, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
+import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
 /** What the engine says of the project at `ROOT`. */
 export const NEXT = {
@@ -32,6 +33,9 @@ export async function ready({
   unwatched = false,
   writing = noWriting(),
   folder = async (): Promise<string | null> => ROOT,
+  file = async (): Promise<string | null> => null,
+  /** What opens a file that was built. */
+  documents = { open: async () => {}, show: async () => {} } as Documents,
   /** The engine's own name for the folder that the person opens as `ROOT`. */
   root = ROOT,
 } = {}) {
@@ -55,14 +59,14 @@ export async function ready({
       desk={new Desk(turns)}
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
-      builds={BUILDS}
+      builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
       rounds={new Rounds(turns)}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
-      choose={{ file: async () => null, folder, newFile: async () => null }}
+      choose={{ file, folder, newFile: async () => null }}
       providers={providers}
       panel={new Panel(session, providers)}
     />,
@@ -86,6 +90,8 @@ export async function ready({
     says({ id: last(), error: { code, message, data } });
   const prints = (text: string, stream = "stderr") =>
     says({ method: "job/output", params: { id: last(), stream, text } });
+  /** An agent's tool is at work in the same paper, so what was asked for last has not begun. */
+  const waits = () => says({ method: "job/waiting", params: { id: last(), command: "bind" } });
   const hear = (what: Said) => act(async () => hears(what));
   const changes = async () => {
     await hear("changing");
@@ -98,7 +104,7 @@ export async function ready({
   await ends("check", FOUND);
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
-  return { view, user, press, runs, ends, fails, prints, hear, changes };
+  return { view, user, press, runs, ends, fails, prints, waits, hear, changes };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */

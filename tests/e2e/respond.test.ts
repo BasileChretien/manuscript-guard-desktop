@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -16,9 +17,12 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Locator } from "playwright-core";
 import { RunningApp } from "../support/app.ts";
-import { readable } from "../support/readable.ts";
+import { APP_HAS_PANDOC, makeWordFile } from "../support/pandoc.ts";
+import { fits, readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
+/** Several of the engine's commands one after the other. Each wait ends before, and so says which. */
+const LONGER = { timeout: 420_000 };
 const TEXT = "# Methods\n\nA case was an adult.\n\n# Results\n\nWe counted.\n";
 const REVISED = TEXT.replace("We counted.", "We counted each case twice.");
 /** Enough of them that the list is longer than the window. */
@@ -28,7 +32,8 @@ const MORE = Array.from(
 );
 
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
-const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+/** Its name is long and has no place to break, as many a person's has. */
+const folder = mkdtempSync(join(tmpdir(), "manuscript_guard_a_paper_that_has_a_long_name_論文-"));
 /** The project as it was sent. */
 const sent = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-sent-送-"));
 const manuscript = join(folder, "manuscript", "main.md");
@@ -54,9 +59,12 @@ describe("the page where the reviewers are answered", () => {
     process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
     writeFileSync(
       join(folder, "paper.yaml"),
-      "schema: manuscript-guard/paper/1\ntitle: An invented paper\nstage: drafting\n",
+      // Past this stage a paper is not built before an analysis has given its results.
+      "schema: manuscript-guard/paper/1\ntitle: An invented paper\nstage: design\n",
     );
-    mkdirSync(join(folder, "manuscript"));
+    for (const one of ["manuscript", "literature"]) mkdirSync(join(folder, one));
+    // Nor is one built with no list of references, though it cites nothing.
+    writeFileSync(join(folder, "literature", "references.bib"), "");
     writeFileSync(manuscript, TEXT);
     cpSync(folder, sent, { recursive: true });
     writeFileSync(manuscript, REVISED);
@@ -154,9 +162,9 @@ ${more.join("\n")}
       [640, 700],
     ] as const) {
       await app.page.setViewportSize({ width, height });
-      await readable(app.page, `the page ${width} pixels wide`);
-      const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
-      assert.ok(wide <= width, `${wide} at ${width}`);
+      const what = `the page ${width} pixels wide`;
+      await readable(app.page, what);
+      await fits(app.page, width, what);
     }
   });
 
@@ -203,9 +211,9 @@ ${more.join("\n")}
         [1100, 780],
       ] as const) {
         await app.page.setViewportSize({ width, height });
-        await readable(app.page, `the text with a point beside it, ${width} pixels wide`);
-        const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
-        assert.ok(wide <= width, `${wide} at ${width}`);
+        const what = `the text with a point beside it, ${width} pixels wide`;
+        await readable(app.page, what);
+        await fits(app.page, width, what);
       }
       // The answer says that a case was any adult, and the text says "an".
       await text.click();
@@ -224,6 +232,71 @@ ${more.join("\n")}
       await point("Point 1.2 of reviewer-1").waitFor();
       await app.page.locator("h3:focus", { hasText: "Point 1.2 of reviewer-1" }).waitFor();
       await says("32 points: 2 answered, 0 refused by the checks, 30 not answered.");
+    },
+  );
+
+  test("the page says which points are not ready, and leads to each", LONG, async () => {
+    const end = app.page.getByRole("region", { name: /^The response letter/ });
+    await end
+      .getByRole("button", { name: /^Point 1\.1 of reviewer-1, round 2: Not answered/ })
+      .click();
+    await app.page.locator("h3:focus", { hasText: "Point 1.1 of reviewer-1" }).waitFor();
+    await app.page.getByRole("heading", { name: "Round 2", exact: true }).waitFor();
+    assert.equal(await end.getByRole("button", { name: /^Point / }).count(), 31);
+  });
+
+  test(
+    "once every point is answered the letter and the marked copy are made, and stand there to be opened",
+    LONGER,
+    async () => {
+      const end = app.page.getByRole("region", { name: /^The response letter/ });
+      const said = '{kind: text, quote: "We counted each case twice.", section: Results}';
+      const answer = `response: "We now say it.", changed: [${said}]`;
+      for (const [number, comments] of [
+        [1, MORE.slice(0, 2)],
+        [2, ["And the ages?"]],
+      ] as const) {
+        const path = join(revision, `round-${number}.yaml`);
+        const [head] = readFileSync(path, "utf8").split("reviewers:\n");
+        // The second round was opened of the text as it now is, so nothing in it is new.
+        const how = number === 1 ? answer : 'response: "We did not.", rebutted: "We have no ages."';
+        const points = comments.map(
+          (one, at) => `  - {id: "1.${at + 1}", comment: "${one}", ${how}}`,
+        );
+        writeFileSync(
+          path,
+          `${head}reviewers:\n- id: reviewer-1\n  points:\n${points.join("\n")}\n`,
+        );
+      }
+      const both = end.getByRole("button", { name: "Make the letter and the copy" });
+      await both.waitFor(LONG);
+      const was = join(settings, "as sent 前.docx");
+      if (APP_HAS_PANDOC) makeWordFile(was, TEXT);
+      await end.getByLabel(/^The Word file that the journal received/).fill(was);
+      await both.click();
+      const letter = join(folder, "build", "response-to-reviewers.docx");
+      if (APP_HAS_PANDOC) {
+        await end.getByText(/^The response letter is made\./).waitFor(LONG);
+        await end.getByRole("button", { name: "Open response-to-reviewers.docx" }).waitFor(LONG);
+        await end.getByRole("button", { name: "Open marked-up\\manuscript.docx" }).waitFor(LONG);
+        assert.ok(existsSync(letter));
+        assert.ok(existsSync(join(folder, "build", "marked-up", "manuscript.docx")));
+      } else {
+        await end
+          .getByText(/^There is no letter from this, so no copy was made either\./)
+          .waitFor(LONG);
+        assert.ok(!existsSync(letter));
+      }
+      for (const [width, height] of [
+        [1600, 900],
+        [640, 700],
+        [1100, 780],
+      ] as const) {
+        await app.page.setViewportSize({ width, height });
+        const what = `the end of the page, ${width} pixels wide`;
+        await readable(app.page, what);
+        await fits(app.page, width, what);
+      }
     },
   );
 

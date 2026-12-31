@@ -27,9 +27,11 @@ interface Given {
   importing: Command | null;
   /** Opens a tool with this filled in. */
   open: (command: Command, filled: Entries) => void;
+  /** What stands above the reasons where the paper was made, if they are not why it is not to be sent. */
+  why?: string;
 }
 
-export function After({ run, documents, build, importing, open }: Given) {
+export function After({ run, documents, build, importing, open, why }: Given) {
   const { t } = useTranslation();
   if (isUnfinished(run)) return <p>{t("build.unfinished")}</p>;
   const told = toldOf(run);
@@ -38,7 +40,7 @@ export function After({ run, documents, build, importing, open }: Given) {
   const isMade = wentHow(run) !== "not";
   return (
     <>
-      <Said title={t(isMade ? "build.why_held" : "build.why_not")} all={against} />
+      <Said title={isMade ? (why ?? t("build.why_held")) : t("build.why_not")} all={against} />
       {insteadOf(run).map(({ how, says, wanted }) => (
         <div key={how}>
           <p>
@@ -61,25 +63,40 @@ export function After({ run, documents, build, importing, open }: Given) {
           {(one) => <What made={one} folder={run.folder} />}
         </Files>
       )}
-      {copied.length > 0 && (
-        <Files
-          title={t("build.copies")}
-          says={t("build.copies_say")}
-          files={copied.map((one) => ({ ...one, format: "docx" }))}
-          documents={documents}
-          more={(one) =>
-            importing &&
-            one.importable && (
-              <Button className="quiet-button" onPress={() => open(importing, filledFor(one))}>
-                {t("findings.tool", { command: importing.name })}
-              </Button>
-            )
-          }
-        >
-          {({ says }) => <EngineText>{says}</EngineText>}
-        </Files>
-      )}
+      <Copies
+        copied={copied}
+        documents={documents}
+        more={(one) =>
+          importing &&
+          one.importable && (
+            <Button className="quiet-button" onPress={() => open(importing, filledFor(one))}>
+              {t("findings.tool", { command: importing.name })}
+            </Button>
+          )
+        }
+      />
     </>
+  );
+}
+
+/** The copies of the Word files that somebody had changed. */
+export function Copies({
+  copied,
+  documents,
+  more,
+}: Pick<FilesGiven<Copied>, "documents" | "more"> & { copied: readonly Copied[] }) {
+  const { t } = useTranslation();
+  if (copied.length === 0) return null;
+  return (
+    <Files
+      title={t("build.copies")}
+      says={t("build.copies_say")}
+      files={copied.map((one) => ({ ...one, format: "docx" }))}
+      documents={documents}
+      more={more}
+    >
+      {({ says }) => <EngineText>{says}</EngineText>}
+    </Files>
   );
 }
 
@@ -119,6 +136,14 @@ function What({ made: { path, kind, checked }, folder }: { made: Made; folder: s
 const OPENED: readonly string[] = ["docx", "pdf"];
 const SHOWN: readonly string[] = [...OPENED, "html"];
 
+/** What a file is called on its buttons: with its folder where two of them have one name, as the paper
+ * and its copy with the changes marked do. */
+function nameAmong(path: string, all: readonly { path: string }[]): string {
+  const name = calledIn(path);
+  const isAlone = all.filter((one) => calledIn(one.path) === name).length === 1;
+  return isAlone ? name : path.split(/[\\/]/).slice(-2).join("\\");
+}
+
 interface FilesGiven<File> {
   title: string;
   says?: string;
@@ -127,10 +152,10 @@ interface FilesGiven<File> {
   /** What is said of one. */
   children: (one: File) => ReactNode;
   /** Another button for one. */
-  more?: (one: File) => ReactNode;
+  more?: ((one: File) => ReactNode) | undefined;
 }
 
-function Files<File extends { path: string; format: string }>({
+export function Files<File extends { path: string; format: string }>({
   title,
   says,
   files,
@@ -155,7 +180,7 @@ function Files<File extends { path: string; format: string }>({
       <ul className="built" aria-label={title}>
         {files.map((one) => {
           const { path, format } = one;
-          const name = calledIn(path);
+          const name = nameAmong(path, files);
           return (
             <li key={path}>
               <p className="built-what">{children(one)}</p>

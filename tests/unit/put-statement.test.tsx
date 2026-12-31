@@ -17,7 +17,9 @@ const question = () => screen.findByRole("alertdialog");
 
 /** The person has declared, and goes from there to the text. */
 async function came(written = CODE, format = "markdown", assistant = noAssistant()) {
-  const answers = ANSWERS.commands.slice(-1) as typeof CAPABLE.commands;
+  const answers = ANSWERS.commands.filter(
+    ({ name }) => name === "respond",
+  ) as typeof CAPABLE.commands;
   const can = {
     ...CAPABLE,
     commands: [...CAPABLE.commands, DECLARES, ...answers],

@@ -11,9 +11,9 @@ import { RunView } from "../commands/RunView.tsx";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Question } from "../question.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
-import type { Paper } from "../write/paper.ts";
 import { After, IMPORT } from "./After.tsx";
 import { asShown, type Builds, isApart, onTheWeb, STEPS, type Wanted, wentHow } from "./build.ts";
+import { NotAllSaved, type Typed, useSavedFirst } from "./saved-first.tsx";
 
 interface Given {
   /** The engine's `build`. */
@@ -21,7 +21,7 @@ interface Given {
   capabilities: Capabilities;
   builds: Builds;
   /** The paper's text, which is built as it is saved. */
-  text: Paper;
+  text: Typed;
   /** The project's own folder. */
   root: string;
   /** Leads to the project. */
@@ -47,17 +47,13 @@ export function BuildScreen({
   useSyncExternalStore(desk.subscribe, () => desk.state);
   const last = desk.of(command).run;
   const run = last && samePath(last.folder, root) ? last : null;
-  const unsaved = useSyncExternalStore(text.subscribe, () => text.unsaved.length > 0);
-  /** Whether a build was not started, since not all of the text could be saved. */
-  const [kept, setKept] = useState(false);
+  const { isUnsaved, isHeld, save } = useSavedFirst(text);
   const [live, setLive] = useState(false);
   /** What the question is about. */
   const [asking, setAsking] = useState<Wanted | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const start = async (wanted: Wanted) => {
-    const isSaved = await text.save();
-    setKept(!isSaved);
-    if (isSaved) await builds.start(command, root, wanted);
+    if (await save()) await builds.start(command, root, wanted);
   };
   const begin = (wanted: Wanted) => {
     if (last?.kind === "running") return;
@@ -73,10 +69,7 @@ export function BuildScreen({
     button.current?.focus();
     begin(wanted);
   };
-  const step = (id: string) => {
-    const known = STEPS.find((one) => one === id);
-    return known ? t(`build.steps.${known}`) : null;
-  };
+  const step = useStep();
   const went = run && wentHow(run);
   return (
     <Card title={t("build.title")} focused>
@@ -94,7 +87,7 @@ export function BuildScreen({
           turn={setLive}
           wrong={null}
         />
-        {unsaved && <p className="note">{t("build.unsaved")}</p>}
+        {isUnsaved && <p className="note">{t("build.unsaved")}</p>}
         <div className="buttons">
           <Button
             ref={button}
@@ -102,27 +95,14 @@ export function BuildScreen({
             type="submit"
             aria-disabled={last?.kind === "running"}
           >
-            {t(unsaved ? "build.save_and_run" : "build.run")}
+            {t(isUnsaved ? "build.save_and_run" : "build.run")}
           </Button>
           <Button className="quiet-button" onPress={back}>
             {t("build.back")}
           </Button>
         </div>
       </form>
-      {kept && unsaved && (
-        <div role="alert">
-          <p className="wrong">{t("build.not_saved")}</p>
-          <Button
-            className="quiet-button"
-            onPress={() => {
-              text.toUnsaved();
-              write();
-            }}
-          >
-            {t("build.to_text")}
-          </Button>
-        </div>
-      )}
+      {isHeld && <NotAllSaved text={text} says={t("build.not_saved")} write={write} />}
       <RunView
         command={command}
         run={run && asShown(run)}
@@ -159,6 +139,15 @@ export function BuildScreen({
       </Question>
     </Card>
   );
+}
+
+/** What a step of a build is called, where the app has a word for it. */
+export function useStep(): (id: string) => string | null {
+  const { t } = useTranslation();
+  return (id) => {
+    const known = STEPS.find((one) => one === id);
+    return known ? t(`build.steps.${known}`) : null;
+  };
 }
 
 /** What a build may do on the web, as the engine says it. */

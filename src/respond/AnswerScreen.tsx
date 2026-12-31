@@ -14,18 +14,16 @@ import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Failed } from "../project/Failed.tsx";
 import { PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import type { Paper } from "../write/paper.ts";
 import type { Asking } from "./asking.tsx";
+import { Ending, type EndingGiven } from "./Ending.tsx";
 import { NewRound } from "./NewRound.tsx";
 import { OneRound } from "./OneRound.tsx";
 import { COMMAND, type Rounds, type RoundsState } from "./rounds.ts";
 import { type At, pointAt, type Told } from "./told.ts";
 
-interface Given {
+interface Given extends EndingGiven {
   rounds: Rounds;
   capabilities: Capabilities;
-  /** The paper's text, of which a round keeps what is saved. */
-  text: Pick<Paper, "subscribe" | "unsaved">;
   choose: Choose;
   /** The project's own folder. */
   root: string;
@@ -46,7 +44,9 @@ interface Given {
 export function AnswerScreen({
   rounds,
   capabilities,
+  builds,
   text,
+  write,
   choose,
   root,
   named,
@@ -68,19 +68,26 @@ export function AnswerScreen({
   // another round.
   const [came] = useState(() => (from && pointAt(rounds.state.told, from) ? from : null));
   const [start, setStart] = useState(came);
+  /** Counts the times they go to a point from below, so that each leads there. */
+  const [visit, setVisit] = useState(0);
   const state = useSyncExternalStore(rounds.subscribe, () => rounds.state);
   useEffect(() => {
     rounds.enter(root);
     return () => rounds.leave();
   }, [rounds, root]);
   // How it went is not said again to who comes back.
-  useEffect(() => () => command && sent.desk.forget(command), [sent, command]);
+  useEffect(() => () => command && sent.forget(command), [sent, command]);
   const { told, doing, old, failed } = state;
   const asking = command && { command, sent, choose, root, named, capabilities, open };
   const isFirst = told?.rounds.length === 0;
   const goTo = (round: number | null) => {
     setChosen(round);
     setStart(null);
+  };
+  const toPoint = (at: At) => {
+    goTo(at.round);
+    setStart(at);
+    setVisit(visit + 1);
   };
   const opened = () => {
     setAsked(false);
@@ -106,7 +113,7 @@ export function AnswerScreen({
             aria-expanded={isAsked}
             onPress={() => {
               // How the last one went is not said of the next.
-              if (command) sent.desk.forget(command);
+              if (command) sent.forget(command);
               setAsked(!isAsked);
             }}
           >
@@ -134,8 +141,10 @@ export function AnswerScreen({
             choose={goTo}
             asking={asking}
             from={start?.key ?? null}
+            visit={visit}
             toText={toText}
           />
+          <Ending told={told} toPoint={toPoint} {...{ asking, builds, text, write }} />
         </>
       )}
     </Card>
@@ -170,6 +179,7 @@ function Shown({
   choose,
   asking,
   from,
+  visit,
   toText,
 }: {
   told: Told;
@@ -177,6 +187,7 @@ function Shown({
   choose: (round: number) => void;
   asking: Asking;
   from: string | null;
+  visit: number;
   toText: Given["toText"];
 }) {
   const { t } = useTranslation();
@@ -199,7 +210,13 @@ function Shown({
           ))}
         </ToggleButtonGroup>
       )}
-      <OneRound key={at.round} round={at} asking={asking} from={from} toText={toText} />
+      <OneRound
+        key={`${at.round} ${visit}`}
+        round={at}
+        asking={asking}
+        from={from}
+        toText={toText}
+      />
     </>
   );
 }

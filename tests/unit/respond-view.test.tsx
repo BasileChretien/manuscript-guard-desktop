@@ -41,7 +41,7 @@ test("the points of a round are listed by reviewer, each with where it stands", 
   });
   await app.ends("respond", said(), 1);
   expect(status()).toHaveTextContent(/^This is how they are now\./);
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Round 1");
+  expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 1");
   expect(screen.getByText("An invented journal")).toHaveAttribute("data-from", "person");
   expect(screen.getByText("Received on December 29, 2026")).toBeVisible();
   expect(points("reviewer-1")).toEqual([
@@ -185,7 +185,7 @@ test("the last round is shown, and an earlier one can be", async () => {
     sent: { folder: "revision/round-2/submitted", kept: true, document: "revision/a.docx" },
   });
   const app = await answering(said([round(), later]));
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Round 2");
+  expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 2");
   expect(screen.getByText("The journal asks for a minor revision.")).toBeVisible();
   expect(screen.queryByText(/^What the journal decided:/)).toBeNull();
   expect(screen.getByText("An invented editor")).toBeVisible();
@@ -193,13 +193,13 @@ test("the last round is shown, and an earlier one can be", async () => {
   expect(screen.getByText("revision/a.docx")).toBeVisible();
   expect(screen.getByText(/^1 point: 1 answered/)).toBeVisible();
   await app.user.click(screen.getByRole("radio", { name: "Round 1" }));
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Round 1");
+  expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 1");
   expect(shown()).toHaveAccessibleName("Point 1.2 of reviewer-1");
   expect(screen.queryByText(/^The Word file beside/)).toBeNull();
   // It stays when a file changes.
   await app.changes();
   await app.ends("respond", said([round(), later]), 1);
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Round 1");
+  expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 1");
 });
 
 test("each round opens at what is left to do in it, wherever the person was in another", async () => {
@@ -300,7 +300,8 @@ test("in a folder nobody can watch, the person is told to have them read again",
 });
 
 test("an engine that has no such command has no such page", async () => {
-  await ready({ document: { ...CAPABLE, commands: CAPABLE.commands.slice(0, -1) } });
+  const commands = CAPABLE.commands.filter(({ name }) => name !== "respond");
+  await ready({ document: { ...CAPABLE, commands } });
   expect(await screen.findByRole("button", { name: "Write" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Answer the reviewers" })).toBeNull();
 });

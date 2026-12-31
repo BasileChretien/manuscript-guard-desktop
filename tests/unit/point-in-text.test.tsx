@@ -95,7 +95,7 @@ test("in an earlier round too, and another round then opens at what is left to d
   await app.user.click(screen.getByRole("radio", { name: "Round 1" }));
   await app.go(/^1\.2 /);
   await app.press("Back to point 1.2");
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Round 1");
+  expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 1");
   expect(shown()).toHaveAccessibleName("Point 1.2 of reviewer-1");
   await app.user.click(screen.getByRole("radio", { name: "Round 2" }));
   await app.user.click(screen.getByRole("radio", { name: "Round 1" }));
