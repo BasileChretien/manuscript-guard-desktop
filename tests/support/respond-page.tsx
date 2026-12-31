@@ -17,6 +17,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
 import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
@@ -72,7 +73,7 @@ export async function ready({
       drops={() => {}}
       choose={{ file, folder, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(turns, providers, new StandInStore())}
+      panel={new Panel(turns, providers, panelParts())}
     />,
   );
   const user = userEvent.setup();

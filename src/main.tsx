@@ -32,11 +32,12 @@ import {
   tauriLetters,
   tauriLive,
   tauriPanelAnswers,
+  tauriPanelReadings,
   tauriRecent,
   tauriShell,
   tauriWatcher,
 } from "./shell/tauri.ts";
-import { Editor } from "./write/editor.ts";
+import { Editor, type Given } from "./write/editor.ts";
 import { Writing } from "./write/writing.ts";
 
 document.documentElement.lang = i18n.language;
@@ -53,19 +54,24 @@ const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
 const live = new LiveChecks(tauriLive);
-const writing = new Writing(session, tauriCopies, tauriAside, live, (given) => new Editor(given));
+const edit = (given: Given) => new Editor(given);
+const writing = new Writing(session, tauriCopies, tauriAside, live, edit);
 const rounds = new Rounds(turns, {
   text: session.text,
   store: tauriLetters,
   answers: tauriAnswers,
 });
-const panel = new Panel(turns, providers, tauriPanelAnswers);
+const panel = new Panel(turns, providers, {
+  answers: tauriPanelAnswers,
+  reading: { text: session.text, edit, store: tauriPanelReadings },
+});
 tauriClosing(async () => {
   await Promise.all([
     writing.keepNow(),
     rounds.letter.keepNow(),
     rounds.drafts.keepNow(),
     panel.answers.keepNow(),
+    panel.readings.keepNow(),
   ]);
 });
 const assistant = new Assistant(session, turns, providers);

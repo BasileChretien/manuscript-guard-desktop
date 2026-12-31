@@ -7,7 +7,7 @@ import type { Documents } from "../build/build.ts";
 import type { Drag, Drops } from "../dropped/landing.ts";
 import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
-import type { AnswerStore } from "../panel/kept-answers.ts";
+import type { PaperStore } from "../panel/kept.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
 import type { LetterStore } from "../respond/journal-letter.ts";
@@ -101,10 +101,16 @@ export const tauriAnswers: LetterStore = {
   drop: (project) => invoke("answers_drop", { project }),
 };
 
-export const tauriPanelAnswers: AnswerStore = {
+export const tauriPanelAnswers: PaperStore = {
   held: (project) => invoke("panel_answers_held", { project }),
   keep: (project, answers) => invoke("panel_answers_keep", { project, answers }),
   drop: (project) => invoke("panel_answers_drop", { project }),
+};
+
+export const tauriPanelReadings: PaperStore = {
+  held: (project) => invoke("panel_readings_held", { project }),
+  keep: (project, readings) => invoke("panel_readings_keep", { project, readings }),
+  drop: (project) => invoke("panel_readings_drop", { project }),
 };
 
 export const tauriAside: Aside = {

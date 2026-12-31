@@ -6,6 +6,8 @@ import { Button } from "react-aria-components/Button";
 interface Given {
   /** The button that asks. */
   label: string;
+  /** What a screen reader calls it, where there are more of them. */
+  named?: string;
   /** What goes. */
   says: string;
   yes: string;
@@ -14,7 +16,7 @@ interface Given {
   go: () => void;
 }
 
-export function Sure({ label, says, yes, no, isHeld, go }: Given) {
+export function Sure({ label, named = label, says, yes, no, isHeld, go }: Given) {
   const [isAsked, setAsked] = useState(false);
   const first = useRef<HTMLButtonElement>(null);
   return (
@@ -22,6 +24,7 @@ export function Sure({ label, says, yes, no, isHeld, go }: Given) {
       <Button
         ref={first}
         className="quiet-button"
+        aria-label={named}
         aria-expanded={isAsked}
         aria-disabled={isHeld}
         onPress={() => !isHeld && setAsked(!isAsked)}

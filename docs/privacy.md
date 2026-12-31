@@ -73,6 +73,7 @@ reports, such as how many people installed it and how it crashed.
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | What you typed for a reviewer's point, or to add one, unsaved  | the app's private folder       | Windows removes it      |
 | What you typed for a point of the review panel, unsaved        | the app's private folder       | Windows removes it      |
+| A reading for the review panel that you have not finished      | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
@@ -110,6 +111,14 @@ away. Where Windows does not let it be removed at once, the page says so, and th
 close the app before that, what you threw away can be there again. If you do neither, or rename or move the
 paper's folder, it stays there for as long as the app is installed. What you save is in the reader's file,
 in the paper's own folder.
+
+A paper that you read yourself for its review panel is read from its own folder, and nothing of it is sent.
+What you write as you read is copied to the app's private folder as you type: your name, the reviewer you
+read as, each point, the words of the paper it is about, and your verdict. The copy goes when the reading
+is filed or you throw it away. Where Windows does not let it be removed at once, the page says so, and the
+app tries again. If you do neither, or rename or move the paper's folder, it stays there for as long as the
+app is installed, and any program that runs as you can read it. A reading that is filed is in the paper's
+own folder, with your name, and stays there.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

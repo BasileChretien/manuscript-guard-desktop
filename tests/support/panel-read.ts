@@ -7,7 +7,7 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { type Lab, VARIABLE } from "./lab.ts";
-import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 
 const KEY = "invented-key-of-nobody";
 
@@ -24,7 +24,7 @@ export async function readPaper(
     return client.run({ ...job, ...(given && { keys: given }) }, on);
   };
   const turns = new Turns({ run });
-  const panel = new Panel(turns, new Providers(turns, keys), new StandInStore());
+  const panel = new Panel(turns, new Providers(turns, keys), panelParts());
   await panel.look(lab.folder);
   await panel.send();
   const [round] = panel.wrote.state.told?.rounds ?? [];

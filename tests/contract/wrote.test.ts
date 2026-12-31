@@ -9,7 +9,7 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { Lab, VARIABLE } from "../support/lab.ts";
-import { StandInStore } from "../support/letters.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import { TOLD } from "../support/panel-rounds.ts";
 
 const KEY = "invented-key-of-nobody";
@@ -34,7 +34,7 @@ async function panel(): Promise<Panel> {
     const given = job.keys?.map((one) => ({ ...one, key: KEY }));
     return engine.client.run({ ...job, ...(given && { keys: given }) }, on);
   };
-  return new Panel(new Turns({ run }), new Providers({ run }, keys), new StandInStore());
+  return new Panel(new Turns({ run }), new Providers({ run }, keys), panelParts());
 }
 
 const toldBy = ({ wrote: { state } }: Panel): Told => {

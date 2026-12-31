@@ -202,7 +202,7 @@ main > .quiet-button {
 }
 
 /* What a button asks has a line of its own, and leaves the buttons beside it as high as they are. */
-.buttons > .note {
+.buttons > :is(.note, form) {
   flex-basis: 100%;
   margin: 0;
 }
@@ -1233,6 +1233,37 @@ main:has(.answers) {
   border-radius: 10px;
   overflow: auto;
   overflow-wrap: anywhere;
+}
+
+/* What a person finds as they read, beside the text. */
+.write-beside > .asked {
+  flex: 2 1 20rem;
+  max-height: var(--sheet);
+  min-width: 0;
+}
+
+.asked :is(h3, h4) {
+  margin: 0 0 0.6rem;
+}
+
+.write + .field {
+  margin-top: 1.5rem;
+}
+
+.who h4 {
+  margin: 0 0 0.4rem;
+}
+
+.who li > ul {
+  margin: 0 0 0.75rem;
+}
+
+.filed {
+  margin-bottom: 1.25rem;
+}
+
+:is(.asks, .filed):focus {
+  outline: none;
 }
 
 .write-side > .found {

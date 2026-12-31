@@ -1,13 +1,14 @@
 // The panel's store in a test, with an engine whose jobs the test ends, and what it keeps of the answers.
 
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
-import type { AnswerStore } from "../../src/panel/kept-answers.ts";
+import type { PaperStore } from "../../src/panel/kept.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { type Answer, type Point, pointsOf, type Told } from "../../src/panel/told.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 import { digest, TOLD } from "./panel-rounds.ts";
 
 export const FOLDER = "C:/papers/論文";
@@ -62,13 +63,17 @@ export function engine() {
 /** A page that has told what the readers wrote. */
 export async function page(
   told: Told = TOLD,
-  store: AnswerStore = new StandInStore(),
+  store: PaperStore = new StandInStore(),
   /** Whether the test ends what the page asks for first. */
   { isWaiting = false } = {},
 ) {
   const stand = engine();
   const turns = new Turns(stand);
-  const panel = new Panel(turns, new Providers(turns, new StandInKeys()), store);
+  const panel = new Panel(
+    turns,
+    new Providers(turns, new StandInKeys()),
+    panelParts({ answers: store }),
+  );
   const { answers, wrote } = panel;
   const looked = wrote.look(FOLDER);
   if (!isWaiting) {

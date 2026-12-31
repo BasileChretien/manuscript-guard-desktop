@@ -40,7 +40,7 @@ which installs the pinned engine in `engine/.venv`.
   audit in `src/audit_files.rs`, those that watch a project's folder in `src/watch.rs`, those for what
   the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
   `src/unsaved.rs`, those for the versions a person did not take in `src/aside.rs`, those for a journal's
-  letter and for answers that are not saved in `src/letters.rs`, those that open what was built in `src/documents.rs`, the one for what is
+  letter and for answers and readings that are not finished in `src/letters.rs`, those that open what was built in `src/documents.rs`, the one for what is
   dropped on the window in `src/dropped.rs` and those that have the last words kept as it closes in
   `src/closing.rs`;
   `capabilities/` says who may call them, and which pages the window may open.
@@ -70,7 +70,9 @@ which installs the pinned engine in `engine/.venv`.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes; and what its
   readers wrote (`Wrote.tsx`), which `told.ts` reads and `wrote.ts` asks the engine for. `answers.ts` has
   what the authors answer to it, which only its `write` has written, on their own press, and
-  `kept-answers.ts` keeps what is typed until then.
+  `kept-answers.ts` keeps what is typed until then. `who.ts` is who reads a round (`WhoReads.tsx`), and
+  `readings.ts` what a person finds as they read (`PersonReads.tsx`), which only its `file` has filed, on
+  their yes to what its `look` said. `kept.ts` is how answers and readings are kept.
 - `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
   was not saved, `open-text.ts` one file of it, `found-in-text.ts` what was found in it, and only
   `editor.ts`, `marks.ts`, `values.ts`, `offering.ts` and `differences.ts` name CodeMirror.

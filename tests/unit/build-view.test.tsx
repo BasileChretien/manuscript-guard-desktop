@@ -29,7 +29,7 @@ import {
 } from "../support/build.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { StandInStore } from "../support/letters.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import {
   command,
   DOCUMENT,
@@ -117,7 +117,7 @@ async function ready(document: unknown = CAPABLE) {
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(turns, providers, new StandInStore())}
+      panel={new Panel(turns, providers, panelParts())}
     />,
   );
   const user = userEvent.setup();

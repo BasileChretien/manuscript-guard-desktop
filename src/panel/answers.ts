@@ -7,7 +7,8 @@ import { type Outcome, type RunningJob, waitsAfter } from "../engine/client.ts";
 import { documentOf } from "../engine/providers.ts";
 import type { Turns } from "../project/turns.ts";
 import { Store } from "../settings/store.ts";
-import { type AnswerStore, KeptAnswers, type NotKept } from "./kept-answers.ts";
+import type { Kept, NotKept, PaperStore } from "./kept.ts";
+import { type KeptWords, keptAnswers } from "./kept-answers.ts";
 import type { NotDone } from "./models.ts";
 import { type Answer, type Mark, type Point, pointsOf, sameMark, type Told } from "./told.ts";
 import type { Wrote } from "./wrote.ts";
@@ -124,7 +125,7 @@ export class Answers extends Store<AnswersState> {
   readonly #engine: Pick<Turns, "run" | "own">;
   readonly #wrote: Wrote;
   readonly #isHeld: () => boolean;
-  readonly #kept: KeptAnswers;
+  readonly #kept: Kept<KeptWords>;
   /** What `last` is about, until nothing more can be said of it. */
   #asked: Asked | null = null;
   #asking: RunningJob | null = null;
@@ -134,13 +135,13 @@ export class Answers extends Store<AnswersState> {
     engine: Pick<Turns, "run" | "own">,
     wrote: Wrote,
     isHeld: () => boolean,
-    store: AnswerStore,
+    store: PaperStore,
   ) {
     super({ typed: [], writing: null, last: null, authors: null });
     this.#engine = engine;
     this.#wrote = wrote;
     this.#isHeld = isHeld;
-    this.#kept = new KeptAnswers(store, () => this.become({}));
+    this.#kept = keptAnswers(store, () => this.become({}));
   }
 
   get busy(): boolean {

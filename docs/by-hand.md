@@ -59,6 +59,26 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
     says that what you typed is here again, and the form has it. Where you had chosen who decides, you are
     asked again.
 
+## A person who reads
+
+Nothing of this is sent, and no account is needed. Use the copy of the example.
+
+1. Open **Review panel**, choose the paper's folder and press **Show who reads**. The four reviewers are
+   the engine's own. Press **Add a reviewer**, call them what you like in your own language, say what they
+   look at, and press **Add this reviewer**. The file `review/panel-1.yaml` has all five.
+2. Under your reviewer, press **Name who reads** and give your own name. It says that you have not read yet.
+3. Press **Read the paper as this reviewer**. The text has the numbers of the analysis, not their names, and
+   cannot be changed. Select a sentence with a number in it, press **Add a point about the selected words**,
+   say how serious it is and what you found. Do it once with the mouse and once with the keys alone.
+4. Close the app, open it again and press **Show who reads**. Your reviewer has a reading that is begun.
+   Press **Go on with this reading**: all of it is there.
+5. Say how the paper stands. Change a word of the paper in another program, then press **I have finished**.
+   It says that the paper has changed, and shows it as it is now once you ask. Say that you have read it.
+6. Press **I have finished** again. It says whether the words of each point were found
+   in the paper, and that nothing can be put right after. Press **Go on reading**, then finish again and press
+   **File it and seal it**. What you wrote is under **What they wrote**, and the checks do not say that the
+   reading was changed.
+
 ## The assistant
 
 It is on the page of a project that is open, with an engine that has one. Each message is charged to your

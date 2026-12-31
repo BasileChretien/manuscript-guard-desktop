@@ -8,7 +8,7 @@ import { Wrote } from "../../src/panel/wrote.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
-import { StandInStore } from "../support/letters.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import { TOLD } from "../support/panel-rounds.ts";
 import { SENDING } from "../support/sending.ts";
 
@@ -36,7 +36,7 @@ async function sent(ending: Outcome, design = false, asked?: number) {
   const panel = new Panel(
     new Turns({ run }),
     new Providers({ run }, new StandInKeys()),
-    new StandInStore(),
+    panelParts(),
   );
   panel.choose({ design });
   await panel.look(FOLDER, asked);
@@ -81,7 +81,7 @@ test("it is read once at a time, and while it is, nothing is asked for or sent",
   const panel = new Panel(
     new Turns({ run }),
     new Providers({ run }, new StandInKeys()),
-    new StandInStore(),
+    panelParts(),
   );
   await panel.look(FOLDER);
   const first = panel.wrote.look(FOLDER);
