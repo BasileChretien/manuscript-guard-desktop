@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { PathInput, TextInput } from "../commands/FieldInput.tsx";
 import { pathFrom } from "../commands/paths.ts";
 import { Failed } from "../project/Failed.tsx";
-import { EngineText, OutsideText } from "../quoted.tsx";
+import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { wrongFolder } from "./asking.tsx";
 import type { Division } from "./division.ts";
@@ -31,12 +31,30 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(letter.subscribe, () => letter.state);
   const [isAsked, setAsked] = useState(false);
-  const { doing, division, entered, failed, fault } = state;
+  const { doing, division, entered, failed, notKept, notGone, elsewhere } = state;
   const isThere = division !== null;
+  /** One is kept, and what it is cannot be told. */
+  const isUnread = failed?.what === "held";
   const { lead, title, done, ask } = useLead(isThere, entered !== null);
   // How the last one went is not said again to who comes back.
   useEffect(() => () => letter.forget(), [letter]);
-  if (doing === "held" || (round === null && !isThere && fault === null)) return null;
+  const isToSay = isThere || isUnread || notGone !== null || elsewhere.length > 0;
+  if (doing === "held" || (round === null && !isToSay)) return null;
+  const discard = (
+    <Sure
+      label={t("respond.letter.discard")}
+      says={t("respond.letter.discard_says")}
+      yes={t("respond.letter.discard_yes")}
+      no={t("respond.letter.discard_no")}
+      isHeld={doing !== null}
+      go={() => {
+        lead.current = isThere;
+        setAsked(false);
+        letter.discard();
+        if (!isThere) ask.current?.focus();
+      }}
+    />
+  );
   const given = (start: Promise<void>) => {
     lead.current = true;
     void start;
@@ -67,13 +85,15 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
           {t("respond.letter.title")}
         </h2>
       )}
-      {fault !== null && (
-        <p className="wrong">
-          {t(isThere ? "respond.letter.not_kept" : "respond.letter.not_removed")}{" "}
-          <OutsideText>{fault}</OutsideText>
-        </p>
+      {notKept !== null && <OnDisk says="not_kept" quoted={notKept} />}
+      {notGone !== null && (
+        <OnDisk says={isThere ? "older_not_removed" : "not_removed"} quoted={notGone} />
       )}
+      {elsewhere.map(({ project, said }) => (
+        <OnDisk key={project} says="elsewhere_not_removed" folder={project} quoted={said} />
+      ))}
       {failed && <Why fault={failed} />}
+      {isUnread && discard}
       {!isThere && isAsked && (
         <Give
           paste={(text) => given(letter.paste(text))}
@@ -115,22 +135,30 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
                 given(letter.put(round));
               }}
             />
-            <Sure
-              label={t("respond.letter.discard")}
-              says={t("respond.letter.discard_says")}
-              yes={t("respond.letter.discard_yes")}
-              no={t("respond.letter.discard_no")}
-              isHeld={doing !== null}
-              go={() => {
-                lead.current = true;
-                setAsked(false);
-                letter.discard();
-              }}
-            />
+            {discard}
           </div>
         </>
       )}
     </>
+  );
+}
+
+/** What is not as it is to be with what is kept on this computer, with what Windows says. */
+function OnDisk({
+  says,
+  folder,
+  quoted,
+}: {
+  says: "not_kept" | "not_removed" | "older_not_removed" | "elsewhere_not_removed";
+  folder?: string;
+  quoted: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <p className="wrong">
+      {t(`respond.letter.${says}`)} {folder && <PersonText>{folder} </PersonText>}
+      <OutsideText>{quoted}</OutsideText>
+    </p>
   );
 }
 

@@ -7,7 +7,7 @@ import { samePath } from "../commands/paths.ts";
 import { isObject, isText } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import { type SafetyCopies, safetyCopies } from "../write/unsaved.ts";
-import type { LetterStore } from "./journal-letter.ts";
+import type { ProjectStore } from "./kept-letter.ts";
 import { type At, listed, type Point, pointAt, sameAt, type Told } from "./told.ts";
 
 /** What a person writes in a point: the comment, as it should have been taken over from the letter, their
@@ -47,7 +47,7 @@ const FILE = "answers";
 const wordsOf = ({ comment, answer, why }: Point): Words => ({ comment, answer, why });
 
 export class Drafts {
-  readonly #store: LetterStore;
+  readonly #store: ProjectStore;
   readonly #safety: SafetyCopies;
   readonly #watchers = new Set<() => void>();
   #state = NONE;
@@ -57,7 +57,7 @@ export class Drafts {
   #visit = 0;
   #unfollow = () => {};
 
-  constructor(store: LetterStore) {
+  constructor(store: ProjectStore) {
     this.#store = store;
     this.#safety = safetyCopies({
       keep: ({ project, text }) => store.keep(project, text),

@@ -57,6 +57,7 @@ export async function ready({
   };
   const project = new Project(turns, watcher);
   const providers = new Providers(session, new StandInKeys());
+  const rounds = new Rounds(turns, { text: session.text, store: letters, answers });
   const view = render(
     <App
       session={session}
@@ -65,7 +66,7 @@ export async function ready({
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
-      rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
+      rounds={rounds}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
@@ -109,7 +110,8 @@ export async function ready({
   await ends("check", FOUND);
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
-  return { view, shell, user, press, sent, says, runs, ends, fails, prints, waits, hear, changes };
+  const asked = { sent, runs, says, ends, fails, prints, waits };
+  return { view, shell, rounds, user, press, ...asked, hear, changes };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */
