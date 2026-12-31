@@ -98,21 +98,26 @@ export class AssentsOf extends OfPaper<AssentState> {
     this.become({ ...now, doing: null, last, ...(isAll && { drafts: others }) });
   }
 
-  protected override shows(now: Partial<AssentState>): void {
-    super.shows({ ...now, last: this.#lastAfter(now) });
+  protected override shows(now: Partial<AssentState>, whose: Whose): void {
+    const last = this.#lastAfter(now, whose);
+    // Where it was written after all, what they said with it is no other author's to give.
+    const isSettled = isNotKnown(this.state.last) && last?.kind === "given";
+    const { [last?.of ?? ""]: _, ...others } = this.state.drafts;
+    super.shows({ ...now, last, ...(isSettled && { drafts: others }) }, whose);
   }
 
   /** What is still to be said of the last one, once this was read. It is of the paper as it was then, and
    * what was not known of it is known where it can be read. */
-  #lastAfter(now: Partial<AssentState>): Last | null {
+  #lastAfter(now: Partial<AssentState>, whose: Whose): Last | null {
     const { last } = this.state;
     if (!last) return null;
     if (isNotKnown(last) && this.#unsure) {
       const { asked, done } = this.#unsure;
       if (!isRead(asked, now)) return last;
       const how: Last = { of: last.of, name: last.name, ...wentHow(asked, done, now) };
-      // Where it is still not known, the page shows how each stands, and there is nothing to say.
-      return isNotKnown(how) ? null : how;
+      if (!isNotKnown(how)) return how;
+      // The page shows how each stands. Once they have looked, there is nothing to say.
+      return whose === "run" ? null : last;
     }
     const isOther = printOf({ ...this.state, ...now }, last.of) !== printOf(this.state, last.of);
     return isOther ? null : last;

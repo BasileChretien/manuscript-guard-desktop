@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -207,3 +208,33 @@ test("two authors with one address are said to have one file, so the page offers
   const files = assents.state.approvals.told?.authors.map(({ file }) => file);
   expect(new Set(files).size).toBe(2);
 });
+
+test("a supplement that the paper no longer has stays in the list as an old one, until it is moved", async () => {
+  const folder = join(root, "manuscript", "supplementary");
+  mkdirSync(folder);
+  writeFileSync(join(folder, "methods.md"), "# Supplementary methods\n\nNothing more was done.\n");
+  await build();
+  const assents = await read();
+  const versions = () => assents.state.approvals.told?.documents.map((one) => Object.values(one));
+  expect(versions()).toEqual([
+    ["build/manuscript.docx", "current"],
+    ["build/supplementary.docx", "current"],
+  ]);
+  rmSync(folder, { recursive: true });
+  await build();
+  await assents.look();
+  expect(versions()).toEqual([
+    ["build/manuscript.docx", "current"],
+    ["build/supplementary.docx", "earlier"],
+  ]);
+  rmSync(join(root, "build", "supplementary.docx"));
+  await assents.look();
+  expect(versions()).toEqual([["build/manuscript.docx", "current"]]);
+});
+
+/** Builds the paper with nothing fetched. */
+async function build() {
+  const values = { json: true, offline: true, skip_checks: true };
+  const { ended } = engine.client.run({ command: "build", values, folder: root }, () => {});
+  expect(await ended).toMatchObject({ kind: "done", exit: 0 });
+}

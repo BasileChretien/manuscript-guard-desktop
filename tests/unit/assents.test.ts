@@ -171,6 +171,22 @@ test("where the engine refuses for another reason, that is said", async () => {
   expect(assents.state.last).toBeNull();
 });
 
+test("what is filled in while the one before is written stays, also once it is read again", async () => {
+  const { assents, ends, says } = await read();
+  presses(assents, APPROVAL);
+  assents.fill(APPROVAL, { as: "Blaise Sample", note: "read twice" });
+  const given = { ...NOBODY, authors: [approved(ADA), BLAISE] };
+  await ends(done(null, 0));
+  await says(given);
+  assents.again();
+  await says(given);
+  expect(assents.state.last).toMatchObject({ kind: "given", name: "Ada Example" });
+  expect(draftOf(assents.state, APPROVAL)).toMatchObject({
+    as: "Blaise Sample",
+    note: "read twice",
+  });
+});
+
 test("one that ended with no answer was given where it stands, and not where it does not", async () => {
   const ways: [string, Approving, Signing][] = [
     [APPROVAL, { ...NOBODY, authors: [approved(ADA), BLAISE] }, WITH_RULE],
@@ -226,7 +242,7 @@ test("what was not known is settled by the next look, and goes where the page th
     [[ADA, BLAISE], { kind: "refused", why: "engine" }],
   ] as const) {
     const { assents, ends, says } = await read();
-    presses(assents, APPROVAL);
+    presses(assents, APPROVAL, "Ada Example", "as read");
     await ends({ kind: "lost" } as never);
     await ends(done(null, 2));
     await ends(saysSignOffs(WITH_RULE));
@@ -239,6 +255,10 @@ test("what was not known is settled by the next look, and goes where the page th
     void assents.look();
     await says({ ...NOBODY, authors: [...authors] });
     expect(assents.state.last).toMatchObject(last);
+    // What they said with it is theirs, and does not wait there for the next person. Where nothing was
+    // written it is still to be given.
+    const { note } = draftOf(assents.state, APPROVAL);
+    expect(note).toBe(last.kind === "given" ? "" : "as read");
   }
 });
 
@@ -251,7 +271,11 @@ test("one that ended with no answer as the paper changed is not said to be unwri
   const after = { ...NOBODY, fingerprint: OTHER, authors: [earlier, BLAISE] };
   await says(after);
   expect(assents.state.last).toMatchObject({ kind: "refused", why: "not-known" });
-  // The page shows where each stands, so the next look leaves nothing to say.
+  // The app reads it again by itself: they have not looked yet, and it is still said.
+  assents.again();
+  await says(after);
+  expect(assents.state.last).toMatchObject({ kind: "refused", why: "not-known" });
+  // The page shows where each stands, so once they look there is nothing to say.
   void assents.look();
   await says(after);
   expect(assents.state.last).toBeNull();

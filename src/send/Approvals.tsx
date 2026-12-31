@@ -54,11 +54,16 @@ const isLeft = ({ state }: Author): boolean => state !== "approved";
 const sharesFile = (author: Author, all: readonly Author[]): boolean =>
   all.filter(({ file }) => file === author.file).length > 1;
 
+const isOld = ({ version }: Built): boolean => version === "earlier";
+
+/** Whether the manuscript itself is there, and can be of this version. */
+const hasManuscript = (documents: readonly Built[]): boolean =>
+  documents.some((one) => calledIn(one.file).startsWith("manuscript.") && !isOld(one));
+
 /** Whether there is something to approve the paper by: its manuscript is built, and nothing that was built
  * is of an earlier version. No PDF says which version it is of, so one beside an old Word file is no better. */
 const canBeRead = (documents: readonly Built[]): boolean =>
-  documents.some(({ file }) => calledIn(file).startsWith("manuscript.")) &&
-  documents.every(({ version }) => version !== "earlier");
+  hasManuscript(documents) && !documents.some(isOld);
 
 function OfAuthor({ author, isAlone }: { author: Author; isAlone: boolean }) {
   const { t } = useTranslation();
@@ -107,6 +112,8 @@ function Approve({
   const { t } = useTranslation();
   const { refused, press } = usePressed();
   const canRead = canBeRead(told.documents);
+  // The engine lists what a build once made and none makes now, as the supplement of a paper without one.
+  const isBuilt = hasManuscript(told.documents);
   return (
     <>
       <h4>{t("send.assent.approvals.read")}</h4>
@@ -119,6 +126,17 @@ function Approve({
               </strong>{" "}
               {t(`send.assent.approvals.version.${version}`)}
             </p>
+            {version === "earlier" && isBuilt && (
+              <>
+                <p>{t("send.assent.approvals.left")}</p>
+                <Button
+                  className="quiet-button"
+                  onPress={() => void press(documents.show, pathOf(root, file))}
+                >
+                  {t("build.show", { name: calledIn(file) })}
+                </Button>
+              </>
+            )}
             {version !== "earlier" && (
               <Button
                 className="quiet-button"
@@ -131,7 +149,7 @@ function Approve({
         ))}
       </ul>
       <NotOpened refused={refused} />
-      {!canRead && <p className="note">{t("send.assent.approvals.not_built")}</p>}
+      {!isBuilt && <p className="note">{t("send.assent.approvals.not_built")}</p>}
       {!(canRead && told.documents.some(({ version }) => version === "current")) && (
         <div className="buttons">
           <Button className="quiet-button" onPress={build}>

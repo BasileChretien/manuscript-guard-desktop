@@ -98,10 +98,10 @@ test("an approval is given by the press of the person who chose their name, of w
   // What the journal is given in their names is of it too.
   const title = within(line()).getByText("The title page").parentElement as HTMLElement;
   expect(title).toHaveTextContent(
-    "An invented paper Authors. Ada Example1; Blaise Sample1* 2 * 2 ^ 3",
+    "An invented* paper Authors. Ada Example1; Blaise Sample1* 2 * 2 ^ 3 \\alpha 1\\beta",
   );
   expect([...title.querySelectorAll("strong, sup")].map((one) => one.textContent)).toEqual([
-    ...["An invented paper", "Authors.", "1", "1"],
+    ...["An invented* paper", "Authors.", "1", "1", "1"],
   ]);
   expect(within(line()).getByText("authors.yaml lacks what this is made from.")).toBeVisible();
 
@@ -255,19 +255,25 @@ const built = (...all: [string, Approving["documents"][number]["version"]][]): A
 });
 
 test.each([
-  ["a supplement alone", built(["supplementary.docx", "current"])],
+  [
+    "a supplement alone",
+    built(["supplementary.docx", "current"]),
+    /though its checks did not pass/,
+  ],
   [
     "an old paper with a new supplement",
     built(["manuscript.docx", "earlier"], ["supplementary.docx", "current"]),
+    /though its checks did not pass/,
   ],
   [
     "an old paper with a PDF that says no version",
     built(["manuscript.docx", "earlier"], ["manuscript.pdf", "unknown"]),
+    /no longer makes this document/,
   ],
-])("nobody approves the paper by %s", async (_, approvals) => {
+])("nobody approves the paper by %s", async (_, approvals, says) => {
   await assenting(approvals);
   expect(screen.queryByRole("form", { name: "Approve this version" })).toBeNull();
-  expect(within(line()).getByText(/though its checks did not pass/)).toBeVisible();
+  expect(within(line()).getByText(says)).toBeVisible();
   expect(within(line()).getByRole("button", { name: "Build the paper" })).toBeVisible();
 });
 
@@ -308,6 +314,36 @@ test("it is read again as the person comes back from the program they read it in
   act(() => void window.dispatchEvent(new Event("focus")));
   await app.says(built(["manuscript.docx", "edited"]));
   expect(within(line()).getByText(/another program has changed the file since/)).toBeVisible();
+});
+
+test.each([
+  ["a supplement that the paper no longer has", ["supplementary.docx"]],
+  ["two of them", ["supplementary.docx", "supplementary.pdf"]],
+])("an old document that no build makes again is named, with what to do: %s", async (_, old) => {
+  const documents = { open: vi.fn(async () => {}), show: vi.fn(async () => {}) };
+  const left = old.map((name) => [name, "earlier"] as [string, "earlier"]);
+  const approvals = built(["manuscript.docx", "current"], ...left);
+  const app = await assenting(approvals, WITH_RULE, { documents });
+  expect(screen.queryByRole("form", { name: "Approve this version" })).toBeNull();
+  const said = within(line()).getAllByText(/no longer makes/);
+  expect(said.map((one) => one.closest("li")?.querySelector("strong")?.textContent)).toEqual(
+    old.map((name) => `build/${name}`),
+  );
+  // The paper itself was built, so the page does not say that there is none to read.
+  expect(within(line()).queryByText(/no document of this version to read/)).toBeNull();
+  await app.press(`Show ${old[0]} in its folder`);
+  expect(documents.show).toHaveBeenCalledExactlyOnceWith(`${ROOT}\\build\\${old[0]}`);
+  // Once it was moved away, it can be approved.
+  act(() => void window.dispatchEvent(new Event("focus")));
+  await app.says(built(["manuscript.docx", "current"]));
+  expect(approving()).toBeVisible();
+  expect(within(line()).queryByText(/no longer makes/)).toBeNull();
+});
+
+test("a paper that was only changed since it was built is not told to move its document away", async () => {
+  await assenting(built(["manuscript.docx", "earlier"], ["supplementary.docx", "earlier"]));
+  expect(within(line()).getByText(/no document of this version to read/)).toBeVisible();
+  expect(within(line()).queryByText(/no longer makes/)).toBeNull();
 });
 
 test("a document that cannot say its version, or was changed since, is said to be so", async () => {

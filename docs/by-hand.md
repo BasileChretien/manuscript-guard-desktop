@@ -111,6 +111,8 @@ worked example will do.
    approved it, with the day.
 4. Change a word of the paper. That author has now approved an earlier version, and the document that was
    built is of an earlier version too.
+   A supplement that was built, and that the paper no longer has, stays of an earlier version however often
+   you build: the page says to move it away, and shows its folder.
 5. Where something needs a signature, read why, and who may give it. The list of names has nobody else.
 
 ## A pack for a journal

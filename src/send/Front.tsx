@@ -33,17 +33,19 @@ const linesOf = (text: string): ReactNode =>
         // biome-ignore lint/suspicious/noArrayIndexKey: they are the lines of one text, in order
         <Fragment key={at}>
           {at > 0 && "\n"}
-          {heading === undefined ? marked(line) : <strong>{heading}</strong>}
+          {heading === undefined ? marked(line) : <strong>{marked(heading)}</strong>}
         </Fragment>
       );
     });
 
 const MARKED = /(\\[!-/:-@[-`{-~]|\*\*[^*]+\*\*|\^[^\s^]+\^)/;
+/** A sign that is no mark, since a `\` stands before it. No letter is one. */
+const ESCAPED = /^\\[!-/:-@[-`{-~]$/;
 
-/** A line with its words in bold and its raised numbers. A sign after `\` is no mark, but itself. */
+/** A line with its words in bold and its raised numbers. */
 const marked = (line: string): ReactNode =>
   line.split(MARKED).map((piece, at) => {
-    if (/^\\./.test(piece)) return piece.slice(1);
+    if (ESCAPED.test(piece)) return piece.slice(1);
     const isMarked = MARKED.test(piece);
     const Mark = !isMarked ? Fragment : piece.startsWith("**") ? "strong" : "sup";
     const width = piece.startsWith("**") ? 2 : 1;

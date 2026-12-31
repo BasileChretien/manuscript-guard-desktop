@@ -938,6 +938,7 @@
         },
         "open": "Open {{name}}",
         "build": "Build the paper",
+        "left": "If building does not renew it, the paper no longer makes this document. Move it out of its folder, and the paper can be approved.",
         "not_built": "There is no document of this version to read. Build the paper, and read it, before you approve it. One that was built though its checks did not pass is not such a document.",
         "front": "What the journal is given in the authors’ names",
         "front_of": {

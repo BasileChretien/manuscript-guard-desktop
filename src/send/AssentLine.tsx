@@ -22,7 +22,7 @@ import { SignOffs } from "./SignOffs.tsx";
 export interface AssentGiven {
   assents: AssentsOf;
   project: Followed;
-  documents: Pick<Documents, "open">;
+  documents: Pick<Documents, "open" | "show">;
   /** The paper's text. An approval is of what is saved. */
   text: Typed;
   /** Leads to where the paper is built. */

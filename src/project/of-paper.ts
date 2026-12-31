@@ -48,8 +48,8 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
   /** Has the engine say all that the page shows. */
   protected abstract read(whose: Whose): Promise<Read<State>>;
 
-  /** This was read, by itself. */
-  protected shows(now: Partial<State>): void {
+  /** This was read, by itself: since the person looks, or as the app's own. */
+  protected shows(now: Partial<State>, _whose: Whose): void {
     this.become(now);
   }
 
@@ -74,7 +74,7 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
   readonly look = async (): Promise<void> => {
     if (this.state.doing) return;
     this.#does("reading");
-    this.shows((await this.read("run")).now);
+    this.shows((await this.read("run")).now, "run");
     this.#does(null);
   };
 
@@ -93,7 +93,7 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
       // What the person runs can change the files too.
       if (gaveWay) continue;
       this.#changes.read = heard;
-      this.shows(now);
+      this.shows(now, "own");
     }
     this.#isFollowing = false;
   }

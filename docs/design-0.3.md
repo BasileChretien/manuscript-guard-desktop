@@ -276,7 +276,10 @@ e-mail is still one, and the pack can be made without it.
 
 **As built (2027-01-01).** The engine says of each document which version of the paper it was made from, and
 not its day, so the page says the version. It offers no document of an earlier version, and nobody can
-approve by one. It shows the title page, who did what and the declarations beside the document, since an
+approve by one. An old document that no build makes again, as the supplement of a paper that has none any
+more, would hold that up for good, since the engine lists it all the same: the page names it and says to
+move it away. Two authors with one e-mail address have one file in the engine, so neither can approve until
+each has their own. The page shows the title page, who did what and the declarations beside the document, since an
 approval is of those too. What the engine leaves out of its list of sign-offs is named under it, so that an
 empty list does not say that nothing is left to sign.
 

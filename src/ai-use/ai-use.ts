@@ -72,9 +72,9 @@ export class UseOfAi extends OfPaper<UseState> {
   }
 
   /** What was said of the last declaration is of the paper as it was then. */
-  protected override shows(now: Partial<UseState>): void {
+  protected override shows(now: Partial<UseState>, whose: Whose): void {
     const isOther = now.told?.fingerprint !== this.state.told?.fingerprint;
-    super.shows({ ...now, ...(isOther && { last: null }) });
+    super.shows({ ...now, ...(isOther && { last: null }) }, whose);
   }
 
   protected async read(whose: Whose): Promise<Read<UseState>> {
