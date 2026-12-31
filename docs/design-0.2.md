@@ -527,6 +527,19 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
      them, it says only that they were not found there: whether a claim holds is the engine's to say.
    - The point is read again after each save, before the check of the whole paper.
 
+   And as writing in a point was built (2026-12-31):
+   - The answer, and why nothing was changed, are written on the point itself. Each point is saved by a
+     button of its own. The comment is shown as it is, and a button makes it a field, since it is the
+     reviewer's and is put right only where the letter was read wrongly.
+   - The engine changes that point and leaves the rest of the round's file as it is. The app names the
+     file as it read it, and the engine writes in no other. So where a co-author saved the file meanwhile,
+     nothing is written, and the page shows their words beside those that are typed.
+   - What is typed and not saved is kept in the app's own folder, as unsaved text is, and the list says
+     which points have such words. Where a point is no longer in the round, its words are shown until the
+     person drops them.
+   - A point can be added and taken out, and a change taken out of those that an answer claims. A claim is
+     made from the text, where its words are.
+
 4. **A change.** The person makes it in the text, or accepts a proposal. They select the new words and
    press "This answers point 2.3". The engine writes the claim: the whole sentences they stand in, or
    the whole title, heading or table cell, in this section.

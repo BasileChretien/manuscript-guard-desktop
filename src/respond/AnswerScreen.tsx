@@ -18,6 +18,7 @@ import type { Asking } from "./asking.tsx";
 import { Ending, type EndingGiven } from "./Ending.tsx";
 import { LetterFromJournal } from "./LetterFromJournal.tsx";
 import { NewRound } from "./NewRound.tsx";
+import { NotSaved } from "./NotSaved.tsx";
 import { OneRound } from "./OneRound.tsx";
 import { COMMAND, type Rounds, type RoundsState } from "./rounds.ts";
 import { type At, pointAt, type Told } from "./told.ts";
@@ -147,10 +148,12 @@ export function AnswerScreen({
             chosen={chosen}
             choose={goTo}
             asking={asking}
+            drafts={rounds.drafts}
             from={start?.key ?? null}
             visit={visit}
             toText={toText}
           />
+          <NotSaved drafts={rounds.drafts} told={told} />
           <Ending told={told} toPoint={toPoint} {...{ asking, builds, text, write }} />
         </>
       )}
@@ -185,6 +188,7 @@ function Shown({
   chosen,
   choose,
   asking,
+  drafts,
   from,
   visit,
   toText,
@@ -193,6 +197,7 @@ function Shown({
   chosen: number | null;
   choose: (round: number) => void;
   asking: Asking;
+  drafts: Rounds["drafts"];
   from: string | null;
   visit: number;
   toText: Given["toText"];
@@ -221,6 +226,7 @@ function Shown({
         key={`${at.round} ${visit}`}
         round={at}
         asking={asking}
+        drafts={drafts}
         from={from}
         toText={toText}
       />

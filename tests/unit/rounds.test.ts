@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
+import type { Command } from "../../src/engine/capabilities.ts";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { CLOSED, Project, type ProjectState, type Said } from "../../src/project/project.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { readRounds, type Told } from "../../src/respond/told.ts";
 import { noLetters } from "../support/letters.ts";
-import { round, said } from "../support/respond.ts";
+import { CAPABLE, round, said } from "../support/respond.ts";
 
 const ROOT = "C:\\papers\\論文";
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -271,6 +272,34 @@ test("the rounds that a command gives back are the newest, and are not read once
   // A file that changes after that is another matter.
   of.become({ old: { ...OLD } });
   expect(jobs).toHaveLength(3);
+});
+
+test("the rounds that the page had written are given back, and are not read for that", async () => {
+  const { jobs, own } = engine();
+  const of = project();
+  let ends = (_: Outcome) => {};
+  const run = () => {
+    const { promise: ended, resolve } = Promise.withResolvers<Outcome>();
+    ends = resolve;
+    return { ended, stop: () => {} };
+  };
+  const rounds = new Rounds({ own, run }, noLetters());
+  // What is saved from the app is old at once, and the folder is not looked at before it says so.
+  rounds.follow(Object.assign(of, { saving: () => () => of.become({ old: { ...OLD } }) }));
+  rounds.enter(ROOT);
+  jobs[0]?.begin();
+  await jobs[0]?.end(done(said()));
+  const respond = CAPABLE.commands.find(({ name }) => name === "respond") as Command;
+  const asked = rounds.sent.start(respond, ROOT, { kind: "open", sent: null });
+  ends(done(said([round(1), round(2)])));
+  expect(await asked).toBe(true);
+  expect(rounds.state).toMatchObject({ told: TWO, old: false, doing: false });
+  expect(jobs).toHaveLength(1);
+  // Where it is not known what was written they are read, and once.
+  const again = rounds.sent.start(respond, ROOT, { kind: "open", sent: null });
+  ends({ kind: "late" });
+  expect(await again).toBe(false);
+  expect(jobs).toHaveLength(2);
 });
 
 test("what could not be read before is no longer said once a command gives the rounds", async () => {

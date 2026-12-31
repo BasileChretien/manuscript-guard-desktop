@@ -19,7 +19,7 @@ import {
   startsIn,
   takeIn,
 } from "./division.ts";
-import { Words } from "./OnePoint.tsx";
+import { Words } from "./Words.tsx";
 
 interface Given {
   division: Division;

@@ -94,6 +94,12 @@ export const tauriLetters: LetterStore = {
   drop: (project) => invoke("letter_drop", { project }),
 };
 
+export const tauriAnswers: LetterStore = {
+  held: (project) => invoke("answers_held", { project }),
+  keep: (project, answers) => invoke("answers_keep", { project, answers }),
+  drop: (project) => invoke("answers_drop", { project }),
+};
+
 export const tauriAside: Aside = {
   held: () => invoke("aside_held"),
   keep: (typed, whose) => invoke("aside_keep", { typed, whose }),

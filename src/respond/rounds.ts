@@ -5,8 +5,9 @@
 import type { JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import type { Project, ProjectState } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
-import { JournalLetter, type Letters } from "./journal-letter.ts";
-import { Sent } from "./sent.ts";
+import { Drafts } from "./drafts.ts";
+import { JournalLetter, type LetterStore, type Letters } from "./journal-letter.ts";
+import { type Act, Sent } from "./sent.ts";
 import { readRounds, type Told } from "./told.ts";
 
 export const COMMAND = "respond";
@@ -24,9 +25,23 @@ export interface RoundsState {
 
 const NONE: RoundsState = { doing: false, waiting: false, told: null, old: false, failed: null };
 
+/** What it takes beside the engine's commands. */
+export interface Kept extends Letters {
+  /** Where what is typed for the points is kept until it is saved. */
+  answers: LetterStore;
+}
+
+/** The words that were written of a point, where that is what was done. */
+const savedBy = (act: Act | null) =>
+  act?.kind === "point" && act.change.kind === "words"
+    ? { at: act.at, words: act.change.words }
+    : null;
+
 export class Rounds {
   /** What the person has the engine write in them. */
   readonly sent: Sent;
+  /** What the person has typed for their points, and not saved yet. */
+  readonly drafts: Drafts;
   /** What the journal sent, whose points the person has put in one. */
   readonly letter: JournalLetter;
   /** The app's own turn with the engine, which gives way to the person's. */
@@ -46,16 +61,19 @@ export class Rounds {
   #read = 0;
   /** Whether the files are still. */
   #isStill = true;
+  /** Whether what changed is what the page had written, which the rounds are given for. */
+  #isGiven = false;
 
-  constructor(engine: Pick<Turns, "own" | "run">, { text, store }: Letters) {
+  constructor(engine: Pick<Turns, "own" | "run">, { text, store, answers }: Kept) {
     this.#engine = engine;
     const hearing = {
       saving: (root: string) => this.#saving(root),
-      take: (root: string, told: Told) => this.take(root, told),
+      take: (root: string, told: Told, act: Act | null) => this.take(root, told, act),
       look: () => this.look(),
     };
-    this.sent = new Sent(engine, hearing);
+    this.sent = new Sent(engine, { ...hearing, saving: (root) => this.#given(root) });
     this.letter = new JournalLetter({ text, run: engine.run }, store, hearing);
+    this.drafts = new Drafts(answers);
   }
 
   get state(): RoundsState {
@@ -85,7 +103,7 @@ export class Rounds {
         this.#changes += 1;
         this.#become({ old: true });
       }
-      this.#again();
+      if (!this.#isGiven) this.#again();
     };
     return project.subscribe(() => hear(project.state));
   }
@@ -97,6 +115,10 @@ export class Rounds {
     this.#of = root;
     this.#root = root;
     void this.letter.enter(root);
+    void this.drafts.enter(root).then(() => {
+      const { told } = this.#state;
+      if (told && this.#of === root) this.drafts.meet(told);
+    });
     void this.#go(root, this.#visit);
   }
 
@@ -113,6 +135,17 @@ export class Rounds {
     this.#become({ doing: false, waiting: false });
   }
 
+  /** What is about to be written gives the rounds back, or has them read again. That it was saved is no
+   * reason of its own to read them. */
+  #given(root: string): () => void {
+    const isSaved = this.#saving(root);
+    return () => {
+      this.#isGiven = true;
+      isSaved();
+      this.#isGiven = false;
+    };
+  }
+
   /** Reads them now, unless that goes on already. */
   look(): void {
     if (this.#root !== null && !this.#state.doing) void this.#go(this.#root, this.#visit);
@@ -120,12 +153,14 @@ export class Rounds {
 
   /** What a command said of them once it had written in one, in the project of this folder. That is as
    * they are now, unless the person is at another project. */
-  take(root: string, told: Told): void {
+  take(root: string, told: Told, act: Act | null = null): void {
     if (this.#root !== null && this.#root !== root) return;
     this.#of = root;
     this.#read = this.#changes;
     // A reading that has not begun would say the same.
     if (this.#state.waiting) this.#drop();
+    // Before the page shows them, on which the same words would stand as typed and not saved.
+    this.drafts.meet(told, savedBy(act));
     this.#become({ told, old: false, failed: null });
   }
 
@@ -162,6 +197,7 @@ export class Rounds {
     this.#job = null;
     const told = outcome.kind === "done" ? readRounds(outcome.json) : null;
     const isOld = this.#read !== this.#changes;
+    if (told) this.drafts.meet(told);
     this.#become({
       ...{ doing: false, waiting: false },
       ...(told ? { told, old: isOld } : { failed: { outcome, printed } }),
