@@ -269,6 +269,27 @@ ${more.join("\n")}
     },
   );
 
+  test("the words selected in the text are what an answer says was changed", LONG, async () => {
+    const beside = app.page.getByRole("region", { name: "The point you came from" });
+    const its = () => readFileSync(join(revision, "round-2.yaml"), "utf8");
+    await app.page.getByRole("radio", { name: "Round 2" }).click();
+    await point("Point 1.1 of reviewer-1").waitFor(LONG);
+    await press("Go to the text");
+    await app.page.getByRole("textbox", { name: "The text of manuscript/main.md" }).click(LONG);
+    for (const key of ["Control+Home", "ArrowDown", "ArrowDown", "End", "Shift+Home"]) {
+      await app.page.keyboard.press(key);
+    }
+    await readable(app.page, "the text with a point it can be claimed for");
+    await press("This answers point 1.1");
+    await beside.getByText(/^The answer now says that the text reads this\./).waitFor(LONG);
+    assert.match(its(), /quote: A case was any adult\./);
+    await beside.getByRole("button", { name: "Take this out of the answer" }).click();
+    await beside.getByText(/^The answer no longer says that this was changed\./).waitFor(LONG);
+    assert.doesNotMatch(its(), /any adult/);
+    await press("Back to point 1.1");
+    await point("Point 1.1 of reviewer-1").waitFor();
+  });
+
   test("the page says which points are not ready, and leads to each", LONG, async () => {
     const end = app.page.getByRole("region", { name: /^The response letter/ });
     await end

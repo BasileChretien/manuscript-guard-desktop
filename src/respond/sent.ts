@@ -16,6 +16,9 @@ export type Change =
   | { kind: "words"; words: Partial<Words> }
   /** One that the round has not. */
   | { kind: "add"; comment: string }
+  /** The text now reads these words, which are in this line of this file of it. The engine quotes the whole
+   * sentences they stand in. */
+  | { kind: "reads"; words: string; file: string; line: number }
   /** The change it claims in this place, counted from 1, is claimed no more. */
   | { kind: "without"; place: number }
   | { kind: "remove" };
@@ -121,6 +124,10 @@ function valuesOfChange(change: Change): Record<string, unknown> {
     }
     case "add":
       return { comment: change.comment.toWellFormed() };
+    case "reads": {
+      const { words, file, line } = change;
+      return { reads: words.toWellFormed(), at: `${file}:${line}` };
+    }
     case "without":
       return { without: [change.place] };
     case "remove":

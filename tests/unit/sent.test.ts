@@ -67,6 +67,11 @@ test.each<[string, Act, object]>([
     { ...ITS, comment: "How \ufffd old?" },
   ],
   ["another point", doing({ kind: "add", comment: "How old?" }), { ...ITS, comment: "How old?" }],
+  [
+    "words of the text",
+    doing({ kind: "reads", words: "We counted.", file: "manuscript/main.md", line: 3 }),
+    { ...ITS, reads: "We counted.", at: "manuscript/main.md:3" },
+  ],
   ["a change claimed no more", doing({ kind: "without", place: 2 }), { ...ITS, without: [2] }],
   ["a point taken out", doing({ kind: "remove" }), { ...ITS, remove: true }],
 ])("what is asked of the engine: %s", async (_, act, values) => {
