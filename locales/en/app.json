@@ -998,7 +998,7 @@
         "held": "A pack is there, and the engine says not to send it as it is. Why is said below.",
         "kept": "No new pack was made. The one that was made before is still there.",
         "none": "There is no pack.",
-        "part": "The pack was not finished, and its folder can hold a part of one. Use nothing that is in it, and make the pack again.",
+        "part": "The pack was not finished. Its folder can hold a part of one, or still the whole of the one before, and the app cannot tell which. Use nothing that is in it until a pack is made again.",
         "unread": "The app cannot read what the engine says of the pack. What it printed, below, says how it went."
       },
       "where": "Its folder:",

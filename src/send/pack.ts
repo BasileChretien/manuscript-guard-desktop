@@ -98,7 +98,7 @@ export type Standing =
   /** None was made, and the one of before is there. */
   | { kind: "kept"; folder: string }
   | { kind: "none" }
-  /** It was cut short, or failed, as its folder was filled. */
+  /** It was cut short, or failed, in the step that empties the folder and fills it. */
   | { kind: "part" }
   | { kind: "unread" };
 
@@ -135,6 +135,6 @@ function oldIn(report: Report | null): Standing | null {
   };
 }
 
-/** Of a run that made no pack: whether it ended as the folder was filled. The engine empties the folder
- * in that step and writes the list of the files last, so that the one before may be gone too. */
+/** Of a run that made no pack: whether it ended in the step that fills the folder. The engine empties it in
+ * that step, though not at once, and does not say when: the one before can be whole, in part, or gone. */
 const isPart = (run: Run): boolean => run.step?.step === "pack";
