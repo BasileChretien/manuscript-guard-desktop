@@ -8,7 +8,7 @@ test("the rounds are read as the engine gives them", () => {
   expect(told?.rounds).toMatchObject([
     {
       ...{ round: 1, file: "revision/round-1.yaml", readable: true, received: "2026-12-29" },
-      sent: { folder: "revision/round-1/submitted", isKept: true, document: null },
+      sent: { folder: "revision/round-1/submitted", isKept: true, document: null, files: [] },
       reviewers: [
         {
           id: "reviewer-1",
@@ -48,9 +48,19 @@ test.each<[string, unknown]>([
   ["a round with no word on what was decided", said([round(1, { decision: [] })])],
   ["a round with no word on its day", said([round(1, { received_on: 20261229 })])],
   ["a round with no word on what was sent", said([round(1, { sent: null })])],
-  ["a copy that may be kept or not", said([round(1, { sent: { folder: "a", document: null } })])],
-  ["a copy with no folder", said([round(1, { sent: { kept: true, document: null } })])],
-  ["a copy with no word on its document", said([round(1, { sent: { folder: "a", kept: true } })])],
+  [
+    "a copy that may be kept or not",
+    said([round(1, { sent: { folder: "a", document: null, files: [] } })]),
+  ],
+  ["a copy with no folder", said([round(1, { sent: { kept: true, document: null, files: [] } })])],
+  [
+    "a copy with no word on its document",
+    said([round(1, { sent: { folder: "a", kept: true, files: [] } })]),
+  ],
+  [
+    "a copy with no word on its files",
+    said([round(1, { sent: { folder: "a", kept: true, document: null } })]),
+  ],
   ["a finding of a round that is none", said([round(1, { findings: [{}] })])],
   ["a reviewer with no name", said([round(1, { reviewers: [{ id: "", points: [] }] })])],
   ["a reviewer with no points", said([round(1, { reviewers: [{ id: "a" }] })])],
@@ -69,6 +79,10 @@ test.each<[string, unknown]>([
     { claims: [claim({ section: undefined })] },
     { claims: [claim({ note: undefined })] },
     { claims: [claim({ findings: undefined })] },
+    { claims: [claim({ unsure: undefined })] },
+    { claims: [claim({ unsure: { nearest: "a" } })] },
+    { claims: [claim({ unsure: { nearest: 1, signed: null } })] },
+    { claims: [claim({ unsure: { nearest: null, signed: { by: "Ada" } } })] },
   ].map((wrong): [string, unknown] => [
     `a point with ${JSON.stringify(wrong)}`,
     said([round(1, { reviewers: [{ id: "a", points: [point("1"), point("2", wrong)] }] })]),

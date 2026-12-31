@@ -24,7 +24,7 @@ export const answered = (document: string | null = "revision/round-1/submitted/m
     [
       round(1, {
         ...ANSWERED,
-        sent: { folder: "revision/round-1/submitted", kept: true, document },
+        sent: { folder: "revision/round-1/submitted", kept: true, document, files: [] },
       }),
     ],
     COMPLETE,

@@ -12,6 +12,14 @@ export type State = (typeof STATES)[number];
 export const KINDS = ["text", "manuscript", "results", "figure", "analysis"] as const;
 export type Kind = (typeof KINDS)[number];
 
+/** What the engine needs a person's word for: whether these words are new to what the journal received. */
+export interface Unsure {
+  /** The words of that file which come nearest, or `null` where none do. */
+  nearest: string | null;
+  /** The author who said that theirs are new, and the day. */
+  signed: { by: string; on: string } | null;
+}
+
 /** One change that an answer claims. */
 export interface Claim {
   kind: Kind;
@@ -20,6 +28,7 @@ export interface Claim {
   quote: string | null;
   section: string | null;
   note: string | null;
+  unsure: Unsure | null;
   findings: Finding[];
 }
 
@@ -56,8 +65,9 @@ export interface Round {
   editor: string | null;
   decision: string | null;
   received: string | null;
-  /** The copy of the text that the round keeps, and the Word file beside it. */
-  sent: { folder: string; isKept: boolean; document: string | null };
+  /** The copy of the text that the round keeps, and the Word file beside it. `files` are the names of
+   * those the journal received, where the round was opened from them. */
+  sent: { folder: string; isKept: boolean; document: string | null; files: string[] };
   reviewers: Reviewer[];
   /** What is found of the round, and of none of its points. */
   findings: Finding[];
@@ -96,10 +106,12 @@ const readRound: Read<Round> = (one) => {
   };
 };
 
-const readSent: Read<Round["sent"]> = ({ folder, kept: isKept, document }) =>
-  isText(folder) && typeof isKept === "boolean" && isSaid(document)
-    ? { folder, isKept, document }
+const readSent: Read<Round["sent"]> = ({ folder, kept: isKept, document, files }) =>
+  isText(folder) && typeof isKept === "boolean" && isSaid(document) && areTexts(files)
+    ? { folder, isKept, document, files }
     : null;
+
+const areTexts = (list: unknown): list is string[] => Array.isArray(list) && list.every(isText);
 
 const readReviewer: Read<Reviewer> = ({ id, points: given }) => {
   const points = every(given, readPoint);
@@ -122,9 +134,17 @@ const readClaim: Read<Claim> = (one) => {
   const { name, quote, section, note } = one;
   const kind = KINDS.find((known) => known === one.kind);
   const findings = every(one.findings, readFinding);
-  if (!kind || !findings) return null;
+  const unsure = isObject(one.unsure) ? readUnsure(one.unsure) : null;
+  if (!kind || !findings || (one.unsure !== null && !unsure)) return null;
   if (!isSaid(name) || !isSaid(quote) || !isSaid(section) || !isSaid(note)) return null;
-  return { kind, name, quote, section, note, findings };
+  return { kind, name, quote, section, note, unsure, findings };
+};
+
+const readUnsure: Read<Unsure> = ({ nearest, signed }) => {
+  if (!isSaid(nearest)) return null;
+  if (signed === null) return { nearest, signed };
+  if (!isObject(signed) || !isText(signed.by) || !isText(signed.on)) return null;
+  return { nearest, signed: { by: signed.by, on: signed.on } };
 };
 
 /** Where the person is: at this point of this round. */
@@ -134,6 +154,9 @@ export interface At {
   key: string;
   id: string;
 }
+
+export const sameAt = (one: At, { round, key }: At): boolean =>
+  one.round === round && one.key === key;
 
 /** The round and the point there, or `null` where what was told has no such point. */
 export function pointAt(told: Told | null, at: At): { round: Round; point: Listed } | null {
@@ -154,14 +177,18 @@ export interface Listed {
   point: Point;
 }
 
+/** The key of a reviewer's point, where they have others of that number `before` it. */
+export const keyOf = (reviewer: string, id: string, before = 0): string =>
+  `${JSON.stringify([reviewer, id])} ${before}`;
+
 export function listed({ reviewers }: Round): Listed[] {
   const seen = new Map<string, number>();
   return reviewers.flatMap(({ id: reviewer, points }) =>
     points.map((point) => {
-      const name = JSON.stringify([reviewer, point.id]);
-      const before = seen.get(name) ?? 0;
-      seen.set(name, before + 1);
-      return { key: `${name} ${before}`, reviewer, point };
+      const first = keyOf(reviewer, point.id);
+      const before = seen.get(first) ?? 0;
+      seen.set(first, before + 1);
+      return { key: keyOf(reviewer, point.id, before), reviewer, point };
     }),
   );
 }

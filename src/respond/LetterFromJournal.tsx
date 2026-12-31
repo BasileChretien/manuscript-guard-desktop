@@ -14,6 +14,7 @@ import { wrongFolder } from "./asking.tsx";
 import type { Division } from "./division.ts";
 import type { Fault, JournalLetter } from "./journal-letter.ts";
 import { Pieces } from "./Pieces.tsx";
+import { Sure } from "./Sure.tsx";
 import type { Round } from "./told.ts";
 
 interface Given {
@@ -114,9 +115,13 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
                 given(letter.put(round));
               }}
             />
-            <Discard
+            <Sure
+              label={t("respond.letter.discard")}
+              says={t("respond.letter.discard_says")}
+              yes={t("respond.letter.discard_yes")}
+              no={t("respond.letter.discard_no")}
               isHeld={doing !== null}
-              discard={() => {
+              go={() => {
                 lead.current = true;
                 setAsked(false);
                 letter.discard();
@@ -328,44 +333,6 @@ function Put({
       >
         {t("respond.letter.put", { round: round.round })}
       </Button>
-    </>
-  );
-}
-
-function Discard({ isHeld, discard }: { isHeld: boolean; discard: () => void }) {
-  const { t } = useTranslation();
-  const [isAsked, setAsked] = useState(false);
-  const first = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <Button
-        ref={first}
-        className="quiet-button"
-        aria-expanded={isAsked}
-        aria-disabled={isHeld}
-        onPress={() => !isHeld && setAsked(!isAsked)}
-      >
-        {t("respond.letter.discard")}
-      </Button>
-      {isAsked && (
-        <div className="note">
-          <p>{t("respond.letter.discard_says")}</p>
-          <div className="buttons">
-            <Button className="quiet-button" onPress={discard}>
-              {t("respond.letter.discard_yes")}
-            </Button>
-            <Button
-              className="quiet-button"
-              onPress={() => {
-                setAsked(false);
-                first.current?.focus();
-              }}
-            >
-              {t("respond.letter.discard_no")}
-            </Button>
-          </div>
-        </div>
-      )}
     </>
   );
 }
