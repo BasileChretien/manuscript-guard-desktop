@@ -970,6 +970,7 @@
     "title": "Ask the assistant",
     "says": "An AI model reads your paper with the engine’s tools, and answers what you ask about it. It speaks only when you ask, and it changes nothing. It can be wrong: only the checks say what is right in the paper.",
     "kept": "What is said is held in memory, and in no file. It goes when you close the project or the app.",
+    "recorded": "That you had this conversation is kept with the paper, in its folder ai-use: the provider and the model. The page “How AI was used” shows it.",
     "back": "Back to the project",
     "choose": {
       "title": "Which model",
@@ -1067,8 +1068,8 @@
     "over": "The engine that held this conversation has ended, so nothing more can be said in it.",
     "letter": {
       "title": "The journal’s letter",
-      "says_one": "The model may not read the letter of round {{rounds, list}}, or what the reviewers wrote, until you say so. Tools that quote it do not run before that, and the check of the paper is one.",
-      "says_other": "The model may not read the letters of rounds {{rounds, list}}, or what the reviewers wrote, until you say so for each. Tools that quote one do not run before that, and the check of the paper is one.",
+      "says_one": "The model may not read the letter of round {{rounds, list}}, or what the reviewers wrote, until you say so. The check of the paper runs without what quotes them, and tells the model only how many findings that leaves out.",
+      "says_other": "The model may not read the letters of rounds {{rounds, list}}, or what the reviewers wrote, until you say so for each. The check of the paper runs without what quotes them, and tells the model only how many findings that leaves out.",
       "ask": "Let it read the letter of round {{round, number}}",
       "question": "Let the assistant read the letter of round {{round, number}}?",
       "sends": "What can go then:",
