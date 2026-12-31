@@ -60,6 +60,9 @@ export interface AssentState {
 const NOTHING = { told: null, failed: null };
 
 export class AssentsOf extends OfPaper<AssentState> {
+  /** The last that was given, where it is not known whether it was written. */
+  #unsure: { asked: Asked; done: NotDone } | null = null;
+
   constructor(engine: Engine, root: string) {
     super(engine, root, {
       ...{ approvals: NOTHING, signOffs: NOTHING, drafts: {}, last: null },
@@ -88,18 +91,31 @@ export class AssentsOf extends OfPaper<AssentState> {
     this.become({ doing: "answered" });
     const { now } = await this.read("run");
     const last: Last = { of, name, ...wentHow(asked, done, now) };
+    this.#unsure = isNotKnown(last) ? { asked, done } : null;
     // What was filled in since the press is no part of it, and stays.
     const isAll = last.kind === "given" && this.state.drafts[of] === draft;
     const { [of]: _, ...others } = this.state.drafts;
     this.become({ ...now, doing: null, last, ...(isAll && { drafts: others }) });
   }
 
-  /** What was said of the last one is of the paper as it was then. */
   protected override shows(now: Partial<AssentState>): void {
+    super.shows({ ...now, last: this.#lastAfter(now) });
+  }
+
+  /** What is still to be said of the last one, once this was read. It is of the paper as it was then, and
+   * what was not known of it is known where it can be read. */
+  #lastAfter(now: Partial<AssentState>): Last | null {
     const { last } = this.state;
-    const isOther =
-      last && printOf({ ...this.state, ...now }, last.of) !== printOf(this.state, last.of);
-    super.shows({ ...now, ...(isOther && { last: null }) });
+    if (!last) return null;
+    if (isNotKnown(last) && this.#unsure) {
+      const { asked, done } = this.#unsure;
+      if (!isRead(asked, now)) return last;
+      const how: Last = { of: last.of, name: last.name, ...wentHow(asked, done, now) };
+      // Where it is still not known, the page shows how each stands, and there is nothing to say.
+      return isNotKnown(how) ? null : how;
+    }
+    const isOther = printOf({ ...this.state, ...now }, last.of) !== printOf(this.state, last.of);
+    return isOther ? null : last;
   }
 
   protected async read(whose: Whose): Promise<Read<AssentState>> {
@@ -158,21 +174,28 @@ export function askedOf(state: AssentState, of: string): Asked | null {
   return { of, name, command: isApproval ? "approve" : "sign", values };
 }
 
+const isNotKnown = (last: Last | null): boolean =>
+  last?.kind === "refused" && last.why === "not-known";
+
+/** Whether the engine has said how it stands now. */
+function isRead({ of }: Asked, { approvals, signOffs }: Partial<AssentState>): boolean {
+  const read = of === APPROVAL ? approvals : signOffs;
+  return read !== undefined && read.failed === null;
+}
+
 /** How it went, from what the engine answered and from what stands then. */
 function wentHow(asked: Asked, done: NotDone, now: Partial<AssentState>) {
   const { outcome } = done;
   if (outcome.kind === "done" && outcome.exit === 0) return { kind: "given" as const };
   const { approvals = NOTHING, signOffs = NOTHING } = now;
-  const read = asked.of === APPROVAL ? now.approvals : now.signOffs;
-  const isRead = read !== undefined && read.failed === null;
   const refused = (why: "engine" | "changed" | "not-known") =>
     ({ kind: "refused", why, ...done }) as const;
-  if (isUnanswered(outcome)) {
-    if (!isRead) return refused("not-known");
-    if (stands({ approvals, signOffs }, asked)) return { kind: "given" as const };
-  }
-  const print = printOf({ approvals, signOffs }, asked.of);
-  return refused(isRead && print !== asked.values[KNOWN.agreed] ? "changed" : "engine");
+  const isSaid = isRead(asked, now);
+  const hasChanged = printOf({ approvals, signOffs }, asked.of) !== asked.values[KNOWN.agreed];
+  if (!isUnanswered(outcome)) return refused(isSaid && hasChanged ? "changed" : "engine");
+  if (stands({ approvals, signOffs }, asked)) return { kind: "given" as const };
+  // One that was written before a change is there, and is not of what is shown now.
+  return refused(isSaid && !hasChanged ? "engine" : "not-known");
 }
 
 function stands({ approvals, signOffs }: Parts, { of, name, values }: Asked): boolean {

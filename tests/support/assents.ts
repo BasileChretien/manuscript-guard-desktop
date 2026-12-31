@@ -27,7 +27,7 @@ export const NOBODY: Approving = {
   front: [
     {
       part: "title_page",
-      text: "# An invented paper\n\n**Authors.** Ada Example^1^; Blaise Sample^1^\n\n2 * 2 ^ 3",
+      text: "# An invented paper\n\n**Authors.** Ada Example^1^; Blaise Sample^1^\\*\n\n2 * 2 ^ 3",
     },
     { part: "credit", text: "Ada Example: Conceptualization" },
     { part: "declarations", text: "" },

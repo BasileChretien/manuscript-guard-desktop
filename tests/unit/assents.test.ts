@@ -220,6 +220,43 @@ test("one that ended with no answer, and cannot be read after it, is not known",
   }
 });
 
+test("what was not known is settled by the next look, and goes where the page then shows it", async () => {
+  for (const [authors, last] of [
+    [[approved(ADA), BLAISE], { kind: "given" }],
+    [[ADA, BLAISE], { kind: "refused", why: "engine" }],
+  ] as const) {
+    const { assents, ends, says } = await read();
+    presses(assents, APPROVAL);
+    await ends({ kind: "lost" } as never);
+    await ends(done(null, 2));
+    await ends(saysSignOffs(WITH_RULE));
+    expect(assents.state.last).toMatchObject({ why: "not-known" });
+    // A look that fails too settles nothing.
+    void assents.look();
+    await ends(done(null, 2));
+    await ends(saysSignOffs(WITH_RULE));
+    expect(assents.state.last).toMatchObject({ why: "not-known" });
+    void assents.look();
+    await says({ ...NOBODY, authors: [...authors] });
+    expect(assents.state.last).toMatchObject(last);
+  }
+});
+
+test("one that ended with no answer as the paper changed is not said to be unwritten", async () => {
+  const { assents, ends, says } = await read();
+  presses(assents, APPROVAL);
+  await ends({ kind: "lost" } as never);
+  // It was written, and is of the version before.
+  const earlier = { ...ADA, state: "earlier" as const, approved_on: "2027-01-01" };
+  const after = { ...NOBODY, fingerprint: OTHER, authors: [earlier, BLAISE] };
+  await says(after);
+  expect(assents.state.last).toMatchObject({ kind: "refused", why: "not-known" });
+  // The page shows where each stands, so the next look leaves nothing to say.
+  void assents.look();
+  await says(after);
+  expect(assents.state.last).toBeNull();
+});
+
 test("a name that was chosen is not chosen any more once what was shown has changed", async () => {
   const { open, assents, says } = await read();
   assents.fill(APPROVAL, { as: "Ada Example", note: "as read" });

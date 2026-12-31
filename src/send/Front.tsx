@@ -38,11 +38,12 @@ const linesOf = (text: string): ReactNode =>
       );
     });
 
-const MARKED = /(\*\*[^*]+\*\*|\^[^\s^]+\^)/;
+const MARKED = /(\\[!-/:-@[-`{-~]|\*\*[^*]+\*\*|\^[^\s^]+\^)/;
 
-/** A line with its words in bold and its raised numbers. */
+/** A line with its words in bold and its raised numbers. A sign after `\` is no mark, but itself. */
 const marked = (line: string): ReactNode =>
   line.split(MARKED).map((piece, at) => {
+    if (/^\\./.test(piece)) return piece.slice(1);
     const isMarked = MARKED.test(piece);
     const Mark = !isMarked ? Fragment : piece.startsWith("**") ? "strong" : "sup";
     const width = piece.startsWith("**") ? 2 : 1;

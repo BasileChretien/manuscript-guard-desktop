@@ -1,7 +1,7 @@
 // Where a person says who they are and gives their word. The press is their yes: what they press says what
 // it is, and nothing is filled in for them.
 
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { TextInput } from "../commands/FieldInput.tsx";
@@ -38,8 +38,7 @@ export function AssentForm({ of, called, assents, state, who, button }: Given) {
     if (tries > 0) form.current?.querySelector<HTMLElement>("[data-invalid] button")?.focus();
   }, [tries]);
   if (named.length === 0) return null;
-  const give = (event: FormEvent) => {
-    event.preventDefault();
+  const give = () => {
     if (doing !== null) return;
     const asked = isChosen ? askedOf(state, of) : null;
     if (!asked) {
@@ -50,7 +49,8 @@ export function AssentForm({ of, called, assents, state, who, button }: Given) {
     void assents.give(asked);
   };
   return (
-    <form ref={form} onSubmit={give} noValidate aria-label={called}>
+    // Enter in a field gives nothing: only the button says what it is that they give.
+    <form ref={form} onSubmit={(event) => event.preventDefault()} noValidate aria-label={called}>
       {hasChanged && <p className="note">{t("send.assent.has_changed")}</p>}
       <Pick
         label={t("send.assent.who")}
@@ -68,7 +68,7 @@ export function AssentForm({ of, called, assents, state, who, button }: Given) {
         wrong={null}
       />
       <div className="buttons">
-        <Button className="main-button" type="submit" aria-disabled={doing !== null}>
+        <Button className="main-button" aria-disabled={doing !== null} onPress={give}>
           {button}
         </Button>
       </div>

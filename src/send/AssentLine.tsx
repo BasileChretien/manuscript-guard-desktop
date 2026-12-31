@@ -38,6 +38,11 @@ export function AssentLine({ assents, project, documents, text, build }: AssentG
   const { last, doing } = state;
   useEffect(() => assents.enter(project), [assents, project]);
   useEffect(() => {
+    // What another program did to a document that was built is no change of the project's files.
+    globalThis.addEventListener("focus", assents.again);
+    return () => globalThis.removeEventListener("focus", assents.again);
+  }, [assents]);
+  useEffect(() => {
     // What was pressed can be gone with its form.
     if (last && document.activeElement === document.body) title.current?.focus();
   }, [last]);

@@ -10,7 +10,7 @@ import { Not } from "../panel/NotRun.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import { AssentForm, NotGiven } from "./AssentForm.tsx";
 import type { AssentGiven } from "./AssentLine.tsx";
-import type { Approving, Author } from "./assented.ts";
+import type { Approving, Author, Built } from "./assented.ts";
 import { APPROVAL, type AssentState } from "./assents.ts";
 import { Front } from "./Front.tsx";
 
@@ -31,10 +31,11 @@ export function Approvals({ assents, state, documents, build }: Given) {
       {told && told.authors.length > 0 && (
         <>
           <ul aria-label={t("send.assent.approvals.authors")} className="assent-list">
-            {told.authors.map((one, at) => (
+            {told.authors.map((one, at) => {
+              const isAlone = !sharesFile(one, told.authors);
               // biome-ignore lint/suspicious/noArrayIndexKey: two whom authors.yaml does not tell apart have one file
-              <OfAuthor key={`${one.file} ${at}`} author={one} />
-            ))}
+              return <OfAuthor key={`${one.file} ${at}`} author={one} isAlone={isAlone} />;
+            })}
           </ul>
           {told.authors.some(isLeft) && (
             <Approve {...{ assents, state, documents, build, told, root: assents.root }} />
@@ -48,7 +49,18 @@ export function Approvals({ assents, state, documents, build }: Given) {
 
 const isLeft = ({ state }: Author): boolean => state !== "approved";
 
-function OfAuthor({ author }: { author: Author }) {
+/** Whether the engine keeps another author's approval in the same file, so that one would take the place of
+ * the other. */
+const sharesFile = (author: Author, all: readonly Author[]): boolean =>
+  all.filter(({ file }) => file === author.file).length > 1;
+
+/** Whether there is something to approve the paper by: its manuscript is built, and nothing that was built
+ * is of an earlier version. No PDF says which version it is of, so one beside an old Word file is no better. */
+const canBeRead = (documents: readonly Built[]): boolean =>
+  documents.some(({ file }) => calledIn(file).startsWith("manuscript.")) &&
+  documents.every(({ version }) => version !== "earlier");
+
+function OfAuthor({ author, isAlone }: { author: Author; isAlone: boolean }) {
   const { t } = useTranslation();
   const { name, as, state, approved_on: on, note, findings } = author;
   const isTheirs = state === "approved" || state === "earlier";
@@ -79,6 +91,7 @@ function OfAuthor({ author }: { author: Author }) {
           </p>
         ))}
       {as === null && isLeft(author) && <p>{t("send.assent.approvals.unnamed")}</p>}
+      {as !== null && isLeft(author) && !isAlone && <p>{t("send.assent.approvals.shared")}</p>}
     </li>
   );
 }
@@ -93,7 +106,7 @@ function Approve({
 }: Given & { told: Approving; root: string }) {
   const { t } = useTranslation();
   const { refused, press } = usePressed();
-  const isBuilt = told.documents.some(({ version }) => version !== "earlier");
+  const canRead = canBeRead(told.documents);
   return (
     <>
       <h4>{t("send.assent.approvals.read")}</h4>
@@ -118,8 +131,8 @@ function Approve({
         ))}
       </ul>
       <NotOpened refused={refused} />
-      {!isBuilt && <p className="note">{t("send.assent.approvals.not_built")}</p>}
-      {told.documents.every(({ version }) => version !== "current") && (
+      {!canRead && <p className="note">{t("send.assent.approvals.not_built")}</p>}
+      {!(canRead && told.documents.some(({ version }) => version === "current")) && (
         <div className="buttons">
           <Button className="quiet-button" onPress={build}>
             {t("send.assent.approvals.build")}
@@ -128,12 +141,12 @@ function Approve({
       )}
       <h4>{t("send.assent.approvals.front")}</h4>
       <Front front={told.front} />
-      {isBuilt && (
+      {canRead && (
         <AssentForm
           {...{ assents, state }}
           of={APPROVAL}
           called={t("send.assent.approvals.give")}
-          who={told.authors.filter(isLeft)}
+          who={told.authors.filter((one) => isLeft(one) && !sharesFile(one, told.authors))}
           button={t("send.assent.approvals.button")}
         />
       )}

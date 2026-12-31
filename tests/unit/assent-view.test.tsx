@@ -98,7 +98,7 @@ test("an approval is given by the press of the person who chose their name, of w
   // What the journal is given in their names is of it too.
   const title = within(line()).getByText("The title page").parentElement as HTMLElement;
   expect(title).toHaveTextContent(
-    "An invented paper Authors. Ada Example1; Blaise Sample1 2 * 2 ^ 3",
+    "An invented paper Authors. Ada Example1; Blaise Sample1* 2 * 2 ^ 3",
   );
   expect([...title.querySelectorAll("strong, sup")].map((one) => one.textContent)).toEqual([
     ...["An invented paper", "Authors.", "1", "1"],
@@ -249,6 +249,67 @@ test("nobody approves by a document of an earlier version", async () => {
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Build the paper");
 });
 
+const built = (...all: [string, Approving["documents"][number]["version"]][]): Approving => ({
+  ...NOBODY,
+  documents: all.map(([name, version]) => ({ file: `build/${name}`, version })),
+});
+
+test.each([
+  ["a supplement alone", built(["supplementary.docx", "current"])],
+  [
+    "an old paper with a new supplement",
+    built(["manuscript.docx", "earlier"], ["supplementary.docx", "current"]),
+  ],
+  [
+    "an old paper with a PDF that says no version",
+    built(["manuscript.docx", "earlier"], ["manuscript.pdf", "unknown"]),
+  ],
+])("nobody approves the paper by %s", async (_, approvals) => {
+  await assenting(approvals);
+  expect(screen.queryByRole("form", { name: "Approve this version" })).toBeNull();
+  expect(within(line()).getByText(/though its checks did not pass/)).toBeVisible();
+  expect(within(line()).getByRole("button", { name: "Build the paper" })).toBeVisible();
+});
+
+test("a paper that is a PDF alone can be approved, with what is not known of it", async () => {
+  await assenting(built(["manuscript.pdf", "unknown"]));
+  expect(approving()).toBeVisible();
+  expect(within(line()).getByRole("button", { name: "Build the paper" })).toBeVisible();
+});
+
+test("nobody is offered a press that would take away another author's approval", async () => {
+  // Their address is the same, and so is the file that the engine keeps an approval in.
+  const file = "approvals/lab@invalid.example.yaml";
+  const third = { ...ADA, name: "Carol Sample", as: "Carol Sample", file: "approvals/carol.yaml" };
+  const app = await assenting({
+    ...NOBODY,
+    authors: [{ ...approved(ADA), file }, { ...BLAISE, file, state: "another" }, third],
+  });
+  const [first, second] = authors();
+  expect(first).toBe("Approved Ada Example on 2027-01-01");
+  expect(second).toMatch(/would take the place of the other’s/);
+  await app.user.click(within(approving()).getByRole("button", { name: /Who are you/ }));
+  expect(screen.getAllByRole("option").map((one) => one.textContent)).toEqual(["Carol Sample"]);
+});
+
+test("Enter in what they say with it gives nothing: the press does", async () => {
+  const app = await assenting();
+  await app.picks("Ada Example", approving());
+  const before = app.runs().length;
+  const note = within(approving()).getByLabelText(/^Anything you want to say/);
+  await app.user.type(note, "as read{Enter}");
+  expect(app.runs()).toHaveLength(before);
+  await app.press(GIVE);
+  expect(app.runs()).toHaveLength(before + 1);
+});
+
+test("it is read again as the person comes back from the program they read it in", async () => {
+  const app = await assenting();
+  act(() => void window.dispatchEvent(new Event("focus")));
+  await app.says(built(["manuscript.docx", "edited"]));
+  expect(within(line()).getByText(/another program has changed the file since/)).toBeVisible();
+});
+
 test("a document that cannot say its version, or was changed since, is said to be so", async () => {
   await assenting({
     ...NOBODY,
@@ -377,10 +438,11 @@ test("everyone can read it, and every word of it can be translated", async () =>
   const states = ["earlier", "another", "unread"] as const;
   const app = await assenting(
     {
-      ...NOBODY,
-      documents: (["current", "earlier", "edited", "unknown"] as const).map((version) => ({
-        ...{ file: `build/${version}.docx`, version },
-      })),
+      ...built(
+        ["manuscript.docx", "current"],
+        ["supplementary.docx", "edited"],
+        ["manuscript.pdf", "unknown"],
+      ),
       authors: [
         ...[approved(ADA, "as read"), BLAISE, strange],
         ...states.map((state) => ({
@@ -403,6 +465,13 @@ test("everyone can read it, and every word of it can be translated", async () =>
     await act(() => i18n.changeLanguage("en"));
   };
   await look();
+  // The same with an old document, and with two authors of one address.
+  await app.press("Look again");
+  const old = built(["manuscript.docx", "earlier"]);
+  await app.says({ ...old, authors: [ADA, { ...BLAISE, file: ADA.file }] });
+  await look();
+  await app.press("Look again");
+  await app.says();
   await app.picks("Blaise Sample", approving());
   await app.press(GIVE);
   await app.prints("the paper has changed");

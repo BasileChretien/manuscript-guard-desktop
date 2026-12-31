@@ -927,6 +927,7 @@
         "on": "on",
         "earlier": "They approved an earlier version of the paper, not this one.",
         "unnamed": "authors.yaml does not tell this person from another author, so nobody can approve in their name. An e-mail address or an ORCID iD does.",
+        "shared": "authors.yaml gives this person and another author the same e-mail address or ORCID iD, so an approval of theirs would take the place of the other’s. Give each their own there first.",
         "read": "What an approval is of",
         "documents": "The paper as it was built",
         "version": {
@@ -937,7 +938,7 @@
         },
         "open": "Open {{name}}",
         "build": "Build the paper",
-        "not_built": "There is no document of this version to read. Build the paper, and read it, before you approve it.",
+        "not_built": "There is no document of this version to read. Build the paper, and read it, before you approve it. One that was built though its checks did not pass is not such a document.",
         "front": "What the journal is given in the authors’ names",
         "front_of": {
           "title_page": "The title page",

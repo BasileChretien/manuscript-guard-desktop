@@ -191,3 +191,19 @@ test("only who may can sign, and what they sign is what was shown", async () => 
   expect(standingOf(assents.state)).toMatchObject({ kind: "left", signed: 1 });
   rmSync(join(root, ruleIn(assents)?.file ?? ""));
 });
+
+test("two authors with one address are said to have one file, so the page offers neither", async () => {
+  change("authors.yaml", "blaise@invalid.example", "ada@invalid.example");
+  const assents = await read();
+  const [ada, blaise] = assents.state.approvals.told?.authors ?? [];
+  expect(ada?.as).not.toBeNull();
+  expect(blaise?.file).toBe(ada?.file);
+  change(
+    "authors.yaml",
+    "email: ada@invalid.example\n    credit: [Investigation]",
+    "email: blaise@invalid.example\n    credit: [Investigation]",
+  );
+  await assents.look();
+  const files = assents.state.approvals.told?.authors.map(({ file }) => file);
+  expect(new Set(files).size).toBe(2);
+});

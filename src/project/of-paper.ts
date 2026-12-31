@@ -61,8 +61,7 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
       const { changes, changing } = project.state;
       if (changing || changes === heard) return;
       heard = changes;
-      this.#changes.heard += 1;
-      void this.#follow();
+      this.again();
     });
     void this.look();
     return () => {
@@ -79,7 +78,12 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
     this.#does(null);
   };
 
-  /** Reads it again after a change of the files, which nobody asked for. */
+  /** Reads it again as the app's own, since something it is read from can have changed. */
+  readonly again = (): void => {
+    this.#changes.heard += 1;
+    void this.#follow();
+  };
+
   async #follow(): Promise<void> {
     if (this.#isFollowing) return;
     this.#isFollowing = true;
