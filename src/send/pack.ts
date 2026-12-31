@@ -135,7 +135,6 @@ function oldIn(report: Report | null): Standing | null {
   };
 }
 
-/** Whether it ended with no pack as its folder was filled. The engine empties the folder in its last
- * step and writes the list of the files last, so that whatever was there before may be gone too. */
-const isPart = (run: Run): boolean =>
-  run.kind === "ended" && run.step?.step === "pack" && !toldOf(run)?.pack;
+/** Of a run that made no pack: whether it ended as the folder was filled. The engine empties the folder
+ * in that step and writes the list of the files last, so that the one before may be gone too. */
+const isPart = (run: Run): boolean => run.step?.step === "pack";
