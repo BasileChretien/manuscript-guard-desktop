@@ -4,21 +4,30 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
+import type { Command } from "../engine/capabilities.ts";
+import type { Choose } from "../shell/choose.ts";
 import type { OpenText } from "../write/open-text.ts";
 import { type Given as OfPage, WriteScreen } from "../write/WriteScreen.tsx";
+import type { Asking } from "./asking.tsx";
+import { ClaimFromText } from "./ClaimFromText.tsx";
 import type { Given as ForFound } from "./Found.tsx";
 import { OnePoint } from "./OnePoint.tsx";
-import type { Rounds } from "./rounds.ts";
+import { COMMAND, type Rounds } from "./rounds.ts";
 import { type At, isSpoiled, pointAt } from "./told.ts";
 
 export function WriteForPoint({
   rounds,
   at,
   toPoint,
+  choose,
+  named,
   ...page
 }: {
   rounds: Rounds;
   at: At;
+  choose: Choose;
+  /** The project's folder as the person named it. */
+  named: string;
   /** Leads back to it. */
   toPoint: () => void;
 } & Omit<OfPage, "cameFor">) {
@@ -28,6 +37,12 @@ export function WriteForPoint({
     rounds.enter(root);
     return () => rounds.leave();
   }, [rounds, root]);
+  const { sent } = rounds;
+  const command = capabilities.commands.find((one) => one.name === COMMAND);
+  // How it went is not said again on the page of the point.
+  useEffect(() => () => command && sent.forget(command), [sent, command]);
+  const asks = (open: (tool: Command) => void): Asking | undefined =>
+    command && { command, sent, choose, root, named, capabilities, open };
   return (
     <WriteScreen
       {...page}
@@ -35,7 +50,7 @@ export function WriteForPoint({
         back: t("respond.beside.back", { point: at.id }),
         to: toPoint,
         show: (text, open) => (
-          <PointBeside rounds={rounds} at={at} text={text} {...{ root, capabilities, open }} />
+          <PointBeside {...{ rounds, at, text, root, capabilities, open }} asking={asks(open)} />
         ),
       }}
     />
@@ -46,8 +61,9 @@ function PointBeside({
   rounds,
   at,
   text,
+  asking,
   ...given
-}: { rounds: Rounds; at: At; text: OpenText } & ForFound) {
+}: { rounds: Rounds; at: At; text: OpenText; asking: Asking | undefined } & ForFound) {
   const { t } = useTranslation();
   const { told, old, failed } = useSyncExternalStore(rounds.subscribe, () => rounds.state);
   const isUnsaved = useSyncExternalStore(text.subscribe, () => text.state.unsaved);
@@ -56,6 +72,7 @@ function PointBeside({
     () => rounds.drafts.of(at) !== null,
   );
   const its = pointAt(told, at);
+  const writing = asking && its && { asking, drafts: rounds.drafts, round: its.round };
   return (
     <section
       className="asked"
@@ -70,12 +87,14 @@ function PointBeside({
       {old && !failed && <p className="note">{t("respond.beside.old")}</p>}
       {its && isUnsaved && <p className="note">{t("respond.beside.unsaved")}</p>}
       {its && isTyped && <p className="note">{t("respond.beside.typed")}</p>}
+      {its && writing && <ClaimFromText {...{ writing, text }} at={its.point} />}
       {its && (
         <OnePoint
           at={its.point}
           copy={its.round.sent.isKept ? its.round.sent.folder : null}
           focused={false}
           inText={(words) => <InText text={text} words={words} />}
+          {...(writing && { writing })}
           {...given}
         />
       )}
