@@ -223,9 +223,11 @@ h2:focus {
   font-weight: 600;
 }
 
-/* A name in another script turns round no word beside it. */
+/* A name in another script turns round no word beside it, and a path with no place to break is not
+   wider than the window. */
 [data-from] {
   unicode-bidi: isolate;
+  overflow-wrap: anywhere;
 }
 
 :is(.field > .react-aria-Label, .switch, dt) [data-from="engine"],
@@ -668,6 +670,11 @@ dd {
 
 .built-what {
   margin: 0 0 0.35rem;
+}
+
+/* A file's name is on its buttons. */
+.built button {
+  overflow-wrap: anywhere;
 }
 
 /* In view however far down the page is. */
@@ -1381,6 +1388,127 @@ main:has(.answers) {
 
 .letters {
   margin: 1.25rem 0;
+}
+
+/* While changes wait they need the room more than what was said. */
+.talk:has(~ .proposed .change) {
+  height: 14rem;
+}
+
+.change .findings {
+  margin: 0 0 0.75rem;
+}
+
+.change .findings > li {
+  padding-block: 0.1rem;
+  border-top: 0;
+}
+
+.left-behind > .quiet-button {
+  margin: 0.75rem 0 1rem;
+}
+
+/* A change that waits for the person. What goes and what comes differ by more than their colour. */
+.change {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+}
+
+.change > :is(p, h2, h4) {
+  margin: 0 0 0.6rem;
+}
+
+.change > :is(h2, h4) {
+  font: 600 1.05rem / 1.3 var(--sans);
+}
+
+:is(.changed, .typed blockquote) {
+  margin: 0 0 0.9rem;
+  white-space: pre-wrap;
+}
+
+.typed {
+  margin-bottom: 1rem;
+}
+
+.legend {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.change del {
+  text-decoration: line-through 2px var(--coral);
+}
+
+.change ins {
+  padding: 0 0.1rem;
+  background: var(--teal-soft);
+  text-decoration: underline 2px var(--teal);
+  text-underline-offset: 0.2em;
+}
+
+.differences {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0.5rem 1rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.differences legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+
+.differences label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.2rem 0;
+  cursor: pointer;
+}
+
+.differences input {
+  accent-color: var(--teal);
+}
+
+.differences input:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.takes {
+  margin-right: 0.75rem;
+}
+
+:is(.answered, .left-behind):focus {
+  outline: none;
+}
+
+.answered + .quiet-button {
+  margin-bottom: 1rem;
+}
+
+/* On a line of its own among the buttons, one of which it is about. */
+.no-place {
+  flex-basis: 100%;
+}
+
+:is(.no-place, .typed) > :first-child {
+  margin-top: 0;
+}
+
+/* Said by a screen reader, and seen by nobody. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .use .note > p,

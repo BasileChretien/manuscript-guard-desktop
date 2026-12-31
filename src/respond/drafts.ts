@@ -19,8 +19,19 @@ export interface Draft extends At {
   reviewer: string;
   /** What is not as the file had it. */
   typed: Partial<Words>;
-  /** What the file said of the same when they began. */
+  /** What the file said of the same when they began, and always the comment, which the rest is for. */
   from: Partial<Words>;
+}
+
+/** The key of what is typed for a point that the round has not yet. No point of a file has such a one. */
+const NEW = "new";
+/** Where that is kept: there is one for each round. */
+export const newIn = (round: number): At => ({ round, key: NEW, id: "" });
+/** What it takes to add a point. */
+export interface Begun {
+  reviewer: string;
+  id: string;
+  comment: string;
 }
 
 export interface DraftsState {
@@ -110,6 +121,12 @@ export class Drafts {
     this.#put({ round, key, id, reviewer }, { ...typed, ...words }, { ...file, ...from }, file);
   }
 
+  /** The person has typed this for a point that is to be added to the round. */
+  begin(round: number, { reviewer, id, comment }: Begun): void {
+    const now: Draft = { ...newIn(round), id, reviewer, typed: { comment }, from: {} };
+    this.#hold([...this.#state.all.filter((one) => !sameAt(one, now)), now]);
+  }
+
   /** The person wants none of it. */
   drop(at: At): void {
     if (this.of(at)) this.#hold(this.#state.all.filter((one) => !sameAt(one, at)));
@@ -149,7 +166,8 @@ export class Drafts {
   ): void {
     const left = WORDS.filter((one) => typed[one] !== undefined && typed[one] !== file[one]);
     const its = (words: Partial<Words>) => Object.fromEntries(left.map((one) => [one, words[one]]));
-    const now: Draft = { round, key, id, reviewer, typed: its(typed), from: its(from) };
+    const began = { ...its(from), comment: from.comment ?? file.comment };
+    const now: Draft = { round, key, id, reviewer, typed: its(typed), from: began };
     const { all } = this.#state;
     const was = all.find((one) => sameAt(one, now));
     if (JSON.stringify(was) === JSON.stringify(now) || (!was && left.length === 0)) return;
@@ -178,13 +196,20 @@ export class Drafts {
 export const movedSince = ({ typed, from }: Draft, point: Point): (keyof Words)[] =>
   WORDS.filter((one) => typed[one] !== undefined && wordsOf(point)[one] !== from[one]);
 
+/** The comment that the rest was typed for, where the point of that number has another one now: a point
+ * can be put in before it, and the numbers move. */
+export const writtenFor = ({ typed, from }: Draft, point: Point): string | null =>
+  typed.comment === undefined && from.comment !== undefined && from.comment !== point.comment
+    ? from.comment
+    : null;
+
 /** Those of points that are no longer in the rounds. */
 export const homeless = (all: readonly Draft[], told: Told): Draft[] =>
   all.filter((one) => {
     const round = told.rounds.find(({ round }) => round === one.round);
     // Of a file that cannot be read nothing is known.
     if (round && !round.readable) return false;
-    return !round || !listed(round).some(({ key }) => key === one.key);
+    return !round || (one.key !== NEW && !listed(round).some(({ key }) => key === one.key));
   });
 
 function readKept(held: string): Draft[] | null {
@@ -202,7 +227,9 @@ function readDraft(one: unknown): Draft | null {
   if (!isObject(one) || typeof one.round !== "number") return null;
   const { round, key, id, reviewer } = one;
   const [typed, from] = [readWords(one.typed), readWords(one.from)];
-  if (!isText(key) || !isText(id) || !isText(reviewer) || !typed || !from) return null;
+  // A point that is to be added can have no number yet, and no reviewer.
+  if (typeof id !== "string" || typeof reviewer !== "string") return null;
+  if (!isText(key) || !typed || !from) return null;
   return { round, key, id, reviewer, typed, from };
 }
 

@@ -20,6 +20,7 @@ import { ModelList } from "./ModelList.tsx";
 import { NotRun } from "./NotRun.tsx";
 import type { Panel, Phase } from "./panel.ts";
 import { Statement } from "./Statement.tsx";
+import { Wrote } from "./Wrote.tsx";
 
 interface Given {
   panel: Panel;
@@ -32,11 +33,12 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { design, oneEach, phase } = useSyncExternalStore(panel.subscribe, () => panel.state);
-  const { models } = panel;
+  const { models, wrote } = panel;
   useSyncExternalStore(models.subscribe, () => models.state);
+  useSyncExternalStore(wrote.subscribe, () => wrote.state);
   const [tried, setTried] = useState(false);
   const at = folder.trim();
-  const held = panel.busy || models.busy;
+  const { held } = panel;
   /** Does what needs a paper, where one is named. */
   const inPaper = (todo: () => Promise<void>) => {
     setTried(true);
@@ -91,6 +93,17 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
         <p className="after">{t("panel.look_says")}</p>
       </form>
       <Now phase={other ? { kind: "none" } : phase} panel={panel} providers={providers} />
+      <Wrote
+        wrote={wrote}
+        folder={at}
+        held={held}
+        show={() => inPaper(() => wrote.look(at))}
+        ask={(round) => {
+          // The rounds shown are those of the paper.
+          panel.choose({ design: false });
+          void panel.look(at, round);
+        }}
+      />
     </Card>
   );
 }
@@ -156,12 +169,12 @@ function Now({ phase, panel, providers }: { phase: Phase; panel: Panel; provider
             sending={phase.sending}
             panel={panel}
             providers={providers}
-            again={() => void panel.look(phase.folder)}
+            again={() => void panel.look(phase.folder, phase.asked)}
           />
           <Button
             className="main-button"
-            aria-disabled={!panel.sendable(phase.sending)}
-            onPress={() => panel.sendable(phase.sending) && setAsking(true)}
+            aria-disabled={panel.held || !panel.sendable(phase.sending)}
+            onPress={() => !panel.held && panel.sendable(phase.sending) && setAsking(true)}
           >
             {t("panel.send")}
           </Button>

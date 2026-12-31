@@ -9,7 +9,9 @@ import type { Providers } from "../settings/providers.ts";
 import type { Assistant } from "./assistant.ts";
 import { Before } from "./Before.tsx";
 import { Choosing } from "./Choosing.tsx";
+import { LeftBehind } from "./LeftBehind.tsx";
 import { NotGiven } from "./NotGiven.tsx";
+import { Proposed } from "./Proposed.tsx";
 import { Talking, type Text } from "./Talking.tsx";
 
 interface Given {
@@ -55,6 +57,11 @@ export function AssistantScreen({ assistant, providers, tools, text, back, write
           {t("assistant.back")}
         </Button>
       </div>
+      <LeftBehind proposals={assistant.proposals} text={text} write={write} />
+      {/* In a conversation they stand beside what was said. */}
+      {step.kind !== "talking" && (
+        <Proposed proposals={assistant.proposals} text={text} write={write} />
+      )}
       <section ref={section} className="run" aria-label={t(TITLES[step.kind])} tabIndex={-1}>
         <p role="status" className="status">
           {step.kind === "asking" && t("assistant.asking")}
