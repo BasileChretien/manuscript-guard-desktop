@@ -20,7 +20,7 @@ import { alive, RunningApp, until } from "../support/app.ts";
 import { inUse } from "../support/in-use.ts";
 import { forgetKey, forgetLeftKeys, isKept } from "../support/kept-key.ts";
 import { Lab } from "../support/lab.ts";
-import { HAS_PANDOC } from "../support/pandoc.ts";
+import { APP_HAS_PANDOC } from "../support/pandoc.ts";
 import { readable as isReadable } from "../support/readable.ts";
 
 const LONG = { timeout: 120_000 };
@@ -381,7 +381,7 @@ describe("the app", () => {
     await readable("a paper that was not built");
     assert.equal(existsSync(join(folder, "build", "manuscript.UNCHECKED.docx")), false);
     await draft.click();
-    if (process.env.APP_PROGRAM || HAS_PANDOC) {
+    if (APP_HAS_PANDOC) {
       const built = app.page.getByRole("list", { name: "What was built" });
       await built.waitFor(LONG);
       await readable("a draft that was built");

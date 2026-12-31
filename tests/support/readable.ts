@@ -12,3 +12,14 @@ export async function readable(page: Page, what: string): Promise<void> {
     assert.deepEqual(said, [], `${what}, in ${colorScheme}`);
   }
 }
+
+/** Holds the page to the width of its window, so that nobody has to scroll sideways to read a line. */
+export async function fits(page: Page, width: number, what: string): Promise<void> {
+  const [wide, over] = await page.evaluate((width) => {
+    const beyond = (one: Element) => one.getBoundingClientRect().right > width;
+    const found = [...document.querySelectorAll("body *")].filter(beyond);
+    const said = found.map((one) => `${one.tagName}: ${one.textContent?.slice(0, 200)}`);
+    return [document.documentElement.scrollWidth, said] as const;
+  }, width);
+  assert.ok(wide <= width, `${what} is ${wide} wide, for ${over.join("\n")}`);
+}
