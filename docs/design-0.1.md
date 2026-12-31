@@ -51,8 +51,8 @@ marks are the option he chose.
    Python and the engine only, with pandoc and poppler offered through winget at first need.
 4. **The app sends home "Nothing at all".** No usage counts, no crash reports, no check for a new
    version. Rejected: a version check, or usage counts, that a person could turn on. Windows' own web
-   view, which draws the window, sends Microsoft some diagnostic data that no app can turn off, and by
-   default a report when it crashes ([privacy](privacy.md)).
+   view, which draws the window, sends Microsoft some diagnostic data that no app can turn off. By default
+   it sends a report when it crashes too, which the app turns off since 2026-12-31 ([privacy](privacy.md)).
 5. **The engine's other commands are on an "'All tools' page"**, always in the menu, in the engine's
    own order of the work. Rejected: behind an "Advanced" switch, or left out until each has a
    screen.

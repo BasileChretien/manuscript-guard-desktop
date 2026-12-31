@@ -14,22 +14,30 @@ export function ClaimFromText({ writing, at, text }: OfPoint & { text: OpenText 
   const { run, isHeld, start } = usePoint({ writing, at });
   const isUnsaved = useSyncExternalStore(text.subscribe, () => text.state.unsaved);
   const [isAtWork, setAtWork] = useState(false);
-  const [wrong, setWrong] = useState<"nothing" | "not_saved" | null>(null);
+  const { sent } = asking;
+  const { act } = sent;
+  const [warned, setWarned] = useState<{ why: "nothing" | "not_saved"; after: typeof act } | null>(
+    null,
+  );
+  // What was asked for since says itself how it went.
+  const wrong = warned?.after === act ? warned?.why : null;
+  const warn = (why: "nothing" | "not_saved") => setWarned({ why, after: sent.act });
   const claim = async () => {
     if (isHeld || isAtWork) return;
     const selected = selectedIn(text);
-    if (!selected) return setWrong("nothing");
-    setWrong(null);
+    if (!selected) return warn("nothing");
+    setWarned(null);
     setAtWork(true);
     // The engine reads the file, and what is selected can be newer.
     const isSaved = !text.state.unsaved || (await text.save());
     if (isSaved) await start({ kind: "reads", ...selected });
-    else setWrong("not_saved");
+    else warn("not_saved");
     setAtWork(false);
   };
-  const { act } = asking.sent;
   const isPoint = act?.kind === "point";
   const isClaim = isPoint && act.change.kind === "reads";
+  // The words of the point are saved on its page, which says how that went.
+  const isHere = isClaim || (isPoint && act.change.kind === "without");
   const isChanged = isPoint && act.digest !== round.digest;
   return (
     <div className="give">
@@ -49,7 +57,7 @@ export function ClaimFromText({ writing, at, text }: OfPoint & { text: OpenText 
         label={t("respond.beside.how")}
         isAsking
         left={at.point.claims.length}
-        run={wrong ? null : run}
+        run={wrong || !isHere ? null : run}
         done={t(isClaim ? "respond.beside.claimed" : "respond.beside.taken_out")}
         not={t(isChanged ? "respond.beside.changed" : "respond.beside.not")}
         unsure={t("respond.write.unsure")}

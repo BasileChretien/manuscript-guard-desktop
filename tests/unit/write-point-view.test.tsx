@@ -138,6 +138,19 @@ test("where the file was saved meanwhile nothing is lost on either side", async 
   expect(asked(app)).toEqual({ ...its("2.1", SECOND), response: "Mine." });
 });
 
+test("an answer is not taken for one to another comment that has its number now", async () => {
+  const app = await answering(now([UNANSWERED, NOT_DONE]));
+  await write(app, ANSWER, "Forty adults.");
+  // A co-author put a point before it, which is not answered yet either.
+  const other = { ...UNANSWERED, comment: "Why were children left out?" };
+  await app.changes();
+  await app.ends("respond", now([other, { ...UNANSWERED, id: "1.4" }, NOT_DONE], LATER), 1);
+  expect(shown()).toHaveTextContent("Why were children left out?");
+  expect(field(ANSWER)).toHaveValue("Forty adults.");
+  const told = within(shown()).getByText(/no longer the one that you wrote for/);
+  expect(told.parentElement).toHaveTextContent(UNANSWERED.comment);
+});
+
 test("a refusal for another reason is told in the engine's words, and what was typed stays", async () => {
   const app = await answering(now([NOT_DONE]));
   await write(app, ANSWER, "Mine.");
@@ -240,6 +253,45 @@ test("a point that could not be added keeps what was typed for it", async () => 
   const went = screen.getByRole("region", { name: "How adding the point goes" });
   expect(went).toHaveTextContent("The point was not added. What the engine says of it is below.");
   expect(screen.getByLabelText(/^The comment/)).toHaveValue("And?");
+});
+
+test("what is typed to add a point is there when the person comes back, until they drop it", async () => {
+  const app = await answering(now([UNANSWERED, NOT_DONE]));
+  const COMMENT = "A long comment that was copied from the letter.";
+  await app.press("Add a point");
+  expect(screen.queryByText(/^You began to add a point/)).toBeNull();
+  await app.user.type(adding(/^The point/), "2.2");
+  await app.user.click(screen.getByLabelText(/^The comment/));
+  await app.user.paste(COMMENT);
+  await app.press("Go to the text");
+  await app.press("Back to point 1.3");
+  expect(screen.getByText(/^You began to add a point/)).toBeVisible();
+  expect(screen.getByText(/^What you typed for 1 point is not saved/)).toBeVisible();
+  await app.press("Add a point");
+  expect(screen.getByLabelText(/^The comment/)).toHaveValue(COMMENT);
+  expect(adding(/^The point/)).toHaveValue("2.2");
+  const form = screen.getByLabelText(/^The comment/).closest("form") as HTMLElement;
+  await app.user.click(within(form).getByRole("button", { name: "Drop what I typed" }));
+  await app.user.click(within(form).getByRole("button", { name: "Yes, drop it" }));
+  expect(screen.getByLabelText(/^The comment/)).toHaveValue("");
+  expect(adding(/^The reviewer/)).toHaveValue("reviewer-1");
+  expect(screen.queryByText(/^What you typed for/)).toBeNull();
+});
+
+test("what is typed for the next one while a point is being added is not lost", async () => {
+  const app = await answering(now([NOT_DONE]));
+  await app.press("Add a point");
+  await app.user.type(adding(/^The point/), "2.2");
+  await app.user.type(screen.getByLabelText(/^The comment/), "And?");
+  await app.press("Add this point");
+  await app.user.clear(adding(/^The point/));
+  await app.user.type(adding(/^The point/), "2.3");
+  const added = point("2.2", { state: "unanswered", response: "", comment: "And?" });
+  await app.ends("respond", now([NOT_DONE, added], LATER));
+  expect(shown()).toHaveAccessibleName("Point 2.2 of reviewer-1");
+  expect(screen.getByText(/^You began to add a point/)).toBeVisible();
+  await app.press("Add a point");
+  expect(adding(/^The point/)).toHaveValue("2.3");
 });
 
 test("a point is taken out once the person says so twice, and they are at the one after it", async () => {

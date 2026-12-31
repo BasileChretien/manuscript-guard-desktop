@@ -163,6 +163,9 @@ export class StandInEditor implements Edited {
     return { text, from, to };
   }
 
+  /** What was put in it, in order. */
+  readonly puts: string[] = [];
+
   select({ from, to }: Span): void {
     this.selected = [from, to];
     this.focus();
@@ -170,6 +173,7 @@ export class StandInEditor implements Edited {
 
   put({ from, to, text, cursor }: Change): void {
     const { text: before } = this;
+    this.puts.push(text);
     this.type(before.slice(0, from) + text + before.slice(to));
     this.selected = [cursor, cursor];
   }

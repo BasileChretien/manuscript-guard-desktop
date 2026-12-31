@@ -127,7 +127,7 @@ export function OneRound({
               )}
             </OnePoint>
           </div>
-          <AddPoint {...{ asking, round }} reviewer={at.reviewer} added={goTo} />
+          <AddPoint {...{ asking, drafts, round }} reviewer={at.reviewer} added={goTo} />
         </>
       )}
     </>
