@@ -23,7 +23,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
 import { noLetters } from "./letters.ts";
-import { command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
+import { CO_AUTHORS, command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
 export const CAPABLE = {
@@ -78,6 +78,7 @@ export async function opened(
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
+      coAuthors={CO_AUTHORS}
       rounds={new Rounds(turns, noLetters())}
       writing={writing}
       assistant={assistant}

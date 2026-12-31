@@ -18,7 +18,7 @@ import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
-import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
+import { AI_USES, CO_AUTHORS, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
 /** What the engine says of the project at `ROOT`. */
 export const NEXT = {
@@ -65,6 +65,7 @@ export async function ready({
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
       writing={writing}
       assistant={noAssistant()}

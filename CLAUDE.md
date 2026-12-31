@@ -55,6 +55,9 @@ which installs the pinned engine in `engine/.venv`.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
   and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.
+- `src/co-authors/`: "Co-authors", a page of the project that is open: the pages the engine makes for them,
+  what they sent back, and where each stands. A file is shown first, and only `record` in `co-authors.ts`
+  has one recorded, on the person's own yes to what was shown.
 - `src/dropped/`: what is dropped on the window, and where it goes.
 - `src/project/`: the project that is open, and those opened before. `turns.ts` lets what the person runs go before what the
   app runs by itself, so every desk is given the turns, never the session.
