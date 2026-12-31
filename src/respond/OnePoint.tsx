@@ -24,7 +24,8 @@ export function OnePoint({
   focused: boolean;
   /** Leads to words that the answer says the text has, where the text is beside this. */
   inText?: (words: string) => ReactNode;
-  /** What it takes to write in it, where the person can. */
+  /** What it takes to write in it, where the person can. Beside the text only what it claims is changed, and
+   * its words are read. */
   writing?: Writing;
   children?: ReactNode;
 } & Given) {
@@ -53,7 +54,7 @@ export function OnePoint({
       </p>
       {state === "refused" && <p>{t("respond.refused")}</p>}
       {state === "answered" && isClear && <p>{t("respond.clear")}</p>}
-      {writing ? (
+      {writing && !inText ? (
         <WriteWords {...{ writing, at }}>{about}</WriteWords>
       ) : (
         <ReadWords point={point}>{about}</ReadWords>
@@ -61,6 +62,8 @@ export function OnePoint({
       {claims.length > 0 && (
         <>
           <h4>{t("respond.claims")}</h4>
+          {/* The engine looks at none before, and nothing found of one would read as nothing wrong. */}
+          {state === "unanswered" && <p>{t("respond.unchecked")}</p>}
           {copy !== null && claims.some(({ kind }) => kind === "text") && (
             <p>
               {t("respond.kept")} <PersonText>{copy}</PersonText>

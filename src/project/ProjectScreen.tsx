@@ -127,7 +127,12 @@ export function ProjectScreen({
     };
     if (point === null) return <WriteScreen {...page} />;
     return (
-      <WriteForPoint {...page} rounds={rounds} at={point} toPoint={() => setBeside("answer")} />
+      <WriteForPoint
+        {...{ ...page, rounds, choose }}
+        named={state.folder}
+        at={point}
+        toPoint={() => setBeside("answer")}
+      />
     );
   }
   if (beside === "assistant" && tools) {

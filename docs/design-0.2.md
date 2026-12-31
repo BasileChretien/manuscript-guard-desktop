@@ -543,6 +543,17 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
 4. **A change.** The person makes it in the text, or accepts a proposal. They select the new words and
    press "This answers point 2.3". The engine writes the claim: the whole sentences they stand in, or
    the whole title, heading or table cell, in this section.
+
+   As it was built (2026-12-31):
+   - The button is over the point that stands beside the text. It takes the words that are selected as the
+     file holds them, with a value as its code, and the line they begin in, so that words which stand twice
+     are the ones the person means.
+   - Text that is not saved is saved first, since the engine reads the file. Where it cannot be saved,
+     nothing is written in the answer.
+   - The claim is written where the words are in the text, new or not. Whether they are new stands with the
+     claim, as for every other one.
+   - A claim can be taken out there too, since what was claimed by mistake is seen beside the text.
+   - The app offers no other kind of claim.
 5. **No change.** "We did not do this, and why" is an answer too, and asks for the reason.
 6. **The end.** When every point is answered and no claim is refused, the page makes the response letter
    as a Word document, and the copy of the paper with its changes marked. Until then it says which
