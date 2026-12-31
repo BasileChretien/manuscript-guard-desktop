@@ -1045,7 +1045,7 @@
   },
   "assistant": {
     "title": "Ask the assistant",
-    "says": "An AI model reads your paper with the engine’s tools, and answers what you ask about it. It speaks only when you ask, and it changes nothing. It can be wrong: only the checks say what is right in the paper.",
+    "says": "An AI model reads your paper with the engine’s tools, answers what you ask about it, and can propose changes to its text. It speaks only when you ask, and nothing it proposes is in the text before you accept it. It can be wrong: only the checks say what is right in the paper.",
     "kept": "What is said is held in memory, and in no file. It goes when you close the project or the app.",
     "back": "Back to the project",
     "choose": {
@@ -1107,7 +1107,8 @@
       "waiting": "A tool waits for another run in this paper to end:",
       "save_and_send": "Save and send",
       "unsaved": "There is text you typed and have not saved. The model reads what is saved, so the text is saved first.",
-      "not_saved": "Not all of the text could be saved, so nothing was sent. The page for writing says why."
+      "not_saved": "Not all of the text could be saved, so nothing was sent. The page for writing says why.",
+      "fresh_waits": "The changes that wait for your answer go with this one."
     },
     "use": {
       "waits": "waits for another run to end",
@@ -1144,8 +1145,8 @@
     "over": "The engine that held this conversation has ended, so nothing more can be said in it.",
     "letter": {
       "title": "The journal’s letter",
-      "says_one": "The model may not read the letter of round {{rounds, list}}, or what the reviewers wrote, until you say so. Tools that quote it do not run before that, and the check of the paper is one.",
-      "says_other": "The model may not read the letters of rounds {{rounds, list}}, or what the reviewers wrote, until you say so for each. Tools that quote one do not run before that, and the check of the paper is one.",
+      "says_one": "The model may not read the letter of round {{rounds, list}}, or what the reviewers wrote, until you say so. The check of the paper runs without what quotes them, and tells the model only how many findings that leaves out.",
+      "says_other": "The model may not read the letters of rounds {{rounds, list}}, or what the reviewers wrote, until you say so for each. The check of the paper runs without what quotes them, and tells the model only how many findings that leaves out.",
       "ask": "Let it read the letter of round {{round, number}}",
       "question": "Let the assistant read the letter of round {{round, number}}?",
       "sends": "What can go then:",
@@ -1160,6 +1161,89 @@
       "begin": "The conversation did not begin.",
       "turn": "Nothing was sent.",
       "back": "Nothing was sent. Your message is back in its field."
+    },
+    "recorded": "That you had this conversation is kept with the paper, in its folder ai-use: the provider, the model, and each change you accept. The page “How AI was used” shows it.",
+    "proposed": {
+      "title_one": "{{count, number}} change waits for your answer",
+      "title_other": "{{count, number}} changes wait for your answer",
+      "says": "A change you accept is saved in the file at once, and the record of how AI was used keeps it.",
+      "compares": "The engine compares the numbers, the codes and the citations of each change with the words it replaces. How strongly a sentence claims is compared in English only.",
+      "again": "You had accepted this change, and the engine stopped before it was written. It is not in the text.",
+      "report": "What the engine says of this change:",
+      "translation": "Of a translation, the engine compares the numbers, the codes and the citations. It cannot tell whether both say the same.",
+      "shown": "The change",
+      "legend": "Struck through is what goes, and underlined is what comes.",
+      "goes": "Goes:",
+      "comes": "Comes:",
+      "why": "The model’s reason:",
+      "parts": "Which of these to take",
+      "blank": "a space or a line end",
+      "own": "The words to put there",
+      "own_help": "The engine checks your words as it does the model’s.",
+      "word": "Change the words",
+      "unword": "Back to the words proposed",
+      "purpose": "What this change does",
+      "purpose_help": "The record keeps this, and it decides what the change may do to the numbers.",
+      "record": "For the record, this change is:",
+      "purposes": {
+        "editing": "the same in other words",
+        "drafting": "something new",
+        "translation": "the same in another language"
+      },
+      "accept": "Accept",
+      "save_and_accept": "Save and accept",
+      "leave": "Leave it out",
+      "see": "See it in the text",
+      "no_place": "The app cannot tell which place in the text this is. The words are there more than once, or no longer as they are shown here.",
+      "typed": "The words you typed for a change that is gone. They are kept nowhere else, so copy them if you want them.",
+      "unsaved": "There is text in this file that you typed and have not saved. It is saved with the change.",
+      "doing": {
+        "taking": "Writing it in the text.",
+        "leaving": "Leaving it out."
+      },
+      "not_taken": {
+        "title": "Nothing was written.",
+        "changed": "The file was changed outside the app since it was read. Look at what it says now, then answer again.",
+        "gone": "The file is no longer there, or no longer one of the paper’s text.",
+        "unsettled": "There are two versions of this text, and you have to choose between them first.",
+        "not-opened": "The file could not be opened.",
+        "not-taken": "The engine does not let this change in:",
+        "unreadable": "The engine answered in a way this version of the app cannot read. Look in the text whether the change is there."
+      },
+      "answered": {
+        "as proposed": "The change was written in the text and saved. Undo in the text gives the old words back. The record keeps that you accepted it.",
+        "in part": "What you took of the change was written in the text and saved. Undo in the text gives the old words back. The record keeps that you accepted it in part.",
+        "changed": "The change was written in the text in your words, and saved. Undo in the text gives the old words back. The record keeps that you accepted it with changes of yours.",
+        "left-out": "The change is left out. Nothing was written in the text.",
+        "gone": "The engine no longer holds this change: it was answered already, or its conversation has ended. Nothing was written now.",
+        "over": "The engine stopped, and the changes that waited went with it. None of them is in the text.",
+        "not-known": "The engine stopped as it was writing this change. If it is not in the text, you are asked again here once the engine runs."
+      },
+      "chips": {
+        "waits": "waits for your answer",
+        "later": "to be answered once the model has ended",
+        "as proposed": "accepted",
+        "in part": "accepted in part",
+        "changed": "accepted, in your words",
+        "left-out": "left out",
+        "gone": "no longer there",
+        "over": "not answered",
+        "not-known": "not known whether it is in the text"
+      },
+      "unreadable": "The model proposed a change that this version of the app cannot read. It is not in the text.",
+      "ask": {
+        "title": "Is this change in the text?",
+        "says": "You had accepted it, and the engine stopped as it was being written. The file was changed since, so only you can tell.",
+        "on": "You accepted it on:",
+        "yes": "It is in the text",
+        "no": "It is not",
+        "look": "Look in the text",
+        "failed": "The engine did not take your answer."
+      },
+      "unread": "A change was being written in these files when the engine stopped, and the engine cannot look at them now:",
+      "failed": "The engine could not say whether a change was being written when it last stopped.",
+      "look": "Look again",
+      "go": "Go to the assistant’s changes"
     }
   },
   "providers": {

@@ -56,6 +56,8 @@ export function WriteScreen({
   const { files, failed, at, opening, unopened } = paper.state;
   // A file the person went to by its name takes the focus to its text, and the first one does not.
   const [chosen, setChosen] = useState<string | null>(null);
+  /** Whether they come for words of a text, which then has the focus. */
+  const [isLed] = useState(() => paper.state.at?.isLed ?? false);
   /** Still to be put, in whichever file they go to. */
   const [toPut, setToPut] = useState(statement);
   useEffect(() => {
@@ -83,7 +85,7 @@ export function WriteScreen({
     open: (command: Command) => leave(() => open(command)),
   };
   return (
-    <Card title={t("write.title")} focused>
+    <Card title={t("write.title")} focused={!isLed}>
       <p>
         <PersonText>{root}</PersonText>
       </p>

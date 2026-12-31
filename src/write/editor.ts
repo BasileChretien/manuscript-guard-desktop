@@ -104,7 +104,7 @@ export class Editor {
   readonly #tellNamed: Given["names"];
 
   /** Where the text is scrolled to while it is off the page, which forgets it. */
-  #held: ReturnType<EditorView["scrollSnapshot"]> | null = null;
+  #held: StateEffect<unknown> | null = null;
 
   constructor({ text, format, label, typed, save, at, names, offers, offersLabel }: Given) {
     this.#tellAt = at;
@@ -195,6 +195,13 @@ export class Editor {
       userEvent: "input.complete",
       scrollIntoView: true,
     });
+    this.#comesTo(cursor);
+  }
+
+  /** Off the page nothing is scrolled, and the text is to be there once it is back. */
+  #comesTo(at: number): void {
+    if (this.#box.isConnected) return;
+    this.#held = EditorView.scrollIntoView(at, { y: "center" });
   }
 
   /** Shows the text as somebody else left it: the file as it is, or a text made from `accepted`. A word
@@ -314,6 +321,7 @@ export class Editor {
       selection,
       effects: EditorView.scrollIntoView(selection, { y: "center" }),
     });
+    this.#comesTo(from);
     this.#view.focus();
   }
 
