@@ -26,12 +26,18 @@ export function useDrops(drops: Drops, take: ((things: readonly Thing[]) => bool
   return { over: over && take !== null, unknown, goOn };
 }
 
+/** What the audit's page is about, by the names of the catalogue. */
+function pageOf({ held, compares }: Form) {
+  if (compares) return "again";
+  return held ? "held" : "audit";
+}
+
 /** What can be dropped, said over the window while files are held there. */
 export function DropHere({ form }: { form: Form | null }) {
   const { t } = useTranslation();
   return (
     <div className="drop-here">
-      <p>{t(form ? (form.again ? "drop.again_says" : "drop.audit_says") : "drop.says")}</p>
+      <p>{t(form ? `drop.${pageOf(form)}_says` : "drop.says")}</p>
     </div>
   );
 }
@@ -41,7 +47,7 @@ export function Unknown({ form }: { form: Form | null }) {
   const { t } = useTranslation();
   return (
     <p role="alert" className="note unknown">
-      {t(form ? (form.again ? "drop.again_nothing" : "drop.audit_nothing") : "drop.nothing")}
+      {t(form ? `drop.${pageOf(form)}_nothing` : "drop.nothing")}
     </p>
   );
 }

@@ -14,6 +14,7 @@ import type { KeyShell } from "../settings/providers.ts";
 import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
+import type { TheirShell } from "./theirs.ts";
 
 export const tauriShell: Shell = {
   start: (on) => {
@@ -59,8 +60,14 @@ export const tauriChoose: Choose = {
 };
 
 export const tauriAuditFiles: AuditFiles = {
-  make: () => invoke("audit_files_new"),
-  save: (which, name) => invoke("audit_file_save", { which, name }),
+  make: (theirs) => invoke("audit_files_new", { theirs }),
+  save: (which, name, theirs) => invoke("audit_file_save", { which, name, theirs }),
+  drop: (theirs) => invoke("audit_files_drop", { theirs }),
+};
+
+export const tauriTheirs: TheirShell = {
+  marked: (folder) => invoke("theirs_marked", { folder }),
+  copied: (place) => invoke("theirs_copied", { place }),
 };
 
 export const tauriDocuments: Documents = {
@@ -80,6 +87,12 @@ export const tauriWatcher: Watcher = {
 export const tauriRecent: Kept = {
   read: () => invoke("projects_recent"),
   write: (projects) => invoke("projects_keep", { projects }),
+};
+
+/** The papers somebody else wrote that were opened last. */
+export const tauriTheirRecent: Kept = {
+  read: () => invoke("theirs_recent"),
+  write: (folders) => invoke("theirs_keep", { folders }),
 };
 
 export const tauriCopies: HeldCopies = {

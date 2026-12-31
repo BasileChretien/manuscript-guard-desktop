@@ -7,6 +7,7 @@ import { App } from "./App.tsx";
 import { AiUses } from "./ai-use/ai-use.ts";
 import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
+import { TheirFolder } from "./audit/their-folder.ts";
 import { Builds } from "./build/build.ts";
 import { Desk } from "./commands/desk.ts";
 import { LiveChecks } from "./engine/live.ts";
@@ -32,6 +33,8 @@ import {
   tauriLive,
   tauriRecent,
   tauriShell,
+  tauriTheirRecent,
+  tauriTheirs,
   tauriWatcher,
 } from "./shell/tauri.ts";
 import { Editor } from "./write/editor.ts";
@@ -45,7 +48,8 @@ const session = new Session(tauriShell);
 const turns = new Turns(session);
 const providers = new Providers(turns, tauriKeys);
 // The audit has a desk of its own: what is filled in there is not what a tool is given.
-const audit = new Audit(new Desk(turns), tauriAuditFiles);
+const theirs = new TheirFolder(turns, tauriTheirs, new Recent(tauriTheirRecent));
+const audit = new Audit(new Desk(turns), tauriAuditFiles, theirs);
 const joins = () => session.state.kind === "ready" && joinsNext(session.state.capabilities);
 const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);

@@ -38,7 +38,7 @@ test.each([
   ["two papers", [PAPER, file("C:\\b.pdf")], null],
   ["nothing with a name", [], null],
 ] as const)("%s, dropped on the audit's page", (_, things, where) => {
-  expect(landing([...things], { named: false, again: false })).toEqual(where);
+  expect(landing([...things], { named: false, held: false, compares: false })).toEqual(where);
 });
 
 test.each([
@@ -50,8 +50,21 @@ test.each([
   ["a folder", [folder("C:\\r")], null],
   ["nothing with a name", [], null],
 ] as const)("%s, dropped where the form is for a revised version", (_, things, where) => {
-  expect(landing([...things], { named: true, again: true })).toEqual(where);
-  expect(landing([...things], { named: false, again: true })).toEqual(where);
+  expect(landing([...things], { named: true, held: true, compares: true })).toEqual(where);
+  expect(landing([...things], { named: false, held: true, compares: true })).toEqual(where);
+});
+
+test.each([
+  ["a paper", [PAPER], { to: "again", paper: PAPER.path }],
+  ["two papers", [PAPER, file("C:\\letter.docx")], null],
+  ["a paper and a table", [PAPER, file("C:\\t.csv")], null],
+  [
+    "a table and a folder",
+    [file("C:\\t.csv"), folder("C:\\r")],
+    { to: "audit", paper: null, outputs: ["C:\\t.csv", "C:\\r"] },
+  ],
+] as const)("%s, dropped where one version in the folder is read alone", (_, things, where) => {
+  expect(landing([...things], { named: true, held: true, compares: false })).toEqual(where);
 });
 
 test.each([
@@ -70,5 +83,5 @@ test.each([
     { to: "audit", paper: "C:\\p.markdown", outputs: [] },
   ],
 ] as const)("%s, dropped where the form names a paper already", (_, things, where) => {
-  expect(landing([...things], { named: true, again: false })).toEqual(where);
+  expect(landing([...things], { named: true, held: false, compares: false })).toEqual(where);
 });

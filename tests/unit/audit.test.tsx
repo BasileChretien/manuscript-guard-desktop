@@ -6,15 +6,19 @@ import {
   audited,
   auditing,
   CHECK,
+  FOLDER,
   FOUND,
+  kept,
   LOOKS_UP,
   label,
+  MADE,
   opened,
   type Ready,
   radio,
   ready,
   reviewing,
   run,
+  sent,
   WITH_AUDIT,
   words,
 } from "../support/audit-page.tsx";
@@ -25,6 +29,8 @@ const WOULD_ASK = {
   ...{ gate: "G7", section: "References (G7)", code: "would-ask", severity: "info", key: "b" },
   message: "entry 1: would ask Crossref for doi:10.1000/invented.1",
 };
+/** The file of the version that is kept. */
+const PAPER = "C:\\reviews\\Review A\\version-1\\theirs.pdf";
 const TOLD = { ok: true, findings: [WOULD_ASK] };
 
 const SCREENS: Record<string, () => Promise<Ready>> = {
@@ -34,7 +40,7 @@ const SCREENS: Record<string, () => Promise<Ready>> = {
     await app.press(words("audit.run"));
     return app;
   },
-  "the form for somebody else's paper": () => reviewing(),
+  "the form for somebody else's paper that is kept": () => reviewing(),
   "somebody else's paper, with what a lookup would send": async () => {
     const app = await reviewing();
     await app.user.click(label("audit.lookup"));
@@ -231,7 +237,7 @@ test("what is changed after the press is not in the audit that was agreed to", a
   await user.click(label("audit.lookup"));
   await user.clear(label("audit.paper"));
   await user.type(label("audit.paper"), "C:/others/two.md");
-  resolve(await FILES.make());
+  resolve(await FILES.make(null));
   await waitFor(() => expect(runs()).toHaveLength(1));
   expect(runs()[0].params).toMatchObject({
     folder: "C:/papers",
@@ -240,7 +246,7 @@ test("what is changed after the press is not in the audit that was agreed to", a
   expect(runs()[0].params.values).not.toHaveProperty("lookup");
   await ends({ json: FOUND });
   await press("Save the report as a PDF");
-  expect(files.save).toHaveBeenLastCalledWith("report", "one - audit");
+  expect(files.save).toHaveBeenLastCalledWith("report", "one - audit", null);
 });
 
 test("while it runs it says the step in words, and a step it has no word for as it is", async () => {
@@ -259,12 +265,12 @@ test("what it found is shown, and its files are saved under the paper's name", a
   // The name is that of the paper that was audited, whatever is filled in since.
   await user.clear(label("audit.paper"));
   await press("Save the report as a PDF");
-  expect(files.save).toHaveBeenLastCalledWith("report", "論文 - audit");
+  expect(files.save).toHaveBeenLastCalledWith("report", "論文 - audit", null);
   // Closed without a place, nothing was saved and nothing is said.
   expect(screen.queryByText("It is saved.")).toBeNull();
   files.save.mockResolvedValueOnce(true);
   await press("Save a copy of the paper with comments");
-  expect(files.save).toHaveBeenLastCalledWith("commented", "論文 - with comments");
+  expect(files.save).toHaveBeenLastCalledWith("commented", "論文 - with comments", null);
   expect(await screen.findByText("It is saved.")).toBeInTheDocument();
 });
 
@@ -318,7 +324,7 @@ test("a report that could not be written is named, with what was found and the o
   // Of what was not written there is nothing to save.
   expect(screen.queryByRole("button", { name: "Save the report as a PDF" })).toBeNull();
   await press("Save a copy of the paper with comments");
-  expect(files.save).toHaveBeenLastCalledWith("commented", "論文 - with comments");
+  expect(files.save).toHaveBeenLastCalledWith("commented", "論文 - with comments", null);
 });
 
 test("with neither file written there is nothing to save, and what was found is there", async () => {
@@ -437,13 +443,12 @@ describe("whose paper it is", () => {
   });
 
   test("is kept while the person looks at another page", async () => {
-    const { press, user } = await reviewing();
-    await user.click(label("audit.cited"));
+    const { press } = await sent();
     await press("All tools");
     await press("Audit a paper");
     expect(radio("audit.whose.theirs")).toBeChecked();
-    expect(label("audit.cited")).toBeChecked();
     expect(label("audit.paper")).toHaveValue("C:/papers/theirs.pdf");
+    expect(label("audit.keep.name")).toHaveValue("Review A");
   });
 
   const NEXT = "C:/reviews/theirs.pdf";
@@ -476,38 +481,21 @@ describe("whose paper it is", () => {
     await app.press("Audit the paper");
     expect(screen.getByText("Say whose paper it is.")).toBeInTheDocument();
     expect(app.runs()).toEqual([]);
+    // One that was sent to them is kept first, and none is read by this.
     await app.user.click(radio("audit.whose.theirs"));
-    await run(app);
-    expect(app.runs()[0].params.values).toMatchObject({ lookup: true, dry_run: true });
+    expect(screen.queryByRole("button", { name: "Audit the paper" })).toBeNull();
   });
 
   test("holds for the paper as it is typed, and for what is named after it", async () => {
-    const app = await reviewing("C:/papers/theirs.pdf{Enter}C:/papers/supplement.pdf");
-    expect(radio("audit.whose.theirs")).toBeChecked();
-    await app.user.click(label("audit.cited"));
+    const app = await auditing();
+    await app.user.type(label("audit.paper"), "C:/papers/p.pdf{Enter}C:/papers/supplement.pdf");
+    expect(radio("audit.whose.mine")).toBeChecked();
     await app.user.type(label("audit.paper"), "{Enter}C:/papers/figures.pdf");
-    expect(radio("audit.whose.theirs")).toBeChecked();
-    expect(label("audit.cited")).toBeChecked();
+    expect(radio("audit.whose.mine")).toBeChecked();
     // Written in capitals it is the same file.
     await app.user.clear(label("audit.paper"));
-    await app.user.type(label("audit.paper"), "c:/PAPERS/theirs.pdf");
-    expect(radio("audit.whose.theirs")).toBeChecked();
-  });
-
-  test("what is said of one paper is not said of the next, and stays with the same one", async () => {
-    const app = await reviewing("C:/papers/one.pdf");
-    await app.user.click(radio("audit.kind.trial"));
-    await app.user.click(label("audit.cited"));
-    await app.user.clear(label("audit.paper"));
-    await app.user.type(label("audit.paper"), "C:/papers/two.pdf");
-    await app.user.click(radio("audit.whose.theirs"));
-    expect(radio("audit.kind.neither")).toBeChecked();
-    expect(label("audit.cited")).not.toBeChecked();
-    // Said again of the same paper, it stays.
-    await app.user.click(radio("audit.kind.trial"));
-    await app.user.click(radio("audit.whose.mine"));
-    await app.user.click(radio("audit.whose.theirs"));
-    expect(radio("audit.kind.trial")).toBeChecked();
+    await app.user.type(label("audit.paper"), "c:/PAPERS/p.pdf");
+    expect(radio("audit.whose.mine")).toBeChecked();
   });
 
   test("the person's own paper is asked nothing that only a reviewer is", async () => {
@@ -536,18 +524,19 @@ describe("somebody else's paper", () => {
     expect(more).toHaveTextContent("--minimum");
   });
 
-  test("is audited as any other where the person asks for no more", async () => {
+  test("is audited in its folder, where the engine finds it, with its files there", async () => {
     const app = await reviewing();
     await run(app);
     expect(app.runs()[0].params).toEqual({
       command: "audit",
-      folder: "C:/papers",
+      folder: FOLDER,
       values: {
-        paper: ["C:/papers/theirs.pdf"],
+        paper: [FOLDER],
         json: true,
         ...{ pdf: "C:/temp/audit.pdf", report_draft: "C:/temp/draft.md" },
       },
     });
+    expect(app.files.make).toHaveBeenLastCalledWith(FOLDER);
   });
 
   test.each(["trial", "observational"])("of the kind %s is audited as that", async (kind) => {
@@ -570,7 +559,7 @@ describe("somebody else's paper", () => {
     await app.ends({ json: FOUND });
     expect(screen.getByText(words("audit.quote_it"))).toBeInTheDocument();
     await app.press("Save the citations");
-    expect(app.files.save).toHaveBeenLastCalledWith("cited", "theirs - citations");
+    expect(app.files.save).toHaveBeenLastCalledWith("cited", "theirs - citations", FOLDER);
   });
 
   test("has no file of citations to save where it could not be written", async () => {
@@ -600,20 +589,16 @@ describe("somebody else's paper", () => {
     expect(question).toHaveTextContent(/can point to it/);
     await app.press("Not now");
     expect(app.runs()).toHaveLength(1);
-    // What is filled in since is not what the person has seen, and each place says which paper it is.
-    await app.user.clear(label("audit.paper"));
-    await app.user.type(label("audit.paper"), "C:/others/two.pdf");
+    // Each place says which paper it is.
     const told = screen.getByText(/^Nothing was sent\./).parentElement;
-    expect(told).toHaveTextContent("C:/papers/theirs.pdf");
+    expect(told).toHaveTextContent(PAPER);
     await app.press("Look the references up now");
-    const again = await screen.findByRole("alertdialog");
-    expect(again).toHaveTextContent("C:/papers/theirs.pdf");
-    expect(again).not.toHaveTextContent("two.pdf");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(PAPER);
     await app.press("Run it");
     await waitFor(() => expect(app.runs()).toHaveLength(2));
     const { folder, values } = app.runs()[1].params;
-    expect(folder).toBe("C:/papers");
-    expect(values).toMatchObject({ lookup: true, paper: ["C:/papers/theirs.pdf"] });
+    expect(folder).toBe(FOLDER);
+    expect(values).toMatchObject({ lookup: true, paper: [FOLDER] });
     expect(values).not.toHaveProperty("dry_run");
     await app.ends({ json: FOUND });
     expect(screen.queryByText(/^Nothing was sent\./)).toBeNull();
@@ -661,11 +646,6 @@ describe("somebody else's paper", () => {
     await app.user.click(radio("audit.whose.theirs"));
     expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(words("findings.skill"));
-    // What was audited as somebody else's stays so until it is audited again.
-    await run(app, 2);
-    await app.ends({ json: FOUND });
-    await app.user.click(radio("audit.whose.mine"));
-    expect(document.body).not.toHaveTextContent(words("findings.skill"));
   });
 
   test("has the start of a report to save, which the person's own has not", async () => {
@@ -675,7 +655,8 @@ describe("somebody else's paper", () => {
     await app.ends({ json: FOUND });
     expect(screen.getByText(words("audit.draft_is"))).toBeInTheDocument();
     await app.press("Start my report");
-    expect(app.files.save).toHaveBeenCalledWith("draft", "theirs - my report");
+    expect(app.files.save).toHaveBeenCalledWith("draft", "theirs - my report", FOLDER);
+    // Saved there, it is a file of the person's in the folder.
     app.view.unmount();
     const own = await audited();
     expect(own.runs()[0].params.values).not.toHaveProperty("report_draft");
@@ -694,10 +675,6 @@ describe("somebody else's paper", () => {
     await app.ends({ json: FOUND });
     // It is where the person said, and the app has none to save.
     expect(screen.queryByRole("button", { name: "Start my report" })).toBeNull();
-    await app.user.click(radio("audit.whose.theirs"));
-    expect(screen.queryByLabelText(/^--report-draft/)).toBeNull();
-    await run(app, 2);
-    expect(app.runs()[1].params.values).toMatchObject({ report_draft: "C:/temp/draft.md" });
   });
 
   test("that was not audited is not offered to be looked up", async () => {
@@ -714,6 +691,9 @@ describe("somebody else's paper", () => {
     await app.user.type(screen.getByLabelText(/^--cited/), "cited.md");
     await app.user.click(screen.getByLabelText(/^--dry-run/));
     await app.user.click(radio("audit.whose.theirs"));
+    await app.user.type(label("audit.keep.place"), "C:/reviews");
+    await app.press(words("audit.keep.run"));
+    await app.tells(1, kept(MADE));
     await run(app);
     expect(app.runs()[0].params.values).not.toHaveProperty("cited");
     expect(app.runs()[0].params.values).not.toHaveProperty("dry_run");

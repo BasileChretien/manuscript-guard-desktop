@@ -1,9 +1,14 @@
 //! The files that go with an audit: its report as a PDF, the paper with its findings as Word comments,
 //! each citation beside its sentence, and the start of a reviewer's own report, which a comparison of
-//! two versions has too. The engine writes them as it reads, to a folder made here for that run alone. The person saves a copy of one, and Windows asks them where: the window says
-//! which file, and never names a place. The files hold what the paper says, so the folder goes when
-//! another audit begins and when the app ends. One that a crash left goes when the app starts again. An
-//! empty one goes at the first audit or start once it is a minute old: another app may be making it.
+//! two versions has too. The engine writes them as it reads, to a folder made here for that run alone.
+//! The person saves a copy of one, and Windows asks them where: the window says which file, and never
+//! names a place. The files hold what the paper says, so the folder goes when another audit begins and
+//! when the app ends. One that a crash left goes when the app starts again. An empty one goes at the
+//! first audit or start once it is a minute old: another app may be making it.
+//!
+//! Of a paper somebody else wrote the folder is made in that paper's own, which the engine marked, so
+//! that nothing of it is anywhere else. One that a crash left there goes at the next audit of the paper,
+//! or as the paper is about to be deleted.
 
 use std::fs::{self, DirEntry, File, OpenOptions};
 use std::io::{Error, ErrorKind, Result as Done};
@@ -16,6 +21,8 @@ use engine_host::Fault;
 use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+
+use crate::theirs;
 
 /// How the name of each folder begins.
 const NAME: &str = "manuscript-guard-audit-";
@@ -181,32 +188,55 @@ fn proposed(name: &str, ending: &str) -> String {
     format!("{name}.{ending}")
 }
 
-/// Makes a folder for the next audit, and says where in it the engine is to write each file.
+/// The marked folder that the window names: it can have a folder made in no other.
+fn theirs(folder: &Path) -> Done<PathBuf> {
+    theirs::marked(folder).ok_or_else(|| Error::from(ErrorKind::NotFound))
+}
+
+/// Makes a folder for the next audit, and says where in it the engine is to write each file. `theirs`
+/// is the folder of the paper, where somebody else wrote it.
 #[tauri::command(async)]
-pub fn audit_files_new(files: State<'_, AuditFiles>) -> Result<Places, Fault> {
-    files
-        .make(&std::env::temp_dir())
+pub fn audit_files_new(
+    files: State<'_, AuditFiles>,
+    theirs: Option<PathBuf>,
+) -> Result<Places, Fault> {
+    let among = theirs.map_or_else(|| Ok(std::env::temp_dir()), |folder| self::theirs(&folder));
+    among
+        .and_then(|among| files.make(&among))
         .map_err(|error| Fault::new("no-folder", Some(error.to_string())))
 }
 
+/// Removes them, as the paper somebody else wrote is about to be deleted: what the app has there is not
+/// the person's to be asked about. What cannot be removed is, and is in the engine's list.
+#[tauri::command(async)]
+pub fn audit_files_drop(files: State<'_, AuditFiles>, theirs: PathBuf) {
+    files.finish();
+    if let Ok(folder) = self::theirs(&theirs) {
+        sweep(&folder, SystemTime::now());
+    }
+}
+
 /// Has Windows ask where a copy of one goes, under the name proposed, and gives whether the person
-/// chose a place.
+/// chose a place. It begins in the folder of the paper, where somebody else wrote it.
 #[tauri::command(async)]
 pub fn audit_file_save(
     window: WebviewWindow,
     files: State<'_, AuditFiles>,
     which: Which,
     name: String,
+    theirs: Option<PathBuf>,
 ) -> Result<bool, Fault> {
     let ending = which.ending();
-    let asked = window
+    let mut ask = window
         .dialog()
         .file()
         .set_parent(&window)
         .set_file_name(proposed(&name, ending))
-        .add_filter(ending, &[ending])
-        .blocking_save_file();
-    let Some(place) = asked else { return Ok(false) };
+        .add_filter(ending, &[ending]);
+    if let Some(folder) = theirs {
+        ask = ask.set_directory(folder);
+    }
+    let Some(place) = ask.blocking_save_file() else { return Ok(false) };
     let not_saved = |why: String| Fault::new("not-saved", Some(why));
     let to = place.into_path().map_err(|error| not_saved(error.to_string()))?;
     files.copy(which, &to).map_err(|error| not_saved(error.to_string()))?;
@@ -348,6 +378,25 @@ mod tests {
         files.make(&among.0).unwrap();
         assert!(!last.exists());
         assert_eq!(among.holds(), 1);
+    }
+
+    #[test]
+    fn of_somebody_elses_paper_they_are_in_its_own_folder_and_in_no_other() {
+        let among = Among::new("theirs");
+        assert!(theirs(&among.0).is_err());
+        assert!(theirs(Path::new("")).is_err());
+        fs::write(among.0.join(theirs::MARK), "").unwrap();
+        let version = among.0.join("version-1");
+        fs::create_dir(&version).unwrap();
+        // The folder itself, whatever in it the window names.
+        assert_eq!(theirs(&version).unwrap(), among.0);
+        let files = AuditFiles::default();
+        let places = files.make(&theirs(&among.0).unwrap()).unwrap();
+        assert!(places.report.starts_with(&among.0));
+        fs::write(&places.report, "what was found").unwrap();
+        files.finish();
+        // The mark and the paper stay.
+        assert_eq!(among.holds(), 2);
     }
 
     #[test]

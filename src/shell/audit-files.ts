@@ -4,12 +4,16 @@
 export const AUDIT_FILES = ["report", "commented", "cited", "draft"] as const;
 export type AuditFile = (typeof AUDIT_FILES)[number];
 
+/** `theirs` is the folder of a paper somebody else wrote, or `null` for one of the person's own. */
 export interface AuditFiles {
-  /** Where the next audit is to write each. Those of the audit before go. */
-  make: () => Promise<Record<AuditFile, string>>;
+  /** Where the next audit is to write each. Those of the audit before go. Of somebody else's paper they
+   * are in its folder, and nowhere else. */
+  make: (theirs: string | null) => Promise<Record<AuditFile, string>>;
   /** Has Windows ask where a copy goes, and gives whether the person chose a place. The name is
    * without an ending. */
-  save: (which: AuditFile, name: string) => Promise<boolean>;
+  save: (which: AuditFile, name: string, theirs: string | null) => Promise<boolean>;
+  /** Removes those in the folder of somebody else's paper. */
+  drop: (theirs: string) => Promise<void>;
 }
 
 /** What Windows said, which the shell quotes, or what refused the call. */

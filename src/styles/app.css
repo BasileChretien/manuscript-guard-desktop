@@ -559,6 +559,28 @@ dd {
   justify-content: flex-end;
 }
 
+/* Every file that would be deleted. The question and its answers stay in sight above and below. */
+.going {
+  max-height: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.going:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+/* The folder of a paper somebody else wrote. */
+.held {
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.held > .buttons {
+  margin-top: 1rem;
+}
+
 .progress {
   margin-bottom: 1rem;
   height: 6px;
@@ -1528,4 +1550,9 @@ main:has(.answers) {
 .counted {
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* What came with a version of a paper somebody else wrote, under its name. */
+.came-with {
+  margin: 0.2rem 0 0;
 }

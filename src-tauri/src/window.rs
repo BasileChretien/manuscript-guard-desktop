@@ -1,5 +1,7 @@
 //! The app's window. It is described in `tauri.conf.json`, and opened here and not by Tauri: the web view
-//! that draws it is then one that sends Microsoft no report of a crash (`crates/web-view`).
+//! that draws it is then one that sends Microsoft no report of a crash (`crates/web-view`). Nor does it
+//! keep what is typed in a form, as a browser does to offer it again: it can be the name of a paper that
+//! somebody else wrote, and it would stay when that is deleted.
 
 use tauri::{App, Manager, WebviewWindowBuilder};
 
@@ -11,9 +13,16 @@ pub fn open(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&folder)?;
     let environment = web_view::environment(&folder)?;
     for window in &app.config().app.windows {
-        WebviewWindowBuilder::from_config(app, window)?
+        let window = WebviewWindowBuilder::from_config(app, window)?
             .with_environment(environment.clone())
+            .general_autofill_enabled(false)
             .build()?;
+        // An earlier version kept it. Where that cannot be removed now, the next start tries again.
+        window.with_webview(|view| {
+            if let Err(fault) = web_view::forget_typed(&view.controller()) {
+                eprintln!("what was typed before could not be removed: {fault}");
+            }
+        })?;
     }
     Ok(())
 }
