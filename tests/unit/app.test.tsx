@@ -18,6 +18,7 @@ import { foreign, INVENTED, notTranslated } from "../support/invented-language.t
 import { StandInKeys } from "../support/keys.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   command,
   DOCUMENT,
@@ -72,6 +73,7 @@ async function drawn(name: keyof typeof STATES) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

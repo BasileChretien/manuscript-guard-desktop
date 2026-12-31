@@ -1,8 +1,17 @@
-// The page "Send it" in the built app: a pack is made from the app alone, its list of files is the
-// folder's, and once a word of the paper is changed it is said to be of an earlier version.
+// The page "Send it" in the built app: an author approves what was built and signs what needs it, a pack
+// is made from the app alone, its list of files is the folder's, and once a word of the paper is changed
+// all of these are said to be of an earlier version.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -29,6 +38,14 @@ describe("the page where a paper is made ready to be sent", () => {
 
   const press = (name: string | RegExp) => app.page.getByRole("button", { name }).click();
   const says = (what: string | RegExp) => app.page.getByText(what).first().waitFor(LONG);
+  const line = () => app.page.getByRole("region", { name: "Approvals and sign-offs" });
+  /** The person says who they are, in this form, and presses its button. */
+  const gives = async (form: string | RegExp, name: string, button: string) => {
+    const one = line().getByRole("form", { name: form });
+    await one.getByRole("button", { name: /Who are you/ }).click(LONG);
+    await app.page.getByRole("option", { name }).click();
+    await one.getByRole("button", { name: button }).click();
+  };
   /** Holds each size of the window to what everyone can read and use. */
   const looksRight = async (what: string) => {
     for (const [width, height] of [
@@ -44,7 +61,7 @@ describe("the page where a paper is made ready to be sent", () => {
 
   before(async () => {
     process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
-    await readyPaper(folder);
+    await readyPaper(folder, { toAssent: true });
     app = await RunningApp.start();
     app.page.on("console", (one) => {
       if (one.type() === "error") faults.push(one.text());
@@ -69,6 +86,36 @@ describe("the page where a paper is made ready to be sent", () => {
     await looksRight("the page before a pack is made");
   });
 
+  test("an author approves what was built, and signs what needs it, in their own name", {
+    ...LONGER,
+    skip: !APP_HAS_PANDOC,
+  }, async () => {
+    // Nothing is built, so there is nothing to have read.
+    await says(/^There is no document of this version to read/);
+    assert.equal(await line().getByRole("form", { name: "Approve this version" }).count(), 0);
+    await press("Build the paper");
+    await app.page.getByRole("button", { name: "Build it" }).click(LONG);
+    await app.page.getByRole("button", { name: /^Open/ }).first().waitFor(LONG);
+    await press(/^Back/);
+    await app.page.getByRole("button", { name: "Send it" }).click(LONG);
+    await says("It is of this version.");
+    await looksRight("the page before anybody approved");
+    const kept = join(folder, "approvals");
+    assert.equal(existsSync(kept), false);
+
+    await gives(
+      "Approve this version",
+      "Ada Example",
+      "I have read this version, and it may be sent",
+    );
+    await says(/1 of 2 authors have approved the paper as it is\. 0 of 1 thing/);
+    await gives(/^Signature 1/, "Ada Example", "I accept this");
+    await says(/1 of 1 thing that needs a signature is signed\./);
+    const files = readdirSync(kept, { recursive: true, encoding: "utf8" });
+    assert.equal(files.filter((one) => one.endsWith(".yaml")).length, 2, files.join());
+    await looksRight("the page once one approved and signed");
+  });
+
   test("a pack is made, its files are the folder's, and it is old once a word is changed", {
     ...LONGER,
     skip: !APP_HAS_PANDOC,
@@ -90,6 +137,7 @@ describe("the page where a paper is made ready to be sent", () => {
     writeFileSync(manuscript, text.replace(SENTENCE, "They are not very old."));
     await says(/^the submission pack is of an earlier version/);
     await says(/^To make again/);
+    await says("They approved an earlier version of the paper, not this one.");
     // Nobody has read it as it is now, so there is no new one, and the one of before is as it was.
     const before = readFileSync(join(packed, "MANIFEST.yaml"), "utf8");
     await press("Make the pack");

@@ -96,6 +96,23 @@ servers is marked.
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
 
+## An approval and a sign-off
+
+The app cannot know who is at the keyboard, so somebody has to judge whether the page says so clearly. The
+worked example will do.
+
+1. Open the copy of the example and press **Send it**. "Approvals and sign-offs" says how many authors have
+   approved the paper, and what needs a signature.
+2. Under "What an approval is of", open the document. Where there is none of this version, the page has a
+   button to build one, and nobody can approve before that. Read the title page and the declarations that
+   are shown there: an approval is of them too.
+3. Press **I have read this version, and it may be sent** before you choose a name. Nothing is written, and
+   the page asks who you are. Choose a name of the example, and press again. The author is said to have
+   approved it, with the day.
+4. Change a word of the paper. That author has now approved an earlier version, and the document that was
+   built is of an earlier version too.
+5. Where something needs a signature, read why, and who may give it. The list of names has nobody else.
+
 ## A pack for a journal
 
 It needs no account, but a person has to look at what a journal would receive. The worked example will do,

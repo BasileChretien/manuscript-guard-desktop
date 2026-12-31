@@ -18,6 +18,7 @@ import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
 import { Rounds } from "./respond/rounds.ts";
+import { Assents } from "./send/assents.ts";
 import { Providers } from "./settings/providers.ts";
 import {
   tauriAnswers,
@@ -73,6 +74,7 @@ createRoot(root).render(
       project={project}
       builds={builds}
       aiUses={new AiUses(turns)}
+      assents={new Assents(turns)}
       writing={writing}
       assistant={assistant}
       rounds={rounds}

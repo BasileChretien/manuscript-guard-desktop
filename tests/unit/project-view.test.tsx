@@ -14,6 +14,7 @@ import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Assents } from "../../src/send/assents.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { NOTHING_SAID, READING } from "../support/ai-use.ts";
 import { ASSISTANT, ended, SENDING } from "../support/assistant.ts";
@@ -115,6 +116,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       aiUses={new AiUses(turns)}
+      assents={new Assents(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}

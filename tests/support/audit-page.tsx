@@ -20,6 +20,7 @@ import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   command,
   DOCUMENT,
@@ -120,6 +121,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

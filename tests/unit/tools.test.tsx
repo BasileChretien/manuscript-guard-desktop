@@ -20,6 +20,7 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   command,
   DOCUMENT,
@@ -99,6 +100,7 @@ async function ready(document: unknown = WITH_SERVE) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

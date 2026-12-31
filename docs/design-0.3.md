@@ -274,6 +274,12 @@ engine refuses anybody else, as was tried. (`sign`, R13)
 the button here, not that they read. So the page says: "Press only for yourself." An approval that came by
 e-mail is still one, and the pack can be made without it.
 
+**As built (2027-01-01).** The engine says of each document which version of the paper it was made from, and
+not its day, so the page says the version. It offers no document of an earlier version, and nobody can
+approve by one. It shows the title page, who did what and the declarations beside the document, since an
+approval is of those too. What the engine leaves out of its list of sign-offs is named under it, so that an
+empty list does not say that nothing is left to sign.
+
 ## What never happens without the person
 
 | What                                                 | What the person does                                                     | What holds it in the engine                                                                                          |

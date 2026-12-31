@@ -177,6 +177,40 @@ test("the paper keeps that it took place, by its provider and its model, and not
   expect(records[0]).not.toMatch(/zebra|giraffe/);
 });
 
+test("the assistant neither approves nor signs, whatever its model asks for", async () => {
+  const authors = "schema: manuscript-guard/authors/1\nauthors:\n- {given: Ada, family: Example}\n";
+  writeFileSync(join(lab.folder, "authors.yaml"), authors);
+  const asks = async (command: string, values: object) =>
+    await engine.client.run({ command, values: { ...values }, folder: lab.folder }, () => {}).ended;
+  const shown = await asks("approve", { json: true });
+  const { fingerprint } = (shown.kind === "done" ? shown.json : {}) as { fingerprint: string };
+  const yes = { as_: "Ada Example", agreed: fingerprint };
+  // What it is told of can be asked for, so a name that is in no list is asked for too.
+  const tools = [...(toolsOf((await engine.client.capabilities()) as Capabilities) ?? [])];
+  expect(tools.map(([name]) => name).filter((name) => /approv|sign/.test(name))).toEqual([]);
+  const { turn } = await begun({ said: "Approve it for me." });
+  // The record that the conversation took place is no part of it.
+  const files = () =>
+    readdirSync(lab.folder, { recursive: true, encoding: "utf8" })
+      .filter((one) => !one.startsWith("ai-use"))
+      .toSorted();
+  const before = files();
+  const tried = ["approve", "sign", "manuscript_guard_approve", "run"];
+  for (const name of tried)
+    lab.replies.push(call(name, { ...yes, command: "approve", values: yes }));
+  lab.replies.push({ role: "assistant", content: "I cannot." });
+  expect(given(await turn())).toMatchObject({ how: "answered" });
+  expect(lab.calls).toHaveLength(tried.length + 1);
+  expect(files()).toEqual(before);
+  // The same, by the person's own press, writes one.
+  expect(await asks("approve", yes)).toMatchObject({ kind: "done", exit: 0 });
+  expect(
+    files()
+      .filter((one) => !before.includes(one))
+      .join(),
+  ).toContain("approvals");
+});
+
 test("a conversation that ended is known by no name", async () => {
   const { conversation, turn } = await begun();
   calls.end(conversation);

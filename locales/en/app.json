@@ -876,6 +876,102 @@
     "title": "Send it",
     "says": "What a journal receives is made here, from your paper. The app sends nothing to a journal. You do that yourself, on the journal’s site.",
     "lines": "What there is to do, from top to bottom",
+    "assent": {
+      "title": "Approvals and sign-offs",
+      "is": {
+        "reading": "Being read",
+        "unknown": "Not known",
+        "left": "Not done",
+        "done": "Done"
+      },
+      "stands": {
+        "reading": "The engine is saying who has approved the paper and what needs a signature.",
+        "unknown": "The engine could not say all of it. Why is said below."
+      },
+      "approved_one": "{{given, number}} of {{count, number}} author has approved the paper as it is.",
+      "approved_other": "{{given, number}} of {{count, number}} authors have approved the paper as it is.",
+      "signed_one": "{{given, number}} of {{count, number}} thing that needs a signature is signed.",
+      "signed_other": "{{given, number}} of {{count, number}} things that need a signature are signed.",
+      "none_to_sign": "The checks of the paper ask for no signature.",
+      "says": "An approval says that an author has read this version, and that it may be sent. A sign-off settles something that only one person may settle. Each is kept in the project, with the day. A change of the paper undoes an approval.",
+      "only_yourself": "Press only for yourself. The app cannot know who is at the keyboard, so an approval says who pressed the button here, and not that they read. One that came by e-mail is one too, and a pack can be made without it.",
+      "unsaved": "There is text you typed and have not saved. An approval is of what is saved.",
+      "look": "Look again",
+      "writing": "Writing it in the project.",
+      "given": {
+        "approve": "The approval is written, in the name of",
+        "sign": "The sign-off is written, in the name of"
+      },
+      "refused": {
+        "changed": "Nothing was written: it has changed since this page showed it. Look at it as it is now, then choose your name again.",
+        "engine": "Nothing was written.",
+        "not-known": "The app cannot tell whether it was written. Look again."
+      },
+      "who": "Who are you?",
+      "who_help": "The names are those of authors.yaml.",
+      "note": "Anything you want to say with it",
+      "note_help": "You can leave this empty. It is kept with the day.",
+      "has_changed": "This has changed since you chose your name. Look at it as it is now, then choose again.",
+      "approvals": {
+        "title": "The authors’ approvals",
+        "failed": "The engine could not say who has approved the paper.",
+        "no_authors": "authors.yaml lists no author, so nobody can approve the paper.",
+        "authors": "The authors",
+        "is": {
+          "approved": "Approved",
+          "none": "Not yet",
+          "earlier": "Earlier version",
+          "another": "Not yet",
+          "unread": "Not known"
+        },
+        "on": "on",
+        "earlier": "They approved an earlier version of the paper, not this one.",
+        "unnamed": "authors.yaml does not tell this person from another author, so nobody can approve in their name. An e-mail address or an ORCID iD does.",
+        "read": "What an approval is of",
+        "documents": "The paper as it was built",
+        "version": {
+          "current": "It is of this version.",
+          "earlier": "It is of an earlier version, so do not approve the paper by it. Build the paper again first.",
+          "edited": "It is of this version, and another program has changed the file since. An approval is not of those changes.",
+          "unknown": "The file does not say which version it is of. If the paper has changed since it was built, build it again first."
+        },
+        "open": "Open {{name}}",
+        "build": "Build the paper",
+        "not_built": "There is no document of this version to read. Build the paper, and read it, before you approve it.",
+        "front": "What the journal is given in the authors’ names",
+        "front_of": {
+          "title_page": "The title page",
+          "credit": "Who did what",
+          "declarations": "The declarations"
+        },
+        "front_empty": "authors.yaml lacks what this is made from.",
+        "give": "Approve this version",
+        "button": "I have read this version, and it may be sent"
+      },
+      "sign_offs": {
+        "title": "What needs a signature",
+        "failed": "The engine could not say what needs a signature.",
+        "is": {
+          "signed": "Signed",
+          "none": "Not yet",
+          "earlier": "To sign again",
+          "another": "Not yet",
+          "unread": "Not known",
+          "nobody": "Nobody can"
+        },
+        "earlier": "It was signed before it changed.",
+        "another": "The signature that is there is somebody else’s, or is of something else.",
+        "unread": "The signature that is there cannot be read.",
+        "by": "Signed by",
+        "may": "To be signed by {{role}}:",
+        "words": "The words to judge the paper by:",
+        "unnamed": "authors.yaml does not tell this person from another author, so nobody can sign in their name. An e-mail address or an ORCID iD does.",
+        "button": "I accept this",
+        "form": "Signature {{number, number}}: {{what}}",
+        "left_out": "Some things are not in this list, since the engine works them out from more than the paper:",
+        "command": "({{command}}, under All tools)"
+      }
+    },
     "pack": {
       "title": "The pack",
       "is": {

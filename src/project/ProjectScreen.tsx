@@ -25,6 +25,7 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import { type Assents, canSay } from "../send/assents.ts";
 import { SendScreen } from "../send/SendScreen.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
@@ -46,6 +47,7 @@ interface Given {
   capabilities: Capabilities;
   builds: Builds;
   aiUses: AiUses;
+  assents: Assents;
   writing: Writing;
   assistant: Assistant;
   providers: Providers;
@@ -75,6 +77,7 @@ export function ProjectScreen({
   capabilities,
   builds,
   aiUses,
+  assents,
   writing,
   assistant,
   providers,
@@ -203,6 +206,8 @@ export function ProjectScreen({
         project={project}
         text={writing.of(root)}
         root={root}
+        assents={canSay(capabilities) ? assents.of(root) : null}
+        build={() => setBeside("build")}
         back={toProject}
         write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
