@@ -72,6 +72,14 @@ export class Lab {
     this.#settle();
   }
 
+  /** Names who wrote the paper: given name, family name, and what else tells them from another. */
+  authors(...all: { given: string; family: string; orcid?: string }[]): void {
+    const one = ({ given, family, orcid }: (typeof all)[number]) =>
+      `- {given: ${given}, family: ${family}, ${orcid ? `orcid: ${orcid}, ` : ""}affiliations: [uni]}`;
+    const text = `schema: manuscript-guard/authors/1\naffiliations:\n- {id: uni, text: "A place", country: Japan}\nauthors:\n${all.map(one).join("\n")}\n`;
+    writeFileSync(join(this.folder, "authors.yaml"), text);
+  }
+
   /** Gives the first round one reviewer, with these readers. */
   panel(...readers: string[]): void {
     mkdirSync(join(this.folder, "review"));

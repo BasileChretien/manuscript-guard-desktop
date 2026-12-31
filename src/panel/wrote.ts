@@ -1,10 +1,12 @@
 // What the readers of a paper wrote, as the panel's page shows it. The engine reads the project's own
 // files for it, sends nothing and writes nothing.
 
-import { type EngineClient, waitsAfter } from "../engine/client.ts";
+import { type RunningJob, waitsAfter } from "../engine/client.ts";
+import type { Turns } from "../project/turns.ts";
 import { Store } from "../settings/store.ts";
+import type { Written } from "./answers.ts";
 import type { NotDone } from "./models.ts";
-import { type Told, toldOf } from "./told.ts";
+import { type Told, toldOf, withAnswer } from "./told.ts";
 
 export interface WroteState {
   /** The folder of the paper that all of this is of. */
@@ -18,12 +20,23 @@ export interface WroteState {
   failed: NotDone | null;
 }
 
-export class Wrote extends Store<WroteState> {
-  readonly #engine: Pick<EngineClient, "run">;
+interface Hearing {
+  /** Whether an answer is being written in what this reads. */
+  isHeld: () => boolean;
+  /** The engine has read it, and says this. */
+  heard: (folder: string, told: Told) => void;
+}
 
-  constructor(engine: Pick<EngineClient, "run">) {
+export class Wrote extends Store<WroteState> {
+  readonly #engine: Pick<Turns, "run" | "own">;
+  readonly #hearing: Hearing;
+  /** The reading that the app began by itself. */
+  #own: RunningJob | null = null;
+
+  constructor(engine: Pick<Turns, "run" | "own">, hearing: Hearing) {
     super({ folder: null, doing: false, waitsFor: null, told: null, failed: null });
     this.#engine = engine;
+    this.#hearing = hearing;
   }
 
   get busy(): boolean {
@@ -31,21 +44,63 @@ export class Wrote extends Store<WroteState> {
   }
 
   async look(folder: string): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.#hearing.isHeld()) return;
+    this.pause();
     // What was written of one paper is of no other.
     const told = this.state.folder === folder ? this.state.told : null;
     this.become({ folder, doing: true, told, failed: null });
     let said = "";
-    const job = { command: "review", values: { json: true }, folder };
-    const outcome = await this.#engine.run(job, (event) => {
+    const outcome = await this.#engine.run(jobIn(folder), (event) => {
       if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
       else this.become({ waitsFor: waitsAfter(event) });
     }).ended;
-    const now = toldOf(outcome);
-    this.become({
-      doing: false,
-      waitsFor: null,
-      ...(now ? { told: now } : { failed: { outcome, said } }),
-    });
+    this.become({ doing: false, waitsFor: null });
+    this.#shows(folder, { outcome, said });
+  }
+
+  /** Reads it again after an answer, which nobody asked for and which holds nothing up. What was read
+   * before stays meanwhile. */
+  async again(folder: string): Promise<void> {
+    this.pause();
+    let done: NotDone;
+    do {
+      let said = "";
+      const job = this.#engine.own(
+        jobIn(folder),
+        (event) => {
+          if (event.kind === "output" && event.stream === "stderr") said += event.text;
+        },
+        () => {},
+      );
+      this.#own = job;
+      done = { outcome: await job.ended, said };
+      if (this.#own !== job) return;
+      // It gave way to a command of the person's, and waits for that one.
+    } while (done.outcome.kind === "stopped");
+    this.#own = null;
+    this.#shows(folder, done);
+  }
+
+  /** Ends the reading that the app began by itself, and gives whether there was one. */
+  pause(): boolean {
+    const job = this.#own;
+    this.#own = null;
+    job?.stop();
+    return job !== null;
+  }
+
+  /** The engine wrote this in a record, and says what the point has now. */
+  take(folder: string, file: string, place: number, { digest, answer }: Written): void {
+    const { told, folder: of } = this.state;
+    if (!told || of !== folder) return;
+    this.become({ told: withAnswer(told, { file, place, digest, answer }) });
+  }
+
+  #shows(folder: string, { outcome, said }: NotDone): void {
+    const told = toldOf(outcome);
+    this.become(told ? { told, failed: null } : { failed: { outcome, said } });
+    if (told) this.#hearing.heard(folder, told);
   }
 }
+
+const jobIn = (folder: string) => ({ command: "review", values: { json: true }, folder });

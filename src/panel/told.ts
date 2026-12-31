@@ -35,6 +35,14 @@ export interface Answer {
   overridden_by: string | null;
 }
 
+/** The record of a reading. */
+export interface Filed {
+  /** From the project's root. */
+  file: string;
+  /** Of the file as it was read, or `null` where nothing can be written in it. */
+  digest: string | null;
+}
+
 /** One point of a reader, in their words. */
 export interface Raised {
   id: string;
@@ -57,7 +65,7 @@ export interface Raised {
   findings: Finding[];
 }
 
-export interface Reading {
+export interface Reading extends Filed {
   who: string;
   reviewed_on: string;
   /** It decides nothing. */
@@ -132,15 +140,59 @@ export function toldOf(outcome: Outcome): Told | null {
   return isWhole ? told : null;
 }
 
+/** The same, once this point of this record has another answer, or none. */
+export function withAnswer(
+  told: Told,
+  {
+    file,
+    place,
+    digest,
+    answer,
+  }: { file: string; place: number; digest: string } & {
+    answer: Answer | null;
+  },
+): Told {
+  const ofReading = (one: Reading): Reading => {
+    if (one.file !== file) return one;
+    const raised = one.raised.map((each, at) =>
+      at === place - 1 ? { ...each, answer, answered: answer !== null } : each,
+    );
+    return { ...one, digest, raised };
+  };
+  const rounds = told.rounds.map((round) => ({
+    ...round,
+    reviewers: round.reviewers.map((each) => ({
+      ...each,
+      readings: each.readings.map(ofReading),
+    })),
+  }));
+  return { ...told, rounds };
+}
+
 /** What a reviewer is called. */
 export const roleOf = ({ role, id }: Reviewer): string => role ?? id;
 
 /** A reader, and as which reviewer. */
 export const namedOf = (role: string, who: string): string => `${role}: ${who}`;
 
+/** Which point it is, whatever is written in its record: two of one record can have one name. */
+export interface Mark {
+  file: string;
+  id: string;
+  /** Which of those of that name it is, from 0. */
+  nth: number;
+}
+
+export const sameMark = (one: Mark, other: Mark): boolean =>
+  one.file === other.file && one.id === other.id && one.nth === other.nth;
+
 /** A point, and whose it is. */
 export interface Point {
   key: string;
+  mark: Mark;
+  record: Filed;
+  /** Which point of its record it is, from 1. */
+  place: number;
   raised: Raised;
   who: string;
   role: string;
@@ -151,9 +203,16 @@ export interface Point {
 /** The points of a round, those of one severity as the engine lists them. */
 export function pointsOf(round: Round): Point[] {
   const all = round.reviewers.flatMap((reviewer) =>
-    reviewer.readings.flatMap(({ who, raised }) =>
+    reviewer.readings.flatMap(({ who, raised, file, digest }) =>
       raised.map((one, at) => ({
         key: `${reviewer.id} ${who} ${at}`,
+        mark: {
+          file,
+          id: one.id,
+          nth: raised.slice(0, at).filter(({ id }) => id === one.id).length,
+        },
+        record: { file, digest },
+        place: at + 1,
         raised: one,
         who,
         role: roleOf(reviewer),

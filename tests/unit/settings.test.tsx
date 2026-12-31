@@ -55,7 +55,7 @@ async function opened(keys = new StandInKeys()) {
       drops={() => {}}
       choose={NO_CHOICE}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers)}
     />,
   );
   const user = userEvent.setup();

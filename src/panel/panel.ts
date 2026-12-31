@@ -18,8 +18,10 @@ import {
   type Sending,
   sendingOf,
 } from "../engine/sending.ts";
+import type { Turns } from "../project/turns.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
+import { Answers } from "./answers.ts";
 import { Models } from "./models.ts";
 import { Wrote } from "./wrote.ts";
 
@@ -59,16 +61,22 @@ export class Panel extends Store<PanelState> {
   readonly models: Models;
   /** What the readers wrote. */
   readonly wrote: Wrote;
+  /** What the authors answer to that. */
+  readonly answers: Answers;
   readonly #engine: Pick<EngineClient, "run">;
   readonly #providers: Providers;
   #job: RunningJob | undefined;
 
-  constructor(engine: Pick<EngineClient, "run">, providers: Providers) {
+  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers) {
     super({ design: false, oneEach: false, phase: { kind: "none" } });
     this.#engine = engine;
     this.#providers = providers;
     this.models = new Models(engine, () => this.choose({}));
-    this.wrote = new Wrote(engine);
+    this.wrote = new Wrote(engine, {
+      isHeld: () => this.answers.busy,
+      heard: (folder, told) => this.answers.heard(folder, told),
+    });
+    this.answers = new Answers(engine, this.wrote, () => this.held);
   }
 
   get busy(): boolean {
@@ -78,7 +86,7 @@ export class Panel extends Store<PanelState> {
 
   /** Whether the engine does something for the page, so that nothing else can begin. */
   get held(): boolean {
-    return this.busy || this.models.busy || this.wrote.busy;
+    return this.busy || this.models.busy || this.wrote.busy || this.answers.busy;
   }
 
   /** Another choice makes other requests, so what was shown of the last is taken away. */

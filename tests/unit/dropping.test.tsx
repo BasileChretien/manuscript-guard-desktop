@@ -99,7 +99,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       }}
       choose={{ file: nothing, folder: nothing, newFile: nothing }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers)}
     />,
   );
   await screen.findByRole("heading", { name: words("ready.title") });

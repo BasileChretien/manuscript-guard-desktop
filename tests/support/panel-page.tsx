@@ -37,14 +37,15 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
   const shell = new StandInShell();
   const session = new Session(shell);
   const providers = new Providers(session, keys);
-  const panel = new Panel(session, providers);
+  const turns = new Turns(session);
+  const panel = new Panel(turns, providers);
   const desk = new Desk(session);
   render(
     <App
       session={session}
       desk={desk}
       audit={new Audit(new Desk(session), FILES)}
-      project={new Project(new Turns(session), WATCHER)}
+      project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
       rounds={ROUNDS}

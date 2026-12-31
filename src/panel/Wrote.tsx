@@ -6,6 +6,8 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Doing } from "../commands/InUse.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
+import { LeftTyped } from "./AnswerPoint.tsx";
+import type { Answers } from "./answers.ts";
 import { Checked } from "./Checked.tsx";
 import { Not } from "./NotRun.tsx";
 import { OnePoint, type PointsGiven, toneOf } from "./OnePoint.tsx";
@@ -24,6 +26,7 @@ import type { Wrote as Store } from "./wrote.ts";
 
 interface Given {
   wrote: Store;
+  answers: Answers;
   /** The paper's folder, as the person has typed it. */
   folder: string;
   /** Whether the engine does something else for the panel. */
@@ -33,7 +36,7 @@ interface Given {
   ask: (round: number) => void;
 }
 
-export function Wrote({ wrote, folder, held, show, ask }: Given) {
+export function Wrote({ wrote, answers, folder, held, show, ask }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(wrote.subscribe, () => wrote.state);
   // What was read of another paper is not shown for this one.
@@ -59,14 +62,14 @@ export function Wrote({ wrote, folder, held, show, ask }: Given) {
       </p>
       {failed && <Not title={t("wrote.failed")} done={failed} />}
       {failed && told && <p className="note">{t("wrote.old")}</p>}
-      {told && <Rounds told={told} folder={folder} held={held} ask={ask} />}
+      {told && <Rounds {...{ told, answers, folder, held, ask }} />}
     </section>
   );
 }
 
 const NOTHING = { doing: false, waitsFor: null, told: null, failed: null };
 
-type Shown = Pick<Given, "folder" | "held" | "ask">;
+type Shown = Pick<Given, "answers" | "folder" | "held" | "ask">;
 
 function Rounds({ told, ...given }: { told: Told } & Shown) {
   const { t } = useTranslation();
@@ -83,9 +86,11 @@ function Rounds({ told, ...given }: { told: Told } & Shown) {
         </p>
       )}
       <Checked findings={told.findings} folder={given.folder} label={t("wrote.checked_review")} />
+      <LeftTyped {...given} points={rounds.flatMap(pointsOf)} />
       {last && (
         <>
           <h3>{t("wrote.round", { round: last.round })}</h3>
+          {pointsOf(last).length > 0 && <p className="note">{t("wrote.answer.before")}</p>}
           {one(last)}
         </>
       )}
@@ -101,7 +106,7 @@ function Rounds({ told, ...given }: { told: Told } & Shown) {
   );
 }
 
-function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
+function OneRound({ round, isPrinted, ask, ...answering }: OneGiven) {
   const { t } = useTranslation();
   const { file, readable, opened_on: day, outdated, findings } = round;
   const points = pointsOf(round);
@@ -122,10 +127,10 @@ function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
       {!readable && <p className="wrong">{t("wrote.unreadable")}</p>}
       {outdated && <Behind round={round} />}
       <Readers round={round} />
-      <Missing round={round} {...asking} />
+      <Missing round={round} held={answering.held} ask={ask} />
       <Checked
         findings={[...findings, ...ofReadings]}
-        folder={folder}
+        folder={answering.folder}
         label={t("wrote.checked_round")}
       />
       {readable && (
@@ -134,7 +139,7 @@ function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
           <p>
             <Count points={points} />
           </p>
-          <Points points={points} isPrinted={isPrinted} folder={folder} />
+          <Points points={points} isPrinted={isPrinted} {...answering} />
         </>
       )}
     </div>

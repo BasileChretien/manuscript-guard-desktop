@@ -127,7 +127,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers)}
     />,
   );
   const user = userEvent.setup();

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { awaited, lacksOf, pointsOf, standingOf, type Told } from "../../src/panel/told.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { Lab, VARIABLE } from "../support/lab.ts";
@@ -32,7 +33,7 @@ async function panel(): Promise<Panel> {
     const given = job.keys?.map((one) => ({ ...one, key: KEY }));
     return engine.client.run({ ...job, ...(given && { keys: given }) }, on);
   };
-  return new Panel({ run }, new Providers({ run }, keys));
+  return new Panel(new Turns({ run }), new Providers({ run }, keys));
 }
 
 const toldBy = ({ wrote: { state } }: Panel): Told => {

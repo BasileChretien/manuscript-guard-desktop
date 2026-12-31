@@ -105,7 +105,7 @@ async function ready(document: unknown = WITH_SERVE) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers)}
       choose={choose}
     />,
   );

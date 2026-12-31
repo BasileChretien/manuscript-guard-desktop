@@ -122,7 +122,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers)}
     />,
   );
   const user = userEvent.setup();

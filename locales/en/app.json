@@ -1110,7 +1110,56 @@
     "left_by_nobody": "Who decided that is not recorded.",
     "checked_review": "What the checks say of the review:",
     "checked_round": "What the checks say of this round:",
-    "checked_point": "What the checks say of this point:"
+    "checked_point": "What the checks say of this point:",
+    "answer": {
+      "before": "Make all your changes to the paper, then ask for the next round. One word changed in the paper makes every earlier reading out of date, and the next round reads the paper as it is then. It is not shown what this one found.",
+      "open": "Answer this point",
+      "open_for": "Answer this point: {{point}}",
+      "change": "Change the answer",
+      "change_for": "Change the answer: {{point}}",
+      "back": "Take the answer back",
+      "back_for": "Take the answer back: {{point}}",
+      "closed": "This point cannot be answered from here, since its record could not be read as a file.",
+      "form": "Your answer to: {{point}}",
+      "kind": "Your answer",
+      "kept": "What you type stays here until you save it. It goes if you close the app before that.",
+      "kinds": {
+        "done": "I changed the text",
+        "leave": "I leave it as it is"
+      },
+      "stands": "The words that this point is about still stand in the paper as they were. The engine does not judge whether your change is enough.",
+      "words": {
+        "done": "What was done",
+        "leave": "Why it is left as it is"
+      },
+      "words_help": {
+        "done": "In a sentence. It is written in this reader’s record, and what the reader wrote stays as it is.",
+        "leave": "It is written in this reader’s record, and is listed with the paper’s files when they are made ready for a journal."
+      },
+      "by": "Who decides this",
+      "by_help": "One of the authors in authors.yaml. Their name is written with this, so choose the one who decided it, and nobody else.",
+      "asking": "The engine is reading who the authors are. Once you have chosen one, you can save this.",
+      "no_authors": "The file authors.yaml names no author yet, and only an author can decide this. Add the authors there first.",
+      "alike": "These cannot be chosen, since nothing in authors.yaml tells one from another:",
+      "unknown": "The engine could not say who the authors are.",
+      "ask_again": "Ask again",
+      "other": "This point has another answer than when you began. It is shown above. If you save yours, yours takes its place.",
+      "save": "Save the answer",
+      "cancel": "Cancel",
+      "goes": "What you typed for this point is not saved.",
+      "keep": "Go on writing",
+      "drop": "Throw it away",
+      "drop_for": "Throw it away: {{point}}",
+      "saving": "The engine is writing this in the reader’s record.",
+      "saved": "Your answer is in the reader’s record.",
+      "taken_back": "This point has no answer again. The words it had are in the form, for the next one.",
+      "refused": {
+        "engine": "This was not saved, and the record is as it was.",
+        "changed": "This was not saved, since the record has changed since this page showed it. This page shows it as it is now, and what you typed is still here.",
+        "not-known": "The app cannot tell whether this was saved. This page shows what the record says once it has read it again."
+      },
+      "left": "You typed this for a point that is no longer in the records, and it is not saved:"
+    }
   },
   "models": {
     "title": "The models that read it",

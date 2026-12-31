@@ -427,6 +427,32 @@ blockquote {
   margin: 0.4rem 0;
 }
 
+/* Where a point is answered: apart from the words of its reader. */
+.answer {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.answer > :last-child {
+  margin-bottom: 0;
+}
+
+/* On a line of its own, below the buttons it is about. */
+.sure {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sure legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

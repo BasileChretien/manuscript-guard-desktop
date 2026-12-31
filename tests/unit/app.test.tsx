@@ -67,7 +67,7 @@ async function drawn(name: keyof typeof STATES) {
       session={session}
       desk={new Desk(session)}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers)}
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}

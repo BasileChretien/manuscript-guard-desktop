@@ -6,6 +6,7 @@ import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engin
 import type { Place } from "../../src/engine/client.ts";
 import { type Sending, sendingOf } from "../../src/engine/sending.ts";
 import { Panel } from "../../src/panel/panel.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { Lab, VARIABLE } from "../support/lab.ts";
@@ -34,7 +35,7 @@ function panel() {
     return engine.client.run({ ...job, ...(given && { keys: given }) }, on);
   };
   const providers = new Providers({ run }, keys);
-  return { keys, panel: new Panel({ run }, providers) };
+  return { keys, panel: new Panel(new Turns({ run }), providers) };
 }
 
 const shown = ({ state: { phase } }: Panel): Sending => {
