@@ -32,6 +32,8 @@ which installs the pinned engine in `engine/.venv`.
 - `engine/`: the engine's pin (`pyproject.toml`, `uv.lock`), how it is started (`launch.json`, read by
   the shell and the tests) and the app's map of it (`app-map.json`).
 - `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
+- `crates/web-view/`: makes the web view that draws the window, so that Microsoft gets no report of its
+  crashes. The project's only unsafe code is there.
 - `src-tauri/`: the shell. Its commands for the engine are in `src/engine.rs`, those for its
   language server in `src/language.rs`, those for the person's keys in `src/keys.rs`, OpenRouter's
   sign-in in `src/openrouter.rs`, the look for Ollama in `src/ollama.rs`, those for the files of an

@@ -92,6 +92,14 @@ export class RunningApp {
     return all.filter((one) => family.has(one.id) && /^python/i.test(one.name)).map(({ id }) => id);
   }
 
+  /** How the web view that draws the window was started: the line of its own first process. */
+  webView(): string {
+    const { pid } = this.#process;
+    const ask = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid} AND Name='msedgewebview2.exe'").CommandLine`;
+    const shell = ["-NoProfile", "-NonInteractive", "-Command", ask];
+    return execFileSync("powershell.exe", shell, { encoding: "utf-8" }).trim();
+  }
+
   /** Asks the window to close, as a click on its cross does. */
   async close(): Promise<void> {
     const close = await this.readyToClose();

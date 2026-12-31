@@ -1,0 +1,27 @@
+[package]
+name = "web-view"
+description = "Windows' web view, made so that no report of its crashes goes to Microsoft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+thiserror = "2.0.22"
+# The one Tauri has: an environment of another one is another type.
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Globalization", "Win32_System_Com", "Win32_System_SystemServices"] }
+
+# The workspace's rules, but for unsafe code, which it forbids everywhere else. Windows makes a web view
+# for unsafe code alone, and neither Tauri nor wry has the switch that is set here.
+[lints.rust]
+unsafe_code = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
