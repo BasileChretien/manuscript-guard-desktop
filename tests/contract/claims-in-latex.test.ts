@@ -20,6 +20,7 @@ import { wordsIn } from "../../src/write/words.ts";
 import { latexIn } from "../../src/write/words-latex.ts";
 import { analysed } from "../support/analysis.ts";
 import { CLAIMS } from "../support/claims-in-latex.ts";
+import { noLetters } from "../support/letters.ts";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 1-")));
 const MAIN = "manuscript/main.tex";
@@ -67,7 +68,7 @@ test("the page finds each claim that the engine accepts, and none that it does n
   const point = { id: "1", comment: "Say how.", response: "We now do.", changed };
   // JSON is YAML too.
   writeFileSync(note, `${head}reviewers: ${JSON.stringify([{ id: "one", points: [point] }])}\n`);
-  const rounds = new Rounds(new Turns(engine.client));
+  const rounds = new Rounds(new Turns(engine.client), noLetters());
   rounds.enter(root);
   await expect.poll(() => rounds.state.doing, { timeout: 100_000 }).toBe(false);
   const claims = rounds.state.told?.rounds[0]?.reviewers[0]?.points[0]?.claims ?? [];

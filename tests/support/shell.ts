@@ -12,6 +12,7 @@ import type { Kept } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
+import { noLetters } from "./letters.ts";
 import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
 
 /** A command that takes a paper, a stage and a flag. */
@@ -160,10 +161,13 @@ export const AI_USES = new AiUses({
   own: () => assert.fail("no test here looks at how AI was used"),
 });
 /** Of a test in which no reviewer is answered. */
-export const ROUNDS = new Rounds({
-  own: () => assert.fail("no test here reads a round"),
-  run: () => assert.fail("no test here opens a round"),
-});
+export const ROUNDS = new Rounds(
+  {
+    own: () => assert.fail("no test here reads a round"),
+    run: () => assert.fail("no test here opens a round"),
+  },
+  noLetters(),
+);
 
 /** Of a test in which nothing is written. */
 export const noWriting = (): Writing => {

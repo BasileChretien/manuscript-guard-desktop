@@ -22,6 +22,7 @@ import { Rounds } from "../../src/respond/rounds.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
+import { noLetters } from "./letters.ts";
 import { command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
@@ -77,7 +78,7 @@ export async function opened(
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
-      rounds={new Rounds(turns)}
+      rounds={new Rounds(turns, noLetters())}
       writing={writing}
       assistant={assistant}
       recent={new Recent(KEPT)}

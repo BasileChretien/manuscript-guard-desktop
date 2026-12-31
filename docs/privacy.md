@@ -70,6 +70,7 @@ reports, such as how many people installed it and how it crashed.
 | The app's settings, the engine's cache and its crash reports   | the app's private folder       | Windows removes them    |
 | Reports of a crash of the part that draws the window           | the app's private folder       | Windows removes them    |
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
+| A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
@@ -87,6 +88,13 @@ or move the paper's folder, it lists those made before only once the folder is b
 place. Until then a copy of text you had not saved stays in the app's folder, for as long as the app is
 installed. A copy has the words themselves, the folder of the paper and the name of the file, and any
 program that runs as you can read it.
+
+A letter from a journal that you divide into the reviewers' points is kept in the app's private folder too,
+with the changes you make, from the moment it is divided. It goes when its points are in the round of
+review, or when you throw it away on the page. Where Windows does not let it be removed at once, the page
+says so, and the app tries again. If you do neither, or rename or move the paper's folder, it stays there for
+as long as the app is installed. So does one that the app cannot read any more, until you divide another
+letter for that paper. Reviewers write in confidence, and any program that runs as you can read it.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

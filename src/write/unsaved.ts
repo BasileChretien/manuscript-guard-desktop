@@ -54,6 +54,12 @@ class SafetyCopy {
     return this.#fault;
   }
 
+  /** The text that is to be in the copy, or `null` where there is to be none. With a `fault`, the copy
+   * is not so yet. */
+  get unsaved(): string | null {
+    return this.#unsaved?.text ?? null;
+  }
+
   readonly subscribe = (told: () => void): (() => void) => {
     this.#told.add(told);
     return () => this.#told.delete(told);

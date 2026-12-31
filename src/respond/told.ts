@@ -48,6 +48,8 @@ export interface Round {
   round: number;
   /** Its note, from the project's folder. */
   file: string;
+  /** By which the engine knows that the note is still the one it read, or `null` where it was not read. */
+  digest: string | null;
   /** Whether the note has the shape of a round. Where it has not, what is found says why. */
   readable: boolean;
   journal: string | null;
@@ -81,15 +83,15 @@ type Read<Item> = (one: Record<string, unknown>) => Item | null;
 const isSaid = (one: unknown): one is string | null => one === null || typeof one === "string";
 
 const readRound: Read<Round> = (one) => {
-  const { round, file, readable, journal, editor, decision, received_on: received } = one;
+  const { round, file, digest, readable, journal, editor, decision, received_on: received } = one;
   const sent = isObject(one.sent) && readSent(one.sent);
   const reviewers = every(one.reviewers, readReviewer);
   const findings = every(one.findings, readFinding);
   if (typeof round !== "number" || !isText(file) || typeof readable !== "boolean") return null;
   if (!isSaid(journal) || !isSaid(editor) || !isSaid(decision) || !isSaid(received)) return null;
-  if (!sent || !reviewers || !findings) return null;
+  if (!sent || !reviewers || !findings || !isSaid(digest)) return null;
   return {
-    ...{ round, file, readable, journal, editor, decision, received },
+    ...{ round, file, digest, readable, journal, editor, decision, received },
     ...{ sent, reviewers, findings },
   };
 };

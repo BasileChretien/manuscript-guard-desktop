@@ -163,8 +163,9 @@ export function OnOff({
 interface Typed extends Shown {
   value: string;
   change: (text: string) => void;
-  /** Whether it takes several lines. */
+  /** Whether it takes several lines, and how many are in sight. */
   long?: boolean;
+  rows?: number;
 }
 
 export function TextInput({
@@ -174,12 +175,13 @@ export function TextInput({
   value,
   change,
   long = false,
+  rows = 3,
   children,
 }: TypedMore) {
   return (
     <TextField className="field" value={value} onChange={change} isInvalid={wrong !== null}>
       <Label>{label}</Label>
-      {long ? <TextArea rows={3} /> : <Input />}
+      {long ? <TextArea rows={rows} /> : <Input />}
       {children}
       <Text slot="description">{help}</Text>
       <FieldError>{wrong}</FieldError>

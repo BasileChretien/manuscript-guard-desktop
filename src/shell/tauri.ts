@@ -9,6 +9,7 @@ import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
+import type { LetterStore } from "../respond/journal-letter.ts";
 import type { KeyShell } from "../settings/providers.ts";
 import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
@@ -85,6 +86,12 @@ export const tauriCopies: HeldCopies = {
   held: () => invoke("unsaved_held"),
   keep: (typed) => invoke("unsaved_keep", { typed }),
   drop: (project, file) => invoke("unsaved_drop", { project, file }),
+};
+
+export const tauriLetters: LetterStore = {
+  held: (project) => invoke("letter_held", { project }),
+  keep: (project, letter) => invoke("letter_keep", { project, letter }),
+  drop: (project) => invoke("letter_drop", { project }),
 };
 
 export const tauriAside: Aside = {

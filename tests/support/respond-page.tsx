@@ -16,6 +16,7 @@ import { Rounds } from "../../src/respond/rounds.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
+import { StandInStore } from "./letters.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
 import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
@@ -34,6 +35,7 @@ export async function ready({
   writing = noWriting(),
   folder = async (): Promise<string | null> => ROOT,
   file = async (): Promise<string | null> => null,
+  letters = new StandInStore(),
   /** What opens a file that was built. */
   documents = { open: async () => {}, show: async () => {} } as Documents,
   /** The engine's own name for the folder that the person opens as `ROOT`. */
@@ -61,7 +63,7 @@ export async function ready({
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
-      rounds={new Rounds(turns)}
+      rounds={new Rounds(turns, { text: session.text, store: letters })}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
@@ -74,8 +76,9 @@ export async function ready({
   const user = userEvent.setup();
   const press = async (name: string | RegExp) =>
     user.click(await screen.findByRole("button", { name }));
-  const runs = () =>
-    shell.latest.sent.map((one) => JSON.parse(one)).filter(({ method }) => method === "run");
+  /** Each message that the engine was sent. */
+  const sent = () => shell.latest.sent.map((one) => JSON.parse(one));
+  const runs = () => sent().filter(({ method }) => method === "run");
   const says = (message: object) =>
     act(async () => {
       shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
@@ -104,7 +107,7 @@ export async function ready({
   await ends("check", FOUND);
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
-  return { view, user, press, runs, ends, fails, prints, waits, hear, changes };
+  return { view, shell, user, press, sent, says, runs, ends, fails, prints, waits, hear, changes };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */

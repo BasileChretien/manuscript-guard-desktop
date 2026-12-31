@@ -843,6 +843,102 @@ main:has(.answers) {
   margin-bottom: 1.5rem;
 }
 
+.give form + form {
+  margin-top: 1.5rem;
+}
+
+/* The journal's letter, each piece of it in its place. What is no point stands back. */
+.pieces,
+.starts {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  padding: 0.5rem 0 0.75rem 0.9rem;
+  border-inline-start: 3px solid var(--teal);
+}
+
+.piece + .piece {
+  margin-top: 0.75rem;
+}
+
+.piece[data-kind="left-out"] {
+  border-inline-start-color: var(--line);
+  color: var(--muted);
+}
+
+.piece h3 {
+  margin: 0;
+  font: 600 1.05rem / 1.3 var(--sans);
+}
+
+.piece-name {
+  padding: 0.15rem 0.4rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.piece-name::before {
+  display: inline-block;
+  width: 1em;
+  content: "▸" / "";
+}
+
+.piece-name[aria-expanded="true"]::before {
+  content: "▾" / "";
+}
+
+.piece-name[data-hovered] {
+  background: var(--teal-soft);
+}
+
+.piece-name[data-focus-visible] {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.piece-why {
+  margin: 0;
+}
+
+.piece > .buttons {
+  margin-top: 0.75rem;
+}
+
+/* What is done with the letter once it is right. A note has a line of its own. */
+.letter-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.letter-end > .note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.starts li + li {
+  margin-top: 0.4rem;
+}
+
+.starts .quiet-button {
+  text-align: start;
+}
+
+.rename {
+  margin-top: 1rem;
+}
+
 /* The points that are not ready: there can be forty. */
 .open-points {
   display: flex;

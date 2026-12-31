@@ -20,6 +20,7 @@ import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { COMMAND, Rounds } from "../../src/respond/rounds.ts";
 import { type Act, isKeptIn, openedIn, valuesOf, wentHow } from "../../src/respond/sent.ts";
+import { noLetters } from "../support/letters.ts";
 
 const all = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 2-")));
 const root = join(all, "now");
@@ -43,7 +44,7 @@ beforeAll(async () => {
   writeFileSync(join(before, "manuscript/main.md"), SENT);
   cpSync(before, root, { recursive: true });
   writeFileSync(join(root, "manuscript/main.md"), NOW);
-  rounds = new Rounds(new Turns(engine.client));
+  rounds = new Rounds(new Turns(engine.client), noLetters());
 });
 afterAll(async () => {
   await engine.stop();

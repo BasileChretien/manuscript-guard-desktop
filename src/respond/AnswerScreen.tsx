@@ -16,6 +16,7 @@ import { PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import type { Asking } from "./asking.tsx";
 import { Ending, type EndingGiven } from "./Ending.tsx";
+import { LetterFromJournal } from "./LetterFromJournal.tsx";
 import { NewRound } from "./NewRound.tsx";
 import { OneRound } from "./OneRound.tsx";
 import { COMMAND, type Rounds, type RoundsState } from "./rounds.ts";
@@ -134,6 +135,12 @@ export function AnswerScreen({
             held={old ? t(failed ? "respond.new.unread" : "respond.new.waits") : null}
             isUnsaved={isUnsaved}
             opened={opened}
+          />
+          <LetterFromJournal
+            letter={rounds.letter}
+            round={told.rounds.at(-1) ?? null}
+            waits={old || doing ? (failed ? "put_again" : "put_waits") : null}
+            choose={choose}
           />
           <Shown
             told={told}
