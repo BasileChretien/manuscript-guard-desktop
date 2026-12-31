@@ -18,6 +18,7 @@ mod openrouter;
 mod settings;
 mod unsaved;
 mod watch;
+mod window;
 
 use tauri::{Manager, RunEvent};
 
@@ -74,6 +75,7 @@ fn main() -> tauri::Result<()> {
             documents::document_open,
             documents::document_show
         ])
+        .setup(|app| window::open(app))
         .build(tauri::generate_context!())?;
     // Beside the window, which does not wait for it.
     std::thread::spawn(audit_files::tidy);

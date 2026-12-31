@@ -23,10 +23,12 @@ import type { Assistant, Talk, Trouble } from "./assistant.ts";
 import { whoOf } from "./Before.tsx";
 import { Letters } from "./Letters.tsx";
 import { NotGiven } from "./NotGiven.tsx";
+import { type ChangedText, Proposed } from "./Proposed.tsx";
+import type { Proposals } from "./proposals.ts";
 import { Said } from "./Said.tsx";
 import { type Turn, waits } from "./turns.ts";
 
-export type Text = Pick<Paper, "subscribe" | "unsaved" | "save" | "toUnsaved">;
+export type Text = ChangedText & Pick<Paper, "save">;
 
 interface Given {
   assistant: Assistant;
@@ -65,7 +67,7 @@ export function Talking({ assistant, providers, talk, tools, text, write }: Give
       <p>
         {t("assistant.talk.with")} <PersonText>{sending.model}</PersonText>
       </p>
-      <Spoken turns={turns} tools={tools} />
+      <Spoken turns={turns} tools={tools} proposals={assistant.proposals} />
       <p role="status" className="status">
         {doing ? <Doing talk={talk} /> : !trouble && last && <How turn={last} />}
       </p>
@@ -84,6 +86,7 @@ export function Talking({ assistant, providers, talk, tools, text, write }: Give
           providers={providers}
         />
       )}
+      <Proposed proposals={assistant.proposals} text={text} write={write} />
       {unsaved && !over && <p className="note">{t("assistant.talk.unsaved")}</p>}
       {kept && unsaved && (
         <div role="alert" className="way">
@@ -127,10 +130,21 @@ export function Talking({ assistant, providers, talk, tools, text, write }: Give
             </Button>
           ))}
       </div>
-      <p>
-        {t("assistant.talk.fresh_says")} {t("assistant.kept")} {t("assistant.recorded")}
-      </p>
+      <Fresh proposals={assistant.proposals} />
     </>
+  );
+}
+
+/** What goes with this conversation, and what of it is kept. */
+function Fresh({ proposals }: { proposals: Proposals }) {
+  const { t } = useTranslation();
+  const { offers } = useSyncExternalStore(proposals.subscribe, () => proposals.state);
+  const isWaiting = offers.some((one) => one.talk !== null && one.answer === null);
+  return (
+    <p>
+      {t("assistant.talk.fresh_says")} {isWaiting && t("assistant.talk.fresh_waits")}{" "}
+      {t("assistant.kept")} {t("assistant.recorded")}
+    </p>
   );
 }
 
@@ -145,11 +159,12 @@ function isAboutKey(assistant: Assistant, { sending, turns }: Talk, trouble: Tro
 interface SpokenGiven {
   turns: readonly Turn[];
   tools: ReadonlyMap<string, string>;
+  proposals: Proposals;
 }
 
 /** All that was said. Its end stays in view as it grows, unless the person scrolled away. A screen
  * reader would read all of it again at each word, so it is read when the person goes to it. */
-function Spoken({ turns, tools }: SpokenGiven) {
+function Spoken({ turns, tools, proposals }: SpokenGiven) {
   const { t } = useTranslation();
   const box = useRef<HTMLElement>(null);
   const follows = useRef(true);
@@ -179,6 +194,7 @@ function Spoken({ turns, tools }: SpokenGiven) {
           key={at}
           turn={one}
           tools={tools}
+          proposals={proposals}
         >
           {/* How the last one ended stands below, beside what can be done. */}
           {at < turns.length - 1 && one.ended && one.ended.how !== "answered" && (
@@ -248,6 +264,9 @@ function Refused({ trouble }: { trouble: Trouble }) {
   );
 }
 
+/** The failure of a conversation that the engine cannot record in the paper, and so sends nothing of. */
+const RECORD = "record";
+
 /** What there is to do now, beside saying something else. */
 type Way = "ask-again" | "fresh" | "another" | "go-on" | "try-again";
 
@@ -257,6 +276,7 @@ function wayOn(trouble: Trouble | null, last: Turn | undefined): Way | null {
     if (ENDS.includes(trouble.reason)) return "fresh";
   }
   if (last?.ended?.how === "no-tools") return "another";
+  if (last?.ended?.how === "failed" && last.ended.kind === RECORD) return "fresh";
   if (!last || !waits(last)) return null;
   return last.ended?.how === "steps" ? "go-on" : "try-again";
 }

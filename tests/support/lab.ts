@@ -9,12 +9,12 @@ import { join } from "node:path";
 
 export const VARIABLE = "MANUSCRIPT_GUARD_DESKTOP_TEST_KEY";
 
-const READING = JSON.stringify({
+const READING = {
   verdict: "minor-revision",
   summary: "What was counted is not said.",
   rejection_tests: [{ test: "Nothing was counted.", holds: false, evidence: "It says so." }],
-  findings: [{ severity: "minor", where: "Methods", finding: "Say what was counted." }],
-});
+  findings: [{ severity: "minor", where: "Methods", finding: "Say what was counted." }] as object[],
+};
 
 export class Lab {
   readonly calls: { key: string | undefined; asked: string }[] = [];
@@ -25,6 +25,7 @@ export class Lab {
   readonly #server: Server;
   #models = ["lab/a-model"];
   #more = "";
+  #reading = READING;
 
   private constructor(server: Server) {
     this.#server = server;
@@ -60,6 +61,11 @@ export class Lab {
     this.#settle();
   }
 
+  /** What the models find from now on. */
+  finds(...findings: object[]): void {
+    this.#reading = { ...READING, findings };
+  }
+
   /** Adds a line to the paper's settings. */
   settings(line: string): void {
     this.#more = `${line}\n`;
@@ -84,7 +90,7 @@ export class Lab {
         lab.calls.push({ key: asked.headers.authorization, asked: read });
         const next = lab.replies.shift();
         if (next === null) return;
-        const message = next ?? { role: "assistant", content: READING };
+        const message = next ?? { role: "assistant", content: JSON.stringify(lab.#reading) };
         const finish_reason = "tool_calls" in message ? "tool_calls" : "stop";
         const choices = [{ message, finish_reason }];
         answer.setHeader("Content-Type", "application/json");
@@ -96,9 +102,9 @@ export class Lab {
     return lab;
   }
 
-  /** Puts another sentence in the paper. */
-  write(sentence: string): void {
-    writeFileSync(join(this.folder, "manuscript/main.md"), `# Methods\n\n${sentence}\n`);
+  /** Puts another sentence in the paper, or in a further file of it. */
+  write(sentence: string, file = "main.md"): void {
+    writeFileSync(join(this.folder, "manuscript", file), `# Methods\n\n${sentence}\n`);
   }
 
   close(): void {

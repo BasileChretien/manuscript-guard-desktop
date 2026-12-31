@@ -47,10 +47,17 @@ what any program of yours can. Run those of a paper only if you trust it.
 
 The app's window is drawn by Microsoft Edge WebView2, a part of Windows. It sends Microsoft some
 diagnostic data about how it runs, which no app can turn off. It can send more where the diagnostic data
-setting of Windows allows it, and a report to Microsoft when it crashes. These are Microsoft's, not the
-app's: [Microsoft's page](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy) says
-what they are, and its [privacy statement](https://aka.ms/privacy) covers them. The app does not use
+setting of Windows allows it. These are Microsoft's, not the app's:
+[Microsoft's page](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy) says what
+they are, and its [privacy statement](https://aka.ms/privacy) covers them. The app does not use
 SmartScreen in its window.
+
+When WebView2 crashes, it writes a report with a part of what was in memory. By default it sends the
+report to Microsoft where the settings of Windows allow it. The app turns that off, and the report stays
+on your computer. **The testers' version of 31 December 2026 does not turn it off yet.** In the reports
+that were looked into, your name in Windows was there, in the names of folders, and the words typed in the
+app were not. Nobody can promise that they never are. If another part of the app stops with a fault,
+Windows may report it as it does for any program, by its own settings.
 
 If you installed the app from the Microsoft Store, Microsoft knows that you did. It gives an app's makers
 reports, such as how many people installed it and how it crashed.
@@ -61,6 +68,7 @@ reports, such as how many people installed it and how it crashed.
 | -------------------------------------------------------------- | ------------------------------ | ----------------------- |
 | Your papers, and the records the checks keep beside them       | the paper's own folder         | they stay               |
 | The app's settings, the engine's cache and its crash reports   | the app's private folder       | Windows removes them    |
+| Reports of a crash of the part that draws the window           | the app's private folder       | Windows removes them    |
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |

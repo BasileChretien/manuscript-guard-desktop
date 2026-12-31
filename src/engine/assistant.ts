@@ -1,9 +1,10 @@
 // The engine's assistant: its requests, what it answers and what it tells meanwhile (its docs/serve.md,
-// "The assistant"). This is the one place that knows them. What the engine gives in another shape than
-// its schemas say is not read at all.
+// "The assistant"). This is the one place that knows them, but for those about a change it proposes
+// (`proposed.ts`). What the engine gives in another shape than its schemas say is not read at all.
 
 import type { Capabilities } from "./capabilities.ts";
 import type { EngineClient, Place, Talked } from "./client.ts";
+import { PROPOSING, type Proposal, readProposal } from "./proposed.ts";
 import type { Goes, Terms } from "./providers.ts";
 
 const REQUESTS = {
@@ -89,6 +90,9 @@ export type TurnEvent =
       text: string;
       /** What `screen` found in words that somebody else wrote. */
       found: string[];
+      /** The change to the text that it proposes to the person, where it is the tool for that. One that
+       * the app cannot read is not to be shown as if it could. */
+      proposal: Proposal | "unreadable" | null;
     }
   /** The tokens of one request and of its answer, as the provider counts them. */
   | { event: "counted"; sent: number | null; received: number | null };
@@ -150,7 +154,8 @@ export function toolsOf(capabilities: Capabilities): ReadonlyMap<string, string>
   const { assistant } = capabilities as { assistant?: unknown };
   if (!isObject(assistant) || !Array.isArray(assistant.requests)) return null;
   const { requests, tools } = assistant;
-  if (!Object.values(REQUESTS).every((one) => requests.includes(one))) return null;
+  const needed = [...Object.values(REQUESTS), ...Object.values(PROPOSING)];
+  if (!needed.every((one) => requests.includes(one))) return null;
   const named = Array.isArray(tools) ? tools.filter(isObject) : [];
   return new Map(named.map((one) => [String(one.name), String(one.title)]));
 }
@@ -183,7 +188,7 @@ export class AssistantCalls {
     // With no key to add, the message is one that the shell passes on as it is.
     const params = { ...asked, ...(keys.length > 0 && { keys }) };
     return this.#got(REQUESTS.turn, params, endedOf, (event) => {
-      if (isEvent(event)) on(event);
+      if (isEvent(event)) on(event.event === "tool-answered" ? withProposal(event) : event);
     });
   }
 
@@ -237,6 +242,11 @@ function isEvent(event: unknown): event is TurnEvent {
   if (!Object.hasOwn(EVENTS, event.event)) return false;
   const fields = EVENTS[event.event as TurnEvent["event"]];
   return Object.entries(fields).every(([name, holds]) => holds(event[name]));
+}
+
+function withProposal(event: Extract<TurnEvent, { event: "tool-answered" }>): TurnEvent {
+  const given: unknown = event.proposal ?? null;
+  return { ...event, proposal: given === null ? null : (readProposal(given) ?? "unreadable") };
 }
 
 /** The rounds of review of the paper, by their numbers, from `respond --json`. */

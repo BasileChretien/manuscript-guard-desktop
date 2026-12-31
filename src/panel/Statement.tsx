@@ -49,7 +49,7 @@ export function Statement({ sending, panel, providers, again }: Given) {
       <Stops stops={sending.stops} />
       {isUntold(sending) && (
         <div className="buttons">
-          <Button className="quiet-button" aria-disabled={panel.models.busy} onPress={again}>
+          <Button className="quiet-button" aria-disabled={panel.held} onPress={again}>
             {t("panel.again")}
           </Button>
         </div>

@@ -514,7 +514,10 @@ describe("the app", () => {
       const keys = new Set(lab.calls.map((call) => call.key));
       assert.deepEqual([...keys], ["Bearer invented-key-of-nobody"]);
       assert.doesNotMatch(await app.page.content(), /invented-key/);
-      await readable("a panel that has read");
+      // The engine then reads what they wrote, and works in the paper's folder until it has.
+      await app.page.getByText(/^1 round was read/).waitFor(LONG);
+      await app.page.getByText("Say what was counted.").first().waitFor();
+      await readable("a panel that has read, with what it wrote");
       await press("Audit a paper");
     } finally {
       lab.close();
