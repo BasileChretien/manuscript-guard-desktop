@@ -19,6 +19,22 @@ export interface Change extends Span {
   cursor: number;
 }
 
+/** What makes the one text of the other, in one piece. No sign that takes two units is cut in half. */
+export function changeTo(was: string, now: string): Omit<Change, "cursor"> {
+  const most = Math.min(was.length, now.length);
+  let from = 0;
+  while (from < most && was[from] === now[from]) from += 1;
+  if (isHalf(was, from) || isHalf(now, from)) from -= 1;
+  let end = 0;
+  while (end < most - from && was.at(-1 - end) === now.at(-1 - end)) end += 1;
+  if (isHalf(was, was.length - end) || isHalf(now, now.length - end)) end -= 1;
+  return { from, to: was.length - end, text: now.slice(from, now.length - end) };
+}
+
+/** Whether a sign that takes two units is on both sides of this place. */
+const isHalf = (text: string, at: number): boolean =>
+  /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(text.slice(Math.max(0, at - 1), at + 1));
+
 /** One that can be chosen. */
 export interface Choice {
   of: Result | Work;

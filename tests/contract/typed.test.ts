@@ -1,7 +1,10 @@
 // The line the app shows is what PowerShell passes on, in the one Windows has and in the newer one.
 
 import { spawnSync } from "node:child_process";
-import { expect, test } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { losesQuotes, typed } from "../../src/commands/typed.ts";
 
 const PLAIN = [
@@ -31,15 +34,24 @@ const SHELLS =
     ? ["powershell.exe", "pwsh.exe"].filter((one) => spawnSync("where.exe", [one]).status === 0)
     : [];
 
-/** What a program is given when the line is typed in this PowerShell. */
+let folder: string;
+beforeAll(() => {
+  folder = mkdtempSync(join(tmpdir(), "manuscript-guard-typed-"));
+});
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
+/** What a program is given when the line is typed in this PowerShell. The line stands in a file as it is:
+ * Windows Defender takes one that is encoded for a trojan's, and does not start it. */
 function passedOn(shell: string, line: string[]): string[] {
   const says = "console.log(Buffer.from(JSON.stringify(process.argv.slice(1))).toString(`base64`))";
   const program = `& '${process.execPath}' -e '${says}' -- `;
   const script = program + typed(line).replace(/^manuscript-guard /, "");
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
-  const { stdout } = spawnSync(shell, ["-NoProfile", "-EncodedCommand", encoded], {
-    encoding: "utf-8",
-  });
+  const file = join(folder, "typed.ps1");
+  // Without the mark at its start, 5.1 takes the file for one in the computer's own code page.
+  writeFileSync(file, `\uFEFF${script}\n`);
+  const asked = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file];
+  const { stdout, error } = spawnSync(shell, asked, { encoding: "utf-8" });
+  if (error) throw error;
   return JSON.parse(Buffer.from(stdout.trim(), "base64").toString("utf-8"));
 }
 

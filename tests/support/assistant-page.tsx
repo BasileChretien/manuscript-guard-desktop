@@ -4,13 +4,17 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AssistantScreen } from "../../src/assistant/AssistantScreen.tsx";
 import { Assistant } from "../../src/assistant/assistant.ts";
+import type { NotTaken } from "../../src/assistant/proposals.ts";
 import type { Letter, Sending } from "../../src/engine/assistant.ts";
 import type { Job, Outcome, Talked } from "../../src/engine/client.ts";
+import type { Accepted } from "../../src/engine/proposed.ts";
 import type { Reader } from "../../src/engine/providers.ts";
+import type { ReadText } from "../../src/engine/texts.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import { CLOSED, type ProjectState } from "../../src/project/project.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Store } from "../../src/settings/store.ts";
+import type { Led } from "../../src/write/open-text.ts";
 import { ASSISTANT, SENDING, StandInEngine, settled } from "./assistant.ts";
 import { MISTRAL, PROVIDERS, StandInKeys } from "./keys.ts";
 
@@ -56,6 +60,33 @@ class StandInText extends Store<{ unsaved: string[]; fails: boolean }> {
 
   toUnsaved = (): void => {
     this.led += 1;
+  };
+
+  readonly root = FOLDER;
+  /** The words the person was led to, each with its file, and what they would take the place of. */
+  readonly shows: [file: string, words: string, passage?: string][] = [];
+  /** The changes that were made, to which they were led. */
+  readonly made: [file: string, words: string][] = [];
+  /** Whether it is known where they are. */
+  knows: Led = "led";
+  /** Why no change can go in the text now. */
+  instead: NotTaken | null = null;
+
+  lead = async (...words: [file: string, words: string, passage?: string]): Promise<Led> => {
+    this.shows.push(words);
+    return this.knows;
+  };
+
+  leadToMade = async (file: string, words: string): Promise<Led> => {
+    this.made.push([file, words]);
+    return this.knows;
+  };
+
+  take = async (_file: string, write: (typed: ReadText) => Promise<Accepted>) => {
+    if (this.instead) return this.instead;
+    const got = await write({ text: "We counted.", digest: "1" });
+    if (got.kind === "taken") this.become({ unsaved: [] });
+    return got;
   };
 }
 

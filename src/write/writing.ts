@@ -64,6 +64,7 @@ export class Writing {
     this.#copies = copies;
     const before = {
       known: this.#known.promise,
+      isKnown: () => this.#isKnown,
       of: (project: string) => this.#before.filter((one) => samePath(one.project, project)),
       forget: (copy: Copy) => {
         this.#before = this.#before.filter((one) => one !== copy);

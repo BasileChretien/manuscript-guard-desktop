@@ -42,11 +42,11 @@
     "@lezer/markdown": "1.8.3",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
-    "i18next": "27.2.16",
+    "i18next": "27.2.17",
     "react": "19.3.1",
     "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
-    "react-i18next": "18.0.4",
+    "react-i18next": "18.0.5",
     "vscode-jsonrpc": "10.0.2"
   },
   "devDependencies": {
@@ -65,7 +65,7 @@
     "jsdom": "31.3.0",
     "playwright-core": "1.66.1",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
