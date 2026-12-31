@@ -62,7 +62,8 @@ pub fn environment(folder: &Path) -> Result<ICoreWebView2Environment, Fault> {
     // SAFETY: each pointer is null, where Windows' page allows it, or of a value that lives until the
     // call returns; the options and the handler are counted by reference, and Windows takes its own.
     unsafe {
-        // It says so where the thread was made ready before, as it is by the window: no fault.
+        // The first web view is made before the window, so nothing else has made this thread ready yet.
+        // Where something has, Windows says so, which is no fault.
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         CreateCoreWebView2EnvironmentWithOptions(
             PCWSTR::null(),

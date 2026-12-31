@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import CONFIG from "../../src-tauri/tauri.conf.json" with { type: "json" };
 import { RunningApp, until } from "../support/app.ts";
+import { ownFolder } from "../support/own-folder.ts";
 
 const LONG = { timeout: 120_000 };
 
@@ -23,8 +25,14 @@ describe("the web view that draws the window", () => {
 
   // A report of a crash has a part of what was in memory, with the person's name in Windows for one.
   test("sends Microsoft no report of a crash", LONG, async () => {
-    const folder = /--user-data-dir="?([^"]+?)"?(?: --|$)/.exec(app.webView())?.[1];
-    assert.ok(folder, app.webView());
+    const told = /--user-data-dir="?([^"]+?)"?(?: --|$)/.exec(app.webView())?.[1];
+    assert.ok(told, app.webView());
+    // The installed app is told its folder under AppData, and Windows puts what is written there in the
+    // private folder of the package.
+    const folder =
+      basename(dirname(told)) === CONFIG.identifier
+        ? join(ownFolder(dirname(told)), basename(told))
+        : told;
     // The crash reporter's own settings: "sdPC", a version, and its options, the first of which is
     // that it sends what it has.
     const file = join(folder, "Crashpad", "settings.dat");

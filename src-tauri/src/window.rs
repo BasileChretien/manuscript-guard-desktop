@@ -3,7 +3,8 @@
 
 use tauri::{App, Manager, WebviewWindowBuilder};
 
-/// Opens each window of the configuration.
+/// Opens each window of the configuration. What the configuration can say of the web view itself, such as
+/// more flags, a proxy or another folder, is not heard: `web_view::environment` decides it.
 pub fn open(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     // Where Tauri would have it, so that what the window kept before is still there.
     let folder = app.path().app_local_data_dir()?;

@@ -4192,7 +4192,7 @@ dependencies = [
 name = "web-view"
 version = "0.1.0-alpha.0"
 dependencies = [
- "thiserror 2.0.22",
+ "thiserror 2.0.24",
  "webview2-com",
  "windows",
 ]
