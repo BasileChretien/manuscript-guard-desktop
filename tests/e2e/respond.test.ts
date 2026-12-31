@@ -2,7 +2,6 @@
 // it follows what somebody writes in the round's file.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -18,7 +17,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Locator } from "playwright-core";
 import { RunningApp } from "../support/app.ts";
-import { HAS_PANDOC } from "../support/pandoc.ts";
+import { APP_HAS_PANDOC, makeWordFile } from "../support/pandoc.ts";
 import { readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
@@ -271,11 +270,11 @@ ${more.join("\n")}
       const both = end.getByRole("button", { name: "Make the letter and the copy" });
       await both.waitFor(LONG);
       const was = join(settings, "as sent 前.docx");
-      if (HAS_PANDOC) spawnSync("pandoc", ["-f", "markdown", "-o", was], { input: TEXT });
+      if (APP_HAS_PANDOC) makeWordFile(was, TEXT);
       await end.getByLabel(/^The Word file that the journal received/).fill(was);
       await both.click();
       const letter = join(folder, "build", "response-to-reviewers.docx");
-      if (HAS_PANDOC) {
+      if (APP_HAS_PANDOC) {
         await end.getByText(/^The response letter is made\./).waitFor(LONG);
         await end.getByRole("button", { name: "Open response-to-reviewers.docx" }).waitFor(LONG);
         await end.getByRole("button", { name: "Open marked-up\\manuscript.docx" }).waitFor(LONG);
