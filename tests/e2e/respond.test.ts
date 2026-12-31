@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Locator } from "playwright-core";
 import { RunningApp } from "../support/app.ts";
+import { ownFolder } from "../support/own-folder.ts";
 import { APP_HAS_PANDOC, makeWordFile } from "../support/pandoc.ts";
 import { fits, readable } from "../support/readable.ts";
 
@@ -121,12 +122,13 @@ describe("the page where the reviewers are answered", () => {
     LONG,
     async () => {
       const first = point("Point 1.1 of reviewer-1");
+      const kept = join(ownFolder(settings), "answers");
+      const copies = () => (existsSync(kept) ? readdirSync(kept).length : 0);
+      const others = copies();
       await first.getByRole("button", { name: "Change the comment" }).click();
       await first.getByLabel("The comment").fill("How old were they? 何歳?");
       await first.getByLabel("The answer").fill("-- They were adults.\n\nWe say so now.");
-      const kept = join(settings, "answers");
-      const copies = () => (existsSync(kept) ? readdirSync(kept).length : 0);
-      await expectSoon(() => copies() === 1, "what was typed is kept");
+      await expectSoon(() => copies() === others + 1, "what was typed is kept");
       assert.doesNotMatch(readFileSync(note, "utf8"), /何歳/);
       await readable(app.page, "the page where a point is answered");
       await first.getByRole("button", { name: "Save this point" }).click();
@@ -136,7 +138,7 @@ describe("the page where the reviewers are answered", () => {
       const saved = readFileSync(note, "utf8");
       for (const words of ["How old were they? 何歳?", "-- They were adults.", "We say so now."])
         assert.ok(saved.includes(words), words);
-      await expectSoon(() => copies() === 0, "the copy goes once it is saved");
+      await expectSoon(() => copies() === others, "the copy goes once it is saved");
     },
   );
 
