@@ -160,6 +160,41 @@ test("a change is taken out of the answer beside the text too, and the focus is 
   expect(screen.queryByText(/^The answer no longer says/)).toBeNull();
 });
 
+test("an answer that was being saved is not told as a change that was taken out", async () => {
+  const { edit } = editors();
+  const texts = new StandInTexts();
+  texts.files.set(MAIN, TEXT);
+  const { unsaved, aside } = new StandInFolder();
+  const writing = new Writing(texts, unsaved, aside, noChecks(), edit);
+  const app = await answering(now(["We counted."]), { writing });
+  const answer = within(shown()).getByLabelText(/^The answer/);
+  await app.user.clear(answer);
+  await app.user.type(answer, "We count twice now.");
+  await app.press("Save this point");
+  await app.press("Go to the text");
+  await screen.findByRole("heading", { level: 2, name: MAIN });
+  await app.ends("respond", now(["We counted."], LATER));
+  expect(within(beside()).queryByText(/^The answer no longer says/)).toBeNull();
+  expect(how()).toHaveTextContent(/^$/);
+});
+
+test("after a warning, a change that is taken out is told, and the warning goes", async () => {
+  const app = await atText(now(["We counted.", "It took a day."]));
+  app.editor().selected = [3, 3];
+  await app.press(CLAIM);
+  expect(within(beside()).getByRole("alert")).not.toBeEmptyDOMElement();
+  const last = claims().at(-1) as HTMLElement;
+  await app.user.click(within(last).getByRole("button", { name: "Take this out of the answer" }));
+  await app.ends("respond", now(["We counted."], LATER));
+  expect(claims()).toHaveLength(1);
+  expect(within(beside()).getByRole("alert")).toBeEmptyDOMElement();
+  expect(how()).toHaveTextContent("The answer no longer says that this was changed.");
+  // Pressed once more with nothing selected, it is the warning that is told.
+  await app.press(CLAIM);
+  expect(within(beside()).getByRole("alert")).not.toBeEmptyDOMElement();
+  expect(how()).toHaveTextContent(/^$/);
+});
+
 test("the page is in the person's language, and has no fault that axe finds", async () => {
   const app = await atText(now(["We counted."]));
   await app.press(CLAIM);
