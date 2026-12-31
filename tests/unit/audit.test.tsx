@@ -1,167 +1,25 @@
-import "vscode-jsonrpc/node";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
-import { afterEach, describe, expect, test, vi } from "vitest";
-import { App } from "../../src/App.tsx";
-import { Audit } from "../../src/audit/audit.ts";
-import { Desk } from "../../src/commands/desk.ts";
-import type { Command } from "../../src/engine/capabilities.ts";
-import { Session } from "../../src/engine/session.ts";
+import { afterEach, describe, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
-import { Panel } from "../../src/panel/panel.ts";
-import { Project } from "../../src/project/project.ts";
-import { Recent } from "../../src/project/recent.ts";
-import { Turns } from "../../src/project/turns.ts";
-import { Providers } from "../../src/settings/providers.ts";
-import { noAssistant } from "../support/assistant.ts";
-import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { StandInKeys } from "../support/keys.ts";
 import {
-  AI_USES,
-  BUILDS,
-  command,
-  DOCUMENT,
-  FILES,
-  KEPT,
-  noWriting,
-  ROUNDS,
-  StandInShell,
-  WATCHER,
-} from "../support/shell.ts";
-
-const LOOKS_UP = "ask Crossref about each DOI of the reference list";
-const paths = { type: "array", items: { type: "string", "x-kind": "path" } } as const;
-const option = (name: string, sets = true) => ({ "x-argv": { option: name, sets } });
-const AUDIT: Command = {
-  ...command("audit", "check a paper"),
-  arguments: {
-    type: "object",
-    properties: {
-      paper: { ...paths, "x-argv": { position: 0 } },
-      against: { ...paths, minItems: 1, "x-argv": { option: "--against" } },
-      lookup: { type: "boolean", description: LOOKS_UP, ...option("--lookup") },
-      dry_run: { type: "boolean", ...option("--dry-run") },
-      json: { type: "boolean", ...option("--json") },
-      minimum: { type: "integer", description: "the least", "x-argv": { option: "--minimum" } },
-      pdf: { type: "string", "x-kind": "path", "x-argv": { option: "--pdf" } },
-      commented: { type: "string", "x-kind": "path", "x-argv": { option: "--commented" } },
-      design: {
-        type: "string",
-        enum: ["observational", "trial"],
-        "x-argv": { option: "--design" },
-      },
-      cited: { type: "string", "x-kind": "path", "x-argv": { option: "--cited" } },
-    },
-    additionalProperties: false,
-  },
-};
-const CHECK = DOCUMENT.commands[0] as Command;
-const WITH_AUDIT = {
-  ...DOCUMENT,
-  commands: [CHECK, AUDIT],
-  codes: [{ code: "sum-off", route: { skill: "paper-audit", command: ["check"], who: "agent" } }],
-};
-const FOUND = {
-  ok: false,
-  findings: [
-    {
-      gate: "audit",
-      section: "Totals",
-      code: "sum-off",
-      severity: "fail",
-      message: "the rows add up to 119",
-      path: "C:/papers/論文.docx",
-      heading: "Results",
-      paragraph: 2,
-      key: "a",
-    },
-  ],
-};
-
-/** The app with its engine ready, and what the tests ask of it. */
-async function ready(document: unknown = WITH_AUDIT) {
-  const shell = new StandInShell();
-  shell.document = document;
-  const session = new Session(shell);
-  const choose = {
-    file: vi.fn(async (): Promise<string | null> => "C:/papers/論文.docx"),
-    folder: vi.fn(async (): Promise<string | null> => "C:/papers/results"),
-    newFile: vi.fn(async (): Promise<string | null> => null),
-  };
-  const files = { make: vi.fn(FILES.make), save: vi.fn(FILES.save) };
-  const audit = new Audit(new Desk(session), files);
-  const providers = new Providers(session, new StandInKeys());
-  const view = render(
-    <App
-      session={session}
-      desk={new Desk(session)}
-      audit={audit}
-      project={new Project(new Turns(session), WATCHER)}
-      builds={BUILDS}
-      aiUses={AI_USES}
-      rounds={ROUNDS}
-      writing={noWriting()}
-      assistant={noAssistant()}
-      recent={new Recent(KEPT)}
-      drops={() => {}}
-      choose={choose}
-      providers={providers}
-      panel={new Panel(session, providers)}
-    />,
-  );
-  const user = userEvent.setup();
-  const press = async (name: string | RegExp) =>
-    user.click(await screen.findByRole("button", { name }));
-  const runs = () =>
-    shell.latest.sent.map((one) => JSON.parse(one)).filter(({ method }) => method === "run");
-  const says = (message: object) =>
-    act(async () => {
-      shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
-    });
-  const ends = (result: object) =>
-    says({ id: runs().at(-1)?.id, result: { exit: 0, line: ["audit"], json: null, ...result } });
-  return { view, user, press, runs, says, ends, files, choose, shell };
-}
-
-type Ready = Awaited<ReturnType<typeof ready>>;
-const words = (key: string, given = {}) => i18n.t(key as "name", given);
-const label = (key: string) => screen.getByLabelText(new RegExp(`^${words(key)}`));
-
-/** The audit's page, as the menu leads to it. */
-async function opened(document?: unknown) {
-  const app = await ready(document);
-  const menu = await screen.findByRole("navigation");
-  await app.user.click(within(menu).getByRole("button", { name: words("menu.audit") }));
-  return app;
-}
-const radio = (key: string) => screen.getByRole("radio", { name: new RegExp(`^${words(key)}`) });
-
-/** The page once the person has said whose the paper is. */
-async function auditing(document?: unknown, whose = "mine") {
-  const app = await opened(document);
-  await app.user.click(radio(`audit.whose.${whose}`));
-  return app;
-}
-
-/** The page for a paper that a journal sent, with this one named. */
-async function reviewing(paper = "C:/papers/theirs.pdf") {
-  const app = await auditing(undefined, "theirs");
-  await app.user.type(label("audit.paper"), paper);
-  return app;
-}
-const run = async (app: Ready, count = 1) => {
-  await app.press(words("audit.run"));
-  await waitFor(() => expect(app.runs()).toHaveLength(count));
-};
-
-async function audited(paper = "C:/papers/論文.docx") {
-  const app = await auditing();
-  await app.user.type(label("audit.paper"), paper);
-  await app.press(words("audit.run"));
-  await waitFor(() => expect(app.runs()).toHaveLength(1));
-  return app;
-}
+  audited,
+  auditing,
+  CHECK,
+  FOUND,
+  LOOKS_UP,
+  label,
+  opened,
+  type Ready,
+  radio,
+  ready,
+  reviewing,
+  run,
+  WITH_AUDIT,
+  words,
+} from "../support/audit-page.tsx";
+import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { FILES } from "../support/shell.ts";
 
 const WOULD_ASK = {
   ...{ gate: "G7", section: "References (G7)", code: "would-ask", severity: "info", key: "b" },
@@ -684,7 +542,11 @@ describe("somebody else's paper", () => {
     expect(app.runs()[0].params).toEqual({
       command: "audit",
       folder: "C:/papers",
-      values: { paper: ["C:/papers/theirs.pdf"], json: true, pdf: "C:/temp/audit.pdf" },
+      values: {
+        paper: ["C:/papers/theirs.pdf"],
+        json: true,
+        ...{ pdf: "C:/temp/audit.pdf", report_draft: "C:/temp/draft.md" },
+      },
     });
   });
 
@@ -706,7 +568,7 @@ describe("somebody else's paper", () => {
     await run(app);
     expect(app.runs()[0].params.values).toMatchObject({ cited: "C:/temp/audit.html" });
     await app.ends({ json: FOUND });
-    expect(screen.getByText(/^These files quote the paper\./)).toBeInTheDocument();
+    expect(screen.getByText(words("audit.quote_it"))).toBeInTheDocument();
     await app.press("Save the citations");
     expect(app.files.save).toHaveBeenLastCalledWith("cited", "theirs - citations");
   });
@@ -806,6 +668,38 @@ describe("somebody else's paper", () => {
     expect(document.body).not.toHaveTextContent(words("findings.skill"));
   });
 
+  test("has the start of a report to save, which the person's own has not", async () => {
+    const app = await reviewing();
+    await run(app);
+    expect(app.runs()[0].params.values).toMatchObject({ report_draft: "C:/temp/draft.md" });
+    await app.ends({ json: FOUND });
+    expect(screen.getByText(words("audit.draft_is"))).toBeInTheDocument();
+    await app.press("Start my report");
+    expect(app.files.save).toHaveBeenCalledWith("draft", "theirs - my report");
+    app.view.unmount();
+    const own = await audited();
+    expect(own.runs()[0].params.values).not.toHaveProperty("report_draft");
+    await own.ends({ json: FOUND });
+    expect(screen.queryByRole("button", { name: "Start my report" })).toBeNull();
+    expect(screen.queryByText(words("audit.draft_is"))).toBeNull();
+  });
+
+  test("does not take over where the start of a report on one's own was to go", async () => {
+    const app = await auditing();
+    await app.user.type(label("audit.paper"), "C:/papers/p.docx");
+    await app.user.click(screen.getByText(words("audit.more")));
+    await app.user.type(screen.getByLabelText(/^--report-draft/), "C:/papers/mine.md");
+    await run(app);
+    expect(app.runs()[0].params.values).toMatchObject({ report_draft: "C:/papers/mine.md" });
+    await app.ends({ json: FOUND });
+    // It is where the person said, and the app has none to save.
+    expect(screen.queryByRole("button", { name: "Start my report" })).toBeNull();
+    await app.user.click(radio("audit.whose.theirs"));
+    expect(screen.queryByLabelText(/^--report-draft/)).toBeNull();
+    await run(app, 2);
+    expect(app.runs()[1].params.values).toMatchObject({ report_draft: "C:/temp/draft.md" });
+  });
+
   test("that was not audited is not offered to be looked up", async () => {
     const app = await reviewing();
     await app.user.click(label("audit.lookup"));
@@ -834,5 +728,5 @@ test("a file of citations the person named for their own paper is theirs, and no
   expect(app.runs()[0].params.values).toMatchObject({ cited: "C:/papers/cited.md" });
   await app.ends({ json: FOUND });
   expect(screen.queryByRole("button", { name: "Save the citations" })).toBeNull();
-  expect(screen.queryByText(/^These files quote the paper\./)).toBeNull();
+  expect(screen.queryByText(words("audit.quote_it"))).toBeNull();
 });

@@ -33,6 +33,23 @@ export function WhosePaper({
   );
 }
 
+const VERSIONS = ["first", "again"] as const;
+
+/** Whether the person has read the paper before, in the version that this one takes the place of. */
+export function WhichVersion({ again, say }: { again: boolean; say: (again: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Choice
+      ask={t("audit.version.ask")}
+      wrong={null}
+      among={VERSIONS}
+      chosen={again ? "again" : "first"}
+      choose={(one) => say(one === "again")}
+      name={(one) => t(`audit.version.${one}`)}
+    />
+  );
+}
+
 const KINDS = [...STUDIES, "neither"] as const;
 
 /** The kind of study, which the engine is told in its own word. Neither is no word at all. */
@@ -109,13 +126,28 @@ export function ThePaper({ audit: { values } }: { audit: Asked }) {
 
 /** After an audit that says what a lookup would send: it is among the findings, and the person can go
  * on. */
-export function WouldSend({ audit, lookUp }: { audit: Asked; lookUp: () => void }) {
+export function WouldSend({
+  audit,
+  busy,
+  lookUp,
+}: {
+  audit: Asked;
+  /** Whether a paper is read now, which this would wait for. */
+  busy: boolean;
+  lookUp: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <div className="note">
       <p>{t("audit.would_send")}</p>
       <ThePaper audit={audit} />
-      <Button className="quiet-button" onPress={lookUp}>
+      <Button
+        className="quiet-button"
+        aria-disabled={busy}
+        onPress={() => {
+          if (!busy) lookUp();
+        }}
+      >
         {t("audit.look_up")}
       </Button>
     </div>

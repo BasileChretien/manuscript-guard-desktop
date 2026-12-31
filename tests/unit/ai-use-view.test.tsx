@@ -158,7 +158,13 @@ const STATES: Record<string, (reached: typeof page) => Promise<unknown>> = {
   "where it cannot be read again": async (to) => {
     const { ends, press } = await to();
     await press(words("ai_use.look"));
-    await ends({ kind: "busy", command: "build" });
+    await ends({ kind: "busy", command: "build", isElsewhere: false });
+  },
+  "where it waits for an agent's tool": async (to) => {
+    const { jobs, press } = await to();
+    await press(words("ai_use.look"));
+    act(() => jobs.at(-1)?.say({ kind: "waiting", command: "bind" }));
+    expect(screen.getByRole("status")).toHaveTextContent(words("run.waiting", { command: "bind" }));
   },
   "with everything still missing": async (to) => {
     const { answers, press } = await to();

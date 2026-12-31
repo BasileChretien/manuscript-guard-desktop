@@ -123,6 +123,7 @@ function Stage({
 function Tool({ command, desk, open }: { command: Command; desk: Desk; open: () => void }) {
   const { t } = useTranslation();
   useSyncExternalStore(desk.subscribe, () => desk.state);
+  const { run } = desk.of(command);
   return (
     <Button className="tool" onPress={open}>
       <span className="tool-name">
@@ -131,10 +132,12 @@ function Tool({ command, desk, open }: { command: Command; desk: Desk; open: () 
       <span className="tool-help">
         <EngineText>{command.help}</EngineText>
       </span>
-      {desk.of(command).run?.kind === "running" && (
+      {run?.kind === "running" && (
         <>
           {" "}
-          <span className="chip">{t("tools.running")}</span>
+          <span className="chip">
+            {t(run.waitsFor === null ? "tools.running" : "tools.waiting")}
+          </span>
         </>
       )}
     </Button>

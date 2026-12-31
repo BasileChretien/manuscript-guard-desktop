@@ -1,6 +1,6 @@
 //! The files that go with an audit: its report as a PDF, the paper with its findings as Word comments,
-//! and each citation beside its sentence. The engine writes them as it audits, to a folder made here
-//! for that audit alone. The person saves a copy of one, and Windows asks them where: the window says
+//! each citation beside its sentence, and the start of a reviewer's own report, which a comparison of
+//! two versions has too. The engine writes them as it reads, to a folder made here for that run alone. The person saves a copy of one, and Windows asks them where: the window says
 //! which file, and never names a place. The files hold what the paper says, so the folder goes when
 //! another audit begins and when the app ends. One that a crash left goes when the app starts again. An
 //! empty one goes at the first audit or start once it is a minute old: another app may be making it.
@@ -32,6 +32,7 @@ pub enum Which {
     Report,
     Commented,
     Cited,
+    Draft,
 }
 
 impl Which {
@@ -40,11 +41,14 @@ impl Which {
             Self::Report => "pdf",
             Self::Commented => "docx",
             Self::Cited => "html",
+            Self::Draft => "md",
         }
     }
 
+    /// Two kinds can come to have one ending, so the draft has a name of its own.
     fn within(self, folder: &Path) -> PathBuf {
-        folder.join("audit").with_extension(self.ending())
+        let name = if matches!(self, Self::Draft) { "draft" } else { "audit" };
+        folder.join(name).with_extension(self.ending())
     }
 }
 
@@ -54,6 +58,7 @@ pub struct Places {
     report: PathBuf,
     commented: PathBuf,
     cited: PathBuf,
+    draft: PathBuf,
 }
 
 struct Folder {
@@ -154,6 +159,7 @@ impl AuditFiles {
             report: Which::Report.within(&folder.path),
             commented: Which::Commented.within(&folder.path),
             cited: Which::Cited.within(&folder.path),
+            draft: Which::Draft.within(&folder.path),
         })
     }
 
@@ -245,13 +251,14 @@ mod tests {
         let among = Among::new("own");
         let files = AuditFiles::default();
         let places = files.make(&among.0).unwrap();
-        for place in [&places.report, &places.commented, &places.cited] {
+        for place in [&places.report, &places.commented, &places.cited, &places.draft] {
             assert!(place.parent().unwrap().is_dir());
             assert!(!place.exists());
         }
         assert_eq!(places.report.extension().unwrap(), "pdf");
         assert_eq!(places.commented.extension().unwrap(), "docx");
         assert_eq!(places.cited.extension().unwrap(), "html");
+        assert_eq!(places.draft.extension().unwrap(), "md");
     }
 
     #[test]
@@ -259,10 +266,10 @@ mod tests {
         let among = Among::new("each");
         let files = AuditFiles::default();
         let places = serde_json::to_value(files.make(&among.0).unwrap()).unwrap();
-        for name in ["report", "commented", "cited"] {
+        for name in ["report", "commented", "cited", "draft"] {
             fs::write(places[name].as_str().unwrap(), name).unwrap();
         }
-        for name in ["report", "commented", "cited"] {
+        for name in ["report", "commented", "cited", "draft"] {
             let which: Which = serde_json::from_value(Value::from(name)).unwrap();
             let to = among.0.join("saved").with_extension(which.ending());
             files.copy(which, &to).unwrap();

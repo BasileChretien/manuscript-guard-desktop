@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
-import { Audit, asked, filesOf, WRITTEN } from "../../src/audit/audit.ts";
+import { Audit, asked, filesOf, type Whose, WRITTEN } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 
@@ -29,17 +29,17 @@ afterAll(async () => {
 });
 
 /** The audit of the paper as the screen makes it, with its files in this folder, once it has ended. */
-async function audited(folder: string, cited = "") {
+async function audited(folder: string, cited = "", whose: Whose = "mine") {
   const desk = new Desk(engine.client);
   const places = {
     ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
-    cited: join(folder, "audit.html"),
+    ...{ cited: join(folder, "audit.html"), draft: join(folder, "draft.md") },
   };
   const audit = new Audit(desk, { make: async () => places, save: async () => false });
   desk.fill(command, "paper", [paper]);
   desk.fill(command, "against", [join(home, "results")]);
   desk.fill(command, "cited", cited);
-  const { audit: wanted } = asked(command, desk, { whose: "mine", cites: false });
+  const { audit: wanted } = asked(command, desk, { whose, cites: false, again: false });
   if (!wanted) throw new Error("the form does not stand");
   const { promise, resolve } = Promise.withResolvers<void>();
   desk.subscribe(() => desk.of(command).run?.kind === "ended" && resolve());
@@ -68,6 +68,13 @@ test("a report that cannot be written is missing, and what was found is not", as
     written: [],
     missing: [{ file: "report", why: expect.stringContaining("a folder that is not there") }],
   });
+});
+
+test("so is the start of a report on somebody else's paper", async () => {
+  const run = await audited(join(home, "a folder that is not there"), "", "theirs");
+  const { written, missing } = filesOf(run) ?? {};
+  expect(written).toEqual([]);
+  expect(missing?.map((one) => one.file).sort()).toEqual(["draft", "report"]);
 });
 
 test("so is a file the person asked for, and the report can be saved", async () => {
