@@ -936,7 +936,7 @@
     "failed": "The engine could not say what they wrote.",
     "old": "What is below is from before, and may have changed since.",
     "rounds": "Rounds the engine asks for before the paper is submitted: {{required, number}}. Rounds that count now: {{complete, number}}.",
-    "rounds_say": "A round counts where everybody asked has read, and the whole paper was read as it is now. An earlier round counts too, once a later one has done that.",
+    "rounds_say": "A round counts where everybody asked has read, no file of the paper was left off their lists, and nothing they read has changed since. An earlier round in which everybody asked has read counts too, once a later one counts.",
     "not_printed": "The engine could not make the paper as it prints it, so the app does not say of any words that they are no longer there. The engine’s reason:",
     "round": "Round {{round, number}}",
     "before": "Round {{round, number}}:",
