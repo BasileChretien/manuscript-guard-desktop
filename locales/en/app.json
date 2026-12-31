@@ -335,6 +335,7 @@
     "parts": {
       "main": "The paper",
       "supplement": "The supplement",
+      "letter": "The covering letter",
       "gone": "Open here, and no longer in the paper’s text"
     },
     "not_saved": "Not saved",
