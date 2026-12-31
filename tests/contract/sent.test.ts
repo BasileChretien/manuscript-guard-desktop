@@ -84,7 +84,7 @@ const ACTS: Act[] = [
 
 test("nothing the page asks for goes out of the folder, so there is nothing to ask first", () => {
   expect(ACTS.map((act) => askedOf(command, valuesOf(act)))).toEqual([null, null, null]);
-  expect(command.arguments.properties.sent?.["x-path"]).toEqual(["folder"]);
+  expect(command.arguments.properties.sent?.["x-path"]).toEqual(["read", "folder"]);
 });
 
 test("a folder that is no project is refused, with why, and nothing is written", async () => {

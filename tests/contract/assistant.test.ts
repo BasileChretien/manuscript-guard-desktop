@@ -2,7 +2,7 @@
 // a turn tells, and that a turn sends nothing without the person's yes. The model is a stand-in on this
 // computer.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
@@ -162,6 +162,19 @@ test("Stop ends a turn that waits, which can go on", async () => {
   calls.stop(conversation);
   expect(given(await stopped)).toMatchObject({ how: "stopped", waits: true });
   expect(given(await turn({ said: null }))).toMatchObject({ how: "answered" });
+});
+
+test("the paper keeps that it took place, by its provider and its model, and nothing that was said", async () => {
+  const kept = join(lab.folder, "ai-use");
+  const { turn } = await begun({ said: "Who counted the zebra?" });
+  expect(existsSync(kept)).toBe(false);
+  lab.replies.push({ role: "assistant", content: "Nobody counted the giraffe." });
+  expect(given(await turn())).toMatchObject({ how: "answered" });
+  const records = readdirSync(kept).map((one) => readFileSync(join(kept, one), "utf-8"));
+  expect(records).toHaveLength(1);
+  expect(records[0]).toContain("provider: lab");
+  expect(records[0]).toMatch(/^model: .*a-model$/m);
+  expect(records[0]).not.toMatch(/zebra|giraffe/);
 });
 
 test("a conversation that ended is known by no name", async () => {

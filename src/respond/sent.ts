@@ -64,7 +64,7 @@ export class Sent {
 export const valuesOf = (act: Act): Record<string, unknown> => ({
   json: true,
   ...(act.kind === "open" && { open: true }),
-  ...(act.sent !== null && { sent: act.sent }),
+  ...(act.sent !== null && { sent: [act.sent] }),
 });
 
 /** What it said of the rounds once it had ended, if anything. */

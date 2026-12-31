@@ -38,9 +38,9 @@ const done = (json: unknown, exit = 0): Outcome => ({ kind: "done", exit, line: 
 
 test.each<[string, Act, object]>([
   ["from the project as it is", FIRST, { open: true }],
-  ["from a folder", { kind: "open", sent: "D:\\sent" }, { open: true, sent: "D:\\sent" }],
+  ["from a folder", { kind: "open", sent: "D:\\sent" }, { open: true, sent: ["D:\\sent"] }],
   // Alone, the folder opens no round.
-  ["to one that is there", { kind: "give", round: 1, sent: "D:\\sent" }, { sent: "D:\\sent" }],
+  ["to one that is there", { kind: "give", round: 1, sent: "D:\\sent" }, { sent: ["D:\\sent"] }],
 ])("what is asked of the engine: %s", async (_, act, values) => {
   const { jobs, sent } = made();
   void sent.start(RESPOND, ROOT, act);
