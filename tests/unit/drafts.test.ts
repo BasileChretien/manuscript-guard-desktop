@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Drafts, homeless, movedSince } from "../../src/respond/drafts.ts";
+import { Drafts, homeless, movedSince, newIn, writtenFor } from "../../src/respond/drafts.ts";
 import { listed, type Point, pointAt, readRounds, type Told } from "../../src/respond/told.ts";
 import { PAUSE } from "../../src/write/unsaved.ts";
 import { StandInStore } from "../support/letters.ts";
@@ -47,7 +47,8 @@ test("what is typed for one point is there when the person comes back to it, and
   expect(drafts.of(at(told))).toEqual({
     ...at(told),
     typed: { answer: "We now say it." },
-    from: { answer: "" },
+    // The comment that it is an answer to is kept with it.
+    from: { answer: "", comment: UNANSWERED.comment },
   });
   expect(drafts.of(at(told, 1))?.typed).toEqual({ why: "No data." });
   expect(drafts.of({ ...at(told), round: 2 })).toBeNull();
@@ -150,6 +151,45 @@ test("what was typed for a point that is gone is not lost, and one in a file tha
   expect(homeless(all, without)).toEqual(all);
   expect(homeless(all, read())).toEqual(all);
   expect(homeless(all, read(unreadable(1)))).toEqual([]);
+});
+
+test("what was typed for one comment is known not to be for another that has its number now", async () => {
+  const told = withPoints(UNANSWERED);
+  const { drafts, store } = await made();
+  drafts.type(at(told), its(told), { answer: "Forty adults." });
+  await drafts.keepNow();
+  // A co-author put a point before it while the app was closed.
+  const next = await made(store);
+  const moved = withPoints({ ...UNANSWERED, comment: "Why were children left out?" });
+  next.drafts.meet(moved);
+  const draft = next.drafts.of(at(told));
+  expect(draft && writtenFor(draft, its(moved))).toBe(UNANSWERED.comment);
+  expect(draft && writtenFor(draft, its(told))).toBeNull();
+  // Typing on does not make it one for the comment that is there.
+  next.drafts.type(at(moved), its(moved), { answer: "Forty adults, all told." });
+  const later = next.drafts.of(at(told));
+  expect(later && writtenFor(later, its(moved))).toBe(UNANSWERED.comment);
+});
+
+test("what is typed to add a point is kept with the rest, from its first letter, until it is dropped", async () => {
+  const told = withPoints(UNANSWERED);
+  const { drafts, store } = await made();
+  drafts.type(at(told), its(told), { answer: "Mine." });
+  // It has no number yet, and the person has taken the reviewer's name out.
+  drafts.begin(1, { reviewer: "", id: "", comment: "And the" });
+  drafts.begin(1, { reviewer: "", id: "", comment: "And the children?" });
+  drafts.begin(2, { reviewer: "editor", id: "1", comment: "" });
+  await drafts.keepNow();
+  const next = await made(store);
+  expect(next.drafts.state.all).toHaveLength(3);
+  expect(next.drafts.of(newIn(1))?.typed).toEqual({ comment: "And the children?" });
+  expect(next.drafts.of(newIn(2))).toMatchObject({ reviewer: "editor", id: "1" });
+  // The round is read again, and has no such point: it is not one that is gone.
+  next.drafts.meet(told);
+  expect(homeless(next.drafts.state.all, told).map(({ round }) => round)).toEqual([2]);
+  next.drafts.drop(newIn(1));
+  expect(next.drafts.of(newIn(1))).toBeNull();
+  expect(next.drafts.of(at(told))?.typed).toEqual({ answer: "Mine." });
 });
 
 test("where it cannot be kept that is said, with nothing lost while the app runs", async () => {

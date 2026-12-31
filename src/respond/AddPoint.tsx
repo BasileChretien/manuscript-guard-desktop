@@ -1,14 +1,18 @@
 // A point that the round has not, such as one the letter was read without.
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { TextInput } from "../commands/FieldInput.tsx";
 import { type Asking, How, useWork } from "./asking.tsx";
+import { type Drafts, newIn } from "./drafts.ts";
+import { Sure } from "./Sure.tsx";
 import { keyOf, listed, type Round } from "./told.ts";
 
 interface Given {
   asking: Asking;
+  /** What is typed here is kept with what is typed for the points, until it is one of them. */
+  drafts: Drafts;
   round: Round;
   /** The reviewer whose point the person is at. */
   reviewer: string;
@@ -17,10 +21,13 @@ interface Given {
 
 const FIELDS = ["reviewer", "id", "comment"] as const;
 
-export function AddPoint({ asking, round, reviewer, added }: Given) {
+export function AddPoint({ asking, drafts, round, reviewer, added }: Given) {
   const { t } = useTranslation();
   const [isAsked, setAsked] = useState(false);
-  const [typed, setTyped] = useState({ reviewer: "", id: "", comment: "" });
+  const here = newIn(round.round);
+  const begun = useSyncExternalStore(drafts.subscribe, () => drafts.of(here));
+  const none = { reviewer, id: "", comment: "" };
+  const typed = begun ? { ...begun, comment: begun.typed.comment ?? "" } : none;
   const [tries, setTries] = useState(0);
   const form = useRef<HTMLFormElement>(null);
   const points = listed(round);
@@ -57,7 +64,8 @@ export function AddPoint({ asking, round, reviewer, added }: Given) {
     const change = { kind: "add", comment: typed.comment } as const;
     const act = { kind: "point", at, reviewer: its.reviewer, digest, change } as const;
     if (!(await sent.start(command, root, act))) return;
-    setTyped({ reviewer: "", id: "", comment: "" });
+    // What was typed since is for another one.
+    if (drafts.of(here) === begun) drafts.drop(here);
     setTries(0);
     setAsked(false);
     added(key);
@@ -66,29 +74,40 @@ export function AddPoint({ asking, round, reviewer, added }: Given) {
     label: t(`respond.add.${one}`),
     help: t(`respond.add.${one}_help`),
     value: typed[one],
-    change: (text: string) => setTyped({ ...typed, [one]: text }),
+    change: (text: string) => {
+      const now = { ...typed, [one]: text };
+      if (FIELDS.every((each) => now[each] === none[each])) drafts.drop(here);
+      else drafts.begin(round.round, now);
+    },
     wrong: tries > 0 ? wrongs[one] : null,
   });
   return (
     <>
-      <Button
-        className="quiet-button"
-        aria-expanded={isAsked}
-        onPress={() => {
-          if (!isAsked && typed.reviewer === "") setTyped({ ...typed, reviewer });
-          setAsked(!isAsked);
-        }}
-      >
+      <Button className="quiet-button" aria-expanded={isAsked} onPress={() => setAsked(!isAsked)}>
         {t("respond.add.title")}
       </Button>
+      {begun && !isAsked && <p className="note">{t("respond.add.begun")}</p>}
       {isAsked && (
         <form ref={form} className="give" onSubmit={(event) => void submit(event)} noValidate>
           <TextInput {...field("reviewer")} />
           <TextInput {...field("id")} />
           <TextInput {...field("comment")} long rows={6} />
-          <Button className="main-button" type="submit" aria-disabled={isHeld}>
-            {t("respond.add.run")}
-          </Button>
+          <div className="buttons">
+            <Button className="main-button" type="submit" aria-disabled={isHeld}>
+              {t("respond.add.run")}
+            </Button>
+            <Sure
+              label={t("respond.write.undo")}
+              says={t("respond.write.undo_says")}
+              yes={t("respond.write.undo_yes")}
+              no={t("respond.write.undo_no")}
+              isHeld={!begun}
+              go={() => {
+                drafts.drop(here);
+                setTries(0);
+              }}
+            />
+          </div>
         </form>
       )}
       <How

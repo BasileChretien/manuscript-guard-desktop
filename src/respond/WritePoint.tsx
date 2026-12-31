@@ -13,7 +13,13 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { OnOff, TextInput } from "../commands/FieldInput.tsx";
 import { type Asking, How, useWork } from "./asking.tsx";
-import { type Draft, type Drafts, movedSince, type Words as Written } from "./drafts.ts";
+import {
+  type Draft,
+  type Drafts,
+  movedSince,
+  type Words as Written,
+  writtenFor,
+} from "./drafts.ts";
 import { Sure } from "./Sure.tsx";
 import { type Change, wentHow } from "./sent.ts";
 import { type At, type Listed, type Round, sameAt } from "./told.ts";
@@ -164,16 +170,27 @@ function Why({ why, type }: { why: string; type: (why: string) => void }) {
 /** What the file says now, where that is no longer what the person began from. */
 function Moved({ draft, at: { point } }: { draft: Draft; at: Listed }) {
   const { t } = useTranslation();
-  return movedSince(draft, point).map((one) => (
-    <div key={one} className="note">
-      <p>{t(`respond.write.moved.${one}`)}</p>
-      {point[one].trim() === "" ? (
-        <p>{t("respond.write.moved.empty")}</p>
-      ) : (
-        <Words>{point[one]}</Words>
+  const other = writtenFor(draft, point);
+  return (
+    <>
+      {other !== null && (
+        <div className="note">
+          <p>{t("respond.write.moved.other")}</p>
+          <Words>{other}</Words>
+        </div>
       )}
-    </div>
-  ));
+      {movedSince(draft, point).map((one) => (
+        <div key={one} className="note">
+          <p>{t(`respond.write.moved.${one}`)}</p>
+          {point[one].trim() === "" ? (
+            <p>{t("respond.write.moved.empty")}</p>
+          ) : (
+            <Words>{point[one]}</Words>
+          )}
+        </div>
+      ))}
+    </>
+  );
 }
 
 /** How saving goes, or taking a change out of the answer. */
