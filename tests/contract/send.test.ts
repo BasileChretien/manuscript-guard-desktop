@@ -186,6 +186,6 @@ test.skipIf(!HAS_PANDOC)(
       await gone;
     }
   },
-  // It is made twice, refused once and checked four times.
+  // It is made once, fails once, is refused once, and is checked five times.
   400_000,
 );

@@ -269,7 +269,9 @@ test("one that is stopped as its folder is filled is not taken for a pack", asyn
   await app.press("Stop");
   await app.fails(-32800, "it was ended");
   expect(stands()).toHaveTextContent(/^To make again/);
-  expect(stands()).toHaveTextContent(/its folder can hold a part of one/);
+  expect(stands()).toHaveTextContent(
+    /can hold a part of one, or still the whole of the one before, and the app cannot tell which/,
+  );
   await app.looks();
   expect(stands()).toHaveTextContent(/^To make again/);
 });
