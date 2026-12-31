@@ -1,12 +1,19 @@
 import { expect, test } from "vitest";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
-import { type Act, Sent } from "../../src/respond/sent.ts";
-import type { Told } from "../../src/respond/told.ts";
+import { type Act, type Change, Sent, wentHow } from "../../src/respond/sent.ts";
+import { keyOf, type Told } from "../../src/respond/told.ts";
 import { CAPABLE, ROOT, round, said } from "../support/respond.ts";
 
 const RESPOND = CAPABLE.commands.find((one) => one.name === "respond") as Command;
 const FIRST: Act = { kind: "open", sent: null };
+const DIGEST = "0".repeat(64);
+/** What is done to point 1.3 of the first round. */
+const doing = (change: Change): Act => ({
+  ...{ kind: "point", at: { round: 1, key: keyOf("reviewer-1", "1.3"), id: "1.3" } },
+  ...{ reviewer: "reviewer-1", digest: DIGEST, change },
+});
+const ITS = { point: "1.3", reviewer: "reviewer-1", round: 1, digest: DIGEST };
 
 function made() {
   const jobs: { job: Job; say: (event: JobEvent) => void; end: (how: Outcome) => void }[] = [];
@@ -48,6 +55,20 @@ test.each<[string, Act, object]>([
     { word: true, submission: true },
   ],
   ["a draft of the letter", { kind: "letter", draft: true, copy: null }, { word: true }],
+  // What the person did not change is not named. The engine takes out what is given as empty.
+  [
+    "the words of a point",
+    doing({ kind: "words", words: { answer: "-- We did. ", why: "" } }),
+    { ...ITS, response: "-- We did. ", rebutted: "" },
+  ],
+  [
+    "a comment put right, less half a character",
+    doing({ kind: "words", words: { comment: "How \ud83d old?" } }),
+    { ...ITS, comment: "How \ufffd old?" },
+  ],
+  ["another point", doing({ kind: "add", comment: "How old?" }), { ...ITS, comment: "How old?" }],
+  ["a change claimed no more", doing({ kind: "without", place: 2 }), { ...ITS, without: [2] }],
+  ["a point taken out", doing({ kind: "remove" }), { ...ITS, remove: true }],
 ])("what is asked of the engine: %s", async (_, act, values) => {
   const { jobs, sent } = made();
   void sent.start(RESPOND, ROOT, act);
@@ -99,6 +120,16 @@ test.each<Outcome>([
   jobs[0]?.end(how);
   await ended;
   expect(heard).toEqual([`saving in ${ROOT}`, "saved", "read again"]);
+});
+
+test("a point that the engine refuses in a sentence was not written, and is said to be so", async () => {
+  const { jobs, heard, sent } = made();
+  const ended = sent.start(RESPOND, ROOT, doing({ kind: "remove" }));
+  jobs[0]?.end(done(null, 2));
+  expect(await ended).toBe(false);
+  expect(heard).toEqual([`saving in ${ROOT}`, "read again"]);
+  const { run } = sent.desk.of(RESPOND);
+  expect(run && wentHow(run)).toBe("not");
 });
 
 test("what is for a program to read is not among what it printed", async () => {

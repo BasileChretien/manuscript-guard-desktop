@@ -1,7 +1,8 @@
 // The shell's side of a journal's letter, in a test: what it keeps, and what it does when asked.
 
 import type { Answer, TextRequest } from "../../src/engine/client.ts";
-import type { LetterStore, Letters } from "../../src/respond/journal-letter.ts";
+import type { LetterStore } from "../../src/respond/journal-letter.ts";
+import type { Kept } from "../../src/respond/rounds.ts";
 
 export class StandInStore implements LetterStore {
   /** By project, as the shell keeps them. */
@@ -28,9 +29,10 @@ export class StandInStore implements LetterStore {
 }
 
 /** Of a test in which no letter is divided. */
-export const noLetters = (): Letters => ({
+export const noLetters = (): Kept => ({
   text: async (request: TextRequest): Promise<Answer> => {
     throw new Error(`no test here asks for ${request}`);
   },
   store: new StandInStore(),
+  answers: new StandInStore(),
 });

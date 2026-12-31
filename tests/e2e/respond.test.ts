@@ -40,6 +40,14 @@ const manuscript = join(folder, "manuscript", "main.md");
 const revision = join(folder, "revision");
 const note = join(revision, "round-1.yaml");
 
+/** Waits until this is so on the disk. */
+async function expectSoon(isSo: () => boolean, what: string): Promise<void> {
+  for (let tries = 0; !isSo(); tries += 1) {
+    assert.ok(tries < 300, what);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 describe("the page where the reviewers are answered", () => {
   let app: RunningApp;
   /** What the window's console says is wrong, which is where the content policy says what it refused. */
@@ -108,6 +116,30 @@ describe("the page where the reviewers are answered", () => {
     assert.equal(readFileSync(join(sent, "manuscript", "main.md"), "utf8"), TEXT);
   });
 
+  test(
+    "a point is answered on the page, and what is not saved is kept until it is",
+    LONG,
+    async () => {
+      const first = point("Point 1.1 of reviewer-1");
+      await first.getByRole("button", { name: "Change the comment" }).click();
+      await first.getByLabel("The comment").fill("How old were they? 何歳?");
+      await first.getByLabel("The answer").fill("-- They were adults.\n\nWe say so now.");
+      const kept = join(settings, "answers");
+      const copies = () => (existsSync(kept) ? readdirSync(kept).length : 0);
+      await expectSoon(() => copies() === 1, "what was typed is kept");
+      assert.doesNotMatch(readFileSync(note, "utf8"), /何歳/);
+      await readable(app.page, "the page where a point is answered");
+      await first.getByRole("button", { name: "Save this point" }).click();
+      await says("This point is saved in the file of the round.");
+      // The answer names no change, and no reason for none.
+      await says("1 point: 0 answered, 1 refused by the checks, 0 not answered.");
+      const saved = readFileSync(note, "utf8");
+      for (const words of ["How old were they? 何歳?", "-- They were adults.", "We say so now."])
+        assert.ok(saved.includes(words), words);
+      await expectSoon(() => copies() === 0, "the copy goes once it is saved");
+    },
+  );
+
   test("the page follows what is written in the round's file", LONG, async () => {
     const [head] = readFileSync(note, "utf8").split("reviewers:\n");
     const said = '{kind: text, quote: "We counted each case twice.", section: Results}';
@@ -127,7 +159,9 @@ ${more.join("\n")}
     );
     await says("32 points: 1 answered, 1 refused by the checks, 30 not answered.");
     // The point that was on the page has another comment and an answer, and is still the same point.
-    await point("Point 1.1 of reviewer-1").getByText("We now say it.").waitFor();
+    const first = point("Point 1.1 of reviewer-1");
+    await first.getByText("Answered", { exact: true }).waitFor(LONG);
+    assert.equal(await first.getByLabel("The answer").inputValue(), "We now say it.");
     await press("Next point");
     const second = point("Point 1.2 of reviewer-1");
     await second.getByText(/the manuscript does not now read it/).waitFor();

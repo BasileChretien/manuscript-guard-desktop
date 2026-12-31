@@ -95,7 +95,7 @@ export const round = (number = 1, otherwise: object = {}) => ({
   ...{ round: number, file: `revision/round-${number}.yaml`, digest: "0".repeat(64) },
   ...{ readable: true, journal: "An invented journal", editor: null, decision: null },
   received_on: "2026-12-29",
-  sent: { folder: `revision/round-${number}/submitted`, kept: true, document: null },
+  sent: { folder: `revision/round-${number}/submitted`, kept: true, document: null, files: [] },
   reviewers: [
     { id: "reviewer-1", points: [point("1.1", { claims: [claim()] }), REFUSED, UNANSWERED] },
     { id: "reviewer-2", points: [NOT_DONE] },
@@ -108,7 +108,7 @@ export const round = (number = 1, otherwise: object = {}) => ({
 export const unreadable = (number: number) =>
   round(number, {
     ...{ readable: false, journal: null, received_on: null, reviewers: [] },
-    sent: { folder: `revision/round-${number}/submitted`, kept: false, document: null },
+    sent: { folder: `revision/round-${number}/submitted`, kept: false, document: null, files: [] },
     findings: [
       { ...against("schema-violation", "'journal' is a required property"), severity: "fail" },
     ],

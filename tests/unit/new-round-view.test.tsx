@@ -36,7 +36,7 @@ async function opening() {
 /** A round with no copy of what was sent, as one of an older version. */
 const bare = (number: number) =>
   round(number, {
-    sent: { folder: `revision/round-${number}/submitted`, kept: false, document: null },
+    sent: { folder: `revision/round-${number}/submitted`, kept: false, document: null, files: [] },
   });
 
 afterEach(() => {

@@ -66,25 +66,31 @@ export function How({
   asking: { sent, command, capabilities, open },
   label,
   isAsking,
+  left = 0,
   run,
   done,
   not,
   unsure,
+  isBrief = false,
 }: {
   asking: Asking;
   /** What it is called, since the page can have two of them. */
   label: string;
   /** Whether the form is still there. */
   isAsking: boolean;
+  /** How many there are of what it is asked for one by one, each of which has its own button. */
+  left?: number;
   run: ReturnType<typeof useWork>["run"];
   done: string | null;
   not: string;
   /** What is said where it may have been done all the same. */
   unsure: string;
+  /** Whether what the engine printed is folded away once it was done: the page shows it all. */
+  isBrief?: boolean;
 }) {
   const here = useRef<HTMLDivElement>(null);
   const isOver = run?.kind === "ended";
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the form goes a moment after it is over
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the form, or the button, goes a moment after it is over
   useEffect(() => {
     const at = document.activeElement;
     const isLost = at === document.body;
@@ -93,7 +99,7 @@ export function How({
     here.current?.scrollIntoView({ block: "nearest" });
     // The form goes once it is done, and its button with it, which had the focus.
     if (isLost) here.current?.querySelector<HTMLElement>(".run")?.focus({ preventScroll: true });
-  }, [isAsking, isOver]);
+  }, [isAsking, left, isOver]);
   const how = run && wentHow(run);
   const isSaid = run?.kind === "ended" && run.outcome.kind === "done";
   const words = { done, not, unsure: null };
@@ -107,6 +113,7 @@ export function How({
         open={open}
         own={{
           label,
+          folds: isBrief && how === "done",
           step: () => null,
           ended: isSaid && how ? words[how] : null,
           after: how === "unsure" && <p className="note">{unsure}</p>,

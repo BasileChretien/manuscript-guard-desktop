@@ -63,6 +63,7 @@ reports, such as how many people installed it and how it crashed.
 | The app's settings, the engine's cache and its crash reports   | the app's private folder       | Windows removes them    |
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
+| What you typed for a reviewer's point and did not save         | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
@@ -87,6 +88,11 @@ review, or when you throw it away on the page. Where Windows does not let it be 
 says so, and the app tries again. If you do neither, or rename or move the paper's folder, it stays there for
 as long as the app is installed. So does one that the app cannot read any more, until you divide another
 letter for that paper. Reviewers write in confidence, and any program that runs as you can read it.
+
+What you type for a reviewer's point is copied there as you type, with the words it is to replace and the
+name of the point. The copy goes when you save the point or drop what you typed. If you do neither, or
+rename or move the paper's folder, it stays there for as long as the app is installed. What you save is in
+the file of the round, in the paper's own folder.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

@@ -5,13 +5,16 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PersonText } from "../quoted.tsx";
 import { Found, type Given } from "./Found.tsx";
-import type { Claim, Listed, State } from "./told.ts";
+import type { Claim, Listed, Point, State } from "./told.ts";
+import { Words } from "./Words.tsx";
+import { TakeOutClaim, WriteWords, type Writing } from "./WritePoint.tsx";
 
 export function OnePoint({
-  at: { reviewer, point },
+  at,
   copy,
   focused,
   inText,
+  writing,
   children,
   ...given
 }: {
@@ -21,6 +24,8 @@ export function OnePoint({
   focused: boolean;
   /** Leads to words that the answer says the text has, where the text is beside this. */
   inText?: (words: string) => ReactNode;
+  /** What it takes to write in it, where the person can. */
+  writing?: Writing;
   children?: ReactNode;
 } & Given) {
   const { t } = useTranslation();
@@ -29,8 +34,14 @@ export function OnePoint({
   useEffect(() => {
     if (focused) title.current?.focus();
   }, [focused]);
+  const { reviewer, point } = at;
   const { state, comment, where, answer, why, claims, findings } = point;
   const isClear = [point, ...claims].every((one) => one.findings.length === 0);
+  const about = where !== null && (
+    <p>
+      {t("respond.where")} <PersonText>{where}</PersonText>
+    </p>
+  );
   return (
     <section className="point" aria-labelledby={id}>
       <h3 id={id} ref={title} tabIndex={-1}>
@@ -42,20 +53,10 @@ export function OnePoint({
       </p>
       {state === "refused" && <p>{t("respond.refused")}</p>}
       {state === "answered" && isClear && <p>{t("respond.clear")}</p>}
-      <h4>{t("respond.comment")}</h4>
-      <Words>{comment}</Words>
-      {where !== null && (
-        <p>
-          {t("respond.where")} <PersonText>{where}</PersonText>
-        </p>
-      )}
-      <h4>{t("respond.answer")}</h4>
-      {answer.trim() === "" ? <p>{t("respond.no_answer")}</p> : <Words>{answer}</Words>}
-      {why.trim() !== "" && (
-        <>
-          <h4>{t("respond.why")}</h4>
-          <Words>{why}</Words>
-        </>
+      {writing ? (
+        <WriteWords {...{ writing, at }}>{about}</WriteWords>
+      ) : (
+        <ReadWords point={point}>{about}</ReadWords>
       )}
       {claims.length > 0 && (
         <>
@@ -71,6 +72,7 @@ export function OnePoint({
               <li key={place}>
                 <OneClaim claim={one} />
                 {one.quote !== null && inText?.(one.quote)}
+                {writing && <TakeOutClaim {...{ writing, at }} place={place + 1} />}
                 <Found
                   findings={one.findings}
                   label={t("respond.found_claim")}
@@ -107,16 +109,28 @@ export function StateOf({ state }: { state: State }) {
   );
 }
 
-/** What a person wrote, in the paragraphs they wrote it in. */
-export function Words({ children }: { children: string }) {
+/** The comment and the answer as they are in the file. */
+function ReadWords({ point, children }: { point: Point; children: ReactNode }) {
+  const { t } = useTranslation();
+  const { comment, answer, why } = point;
   return (
-    <blockquote className="words">
-      <PersonText>{children}</PersonText>
-    </blockquote>
+    <>
+      <h4>{t("respond.comment")}</h4>
+      <Words>{comment}</Words>
+      {children}
+      <h4>{t("respond.answer")}</h4>
+      {answer.trim() === "" ? <p>{t("respond.no_answer")}</p> : <Words>{answer}</Words>}
+      {why.trim() !== "" && (
+        <>
+          <h4>{t("respond.why")}</h4>
+          <Words>{why}</Words>
+        </>
+      )}
+    </>
   );
 }
 
-function OneClaim({ claim: { kind, name, quote, section, note } }: { claim: Claim }) {
+function OneClaim({ claim: { kind, name, quote, section, note, unsure } }: { claim: Claim }) {
   const { t } = useTranslation();
   return (
     <>
@@ -133,6 +147,18 @@ function OneClaim({ claim: { kind, name, quote, section, note } }: { claim: Clai
         <p>
           {t("respond.note")} <PersonText>{note}</PersonText>
         </p>
+      )}
+      {unsure?.signed && (
+        <p>
+          {t("respond.signed")}{" "}
+          <PersonText>{`${unsure.signed.by}, ${unsure.signed.on}`}</PersonText>
+        </p>
+      )}
+      {unsure && !unsure.signed && unsure.nearest !== null && (
+        <>
+          <p>{t("respond.nearest")}</p>
+          <Words>{unsure.nearest}</Words>
+        </>
       )}
     </>
   );

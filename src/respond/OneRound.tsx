@@ -1,25 +1,30 @@
 // One round of review: when it came and from whom, its points by reviewer, and the point the person is
 // at.
 
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { PersonText } from "../quoted.tsx";
 import { reveal } from "../reveal.ts";
+import { AddPoint } from "./AddPoint.tsx";
 import type { Asking } from "./asking.tsx";
+import type { Drafts } from "./drafts.ts";
 import { Found } from "./Found.tsx";
 import { GiveSent } from "./GiveSent.tsx";
 import { OnePoint, StateOf } from "./OnePoint.tsx";
 import { type At, firstOpen, type Listed, listed, type Round, STATES, type State } from "./told.ts";
+import { TakeOutPoint } from "./WritePoint.tsx";
 
 export function OneRound({
   round,
   asking,
+  drafts,
   from,
   toText,
 }: {
   round: Round;
   asking: Asking;
+  drafts: Drafts;
   /** The point the person comes back to, by its key. */
   from: string | null;
   /** Leads to the text, to change it for this point. */
@@ -34,6 +39,9 @@ export function OneRound({
   const [chosen, setChosen] = useState(() => from ?? firstOpen(points)?.key);
   // The one the person went to, which takes the focus. No other does.
   const [pressed, setPressed] = useState(from);
+  /** The one they took out last. */
+  const [removed, setRemoved] = useState<Listed | null>(null);
+  const { all: typed } = useSyncExternalStore(drafts.subscribe, () => drafts.state);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     // Its title has the focus by now, for which the page may have moved. The list is as high as the
@@ -43,9 +51,19 @@ export function OneRound({
   const at = points.find(({ key }) => key === chosen) ?? firstOpen(points);
   if (at && at.key !== chosen) setChosen(at.key);
   const next = at && points[points.indexOf(at) + 1];
-  const go = ({ key }: Listed) => {
+  const goTo = (key: string) => {
+    setRemoved(null);
     setChosen(key);
     setPressed(key);
+  };
+  const go = ({ key }: Listed) => goTo(key);
+  const isTyped = ({ key }: Listed) =>
+    typed.some((one) => one.round === round.round && one.key === key);
+  /** The person has taken out the point they were at, and is led to the one after it. */
+  const gone = (was: Listed) => {
+    const left = next ?? points[points.indexOf(was) - 1];
+    if (left) go(left);
+    setRemoved(was);
   };
   const count = (state: State) => points.filter(({ point }) => point.state === state).length;
   return (
@@ -62,6 +80,11 @@ export function OneRound({
           {t("respond.document")} <PersonText>{sent.document}</PersonText>
         </p>
       )}
+      {sent.files.length > 0 && (
+        <p>
+          {t("respond.files")} <PersonText>{sent.files.join(", ")}</PersonText>
+        </p>
+      )}
       <Found findings={findings} label={t("respond.found_round")} {...given} />
       {at && (
         <>
@@ -71,13 +94,18 @@ export function OneRound({
               ...Object.fromEntries(STATES.map((state) => [state, count(state)])),
             })}
           </p>
+          <p role="status">
+            {removed &&
+              t("respond.write.removed", { point: removed.point.id, reviewer: removed.reviewer })}
+          </p>
           <div className="answers">
-            <Points points={points} at={at} go={go} panel={panel} />
+            <Points {...{ points, at, go, isTyped, panel }} />
             <OnePoint
               key={at.key}
               at={at}
               copy={sent.isKept ? sent.folder : null}
               focused={at.key === pressed}
+              writing={{ asking, drafts, round }}
               {...given}
             >
               <div className="buttons">
@@ -93,8 +121,13 @@ export function OneRound({
                   </Button>
                 )}
               </div>
+              {/* The engine keeps the only one that a round has. */}
+              {points.length > 1 && (
+                <TakeOutPoint writing={{ asking, drafts, round }} at={at} gone={() => gone(at)} />
+              )}
             </OnePoint>
           </div>
+          <AddPoint {...{ asking, round }} reviewer={at.reviewer} added={goTo} />
         </>
       )}
     </>
@@ -153,11 +186,14 @@ function Points({
   points,
   at,
   go,
+  isTyped,
   panel,
 }: {
   points: readonly Listed[];
   at: Listed;
   go: (one: Listed) => void;
+  /** Whether something was typed for it that is not saved. */
+  isTyped: (one: Listed) => boolean;
   panel: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation();
@@ -184,6 +220,12 @@ function Points({
                   onPress={() => go(one)}
                 >
                   <PersonText>{one.point.id}</PersonText> <StateOf state={one.point.state} />
+                  {isTyped(one) && (
+                    <>
+                      {" "}
+                      <span className="chip">{t("respond.write.not_saved")}</span>
+                    </>
+                  )}
                   <span className="comment">
                     {" "}
                     <PersonText>{one.point.comment}</PersonText>

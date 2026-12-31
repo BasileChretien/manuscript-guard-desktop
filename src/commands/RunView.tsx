@@ -28,6 +28,8 @@ interface Given {
   own?: {
     label?: string;
     noAgent?: boolean;
+    /** Whether what it printed is folded away once it has ended. */
+    folds?: boolean;
     step: (step: string) => string | null;
     ended?: string | null;
     verdict?: string | null;
@@ -85,7 +87,10 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
         />
       )}
       {run && run.printed !== "" && (
-        <Printed {...run} folded={run.kind === "ended" && isForAProgram(run)} />
+        <Printed
+          {...run}
+          folded={run.kind === "ended" && (own?.folds === true || isForAProgram(run))}
+        />
       )}
     </section>
   );
