@@ -85,7 +85,8 @@ test("a point leads to the text, where it stands beside it, and back to itself",
   expect(shown()).toHaveAccessibleName("Point 1.2 of reviewer-1");
   expect(within(shown()).getByRole("heading", { level: 3 })).toHaveFocus();
   // Here it says where it stands as it is come to, and not once more.
-  expect(within(shown()).queryByRole("status")).toBeNull();
+  const stands = within(shown()).getByText("Answered");
+  expect(stands.closest("[role=status]")).toBeNull();
   // Should the engine stop now, the person is not led to the text.
   expect(app.writing.on).toBeNull();
 });

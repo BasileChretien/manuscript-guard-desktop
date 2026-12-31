@@ -36,6 +36,8 @@ export async function ready({
   folder = async (): Promise<string | null> => ROOT,
   file = async (): Promise<string | null> => null,
   letters = new StandInStore(),
+  /** What is typed for the points and not saved. */
+  answers = new StandInStore(),
   /** What opens a file that was built. */
   documents = { open: async () => {}, show: async () => {} } as Documents,
   /** The engine's own name for the folder that the person opens as `ROOT`. */
@@ -63,7 +65,7 @@ export async function ready({
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
-      rounds={new Rounds(turns, { text: session.text, store: letters })}
+      rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

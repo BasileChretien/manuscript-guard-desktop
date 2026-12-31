@@ -70,7 +70,7 @@ test("the page begins with the first point that is left to do, with all that is 
   expect(heading()).toHaveFocus();
   expect(at).toHaveTextContent(/something in this answer that has to be put right/);
   expect(within(at).getByText(/^Define a case\./)).toHaveAttribute("data-from", "person");
-  expect(within(at).getByText("We have defined it.")).toHaveAttribute("data-from", "person");
+  expect(within(at).getByLabelText("The answer")).toHaveValue("We have defined it.");
   expect(within(at).getByText("A case was any adult.")).toBeVisible();
   expect(at).toHaveTextContent("In the section: Methods");
   expect(at).toHaveTextContent("Note: As the second one asked.");
@@ -92,13 +92,15 @@ test("a point the person goes to takes the focus, and leads to the next", async 
   await app.press(/^1\.3 /);
   expect(shown()).toHaveAccessibleName("Point 1.3 of reviewer-1");
   expect(within(shown()).getByRole("heading", { level: 3 })).toHaveFocus();
-  expect(shown()).toHaveTextContent("There is no answer yet.");
+  expect(within(shown()).getByLabelText("The answer")).toHaveValue("");
   expect(shown()).toHaveTextContent("The paragraph it is about: methods-1");
   expect(findings(shown())).toEqual([expect.stringContaining("point 1.3 has no response")]);
   await app.press("Next point");
   expect(shown()).toHaveAccessibleName("Point 2.1 of reviewer-2");
   expect(within(shown()).getByRole("heading", { level: 3 })).toHaveFocus();
-  expect(shown()).toHaveTextContent(/Why nothing was changed\s*We have no data from another/);
+  expect(within(shown()).getByLabelText("Why nothing was changed")).toHaveValue(
+    "We have no data from another country.",
+  );
   expect(shown()).toHaveTextContent("The checks found nothing against this answer.");
   expect(screen.queryByRole("button", { name: "Next point" })).toBeNull();
 });
@@ -182,7 +184,10 @@ test("the last round is shown, and an earlier one can be", async () => {
   const later = round(2, {
     ...{ decision: "minor-revision", editor: "An invented editor" },
     reviewers: [{ id: "editor", points: [point("1")] }],
-    sent: { folder: "revision/round-2/submitted", kept: true, document: "revision/a.docx" },
+    sent: {
+      ...{ folder: "revision/round-2/submitted", kept: true },
+      ...{ document: "revision/a.docx", files: ["main.docx", "表.docx"] },
+    },
   });
   const app = await answering(said([round(), later]));
   expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 2");
@@ -191,6 +196,7 @@ test("the last round is shown, and an earlier one can be", async () => {
   expect(screen.getByText("An invented editor")).toBeVisible();
   expect(screen.getByText("revision/round-2.yaml")).toBeVisible();
   expect(screen.getByText("revision/a.docx")).toBeVisible();
+  expect(screen.getByText("main.docx, 表.docx")).toHaveAttribute("data-from", "person");
   expect(screen.getByText(/^1 point: 1 answered/)).toBeVisible();
   await app.user.click(screen.getByRole("radio", { name: "Round 1" }));
   expect(screen.getByRole("heading", { level: 2, name: /^Round/ })).toHaveTextContent("Round 1");
@@ -221,7 +227,7 @@ test("what a finding quotes is shown with it, unless it stands there already", a
 });
 
 test("what stands against a whole round is said of it", async () => {
-  const sent = { folder: "revision/round-1/submitted", kept: false, document: null };
+  const sent = { folder: "revision/round-1/submitted", kept: false, document: null, files: [] };
   const altered = against("submitted-copy-altered", "the copy was changed");
   const app = await answering(said([round(1, { sent, findings: [altered], decision: "unsure" })]));
   await app.press(/^1\.1 /);
@@ -309,7 +315,10 @@ test("an engine that has no such command has no such page", async () => {
 test("the page has no fault a machine can find, and every word of the app's is translated", async () => {
   const all = round(1, {
     ...{ editor: "An invented editor", decision: "major-revision" },
-    sent: { folder: "revision/round-1/submitted", kept: true, document: "revision/a.docx" },
+    sent: {
+      ...{ folder: "revision/round-1/submitted", kept: true },
+      ...{ document: "revision/a.docx", files: ["main.docx"] },
+    },
     findings: [against("submitted-copy-altered", "the copy was changed")],
     reviewers: [
       {

@@ -168,7 +168,7 @@ test("of a paper in LaTeX the letter is made alone, and the page says so before"
   expect(ending()).toHaveTextContent(
     "The engine makes no copy with the changes marked of a paper in LaTeX.",
   );
-  expect(screen.queryByRole("switch")).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Show the changes in colour" })).toBeNull();
   expect(screen.queryByLabelText(SENT)).toBeNull();
   await app.press(ALONE);
   await app.ends("respond", withLetter());

@@ -1,12 +1,24 @@
 // What the person has the engine's `respond` write. What the journal received is given to a round of
 // review: as the round is opened, or later to one that has no copy of it. The engine makes the copy and
-// writes the round's file, and says how the rounds stand then. And the response letter is made of them.
+// writes the round's file, and says how the rounds stand then. One point of a round is answered, or put
+// right, and the rest of its file stays as it is. And the response letter is made of them.
 
 import type { Marked } from "../build/build.ts";
 import { Desk, type Run } from "../commands/desk.ts";
 import type { Command } from "../engine/capabilities.ts";
 import type { Turns } from "../project/turns.ts";
-import { readRounds, type Told } from "./told.ts";
+import type { Words } from "./drafts.ts";
+import { type At, readRounds, type Told } from "./told.ts";
+
+/** What is done to one point. */
+export type Change =
+  /** Its words are these, and what is not given stays. An empty text takes out what was there. */
+  | { kind: "words"; words: Partial<Words> }
+  /** One that the round has not. */
+  | { kind: "add"; comment: string }
+  /** The change it claims in this place, counted from 1, is claimed no more. */
+  | { kind: "without"; place: number }
+  | { kind: "remove" };
 
 /** What the person asks for. `sent` is the folder of the project as it was sent, or `null` where the
  * project is still as it was. */
@@ -15,6 +27,8 @@ export type Act =
   /** `round` is where they asked. The engine gives the copy to each round that was opened for that
    * text. */
   | { kind: "give"; round: number; sent: string }
+  /** `digest` is that of the round's file as the page shows it: the engine writes in no other. */
+  | { kind: "point"; at: At; reviewer: string; digest: string; change: Change }
   /** The response letter, or a draft of it while a point is not ready. What it says is `letter.ts`.
    * `copy` is the copy of the paper with its changes marked that is to follow it, if any. */
   | { kind: "letter"; draft: boolean; copy: Marked | null };
@@ -23,7 +37,8 @@ export type Act =
 interface Hearing {
   /** That a file of the project in this folder is about to be written (`Project.saving`). */
   saving: (root: string) => () => void;
-  take: (root: string, told: Told) => void;
+  /** `act` is what was done, where it was. */
+  take: (root: string, told: Told, act: Act | null) => void;
   look: () => void;
 }
 
@@ -70,7 +85,7 @@ export class Sent {
     const how = wentHow(run);
     if (how !== "not") isSaved();
     const told = toldBy(run);
-    if (told) this.#hearing.take(root, told);
+    if (told) this.#hearing.take(root, told, how === "done" ? act : null);
     else this.#hearing.look();
     return how === "done";
   }
@@ -81,11 +96,36 @@ export function valuesOf(act: Act): Record<string, unknown> {
     // One that is to be sent is not written while anything stands against it.
     return { json: true, word: true, ...(!act.draft && { submission: true }) };
   }
+  if (act.kind === "point") {
+    const { at, reviewer, digest, change } = act;
+    const its = { point: at.id, reviewer, round: at.round, digest };
+    return { json: true, ...its, ...valuesOfChange(change) };
+  }
   return {
     json: true,
     ...(act.kind === "open" && { open: true }),
     ...(act.sent !== null && { sent: [act.sent] }),
   };
+}
+
+function valuesOfChange(change: Change): Record<string, unknown> {
+  switch (change.kind) {
+    case "words": {
+      const { comment, answer: response, why: rebutted } = change.words;
+      const its = Object.entries({ comment, response, rebutted });
+      // The engine takes no text with half a character in it.
+      const given = its.flatMap(([name, text]) =>
+        text === undefined ? [] : [[name, text.toWellFormed()]],
+      );
+      return Object.fromEntries(given);
+    }
+    case "add":
+      return { comment: change.comment.toWellFormed() };
+    case "without":
+      return { without: [change.place] };
+    case "remove":
+      return { remove: true };
+  }
 }
 
 const isDone = (run: Run | null): boolean => run !== null && wentHow(run) === "done";
@@ -101,12 +141,16 @@ export function wentHow(run: Run): "done" | "not" | "unsure" | null {
   if (run.kind !== "ended") return null;
   const { outcome } = run;
   if (outcome.kind === "done" && outcome.exit === 0) return "done";
+  // What the engine does not do to one point it says in a sentence, before it writes anything.
+  if (outcome.kind === "done" && outcome.exit === 2 && isOfPoint(run)) return "not";
   // A refusal comes with the rounds. An engine that stops on an error of its own gives none, and can have
   // written the round before that.
   if (outcome.kind === "done") return toldBy(run) ? "not" : "unsure";
   if (outcome.kind === "stopped" && outcome.isUnbegun) return "not";
   return ["stopped", "late", "lost"].includes(outcome.kind) ? "unsure" : "not";
 }
+
+const isOfPoint = (run: Run): boolean => run.more.point !== undefined;
 
 /** The round that was opened, as the engine says it. */
 export const openedIn = (run: Run): number | null => toldBy(run)?.rounds.at(-1)?.round ?? null;

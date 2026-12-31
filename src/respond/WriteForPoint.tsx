@@ -51,6 +51,10 @@ function PointBeside({
   const { t } = useTranslation();
   const { told, old, failed } = useSyncExternalStore(rounds.subscribe, () => rounds.state);
   const isUnsaved = useSyncExternalStore(text.subscribe, () => text.state.unsaved);
+  const isTyped = useSyncExternalStore(
+    rounds.drafts.subscribe,
+    () => rounds.drafts.of(at) !== null,
+  );
   const its = pointAt(told, at);
   return (
     <section
@@ -65,6 +69,7 @@ function PointBeside({
       {failed && <p className="note">{t("respond.beside.failed")}</p>}
       {old && !failed && <p className="note">{t("respond.beside.old")}</p>}
       {its && isUnsaved && <p className="note">{t("respond.beside.unsaved")}</p>}
+      {its && isTyped && <p className="note">{t("respond.beside.typed")}</p>}
       {its && (
         <OnePoint
           at={its.point}

@@ -20,6 +20,7 @@ import { Turns } from "./project/turns.ts";
 import { Rounds } from "./respond/rounds.ts";
 import { Providers } from "./settings/providers.ts";
 import {
+  tauriAnswers,
   tauriAside,
   tauriAuditFiles,
   tauriChoose,
@@ -52,9 +53,13 @@ const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
 const live = new LiveChecks(tauriLive);
 const writing = new Writing(session, tauriCopies, tauriAside, live, (given) => new Editor(given));
-const rounds = new Rounds(turns, { text: session.text, store: tauriLetters });
+const rounds = new Rounds(turns, {
+  text: session.text,
+  store: tauriLetters,
+  answers: tauriAnswers,
+});
 tauriClosing(async () => {
-  await Promise.all([writing.keepNow(), rounds.letter.keepNow()]);
+  await Promise.all([writing.keepNow(), rounds.letter.keepNow(), rounds.drafts.keepNow()]);
 });
 const assistant = new Assistant(session, turns, providers);
 const root = document.getElementById("root");
