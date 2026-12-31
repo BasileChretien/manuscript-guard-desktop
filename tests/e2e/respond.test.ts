@@ -18,7 +18,7 @@ import { after, before, describe, test } from "node:test";
 import type { Locator } from "playwright-core";
 import { RunningApp } from "../support/app.ts";
 import { APP_HAS_PANDOC, makeWordFile } from "../support/pandoc.ts";
-import { readable } from "../support/readable.ts";
+import { fits, readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
 /** Several of the engine's commands one after the other. Each wait ends before, and so says which. */
@@ -32,7 +32,8 @@ const MORE = Array.from(
 );
 
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
-const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
+/** Its name is long and has no place to break, as many a person's has. */
+const folder = mkdtempSync(join(tmpdir(), "manuscript_guard_a_paper_that_has_a_long_name_論文-"));
 /** The project as it was sent. */
 const sent = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-sent-送-"));
 const manuscript = join(folder, "manuscript", "main.md");
@@ -161,9 +162,9 @@ ${more.join("\n")}
       [640, 700],
     ] as const) {
       await app.page.setViewportSize({ width, height });
-      await readable(app.page, `the page ${width} pixels wide`);
-      const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
-      assert.ok(wide <= width, `${wide} at ${width}`);
+      const what = `the page ${width} pixels wide`;
+      await readable(app.page, what);
+      await fits(app.page, width, what);
     }
   });
 
@@ -210,9 +211,9 @@ ${more.join("\n")}
         [1100, 780],
       ] as const) {
         await app.page.setViewportSize({ width, height });
-        await readable(app.page, `the text with a point beside it, ${width} pixels wide`);
-        const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
-        assert.ok(wide <= width, `${wide} at ${width}`);
+        const what = `the text with a point beside it, ${width} pixels wide`;
+        await readable(app.page, what);
+        await fits(app.page, width, what);
       }
       // The answer says that a case was any adult, and the text says "an".
       await text.click();
@@ -292,9 +293,9 @@ ${more.join("\n")}
         [1100, 780],
       ] as const) {
         await app.page.setViewportSize({ width, height });
-        await readable(app.page, `the end of the page, ${width} pixels wide`);
-        const wide = await app.page.evaluate(() => document.documentElement.scrollWidth);
-        assert.ok(wide <= width, `${wide} at ${width}`);
+        const what = `the end of the page, ${width} pixels wide`;
+        await readable(app.page, what);
+        await fits(app.page, width, what);
       }
     },
   );
