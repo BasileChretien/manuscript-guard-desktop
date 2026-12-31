@@ -22,6 +22,7 @@ import {
   filesOf,
   KNOWN,
   lookedUp,
+  OPTION,
   parted,
   type Said,
   STEPS,
@@ -79,13 +80,13 @@ afterAll(async () => {
 async function audited(
   during: (folder: string) => void = () => {},
   also: Record<string, Entry> = {},
-  said: Said = { whose: "mine", cites: false },
+  said: Said = { whose: "mine", cites: false, again: false },
 ) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(home, "files-"));
   const places = {
     ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
-    cited: join(folder, "audit.html"),
+    ...{ cited: join(folder, "audit.html"), draft: join(folder, "draft.md") },
   };
   const audit = new Audit(desk, { make: async () => places, save: async () => false });
   desk.fill(command, "paper", [paper]);
@@ -127,7 +128,7 @@ test("each argument is asked for or given once, whosever the paper is", () => {
   const every = fieldsOf(command).map((one) => one.name);
   for (const whose of WHOSE) {
     const { first, others } = parted(command, whose);
-    const theirs = whose === "theirs" ? [KNOWN.dry] : [];
+    const theirs = whose === "theirs" ? [KNOWN.dry, OPTION.draft] : [];
     const all = [...first, ...others].map((one) => one.name);
     expect([...all, ...KNOWN.given, ...theirs].sort()).toEqual(every.toSorted());
   }
@@ -159,7 +160,8 @@ async function reviewed(also: Record<string, Entry> = {}, cites = false) {
   const itself = join(mkdtempSync(join(home, "theirs-")), "paper.md");
   writeFileSync(itself, REVIEWED);
   const more = { paper: [itself], against: [], ...also };
-  return { itself, ...(await audited(undefined, more, { whose: "theirs", cites })) };
+  const said: Said = { whose: "theirs", cites, again: false };
+  return { itself, ...(await audited(undefined, more, said)) };
 }
 const codes = (run: Awaited<ReturnType<typeof reviewed>>["run"]) =>
   run.report?.findings.map((one) => one.code);
@@ -173,7 +175,7 @@ test("a study that only observes has a claim of cause pointed out, and another h
 
 test("each citation is beside its sentence in a file to save, with what it does not list", async () => {
   const { run, places } = await reviewed({}, true);
-  expect(filesOf(run)).toEqual({ written: ["report", "cited"], missing: [] });
+  expect(filesOf(run)).toEqual({ written: ["report", "cited", "draft"], missing: [] });
   const page = readFileSync(places.cited, "utf-8");
   expect(page).toMatch(/^<!doctype html>/i);
   expect(page).toMatch(/<td>Of 120 participants, 45 improved, as others found \[1\]\.<\/td>/);
@@ -181,6 +183,19 @@ test("each citation is beside its sentence in a file to save, with what it does 
   // The last column is the person's to fill.
   expect(page).toMatch(/<td><\/td><\/tr>/);
   expect(readFileSync(places.report).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("the start of a reviewer's report is written, and names no agent's skill or judgement", async () => {
+  const { run, places } = await reviewed();
+  const draft = readFileSync(places.draft, "utf-8");
+  // What the page says is in it.
+  expect(draft).toMatch(/## What was read/);
+  expect(draft).toMatch(/the judgement is yours/);
+  for (const one of run.report?.findings.filter((each) => each.severity === "warn") ?? []) {
+    expect(draft).toContain(one.message);
+  }
+  // The paper may have been sent in confidence, so nothing is said to have a skill for a finding.
+  expect(new Set(run.report?.findings.map((one) => one.route))).toEqual(new Set([null]));
 });
 
 test("a lookup of somebody else's paper first says all it would send, and sends nothing", async () => {
@@ -207,7 +222,7 @@ test("of a paper with nothing to look up, no finding says that something would b
   const { run } = await audited(
     undefined,
     { paper: [itself], against: [], lookup: true },
-    { whose: "theirs", cites: true },
+    { whose: "theirs", cites: true, again: false },
   );
   expect(run.outcome).toMatchObject({ kind: "done", exit: 0 });
   expect(run.report?.findings.filter((one) => /would ask/.test(one.message))).toEqual([]);

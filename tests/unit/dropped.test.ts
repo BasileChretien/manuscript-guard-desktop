@@ -38,7 +38,20 @@ test.each([
   ["two papers", [PAPER, file("C:\\b.pdf")], null],
   ["nothing with a name", [], null],
 ] as const)("%s, dropped on the audit's page", (_, things, where) => {
-  expect(landing([...things], { named: false })).toEqual(where);
+  expect(landing([...things], { named: false, again: false })).toEqual(where);
+});
+
+test.each([
+  ["a paper", [PAPER], { to: "again", paper: PAPER.path }],
+  ["a Markdown file", [file("C:\\v2.md")], { to: "again", paper: "C:\\v2.md" }],
+  ["the file of a project", [file("C:\\one\\paper.yaml")], { to: "project", folder: "C:\\one" }],
+  ["two papers", [PAPER, file("C:\\letter.docx")], null],
+  ["a paper and a table", [PAPER, file("C:\\t.csv")], null],
+  ["a folder", [folder("C:\\r")], null],
+  ["nothing with a name", [], null],
+] as const)("%s, dropped where the form is for a revised version", (_, things, where) => {
+  expect(landing([...things], { named: true, again: true })).toEqual(where);
+  expect(landing([...things], { named: false, again: true })).toEqual(where);
 });
 
 test.each([
@@ -57,5 +70,5 @@ test.each([
     { to: "audit", paper: "C:\\p.markdown", outputs: [] },
   ],
 ] as const)("%s, dropped where the form names a paper already", (_, things, where) => {
-  expect(landing([...things], { named: true })).toEqual(where);
+  expect(landing([...things], { named: true, again: false })).toEqual(where);
 });

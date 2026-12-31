@@ -58,7 +58,9 @@ test.each<Outcome["kind"]>(["stopped", "late", "lost"])(
 );
 
 test("one that never began says nothing of a letter", () => {
-  expect(wentHow(ended(null, 0, { kind: "busy", command: "check" }))).toBeNull();
+  expect(
+    wentHow(ended(null, 0, { kind: "busy", command: "check", isElsewhere: false })),
+  ).toBeNull();
   expect(wentHow({ ...ended(null), kind: "running", stopping: false } as Run)).toBeNull();
   expect(letterOf(ended(null, 0, { kind: "stopped" }))).toBeNull();
 });

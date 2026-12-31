@@ -50,6 +50,14 @@ describe("before anything is sent", () => {
     expect(shown).toEqual(SENDING.sends.map(({ kind, says }) => says + (HOLDS[kind] ?? "")));
   });
 
+  test("that the paper keeps a record of it is said before the yes, and again beside a new one", async () => {
+    const { asks, press } = await opened();
+    await asks();
+    expect(page()).toContain(words("recorded"));
+    await press(words("question.yes"));
+    expect(page()).toContain(words("recorded"));
+  });
+
   test("nothing begins before the person's own press", async () => {
     const { asks, press, engine } = await opened();
     await asks();

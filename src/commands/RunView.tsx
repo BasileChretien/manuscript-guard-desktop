@@ -12,6 +12,7 @@ import { isObject, isText } from "../findings/findings.ts";
 import { EngineText } from "../quoted.tsx";
 import { FaultWords } from "../settings/KeyAt.tsx";
 import type { Run, Step } from "./desk.ts";
+import { Busy, Doing } from "./InUse.tsx";
 
 interface Given {
   command: Command;
@@ -22,7 +23,8 @@ interface Given {
   open: (command: Command) => void;
   /** What a screen of its own adds: what it calls this, where it can show two of them, what it calls a
    * step, how it says that the run ended and whether anything must be fixed, where it has a word for
-   * it, what it offers then, and whether no AI agent is to read the paper. */
+   * it, what it offers then, whether no AI agent is to read the paper, and what was found, where it
+   * shows that in a way of its own. */
   own?: {
     label?: string;
     noAgent?: boolean;
@@ -30,6 +32,7 @@ interface Given {
     ended?: string | null;
     verdict?: string | null;
     after: ReactNode;
+    found?: ReactNode;
   };
 }
 
@@ -48,9 +51,14 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
   }, [kind]);
   return (
     <section ref={section} className="run" aria-label={own?.label ?? t("run.title")} tabIndex={-1}>
-      {run?.kind === "running" && <Progress step={run.step} />}
+      {run?.kind === "running" && run.waitsFor === null && <Progress step={run.step} />}
       <p role="status" className="status">
-        {run?.kind === "running" && t(run.stopping ? "run.ending" : "run.running")}
+        {run?.kind === "running" &&
+          (run.stopping ? (
+            t("run.ending")
+          ) : (
+            <Doing says={t("run.running")} waitsFor={run.waitsFor} />
+          ))}
         {run?.kind === "ended" &&
           (own?.ended ?? <Ended outcome={run.outcome} found={run.report !== null} />)}
       </p>
@@ -63,7 +71,8 @@ export function RunView({ command, run, stop, capabilities, open, own }: Given) 
         </>
       )}
       {run?.kind === "ended" && own?.after}
-      {run?.kind === "ended" && run.report && (
+      {run?.kind === "ended" && run.report && own?.found}
+      {run?.kind === "ended" && run.report && !own?.found && (
         <Findings
           report={run.report}
           before={run.before}
@@ -124,8 +133,10 @@ export function Ended({ outcome, found }: { outcome: Outcome; found: boolean }) 
         );
       }
       return outcome.exit === 0 ? t("run.done") : t("run.failed", { exit: outcome.exit });
+    case "stopped":
+      return t(outcome.isUnbegun ? "run.unbegun" : "run.stopped");
     case "busy":
-      return t("run.busy", { command: outcome.command });
+      return <Busy outcome={outcome} />;
     case "refused":
       return (
         <>

@@ -1,6 +1,8 @@
 # Manuscript Guard Desktop
 
-**In development. There is nothing to install yet.**
+**In development. There is a first version for anyone to try, on Windows 11.**
+[Download it here](https://github.com/BasileChretien/manuscript-guard-desktop/releases/tag/testers-2026-12-31):
+the page says how to install it, and what to try first.
 
 The desktop app of [manuscript-guard](https://github.com/BasileChretien/manuscript-guard), free and
 open-source software for writing scientific papers in which every number can be traced to the
