@@ -81,7 +81,7 @@
       "stays": "The paper stays on this computer. It is copied to a folder of its own, which is marked as somebody else’s: no AI provider, no assistant and no agent is given anything of it by this app.",
       "paper_help": "A Word, PDF, LaTeX or Markdown file. One on each line, the paper first and what came with it after.",
       "place": "Where to keep it",
-      "place_help": "A folder of this kind is made there. Choose a place that is copied to no internet service, such as a cloud drive. The app can tell this of OneDrive alone, and not of any other program.",
+      "place_help": "The paper gets a folder of its own there. Choose a place that no cloud drive copies to the internet. The app can tell this of OneDrive alone, and not of any other program.",
       "name": "What to call its folder",
       "name_help": "The name stands in every path to the paper, and is not protected. Choose one that says nothing of the paper.",
       "proposed": "Review {{day}}",

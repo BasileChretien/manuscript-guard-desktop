@@ -22,7 +22,7 @@ export function WhatWent({ audit }: { audit: Audit }) {
     if (went && document.activeElement === document.body && box.current) focusTitle(box.current);
   }, [went]);
   return (
-    <div ref={box} role="status">
+    <div ref={box} role="status" className="what-went">
       {doing === "opening" && <Doing says={t("audit.keep.opening")} waitsFor={waitsFor} />}
       {failed?.what === "opening" && <Not title={t("audit.keep.not_opened")} done={failed} />}
       {went && isGone(went) && (

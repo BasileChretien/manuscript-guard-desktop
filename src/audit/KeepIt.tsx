@@ -103,7 +103,7 @@ export function KeptBefore({
     if (folder !== null) open(folder);
   };
   return (
-    <section>
+    <section className="kept-before">
       <Recently recent={audit.theirs.recent} open={open} whose="theirs" />
       <Button
         className="quiet-button"
