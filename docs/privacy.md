@@ -74,6 +74,7 @@ reports, such as how many people installed it and how it crashed.
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | What you typed for a reviewer's point, or to add one, unsaved  | the app's private folder       | Windows removes it      |
 | What you typed for a point of the review panel, unsaved        | the app's private folder       | Windows removes it      |
+| A reading for the review panel that you have not finished      | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
@@ -132,6 +133,18 @@ throw it away once more. If you neither save nor throw away what you typed, or r
 folder, it stays there for as long as the app is installed. So does what the app cannot read any more, until
 you throw it away, type an answer for that paper or take one back. What you save is in the reader's file, in
 the paper's own folder.
+
+A paper that you read yourself for its review panel is read from its own folder, and nothing of it is sent.
+What you write as you read is copied to the app's private folder as you type: your name, the reviewer you
+read as, each point, the words of the paper it is about, your verdict, and what you say of the paper as a
+whole. The copy goes when the reading is filed or you throw it away. Where another program has its file open
+at that moment, the page says so, and the app tries again every ten seconds until it is gone, also when you
+go on with another reading meanwhile. If you close the app before that, it tries again only when the page
+shows once more who reads that paper, where what you threw away may be shown again: then throw it away once
+more. If you neither file nor throw away what you wrote, or rename or move the paper's folder, it stays there
+for as long as the app is installed, and any program that runs as you can read it. So does what the app
+cannot read any more, until you throw it away or write something as a reviewer of that paper. A reading that
+is filed is in the paper's own folder, with your name, and stays there.
 
 ### A paper a journal sent you
 

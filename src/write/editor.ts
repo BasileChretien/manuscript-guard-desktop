@@ -57,7 +57,13 @@ export interface Given {
   /** Says what there is to choose where the person types a name, and what that list is called. */
   offers: AskOffers;
   offersLabel: string;
+  /** Whether the text is only read: it can be gone through and selected in with the keys, and nothing in
+   * it changes. */
+  isRead?: boolean;
 }
+
+/** Not every command of CodeMirror's looks whether the text can be changed: Enter's does not. */
+const READ = [EditorState.readOnly.of(true), EditorState.changeFilter.of(() => false)];
 
 const LANGUAGES = {
   // The parser alone: CodeMirror's own package for Markdown brings those of HTML, CSS and JavaScript,
@@ -106,7 +112,9 @@ export class Editor {
   /** Where the text is scrolled to while it is off the page, which forgets it. */
   #held: StateEffect<unknown> | null = null;
 
-  constructor({ text, format, label, typed, save, at, names, offers, offersLabel }: Given) {
+  constructor(given: Given) {
+    const { text, format, label, typed, save, at, names, offers, offersLabel } = given;
+    const { isRead = false } = given;
     this.#tellAt = at;
     this.#tellNamed = names;
     this.#box.style.height = "100%";
@@ -126,6 +134,7 @@ export class Editor {
           // Without this it would take a return within a line for the end of one, and the file would be
           // saved with a line that was not in it. What is pasted comes with the line ends of Windows.
           EditorState.lineSeparator.of("\n"),
+          isRead ? READ : [],
           EditorView.clipboardInputFilter.of((pasted) => pasted.replace(/\r\n?/g, "\n")),
           // Each key does what it does in any text, and no more. Tab is not among them: it leaves the
           // text, so that nobody is held in it.
@@ -147,7 +156,10 @@ export class Editor {
           LANGUAGES[format],
           syntaxHighlighting(COLOURS),
           EditorView.lineWrapping,
-          EditorView.contentAttributes.of({ "aria-label": label }),
+          EditorView.contentAttributes.of({
+            "aria-label": label,
+            ...(isRead && { "aria-readonly": "true" }),
+          }),
           LOOK,
           // In LaTeX the codes stay as they are written. Before the findings, or the underline of one
           // would break off at each value.

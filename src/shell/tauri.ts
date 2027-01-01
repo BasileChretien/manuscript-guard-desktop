@@ -124,6 +124,13 @@ export const tauriPanelAnswers: ProjectStore = {
   dropOlder: (project) => invoke("panel_answers_older_drop", { project }),
 };
 
+export const tauriPanelReadings: ProjectStore = {
+  held: (project) => invoke("panel_readings_held", { project }),
+  keep: (project, readings) => invoke("panel_readings_keep", { project, readings }),
+  drop: (project) => invoke("panel_readings_drop", { project }),
+  dropOlder: (project) => invoke("panel_readings_older_drop", { project }),
+};
+
 export const tauriAside: Aside = {
   held: () => invoke("aside_held"),
   keep: (typed, whose) => invoke("aside_keep", { typed, whose }),

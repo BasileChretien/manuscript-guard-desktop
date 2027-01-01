@@ -18,6 +18,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
+import { type Parts, panelParts } from "./panel-parts.ts";
 import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
 import {
@@ -50,12 +51,14 @@ export async function opened(
   keys = withKeys(MISTRAL, LAB),
   /** Where what is typed for the points is kept. */
   store: ProjectStore = new StandInStore(),
+  /** What a person's own reading needs. */
+  parts: Partial<Parts> = {},
 ) {
   const shell = new StandInShell();
   const session = new Session(shell);
   const providers = new Providers(session, keys);
   const turns = new Turns(session);
-  const panel = new Panel(turns, providers, store);
+  const panel = new Panel(turns, providers, panelParts({ answers: store, ...parts }));
   const desk = new Desk(session);
   render(
     <App

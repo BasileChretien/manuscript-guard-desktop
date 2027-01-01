@@ -20,7 +20,7 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
-import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 import {
   AI_USES,
   BUILDS,
@@ -188,7 +188,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(new Turns(session), providers, new StandInStore())}
+      panel={new Panel(new Turns(session), providers, panelParts())}
     />,
   );
   const user = userEvent.setup();

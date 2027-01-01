@@ -8,6 +8,7 @@ import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 import { digest, TOLD } from "./panel-rounds.ts";
 
 export const FOLDER = "C:/papers/論文";
@@ -68,7 +69,11 @@ export async function page(
 ) {
   const stand = engine();
   const turns = new Turns(stand);
-  const panel = new Panel(turns, new Providers(turns, new StandInKeys()), store);
+  const panel = new Panel(
+    turns,
+    new Providers(turns, new StandInKeys()),
+    panelParts({ answers: store }),
+  );
   const { answers, wrote } = panel;
   const looked = wrote.look(FOLDER);
   if (!isWaiting) {
