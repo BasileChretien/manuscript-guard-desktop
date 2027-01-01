@@ -13,7 +13,9 @@ use engine_host::Fault;
 use tauri::{AppHandle, State};
 
 use crate::settings;
-use crate::unsaved::{Copy, Typed, Unsaved, called, keep, newest, not_kept, now, numbers, remove};
+use crate::unsaved::{
+    Copy, Typed, Unsaved, called, keep, newest, not_kept, now, numbers, remove, remove_older,
+};
 
 /// What is kept, one for each project.
 struct What {
@@ -56,6 +58,18 @@ pub fn letter_drop(
 ) -> Result<(), Fault> {
     let _turn = unsaved.turn();
     remove(&called(&folder(&app, &LETTER)?, &project, LETTER.file)).map_err(not_kept)
+}
+
+/// What another program had when the letter there is now was kept: one that was thrown away before it, or
+/// an older state of it. The window asks again until it is gone.
+#[tauri::command(async)]
+pub fn letter_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &LETTER)?, &project, LETTER.file)).map_err(not_kept)
 }
 
 /// What was typed for the points of this project's rounds as the window gave it last, if there is any.

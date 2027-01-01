@@ -94,13 +94,20 @@ function readDoubt(json: unknown): Doubt | null {
 /** The letter. */
 export const whole = ({ pieces }: Division): string => pieces.map(({ text }) => text).join("");
 
+const isPoint = (piece: Piece | undefined): piece is PointOf => piece?.kind === "point";
+
+/** The point that the one at `at` can be joined with, which can be another reviewer's. */
+export function nextPoint({ pieces }: Division, at: number): PointOf | null {
+  return isPoint(pieces[at]) ? (pieces.slice(at + 1).find(isPoint) ?? null) : null;
+}
+
 /** The point at `at` with the next one, and all that is between them. */
 export function join(division: Division, at: number): Division {
   const { pieces } = division;
-  const one = pieces[at];
-  const next = pieces.findIndex((piece, index) => index > at && piece.kind === "point");
-  if (one?.kind !== "point" || next < 0) return division;
-  return become(division, at, next + 1, { ...one, ...together(pieces.slice(at, next + 1)) });
+  const [one, next] = [pieces[at], nextPoint(division, at)];
+  if (!isPoint(one) || !next) return division;
+  const end = pieces.indexOf(next) + 1;
+  return become(division, at, end, { ...one, ...together(pieces.slice(at, end)) });
 }
 
 /** What was left out at `at` is added to the point above it. */
@@ -111,10 +118,15 @@ export function takeIn(division: Division, at: number): Division {
   return become(division, at - 1, at + 1, { ...above, ...together(pieces.slice(at - 1, at + 1)) });
 }
 
-const together = (pieces: readonly Piece[]) => ({
-  text: pieces.map(({ text }) => text).join(""),
-  doubts: [],
-});
+/** What is not sure of one of them is not sure of them together: whether it is settled is the person's to
+ * say (`settle`). */
+const together = (pieces: readonly Piece[]) => {
+  const doubts = pieces.flatMap((piece) => piece.doubts);
+  return {
+    text: pieces.map(({ text }) => text).join(""),
+    doubts: [...new Map(doubts.map((doubt) => [doubt.code, doubt])).values()],
+  };
+};
 
 /** The point at `at` as two, the second of which begins here in its text. */
 export function split(division: Division, at: number, offset: number): Division {
@@ -166,7 +178,6 @@ export function makePoint(division: Division, at: number): Division {
 /** By the reviewer of the point nearest above it, or else below. */
 function newAt(division: Division, at: number): Known {
   const { pieces } = division;
-  const isPoint = (piece: Piece): piece is PointOf => piece.kind === "point";
   const near = pieces.slice(0, at).findLast(isPoint) ?? pieces.slice(at).find(isPoint);
   return near
     ? { reviewer: near.reviewer, id: free(division, near), label: "" }
@@ -187,7 +198,7 @@ export function rename(division: Division, at: number, { reviewer, id }: Name): 
   const one = division.pieces[at];
   if (one?.kind !== "point") return division;
   const name = { reviewer: reviewer.trim(), id: id.trim() };
-  return become(division, at, at + 1, { ...one, ...name, doubts: [] });
+  return become(division, at, at + 1, { ...one, ...name });
 }
 
 /** The person has looked at it, and it is right. */
