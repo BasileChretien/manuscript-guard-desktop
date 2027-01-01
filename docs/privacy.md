@@ -104,8 +104,13 @@ you can read it.
 
 What you type for a reviewer's point, or to add one, is copied there as you type, with the comment it is
 for, the words it is to replace and the name of the point. The copy goes when you save the point or drop
-what you typed. If you do neither, or rename or move the paper's folder, it stays there for as long as
-the app is installed. What you save is in the file of the round, in the paper's own folder.
+what you typed. Where another program has its file open at that moment, the page says so, and the app tries
+again every ten seconds until it is gone, also when you type for another point meanwhile. If you close the app
+before that, it tries again only when you are back on that page of that paper, where what you dropped may be
+shown once more: then drop it again. If you neither save nor drop what you typed, or rename or move the
+paper's folder, it stays there for as long as the app is installed. So does what the app cannot read any more,
+until you drop it or type an answer for that paper. What you save is in the file of the round, in the paper's
+own folder.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

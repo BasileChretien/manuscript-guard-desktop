@@ -1,13 +1,13 @@
 // The letter of a journal, on its way into a round of review. The person pastes it or opens a file, the
 // engine divides it, and the person puts that right (`division.ts`). It is kept on this computer until
-// its points are in the round (`kept-letter.ts`), and is in no log and no message.
+// its points are in the round (`kept-text.ts`), and is in no log and no message.
 
 import { samePath } from "../commands/paths.ts";
 import type { Answer, EngineClient, JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import { isObject } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import { type Division, readDivision, whole } from "./division.ts";
-import { KeptLetters, type LetterStore, type Stays } from "./kept-letter.ts";
+import { ALL_GOOD, KeptTexts, type OnDisk, type ProjectStore } from "./kept-text.ts";
 import type { Round } from "./told.ts";
 
 /** What is kept of it: the letter as it came, and as it is divided now. */
@@ -18,7 +18,7 @@ interface Letter {
 
 /** What it takes to have a letter divided, beside the command that reads one from a file. */
 export interface Letters extends Pick<EngineClient, "text"> {
-  store: LetterStore;
+  store: ProjectStore;
 }
 
 /** What hears of the round that is written. */
@@ -39,7 +39,7 @@ export type Fault =
   /** Windows does not let the round be written. */
   | { what: "locked"; said: string };
 
-export interface LetterState {
+export interface LetterState extends OnDisk {
   doing: Doing | null;
   division: Division | null;
   /** Whether what is done can be stopped. */
@@ -51,20 +51,12 @@ export interface LetterState {
   unread: { said: string | null } | null;
   /** The round its points went in, how many they were, and how many it had already. */
   entered: { round: number; added: number; kept: number } | null;
-  /** Why the letter could not be kept the last time, where it could not. */
-  notKept: string | null;
-  /** Why the one that was here before it is still on this computer, where it is. */
-  notGone: string | null;
-  /** Why what was kept before the app began is, where it may be of a letter that is over. */
-  earlier: string | null;
-  /** What is of the other projects. */
-  elsewhere: readonly Stays[];
 }
 
 const NONE: LetterState = {
   ...{ doing: null, canStop: false, division: null, canUndo: false },
   ...{ failed: null, unread: null, entered: null },
-  ...{ notKept: null, notGone: null, earlier: null, elsewhere: [] },
+  ...ALL_GOOD,
 };
 
 /** The engine's own codes for a round that was not written. */
@@ -74,7 +66,7 @@ const LOCKED = -32004;
 export class JournalLetter {
   readonly #engine: Pick<EngineClient, "text" | "run">;
   readonly #hearing: Hearing;
-  readonly #kept: KeptLetters;
+  readonly #kept: KeptTexts;
   readonly #watchers = new Set<() => void>();
   #state = NONE;
   /** The project whose letter it is. */
@@ -89,10 +81,10 @@ export class JournalLetter {
   /** The projects whose points are on their way in the round at this moment. */
   #entering: readonly string[] = [];
 
-  constructor(engine: Pick<EngineClient, "text" | "run">, store: LetterStore, hearing: Hearing) {
+  constructor(engine: Pick<EngineClient, "text" | "run">, store: ProjectStore, hearing: Hearing) {
     this.#engine = engine;
     this.#hearing = hearing;
-    this.#kept = new KeptLetters(store, () => this.#become(this.#onDisk()));
+    this.#kept = new KeptTexts(store, () => this.#become(this.#kept.seenFrom(this.#root)));
   }
 
   get state(): LetterState {
@@ -115,7 +107,7 @@ export class JournalLetter {
     this.#job?.stop();
     this.#job = null;
     this.#past = [];
-    this.#become({ ...NONE, doing: "held", ...this.#onDisk() });
+    this.#become({ ...NONE, doing: "held", ...this.#kept.seenFrom(root) });
     const visit = this.#visit;
     // That of the project they left does not wait for its time.
     void this.#kept.now();
@@ -141,17 +133,6 @@ export class JournalLetter {
   }
 
   readonly #isAt = (root: string): boolean => this.#root !== null && samePath(this.#root, root);
-
-  /** What of the letters could not be kept, and what could not go. */
-  #onDisk(): Pick<LetterState, "notKept" | "notGone" | "earlier" | "elsewhere"> {
-    const its = this.#root === null ? null : this.#kept.of(this.#root);
-    return {
-      notKept: its?.notKept ?? null,
-      notGone: its?.notGone ?? null,
-      earlier: its?.earlier ?? null,
-      elsewhere: this.#kept.stays.filter(({ project }) => !this.#isAt(project)),
-    };
-  }
 
   /** Has the engine divide what was pasted. */
   async paste(text: string): Promise<void> {
@@ -240,7 +221,7 @@ export class JournalLetter {
     this.#visit += 1;
     this.#past = [];
     this.#kept.of(this.#root).drop();
-    this.#become({ ...NONE, entered, ...this.#onDisk() });
+    this.#become({ ...NONE, entered, ...this.#kept.seenFrom(this.#root) });
   }
 
   /** Has the engine put the points in this round, unless it was saved since it was read. */

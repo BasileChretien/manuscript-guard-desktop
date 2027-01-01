@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Locator } from "playwright-core";
 import { RunningApp } from "../support/app.ts";
+import { holding } from "../support/holding.ts";
 import { ownFolder } from "../support/own-folder.ts";
 import { APP_HAS_PANDOC, makeWordFile } from "../support/pandoc.ts";
 import { fits, readable } from "../support/readable.ts";
@@ -139,6 +140,54 @@ describe("the page where the reviewers are answered", () => {
       for (const words of ["How old were they? 何歳?", "-- They were adults.", "We say so now."])
         assert.ok(saved.includes(words), words);
       await expectSoon(() => copies() === others, "the copy goes once it is saved");
+    },
+  );
+
+  test(
+    "one that is dropped while a backup has it goes once it can, though another is still typed",
+    LONG,
+    async () => {
+      const first = point("Point 1.1 of reviewer-1");
+      const kept = join(ownFolder(settings), "answers");
+      const copies = () => (existsSync(kept) ? readdirSync(kept) : []);
+      const has = (words: string) => copies().some((one) => read(one)?.includes(words));
+      const read = (one: string) => {
+        try {
+          return readFileSync(join(kept, one), "utf8");
+        } catch {
+          // The app has just taken it away, or another program has it.
+          return null;
+        }
+      };
+      await expectSoon(() => copies().length === 0, "nothing is kept before");
+      await press("Add a point");
+      const reviewer = app.page.getByLabel("The reviewer", { exact: true });
+      const adding = app.page.locator("form").filter({ has: reviewer });
+      await adding.getByLabel("The comment").fill("And the children? 子供は?");
+      await first.getByLabel("The answer").fill("This is to be dropped.");
+      await expectSoon(() => has("And the children?") && has("dropped."), "both are kept");
+      const [held = ""] = copies();
+      const letGo = await holding(join(kept, held));
+      try {
+        await first.getByRole("button", { name: "Drop what I typed" }).click();
+        await press("Yes, drop it");
+        await says(
+          /^Words you typed for a point, and saved or dropped since, could not be removed/,
+        );
+        await readable(app.page, "an answer that could not be removed");
+        assert.equal(copies().length, 2);
+      } finally {
+        await letGo();
+      }
+      // Nobody does anything.
+      await expectSoon(() => !copies().includes(held), "the one with the dropped answer is gone");
+      assert.ok(has("And the children?") && !has("dropped."));
+      const said = app.page.getByText(/could not be removed/);
+      await said.waitFor({ ...LONG, state: "detached" });
+      await adding.getByRole("button", { name: "Drop what I typed" }).click();
+      await press("Yes, drop it");
+      await expectSoon(() => copies().length === 0, "nothing is kept any more");
+      await press("Add a point");
     },
   );
 

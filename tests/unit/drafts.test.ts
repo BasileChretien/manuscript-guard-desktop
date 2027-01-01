@@ -75,7 +75,7 @@ test("it is kept on this computer until it is saved, and is there the next time"
   expect(next.drafts.of(at(told))?.typed).toEqual({ answer: "年齢を加えた。" });
   next.drafts.drop(at(told));
   await pause();
-  expect((await made(store)).drafts.state).toEqual({ all: [], fault: null });
+  expect((await made(store)).drafts.state).toMatchObject({ all: [], unread: null, notGone: null });
 });
 
 test("what another project has is not shown in this one, and is there when the person goes back", async () => {
@@ -198,25 +198,25 @@ test("where it cannot be kept that is said, with nothing lost while the app runs
   store.says = "The disk is full.";
   drafts.type(at(told), its(told), { answer: "We did." });
   await pause();
-  expect(drafts.state.fault).toEqual({ what: "keep", said: "The disk is full." });
+  expect(drafts.state.notKept).toBe("The disk is full.");
   await drafts.enter("C:\\papers\\another").catch(() => {});
   await drafts.enter(ROOT);
   expect(drafts.of(at(told))?.typed).toEqual({ answer: "We did." });
   store.says = null;
   await drafts.keepNow();
-  expect(drafts.state.fault).toBeNull();
+  expect(drafts.state.notKept).toBeNull();
 });
 
 test("where what was kept cannot be read that is said, and it is asked for again the next time", async () => {
   const store = new StandInStore();
   store.kept.set(ROOT, '{"all": [{"round": "one"}]}');
   const { drafts } = await made(store);
-  expect(drafts.state).toEqual({ all: [], fault: { what: "held", said: null } });
+  expect(drafts.state).toMatchObject({ all: [], unread: { said: null } });
   store.says = "Another program has it open.";
   await drafts.enter(ROOT);
-  expect(drafts.state.fault).toEqual({ what: "held", said: "Another program has it open." });
+  expect(drafts.state.unread).toEqual({ said: "Another program has it open." });
   store.says = null;
   store.kept.delete(ROOT);
   await drafts.enter(ROOT);
-  expect(drafts.state.fault).toBeNull();
+  expect(drafts.state.unread).toBeNull();
 });
