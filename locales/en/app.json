@@ -1130,6 +1130,41 @@
       "changed": "What they answered has changed since:",
       "earlier": "They have answered again since:",
       "gone": "The paper no longer has this:"
+    },
+    "comments": {
+      "title": "Their comments",
+      "none": "No comment of a co-author is on record. One comes with a Word file or a file of answers that is brought back.",
+      "says": "Each needs an answer before the paper is submitted: what was done, or why it is left as it is and which author decides that. The engine makes nothing to send to the journal while one has none.",
+      "label": "The name is the one in the file that came back. It does not prove who wrote the comment.",
+      "in": {
+        "manuscript": "On the paper itself.",
+        "supplementary": "On the supplement."
+      },
+      "count_zero": "No comment.",
+      "count_one": "{{count, number}} comment, {{open, number}} with no answer.",
+      "count_other": "{{count, number}} comments, {{open, number}} with no answer.",
+      "filed": "Put on record on:",
+      "checked": "What the checks say of this record:",
+      "checked_one": "What the checks say of this comment:",
+      "no_words": "This comment has no words. It can be a picture alone, which is in the file that came back.",
+      "from_page": "It was made on the page that was sent to them, and not in Word.",
+      "on_words": "Made on these words:",
+      "at_point": {
+        "paragraph": "Made at a point in a paragraph, and on no words of it.",
+        "heading": "Made at a point in a heading, and on no words of it.",
+        "caption": "Made at a point in a caption, and on no words of it.",
+        "table": "Made at a point in a table, and on no words of it.",
+        "list item": "Made at a point in a list, and on no words of it.",
+        "quotation": "Made at a point in a quotation, and on no words of it.",
+        "reference list": "Made at a point in the list of references, and on no words of it.",
+        "text": "Made at a point in the text, and on no words of it."
+      },
+      "stands_in": "Its paragraph is now in:",
+      "nowhere": "The engine cannot tell where its paragraph is now. It can be gone, or changed, or there can be two that read the same.",
+      "changed": "The paragraph was changed since this comment was put on record. That does not say that the change answers it.",
+      "changed_unknown": "Whether the paragraph was changed since is not known.",
+      "replies": "What was replied in Word, which is no answer here:",
+      "resolved": "It was marked as resolved in Word. Word does not say by whom, and it is no answer here."
     }
   },
   "findings": {

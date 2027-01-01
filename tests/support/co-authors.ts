@@ -1,6 +1,7 @@
 // What the engine says of the co-authors of a paper, in the shape of its schemas `checker-status`,
 // `checker-build`, `checker-import` and `approve`.
 
+import type { Comment, Commented } from "../../src/co-authors/comments.ts";
 import type {
   Approval,
   Given,
@@ -168,3 +169,35 @@ export const stands: (told: Standing, exit?: number) => Outcome = of("checker-st
 export const makes: (told: Pages, exit?: number) => Outcome = of("checker-build");
 export const looks: (told: Look, exit?: number) => Outcome = of("checker-import");
 export const approved = (authors = APPROVALS): Outcome => of("approve")({ authors });
+
+/** A comment made in Word, with no answer yet. */
+export const comment = (more: Partial<Comment> = {}): Comment => ({
+  ...{ id: "c1", severity: "comment", finding: "Is this the whole cohort?", date: null },
+  ...{ block: "paragraph", anchored: "the 1,204 patients", paragraph: "as-filed" },
+  ...{ at: { file: "manuscript/methods.md", line: 12 }, on_the_page: false },
+  ...{ resolved_in_word: false, replies: [], answered: false, answer: null, findings: [] },
+  ...more,
+});
+
+export const commented = (more: Partial<Commented> = {}): Commented => {
+  const raised = more.raised ?? [comment()];
+  return {
+    ...{ file: "reviews/comments/ada-example-manuscript.yaml", digest: "a".repeat(64) },
+    ...{ commenter: ADA, document: "manuscript", filed_on: "2026-12-30", findings: [] },
+    counts: { raised: raised.length, open: raised.filter((one) => !one.answered).length },
+    ...more,
+    raised,
+  };
+};
+
+/** What `review --json` prints of a paper that no panel has read. */
+export const reviews = (comments: readonly Commented[], exit = 0): Outcome =>
+  of("review-rounds")(
+    {
+      ...{ rounds_required: 0, rounds_complete: 0, not_printed: null },
+      rounds: [],
+      comments,
+      findings: [],
+    },
+    exit,
+  );

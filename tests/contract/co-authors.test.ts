@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { CoAuthorsOf, checksIn } from "../../src/co-authors/co-authors.ts";
+import { commentsOf } from "../../src/co-authors/comments.ts";
 import type { Look, Pages, Standing } from "../../src/co-authors/told.ts";
 import type { Capabilities } from "../../src/engine/capabilities.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -23,6 +24,8 @@ import {
   ADA,
   APPROVALS,
   BLAISE,
+  comment,
+  commented,
   look as lookAs,
   PAGES,
   returned,
@@ -236,4 +239,34 @@ test("a file that is no file of answers is refused with why, and there is nothin
   const before = record();
   await people.record();
   expect(record()).toEqual(before);
+});
+
+/** The comments on record, as `review --json` says them now. */
+async function comments() {
+  const asks = { command: "review", values: { json: true }, folder: paper };
+  const said = commentsOf(await engine.client.run(asks, () => {}).ended);
+  if (!said) throw new Error("the comments cannot be read");
+  return said;
+}
+
+test("a comment that came back is on record with its words and its place, until its paragraph is changed", async () => {
+  const [hers] = (await comments()).filter(({ commenter }) => commenter === ADA);
+  expect(hers).toMatchObject({ document: "manuscript", counts: { raised: 1, open: 1 } });
+  const [asked] = hers?.raised ?? [];
+  expect(asked).toMatchObject({
+    ...{ finding: "Which ones?", anchored: "the same questions", block: "paragraph" },
+    ...{ on_the_page: true, resolved_in_word: false, answered: false, answer: null },
+    ...{ paragraph: "as-filed", replies: [] },
+  });
+  const main = path("manuscript/main.md");
+  const text = readFileSync(main, "utf8");
+  const line = text.split("\n").findIndex((one) => one.includes("the same questions")) + 1;
+  expect(asked?.at).toEqual({ file: "manuscript/main.md", line });
+  expect(asked?.findings.map(({ code }) => code)).toEqual(["comment-unanswered"]);
+  // The tests of the page have an engine of their own, which says it by the same names.
+  expect(Object.keys(hers ?? {}).sort()).toEqual(Object.keys(commented()).sort());
+  expect(Object.keys(asked ?? {}).sort()).toEqual(Object.keys(comment()).sort());
+  writeFileSync(main, text.replace(SENTENCE, `${SENTENCE} They took ten minutes.`));
+  const [now] = (await comments()).filter(({ commenter }) => commenter === ADA);
+  expect(now?.raised[0]).toMatchObject({ paragraph: "changed", answered: false });
 });
