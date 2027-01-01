@@ -1,10 +1,11 @@
-// The shell's side of a journal's letter, in a test: what it keeps, and what it does when asked.
+// The shell's side of a journal's letter, or of what is typed for the points, in a test: what it keeps,
+// and what it does when asked.
 
 import type { Answer, TextRequest } from "../../src/engine/client.ts";
-import type { LetterStore } from "../../src/respond/kept-letter.ts";
+import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import type { Kept } from "../../src/respond/rounds.ts";
 
-export class StandInStore implements LetterStore {
+export class StandInStore implements ProjectStore {
   /** By project, as the shell keeps them. */
   readonly kept = new Map<string, string>();
   /** What another program had when the next one was kept, or when it was to go. */

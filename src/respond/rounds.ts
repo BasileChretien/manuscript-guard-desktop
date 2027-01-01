@@ -7,7 +7,7 @@ import type { Project, ProjectState } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
 import { Drafts } from "./drafts.ts";
 import { JournalLetter, type Letters } from "./journal-letter.ts";
-import type { ProjectStore } from "./kept-letter.ts";
+import type { ProjectStore } from "./kept-text.ts";
 import { type Act, Sent } from "./sent.ts";
 import { readRounds, type Told } from "./told.ts";
 
