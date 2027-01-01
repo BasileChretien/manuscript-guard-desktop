@@ -10,9 +10,10 @@ import { pathFrom } from "../commands/paths.ts";
 import { Failed } from "../project/Failed.tsx";
 import { EngineText, OutsideText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import { wrongFolder } from "./asking.tsx";
+import { wrongPath } from "./asking.tsx";
 import type { Division } from "./division.ts";
 import type { Fault, JournalLetter } from "./journal-letter.ts";
+import { OnDisk } from "./OnDisk.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { Sure } from "./Sure.tsx";
 import type { Round } from "./told.ts";
@@ -31,12 +32,29 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(letter.subscribe, () => letter.state);
   const [isAsked, setAsked] = useState(false);
-  const { doing, division, entered, failed, fault } = state;
+  const { doing, division, entered, failed, unread, notGone, earlier, elsewhere } = state;
   const isThere = division !== null;
   const { lead, title, done, ask } = useLead(isThere, entered !== null);
   // How the last one went is not said again to who comes back.
   useEffect(() => () => letter.forget(), [letter]);
-  if (doing === "held" || (round === null && !isThere && fault === null)) return null;
+  const isKept = isThere || unread !== null || notGone !== null || earlier !== null;
+  const isToSay = isKept || elsewhere.length > 0;
+  if (doing === "held" || (round === null && !isToSay)) return null;
+  const discard = (
+    <Sure
+      label={t("respond.letter.discard")}
+      says={t("respond.letter.discard_says")}
+      yes={t("respond.letter.discard_yes")}
+      no={t("respond.letter.discard_no")}
+      isHeld={doing !== null}
+      go={() => {
+        lead.current = isThere;
+        setAsked(false);
+        letter.discard();
+        if (!isThere) ask.current?.focus();
+      }}
+    />
+  );
   const given = (start: Promise<void>) => {
     lead.current = true;
     void start;
@@ -67,11 +85,15 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
           {t("respond.letter.title")}
         </h2>
       )}
-      {fault !== null && (
-        <p className="wrong">
-          {t(isThere ? "respond.letter.not_kept" : "respond.letter.not_removed")}{" "}
-          <OutsideText>{fault}</OutsideText>
-        </p>
+      <OnDisk of="letter" state={state} isThere={isThere} />
+      {unread && (
+        <>
+          <p className="wrong">
+            {t("respond.letter.not_read")}{" "}
+            {unread.said !== null && <OutsideText>{unread.said}</OutsideText>}
+          </p>
+          {discard}
+        </>
       )}
       {failed && <Why fault={failed} />}
       {!isThere && isAsked && (
@@ -115,18 +137,7 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
                 given(letter.put(round));
               }}
             />
-            <Sure
-              label={t("respond.letter.discard")}
-              says={t("respond.letter.discard_says")}
-              yes={t("respond.letter.discard_yes")}
-              no={t("respond.letter.discard_no")}
-              isHeld={doing !== null}
-              go={() => {
-                lead.current = true;
-                setAsked(false);
-                letter.discard();
-              }}
-            />
+            {discard}
           </div>
         </>
       )}
@@ -174,7 +185,7 @@ function Give({
     if (tried?.what === "file") second.current?.querySelector("input")?.focus();
   }, [tried, first, second]);
   const isEmpty = text.trim() === "";
-  const wrong = wrongFolder(file);
+  const wrong = wrongPath(file);
   const submit = (event: FormEvent, what: "text" | "file") => {
     event.preventDefault();
     if (isHeld) return;
@@ -246,14 +257,6 @@ function Going({ says, stop }: { says: string; stop: (() => void) | null }) {
 /** Why something was not done. */
 function Why({ fault }: { fault: Fault }) {
   const { t } = useTranslation();
-  if (fault.what === "held") {
-    return (
-      <p className="wrong">
-        {t("respond.letter.not_read")}{" "}
-        {fault.said !== null && <OutsideText>{fault.said}</OutsideText>}
-      </p>
-    );
-  }
   if (fault.what === "changed") return <p className="note">{t("respond.letter.changed")}</p>;
   if (fault.what === "locked") {
     return (

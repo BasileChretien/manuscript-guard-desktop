@@ -14,6 +14,11 @@ export type Kind = (typeof KINDS)[number];
 
 /** What the engine needs a person's word for: whether these words are new to what the journal received. */
 export interface Unsure {
+  /** What the engine calls it, by which an author gives their word. */
+  finding: string;
+  /** The words of the change with their values filled in, for which an author's word is kept. `null` where
+   * the engine gives a part of them alone. */
+  filled: string | null;
   /** The words of that file which come nearest, or `null` where none do. */
   nearest: string | null;
   /** The author who said that theirs are new, and the day. */
@@ -134,18 +139,31 @@ const readClaim: Read<Claim> = (one) => {
   const { name, quote, section, note } = one;
   const kind = KINDS.find((known) => known === one.kind);
   const findings = every(one.findings, readFinding);
-  const unsure = isObject(one.unsure) ? readUnsure(one.unsure) : null;
-  if (!kind || !findings || (one.unsure !== null && !unsure)) return null;
+  if (!kind || !findings) return null;
   if (!isSaid(name) || !isSaid(quote) || !isSaid(section) || !isSaid(note)) return null;
+  const whole = wholeOf(quote, findings);
+  const unsure = isObject(one.unsure) ? readUnsure({ filled: whole, ...one.unsure }) : null;
+  if (one.unsure !== null && !unsure) return null;
   return { kind, name, quote, section, note, unsure, findings };
 };
 
-const readUnsure: Read<Unsure> = ({ nearest, signed }) => {
-  if (!isSaid(nearest)) return null;
-  if (signed === null) return { nearest, signed };
+const readUnsure: Read<Unsure> = ({ finding, filled, nearest, signed }) => {
+  if (!isText(finding) || !isSaid(filled) || !isSaid(nearest)) return null;
+  if (signed === null) return { finding, filled, nearest, signed };
   if (!isObject(signed) || !isText(signed.by) || !isText(signed.on)) return null;
-  return { nearest, signed: { by: signed.by, on: signed.on } };
+  return { finding, filled, nearest, signed: { by: signed.by, on: signed.on } };
 };
+
+/** How much of such words is in the finding. */
+const IN_FINDING = 140;
+
+/** The words with their values filled in, for an engine that does not say `filled`, as 0.2.582 does not: they
+ * are in its finding, and of long ones a part. */
+function wholeOf(quote: string | null, findings: Finding[]): string | null {
+  if (quote === null || !quote.includes("{{")) return quote;
+  const said = findings.find(({ code }) => code === "quoted-text-unsure")?.context ?? "";
+  return said === "" || said.length >= IN_FINDING ? null : said;
+}
 
 /** Where the person is: at this point of this round. */
 export interface At {

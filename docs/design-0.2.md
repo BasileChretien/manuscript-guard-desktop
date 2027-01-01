@@ -498,6 +498,17 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
    shows the nearest sentence of the file that was sent, the person says whether theirs is new, and the
    claim says that it rests on their word. The assistant cannot say it for them.
 
+   As it was built (2026-12-31):
+   - The page asks whether the text or the results have changed since the paper was sent. If they have, the
+     person names the file that the journal received, with its supplement where that was a file of its
+     own, or a copy of the whole project from that day. The round keeps the text of it.
+   - A PDF does not do. The engine asks for the document that it was made from.
+   - What Basile chose for the person's word (2026-12-29): it is a sign-off, kept with the others in
+     `approvals/`. Any author of `authors.yaml` can give it. It no longer counts once the sentence, or the
+     file that was sent, is another.
+   - The app shows the two passages beside each other, asks which author says so, and then asks once more
+     with all that they say. The page then names them, with the day.
+
 2. **The letter.** Pasted, or opened from Word, PDF or a text file. `screen` reads it. The engine
    divides it into points, by reviewer and number. The person sees the letter with its divisions, and
    joins, splits or renames them. Every line is in a point, or in a list of what was left out. Nothing
@@ -536,7 +547,8 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
      nothing is written, and the page shows their words beside those that are typed.
    - What is typed and not saved is kept in the app's own folder, as unsaved text is, and the list says
      which points have such words. Where a point is no longer in the round, its words are shown until the
-     person drops them.
+     person drops them. What is saved or dropped goes from that folder. Where another program has its file
+     at that moment, the page says so until it is gone, as it does of a letter.
    - A point can be added and taken out, and a change taken out of those that an answer claims. A claim is
      made from the text, where its words are.
 
