@@ -68,7 +68,9 @@ which installs the pinned engine in `engine/.venv`.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes; and what its
-  readers wrote (`Wrote.tsx`), which `told.ts` reads and `wrote.ts` asks the engine for.
+  readers wrote (`Wrote.tsx`), which `told.ts` reads and `wrote.ts` asks the engine for. `answers.ts` has
+  what the authors answer to it, which only its `write` has written, on their own press, and
+  `kept-answers.ts` keeps what is typed until then.
 - `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
   was not saved, `open-text.ts` one file of it, `found-in-text.ts` what was found in it, and only
   `editor.ts`, `marks.ts`, `values.ts`, `offering.ts` and `differences.ts` name CodeMirror.

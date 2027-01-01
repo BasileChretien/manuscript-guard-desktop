@@ -782,6 +782,8 @@
       "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you come back to this page. If you type an answer now, that takes its place.",
       "discard": "Drop what could not be read",
       "discard_says": "What you typed the last time and did not save goes, for every point of this project. This cannot be undone.",
+      "discard_yes": "Yes, drop it",
+      "discard_no": "No, keep it",
       "discarded": "What could not be read is dropped.",
       "homeless": "You typed this for point {{point}} of {{reviewer}} in round {{round, number}}, which is no longer there. Copy what you need of it.",
       "homeless_drop": "I do not need it"
@@ -1220,7 +1222,73 @@
     "left_by_nobody": "Who decided that is not recorded.",
     "checked_review": "What the checks say of the review:",
     "checked_round": "What the checks say of this round:",
-    "checked_point": "What the checks say of this point:"
+    "checked_point": "What the checks say of this point:",
+    "answer": {
+      "before": "Make all your changes to the paper, then ask for the next round. One word changed in the paper makes every earlier reading out of date, and the next round reads the paper as it is then. It is not shown what this one found.",
+      "open": "Answer this point",
+      "open_for": "Answer this point: {{point}}",
+      "change": "Change the answer",
+      "change_for": "Change the answer: {{point}}",
+      "back": "Take the answer back",
+      "back_for": "Take the answer back: {{point}}",
+      "closed": "This point cannot be answered from here, since its record could not be read as a file.",
+      "form": "Your answer to: {{point}}",
+      "kind": "Your answer",
+      "kept": "What you type is kept on this computer until you save it here or throw it away.",
+      "is_back_one": "What you typed for {{count, number}} point before the app was closed is here again. It is not saved yet.",
+      "is_back_other": "What you typed for {{count, number}} points before the app was closed is here again. It is not saved yet.",
+      "on_disk": {
+        "not_kept": "What you typed could not be kept on this computer, and is lost if you close the app before you save it. The app tries again.",
+        "not_removed": "What you typed for these points is saved or thrown away, and could not be removed from this computer yet. The app tries again. If you close it before that is done, what you threw away may be here again the next time.",
+        "older_not_removed": "Words you typed for a point, and saved or threw away since, could not be removed from this computer yet. The app tries again.",
+        "elsewhere_not_removed": "Words you typed for the panel of another paper, and saved or threw away since, could not be removed from this computer yet. The app tries again. The paper is in this folder:",
+        "earlier_not_removed": "An earlier copy of what you typed for these points could not be removed from this computer yet. It may have words you saved or threw away. The app tries again.",
+        "elsewhere_earlier_not_removed": "An earlier copy of what you typed for the panel of another paper could not be removed from this computer yet. It may have words you saved or threw away. The app tries again. The paper is in this folder:",
+        "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you ask it again what the panel wrote. If you type an answer now, or take one back, that takes its place.",
+        "discard": "Throw away what could not be read",
+        "discard_says": "What you typed the last time and did not save goes, for every point of this paper. This cannot be undone.",
+        "discard_yes": "Yes, throw it away",
+        "discard_no": "No, keep it",
+        "discarded": "What could not be read is thrown away."
+      },
+      "kinds": {
+        "done": "I changed the text",
+        "leave": "I leave it as it is"
+      },
+      "stands": "When this page last read the paper, the words that this point is about still stood in it as they were. The engine does not judge whether your change is enough.",
+      "words": {
+        "done": "What was done",
+        "leave": "Why it is left as it is"
+      },
+      "words_help": {
+        "done": "In a sentence. It is written in this reader’s record, and what the reader wrote stays as it is.",
+        "leave": "It is written in this reader’s record, and is listed with the paper’s files when they are made ready for a journal."
+      },
+      "by": "Who decides this",
+      "by_help": "One of the authors in authors.yaml. Their name is written with this, so choose the one who decided it, and nobody else.",
+      "asking": "The engine is reading who the authors are. Once you have chosen one, you can save this.",
+      "no_authors": "The file authors.yaml names no author yet, and only an author can decide this. Add the authors there first.",
+      "alike": "These cannot be chosen, since nothing in authors.yaml tells one from another:",
+      "unknown": "The engine could not say who the authors are.",
+      "ask_again": "Ask again",
+      "other": "This point has another answer than when you began. It is shown above. If you save yours, yours takes its place.",
+      "save": "Save the answer",
+      "cancel": "Cancel",
+      "goes": "What you typed for this point is not saved.",
+      "keep": "Go on writing",
+      "drop": "Throw it away",
+      "drop_for": "Throw it away: {{point}}",
+      "saving": "The engine is writing this in the reader’s record.",
+      "saved": "Your answer is in the reader’s record.",
+      "older": "The answer was not taken back. What you typed for this point before the app was closed could be read only now, and is in the form. Save it, or throw it away first if you want to take the answer back.",
+      "taken_back": "This point has no answer again. The words it had are in the form, for the next one.",
+      "refused": {
+        "engine": "This was not saved, and the record is as it was.",
+        "changed": "This was not saved, since the record has changed since this page showed it. This page shows it as it is now, and what you typed is still here.",
+        "not-known": "The app cannot tell whether this was saved. This page shows what the record says once it has read it again."
+      },
+      "left": "You typed this for a point that is no longer in the records, and it is not saved:"
+    }
   },
   "models": {
     "title": "The models that read it",

@@ -1,11 +1,13 @@
 // What the readers of the panel wrote, round by round, the last one first: who read and what they made
 // of the paper, each point with the words it is about, and what the checks say of the round.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Doing } from "../commands/InUse.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
+import { LeftTyped, NotSaved } from "./AnswerPoint.tsx";
+import type { Answers } from "./answers.ts";
 import { Checked } from "./Checked.tsx";
 import { Not } from "./NotRun.tsx";
 import { OnePoint, type PointsGiven, toneOf } from "./OnePoint.tsx";
@@ -24,6 +26,7 @@ import type { Wrote as Store } from "./wrote.ts";
 
 interface Given {
   wrote: Store;
+  answers: Answers;
   /** The paper's folder, as the person has typed it. */
   folder: string;
   /** Whether the engine does something else for the panel. */
@@ -33,7 +36,7 @@ interface Given {
   ask: (round: number) => void;
 }
 
-export function Wrote({ wrote, folder, held, show, ask }: Given) {
+export function Wrote({ wrote, answers, folder, held, show, ask }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(wrote.subscribe, () => wrote.state);
   // What was read of another paper is not shown for this one.
@@ -59,14 +62,14 @@ export function Wrote({ wrote, folder, held, show, ask }: Given) {
       </p>
       {failed && <Not title={t("wrote.failed")} done={failed} />}
       {failed && told && <p className="note">{t("wrote.old")}</p>}
-      {told && <Rounds told={told} folder={folder} held={held} ask={ask} />}
+      {told && <Rounds {...{ told, answers, folder, held, ask }} />}
     </section>
   );
 }
 
 const NOTHING = { doing: false, waitsFor: null, told: null, failed: null };
 
-type Shown = Pick<Given, "folder" | "held" | "ask">;
+type Shown = Pick<Given, "answers" | "folder" | "held" | "ask">;
 
 function Rounds({ told, ...given }: { told: Told } & Shown) {
   const { t } = useTranslation();
@@ -83,25 +86,56 @@ function Rounds({ told, ...given }: { told: Told } & Shown) {
         </p>
       )}
       <Checked findings={told.findings} folder={given.folder} label={t("wrote.checked_review")} />
+      <NotSaved {...given} points={rounds.flatMap(pointsOf)} />
+      <LeftTyped {...given} points={rounds.flatMap(pointsOf)} />
       {last && (
         <>
           <h3>{t("wrote.round", { round: last.round })}</h3>
+          {pointsOf(last).length > 0 && <p className="note">{t("wrote.answer.before")}</p>}
           {one(last)}
         </>
       )}
       {before.map((round) => (
-        <details key={round.file}>
-          <summary>
-            {t("wrote.before", { round: round.round })} <Count points={pointsOf(round)} />
-          </summary>
+        <Part
+          key={round.file}
+          isOpen={hasBack(given, pointsOf(round))}
+          summary={
+            <>
+              {t("wrote.before", { round: round.round })} <Count points={pointsOf(round)} />
+            </>
+          }
+        >
           {one(round)}
-        </details>
+        </Part>
       ))}
     </>
   );
 }
 
-function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
+/** Whether one of these has words that were typed before the app was closed. */
+const hasBack = (
+  { answers, folder }: Pick<Given, "answers" | "folder">,
+  points: readonly Point[],
+): boolean => points.some(({ mark }) => answers.isBack(folder, mark));
+
+interface PartGiven {
+  summary: ReactNode;
+  /** Whether it is open as it comes. After that it is as the person has it. */
+  isOpen: boolean;
+  children: ReactNode;
+}
+
+function Part({ summary, isOpen, children }: PartGiven) {
+  const [isFirst] = useState(isOpen);
+  return (
+    <details open={isFirst}>
+      <summary>{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
+function OneRound({ round, isPrinted, ask, ...answering }: OneGiven) {
   const { t } = useTranslation();
   const { file, readable, opened_on: day, outdated, findings } = round;
   const points = pointsOf(round);
@@ -122,10 +156,10 @@ function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
       {!readable && <p className="wrong">{t("wrote.unreadable")}</p>}
       {outdated && <Behind round={round} />}
       <Readers round={round} />
-      <Missing round={round} {...asking} />
+      <Missing round={round} held={answering.held} ask={ask} />
       <Checked
         findings={[...findings, ...ofReadings]}
-        folder={folder}
+        folder={answering.folder}
         label={t("wrote.checked_round")}
       />
       {readable && (
@@ -134,7 +168,7 @@ function OneRound({ round, isPrinted, folder, ...asking }: OneGiven) {
           <p>
             <Count points={points} />
           </p>
-          <Points points={points} isPrinted={isPrinted} folder={folder} />
+          <Points points={points} isPrinted={isPrinted} {...answering} />
         </>
       )}
     </div>
@@ -230,7 +264,8 @@ function Missing({ round, held, ask }: { round: Round } & Pick<Given, "held" | "
   );
 }
 
-/** The points by how serious they are. The most serious are open, and the others wait. */
+/** The points by how serious they are. The most serious are open, and the others wait, unless words that
+ * were typed before are among them. */
 function Points({ points, ...given }: { points: readonly Point[] } & PointsGiven) {
   const { t } = useTranslation();
   const groups = SEVERITIES.map((severity) => ({
@@ -238,10 +273,15 @@ function Points({ points, ...given }: { points: readonly Point[] } & PointsGiven
     among: points.filter(({ raised }) => raised.severity === severity),
   })).filter(({ among }) => among.length > 0);
   return groups.map(({ severity, among }, at) => (
-    <details key={severity} open={at === 0}>
-      <summary>
-        {t(`wrote.severities.${severity}`)} <Count points={among} />
-      </summary>
+    <Part
+      key={severity}
+      isOpen={at === 0 || hasBack(given, among)}
+      summary={
+        <>
+          {t(`wrote.severities.${severity}`)} <Count points={among} />
+        </>
+      }
+    >
       <ul className="findings">
         {among.map((point) => (
           <li key={point.key} data-severity={toneOf(point.raised)}>
@@ -249,6 +289,6 @@ function Points({ points, ...given }: { points: readonly Point[] } & PointsGiven
           </li>
         ))}
       </ul>
-    </details>
+    </Part>
   ));
 }

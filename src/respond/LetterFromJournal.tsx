@@ -85,7 +85,7 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
           {t("respond.letter.title")}
         </h2>
       )}
-      <OnDisk of="letter" state={state} isThere={isThere} />
+      <OnDisk of="respond.letter" state={state} isThere={isThere} />
       {unread && (
         <>
           <p className="wrong">

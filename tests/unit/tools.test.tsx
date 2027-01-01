@@ -18,6 +18,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   AI_USES,
   BUILDS,
@@ -105,7 +106,7 @@ async function ready(document: unknown = WITH_SERVE) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers, new StandInStore())}
       choose={choose}
     />,
   );
