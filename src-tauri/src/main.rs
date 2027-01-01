@@ -70,6 +70,7 @@ fn main() -> tauri::Result<()> {
             letters::answers_drop,
             letters::panel_answers_held,
             letters::panel_answers_keep,
+            letters::panel_answers_older_drop,
             letters::panel_answers_drop,
             unsaved::unsaved_held,
             unsaved::unsaved_keep,

@@ -436,9 +436,8 @@ test("nothing is said to be back that was typed since the app was opened", async
 
 test("where what was typed could not be read, that is said, with what Windows says", async () => {
   await unread();
-  expect(screen.getByText(words("wrote.answer.not_kept.held"), { exact: false })).toHaveTextContent(
-    BUSY,
-  );
+  const said = screen.getByText(words("wrote.answer.on_disk.not_read"), { exact: false });
+  expect(said).toHaveTextContent(BUSY);
 });
 
 test("words for a point that cannot be answered are shown, and go when the person says", async () => {

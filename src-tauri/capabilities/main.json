@@ -37,6 +37,7 @@
     "allow-answers-drop",
     "allow-panel-answers-held",
     "allow-panel-answers-keep",
+    "allow-panel-answers-older-drop",
     "allow-panel-answers-drop",
     "allow-aside-held",
     "allow-aside-keep",

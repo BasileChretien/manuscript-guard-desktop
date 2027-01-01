@@ -1,10 +1,10 @@
 // The panel's store in a test, with an engine whose jobs the test ends, and what it keeps of the answers.
 
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
-import type { AnswerStore } from "../../src/panel/kept-answers.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { type Answer, type Point, pointsOf, type Told } from "../../src/panel/told.ts";
 import { Turns } from "../../src/project/turns.ts";
+import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
@@ -62,7 +62,7 @@ export function engine() {
 /** A page that has told what the readers wrote. */
 export async function page(
   told: Told = TOLD,
-  store: AnswerStore = new StandInStore(),
+  store: ProjectStore = new StandInStore(),
   /** Whether the test ends what the page asks for first. */
   { isWaiting = false } = {},
 ) {
