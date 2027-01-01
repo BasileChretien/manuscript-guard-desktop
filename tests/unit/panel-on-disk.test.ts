@@ -77,13 +77,17 @@ test("so does one that the record has", async () => {
   expect(onDisk(store)).not.toContain(COUNTED.done);
 });
 
-test("so do the words of one answer where those of the other stay", async () => {
+const BOTH: Typed = { ...COUNTED, leave: TITLED.leave };
+test.each<[string, Typed]>([
+  ["what was done", { ...BOTH, done: " " }],
+  ["why it is left", { ...BOTH, leave: " " }],
+])("so do the words of %s where those of the other answer stay", async (_, words) => {
   const { answers, point, store } = await opened();
   const { mark } = point("s1");
-  answers.type(FOLDER, mark, { ...COUNTED, leave: TITLED.leave });
+  answers.type(FOLDER, mark, BOTH);
   await answers.keepNow();
   store.opens(FOLDER, OPEN);
-  answers.type(FOLDER, mark, { ...TITLED, done: " " });
+  answers.type(FOLDER, mark, words);
   await answers.keepNow();
   expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: true, notGone: OPEN });
 });
@@ -149,6 +153,7 @@ test("what is damaged can be thrown away, and the page is told", async () => {
 
 test("nothing that can be read is thrown away with it", async () => {
   const { answers, point, store } = await twoTyped();
+  store.open = null;
   answers.discard(FOLDER);
   await answers.keepNow();
   expect(typed(answers, point("s1"))).toEqual(COUNTED);
