@@ -1280,6 +1280,7 @@
       "drop_for": "Throw it away: {{point}}",
       "saving": "The engine is writing this in the reader’s record.",
       "saved": "Your answer is in the reader’s record.",
+      "older": "The answer was not taken back. What you typed for this point before the app was closed could be read only now, and is in the form. Save it, or throw it away first if you want to take the answer back.",
       "taken_back": "This point has no answer again. The words it had are in the form, for the next one.",
       "refused": {
         "engine": "This was not saved, and the record is as it was.",

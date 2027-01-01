@@ -72,6 +72,8 @@ export function actOf({ kind, by, ...typed }: Typed): Act | null {
 /** How the last one went. */
 export type How =
   | { kind: "written" }
+  /** Nothing was asked: what was typed for the point before the app was closed could be read only then. */
+  | { kind: "older" }
   | ({
       kind: "refused";
       /** `changed`: since the record is not what the page showed. `not-known`: it can have been written. */
@@ -244,8 +246,13 @@ export class Answers extends Store<AnswersState> {
   /** The person throws it away, and how the last one went for this point goes with it. */
   drop(folder: string, mark: Mark): void {
     const { last } = this.state;
-    const isOfIt = last !== null && isAt(folder, mark)(last);
-    this.#leavesNo(folder, mark);
+    const known = this.state.typed.find(isAt(folder, mark));
+    // Who closes a form with nothing new in it throws no words away, and those of an answer that the
+    // engine was asked to take back are kept until the records say where they are.
+    const isLeaving = this.#leaving.some(isAt(folder, mark));
+    const stays = isLeaving && !(known && hasWords(known.typed, known.from));
+    if (!stays) this.#leavesNo(folder, mark);
+    const isOfIt = last !== null && isAt(folder, mark)(last) && !stays;
     this.#becomes(folder, this.#without(folder, mark), isOfIt ? { last: null } : {});
   }
 
@@ -275,7 +282,11 @@ export class Answers extends Store<AnswersState> {
     this.#asked = null;
     this.become({ writing: { ...its, waitsFor: null }, last: null });
     const wasReading = this.#wrote.pause();
-    if (act.kind === "back") await this.#keepsBack(asked);
+    if (act.kind === "back" && !(await this.#keepsBack(asked))) {
+      this.become({ writing: null, last: { ...its, how: { kind: "older" } } });
+      if (wasReading) void this.#wrote.again(folder);
+      return false;
+    }
     let said = "";
     const values = { ...valuesOf(act), ...namesOf(point), record_digest: digest, json: true };
     const outcome = await this.#engine.run({ command: "review", values, folder }, (event) => {
@@ -306,14 +317,17 @@ export class Answers extends Store<AnswersState> {
 
   /** The words of an answer are kept before the record is without them: the app can be closed before the
    * engine has said that it is. What could not be read before is read first, or they would take its
-   * place. */
-  async #keepsBack({ folder, mark, was }: Asked): Promise<void> {
+   * place. Where that has words for the same point, the person has not seen them, and there is one place
+   * for both: nothing is taken back, and this gives `false`. */
+  async #keepsBack({ folder, mark, was, before }: Asked): Promise<boolean> {
     await this.enter(folder);
+    if (before === null && this.of(folder, mark) !== null) return false;
     this.#leavesNo(folder, mark);
     const its = { folder, mark, typed: begun(was), from: null, isBack: false };
     this.#leaving = [...this.#leaving, its];
     this.#keeps(folder);
     await this.keepNow();
+    return true;
   }
 
   /** The records of this folder were read again. */
@@ -358,7 +372,7 @@ export class Answers extends Store<AnswersState> {
     const now = pointIn(told, asked.mark);
     const isThere = now !== undefined && holds(now.raised.answer, asked.act);
     const { how } = last;
-    if (how.kind === "written") {
+    if (how.kind !== "refused") {
       if (!isThere) this.become({ last: null });
       return;
     }

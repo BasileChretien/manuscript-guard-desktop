@@ -262,6 +262,17 @@ test("once the engine has refused and the record was read again, no copy of the 
   expect(answers.typedIn(FOLDER)).toEqual([]);
 });
 
+test("who closes the form once the engine has refused is told of that no more", async () => {
+  const { answers, point, going, ends } = await takesBack();
+  await ends(done(null, 2));
+  await going;
+  await settled();
+  await ends(done(answered(ANSWER)));
+  expect(answers.state.last?.how.kind).toBe("refused");
+  answers.drop(FOLDER, point("s1").mark);
+  expect(answers.state.last).toBeNull();
+});
+
 test("what the person had typed for the point is kept, and not the words of the answer", async () => {
   const store = new StandInStore();
   const { answers, point, ends } = await page(answered(ANSWER), store);
@@ -289,6 +300,56 @@ test("what is thrown away after that does not come back as the answer", async ()
   expect(store.kept.size).toBe(0);
   await rereads(at, TOLD);
   expect(answers.typedIn(FOLDER)).toEqual([]);
+});
+
+test.each<[string, boolean]>([
+  ["while the engine writes", false],
+  ["once it gave no answer", true],
+])(
+  "who closes a form with nothing typed in it, %s, throws no words of the answer away",
+  async (_, isLost) => {
+    const at = await takesBack();
+    const { answers, point, ends, store } = at;
+    if (isLost) {
+      await ends({ kind: "lost" });
+      await at.going;
+    }
+    answers.drop(FOLDER, point("s1").mark);
+    // That it is not known whether the record has the answer is said until it is.
+    const how = { kind: "refused", why: "not-known" };
+    expect(answers.state.last).toEqual(
+      isLost ? expect.objectContaining({ how: expect.objectContaining(how) }) : null,
+    );
+    await answers.keepNow();
+    expect(store.kept.get(FOLDER)).toContain(WORDS);
+    // The app is closed, and the record is without them.
+    const again = await page(TOLD, store);
+    expect(typed(again.answers, again.point("s1"))?.done).toBe(WORDS);
+    if (!isLost) return;
+    await rereads(at, TOLD);
+    expect(typed(answers, point("s1"))?.done).toBe(WORDS);
+  },
+);
+
+test("where what was typed for the same point can be read again only now, nothing is taken back", async () => {
+  const store = new StandInStore();
+  const first = await page(answered(ANSWER), store);
+  first.answers.type(FOLDER, first.point("s1").mark, { ...COUNTED, done: "Three of us counted." });
+  await first.answers.keepNow();
+  store.says = BUSY;
+  const { answers, point, ends, last } = await page(answered(ANSWER), store);
+  store.says = null;
+  const going = answers.write(FOLDER, point("s1"), { kind: "back" });
+  await settled();
+  const isAsked = last()?.values?.take_back === true;
+  if (isAsked) await ends(done(written({ answer: null })));
+  await going;
+  await answers.keepNow();
+  const left = JSON.stringify([typed(answers, point("s1")), store.kept.get(FOLDER)]);
+  expect(left).toContain("Three of us counted.");
+  // The words of the answer are in the record still, or are kept.
+  expect(!isAsked || left.includes(WORDS)).toBe(true);
+  expect(answers.busy).toBe(false);
 });
 
 test("the words of two answers are kept where of neither it can be told", async () => {
