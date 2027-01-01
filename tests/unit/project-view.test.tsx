@@ -110,6 +110,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
   };
   const desk = new Desk(turns);
   const providers = new Providers(session, keys);
+  const panel = new Panel(turns, providers, new StandInStore());
   const view = render(
     <App
       session={session}
@@ -118,7 +119,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       aiUses={new AiUses(turns)}
-      coAuthors={new CoAuthors(turns)}
+      coAuthors={new CoAuthors(turns, panel)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}
@@ -126,7 +127,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(turns, providers, new StandInStore())}
+      panel={panel}
     />,
   );
   const user = userEvent.setup();

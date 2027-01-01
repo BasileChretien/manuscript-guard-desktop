@@ -1,10 +1,12 @@
 // What the panel's readers wrote, and where each round of theirs stands, as the engine says it
 // (`review --json`), by its own schema `review-rounds`. What counts, what is answered and what still
-// stands in the paper is the engine's word. The rounds of the analysis plan are not in it.
+// stands in the paper is the engine's word. The rounds of the analysis plan are not in it. The comments
+// of the co-authors are (comments.ts), which are answered in the same way.
 
 import type { Outcome } from "../engine/client.ts";
 import { documentOf } from "../engine/providers.ts";
 import { type Finding, readFinding } from "../findings/findings.ts";
+import type { Commented } from "./comments.ts";
 
 /** How serious a point is to its reader. The first is the most. */
 export const SEVERITIES = ["major", "minor", "comment"] as const;
@@ -113,6 +115,8 @@ export interface Told {
   /** Why the paper could not be made as the engine prints it. What stands in it is then not known. */
   not_printed: string | null;
   rounds: Round[];
+  /** What the co-authors noted on the paper, which is in no round. */
+  comments: Commented[];
   /** What is found of the review, and of none of its rounds. */
   findings: Finding[];
 }
@@ -129,6 +133,7 @@ export function toldOf(outcome: Outcome): Told | null {
     return { ...one, findings };
   };
   const ofReading = (one: Reading) => held({ ...one, raised: one.raised.map(held) });
+  const ofComments = (one: Commented) => held({ ...one, raised: one.raised.map(held) });
   const ofRound = (one: Round) => {
     const reviewers = one.reviewers.map((each) => ({
       ...each,
@@ -136,28 +141,34 @@ export function toldOf(outcome: Outcome): Told | null {
     }));
     return held({ ...one, reviewers });
   };
-  const told = held({ ...said, rounds: said.rounds.map(ofRound) });
+  // An engine that says nothing of comments has no page that shows them either.
+  const comments = (said.comments ?? []).map(ofComments);
+  const told = held({ ...said, rounds: said.rounds.map(ofRound), comments });
   return isWhole ? told : null;
 }
 
-/** The same, once this point of this record has another answer, or none. */
-export function withAnswer(
-  told: Told,
-  {
-    file,
-    place,
-    digest,
-    answer,
-  }: { file: string; place: number; digest: string } & {
-    answer: Answer | null;
-  },
-): Told {
-  const ofReading = (one: Reading): Reading => {
-    if (one.file !== file) return one;
-    const raised = one.raised.map((each, at) =>
+/** Where an answer was written, and what it is. */
+interface Change {
+  file: string;
+  /** Which of its record, from 1. */
+  place: number;
+  digest: string;
+  answer: Answer | null;
+}
+
+/** The same, once this of this record has another answer, or none. */
+export function withAnswer(told: Told, { file, place, digest, answer }: Change): Told {
+  const changed = <Of extends { answer: Answer | null; answered: boolean }>(raised: Of[]): Of[] =>
+    raised.map((each, at) =>
       at === place - 1 ? { ...each, answer, answered: answer !== null } : each,
     );
-    return { ...one, digest, raised };
+  const ofReading = (one: Reading): Reading =>
+    one.file === file ? { ...one, digest, raised: changed(one.raised) } : one;
+  const ofComments = (one: Commented): Commented => {
+    if (one.file !== file) return one;
+    const raised = changed(one.raised);
+    const open = raised.filter(({ answered }) => !answered).length;
+    return { ...one, digest, raised, counts: { ...one.counts, open } };
   };
   const rounds = told.rounds.map((round) => ({
     ...round,
@@ -166,7 +177,7 @@ export function withAnswer(
       readings: each.readings.map(ofReading),
     })),
   }));
-  return { ...told, rounds };
+  return { ...told, rounds, comments: told.comments.map(ofComments) };
 }
 
 /** What a reviewer is called. */
@@ -175,7 +186,7 @@ export const roleOf = ({ role, id }: Reviewer): string => role ?? id;
 /** A reader, and as which reviewer. */
 export const namedOf = (role: string, who: string): string => `${role}: ${who}`;
 
-/** Which point it is, whatever is written in its record: two of one record can have one name. */
+/** Which it is, whatever is written in its record: two of one record can have one name. */
 export interface Mark {
   file: string;
   id: string;
@@ -186,13 +197,18 @@ export interface Mark {
 export const sameMark = (one: Mark, other: Mark): boolean =>
   one.file === other.file && one.id === other.id && one.nth === other.nth;
 
-/** A point, and whose it is. */
-export interface Point {
-  key: string;
+/** What an author answers, in the record that has it: a point of a reader, or a comment of a co-author. */
+export interface Answerable {
   mark: Mark;
   record: Filed;
-  /** Which point of its record it is, from 1. */
+  /** Which of its record it is, from 1. */
   place: number;
+  raised: Pick<Raised, "id" | "finding" | "answer">;
+}
+
+/** A point, and whose it is. */
+export interface Point extends Answerable {
+  key: string;
   raised: Raised;
   who: string;
   role: string;
@@ -200,28 +216,40 @@ export interface Point {
   others: string[];
 }
 
+/** All that a record has, each with what tells it from the others. */
+export const placedIn = <Of extends Answerable["raised"]>({
+  file,
+  digest,
+  raised,
+}: Filed & { raised: readonly Of[] }): (Answerable & { raised: Of })[] =>
+  raised.map((one, at) => ({
+    mark: { file, id: one.id, nth: raised.slice(0, at).filter(({ id }) => id === one.id).length },
+    record: { file, digest },
+    place: at + 1,
+    raised: one,
+  }));
+
 /** The points of a round, those of one severity as the engine lists them. */
 export function pointsOf(round: Round): Point[] {
   const all = round.reviewers.flatMap((reviewer) =>
-    reviewer.readings.flatMap(({ who, raised, file, digest }) =>
-      raised.map((one, at) => ({
-        key: `${reviewer.id} ${who} ${at}`,
-        mark: {
-          file,
-          id: one.id,
-          nth: raised.slice(0, at).filter(({ id }) => id === one.id).length,
-        },
-        record: { file, digest },
-        place: at + 1,
-        raised: one,
-        who,
+    reviewer.readings.flatMap((reading) =>
+      placedIn(reading).map((one) => ({
+        ...one,
+        key: `${reviewer.id} ${reading.who} ${one.place}`,
+        who: reading.who,
         role: roleOf(reviewer),
-        others: othersOn(round, who, reviewer.id, one.id),
+        others: othersOn(round, reading.who, reviewer.id, one.raised.id),
       })),
     ),
   );
   return SEVERITIES.flatMap((severity) => all.filter(({ raised }) => raised.severity === severity));
 }
+
+/** All that can have an answer. */
+export const answerablesOf = ({ rounds, comments }: Told): Answerable[] => [
+  ...rounds.flatMap(pointsOf),
+  ...comments.flatMap((one) => placedIn(one)),
+];
 
 function othersOn({ shared }: Round, who: string, reviewer: string, id: string): string[] {
   const about = shared.places.filter(({ readers }) =>

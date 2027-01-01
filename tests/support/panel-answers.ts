@@ -59,6 +59,12 @@ export function engine() {
   return { run, jobs, last, ends };
 }
 
+/** The panel of an engine, with no key and nothing kept but what `store` has. */
+export const panelOf = (
+  turns: Pick<Turns, "run" | "own">,
+  store: AnswerStore = new StandInStore(),
+): Panel => new Panel(turns, new Providers(turns, new StandInKeys()), store);
+
 /** A page that has told what the readers wrote. */
 export async function page(
   told: Told = TOLD,
@@ -68,7 +74,7 @@ export async function page(
 ) {
   const stand = engine();
   const turns = new Turns(stand);
-  const panel = new Panel(turns, new Providers(turns, new StandInKeys()), store);
+  const panel = panelOf(turns, store);
   const { answers, wrote } = panel;
   const looked = wrote.look(FOLDER);
   if (!isWaiting) {

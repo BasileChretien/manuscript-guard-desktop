@@ -1,5 +1,6 @@
-// Where an author answers one point: that the text was changed, or that it is left as it is, why, and who
-// decides that. It is written in the reader's record when they save it, and nothing else in it changes.
+// Where an author answers one point, or one comment of a co-author: that the text was changed, or that it
+// is left as it is, why, and who decides that. It is written in the record of it when they save it, and
+// nothing else in that changes.
 
 import {
   type FormEvent,
@@ -32,7 +33,7 @@ import {
   type Typed,
 } from "./answers.ts";
 import { Not } from "./NotRun.tsx";
-import { type Mark, type Point, type Standing, sameMark } from "./told.ts";
+import { type Answerable, type Mark, type Standing, sameMark } from "./told.ts";
 
 export interface Answering {
   answers: Answers;
@@ -41,9 +42,14 @@ export interface Answering {
   held: boolean;
 }
 
+/** Of a point, none. */
+type Context = "" | "comment";
+
 interface Given extends Answering {
-  point: Point;
+  point: Answerable;
   standing: Standing | null;
+  /** What it is, where it is no point of a reader: the catalogue has other words for that. */
+  context?: Context;
 }
 
 const KINDS = ["done", "leave"] as const;
@@ -57,7 +63,7 @@ function shortOf(finding: string): string {
   return letters.length > NAMED ? `${letters.slice(0, NAMED).join("").trimEnd()}…` : line;
 }
 
-export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
+export function AnswerPoint({ point, standing, answers, folder, held, context = "" }: Given) {
   const { t } = useTranslation();
   const { mark, record, raised } = point;
   const [isOpen, setOpen] = useState(false);
@@ -68,12 +74,13 @@ export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
   if (record.digest === null) {
     return (
       <>
-        <p>{t("wrote.answer.closed")}</p>
+        <p>{t("wrote.answer.closed", { context })}</p>
         {typed && <TypedWords {...{ answers, folder, mark, typed }} />}
       </>
     );
   }
-  const named = { point: shortOf(raised.finding) };
+  // A picture alone has no words.
+  const named = { point: shortOf(raised.finding) || raised.id };
   const isDone = last?.how.kind === "written";
   const close = () => {
     answers.drop(folder, mark);
@@ -83,7 +90,7 @@ export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
     <div ref={box}>
       {isForm ? (
         <Form
-          {...{ point, standing, answers, folder, held, close, named }}
+          {...{ point, standing, answers, folder, held, context, close, named }}
           typed={typed ?? begun(raised.answer)}
           isTyped={typed !== null}
           saved={() => setOpen(false)}
@@ -92,13 +99,14 @@ export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
         <div className="buttons">
           <Button
             className="quiet-button"
-            aria-label={t(
-              raised.answer ? "wrote.answer.change_for" : "wrote.answer.open_for",
-              named,
-            )}
+            aria-label={
+              raised.answer
+                ? t("wrote.answer.change_for", named)
+                : t("wrote.answer.open_for", { ...named, context })
+            }
             onPress={() => setOpen(true)}
           >
-            {t(raised.answer ? "wrote.answer.change" : "wrote.answer.open")}
+            {raised.answer ? t("wrote.answer.change") : t("wrote.answer.open", { context })}
           </Button>
           {raised.answer && (
             <Button
@@ -113,10 +121,12 @@ export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
         </div>
       )}
       <p role="status" className="status">
-        {writing && <Doing says={t("wrote.answer.saving")} waitsFor={writing.waitsFor} />}
-        {isDone && last.act === "back" && isForm && t("wrote.answer.taken_back")}
+        {writing && (
+          <Doing says={t("wrote.answer.saving", { context })} waitsFor={writing.waitsFor} />
+        )}
+        {isDone && last.act === "back" && isForm && t("wrote.answer.taken_back", { context })}
         {/* What is typed since is not saved, and nothing here says that it is. */}
-        {isDone && last.act !== "back" && !isForm && t("wrote.answer.saved")}
+        {isDone && last.act !== "back" && !isForm && t("wrote.answer.saved", { context })}
       </p>
       {last?.how.kind === "refused" && (
         <Not title={t(`wrote.answer.refused.${last.how.why}`)} done={last.how} />
@@ -166,7 +176,8 @@ interface FormGiven extends Given {
 }
 
 function Form(given: FormGiven) {
-  const { point, standing, answers, folder, held, named, typed, isTyped, close, saved } = given;
+  const { point, standing, answers, folder, held, context = "" } = given;
+  const { named, typed, isTyped, close, saved } = given;
   const { t } = useTranslation();
   const [tries, setTries] = useState(0);
   const form = useRef<HTMLFormElement>(null);
@@ -216,13 +227,15 @@ function Form(given: FormGiven) {
         <Text slot="description">{t("wrote.answer.kept")}</Text>
         <FieldError>{missing?.kind && t("wrong.missing")}</FieldError>
       </RadioGroup>
-      {now.kind === "done" && standing === "stands" && <p>{t("wrote.answer.stands")}</p>}
+      {now.kind === "done" && standing === "stands" && (
+        <p>{t("wrote.answer.stands", { context })}</p>
+      )}
       {now.kind && (
         <TextInput
           // Each answer has a field of its own.
           key={now.kind}
           label={t(`wrote.answer.words.${now.kind}`)}
-          help={t(`wrote.answer.words_help.${now.kind}`)}
+          help={t(`wrote.answer.words_help.${now.kind}`, { context })}
           value={now[now.kind]}
           change={(words) => type(now.kind === "done" ? { done: words } : { leave: words })}
           wrong={missing?.words ? t("wrong.missing") : null}
@@ -234,7 +247,7 @@ function Form(given: FormGiven) {
       )}
       {/* It can come while the person is typing, so it is said as it comes. */}
       <p role="status" className="status">
-        {answers.isOther(folder, point) && t("wrote.answer.other")}
+        {answers.isOther(folder, point) && t("wrote.answer.other", { context })}
       </p>
       <div className="buttons">
         <Button className="main-button" type="submit" aria-disabled={held}>
@@ -243,7 +256,7 @@ function Form(given: FormGiven) {
         {isTyped && hasWords(typed, point.raised.answer) ? (
           <Sure
             label={t("wrote.answer.cancel")}
-            says={t("wrote.answer.goes")}
+            says={t("wrote.answer.goes", { context })}
             yes={t("wrote.answer.drop")}
             no={t("wrote.answer.keep")}
             isHeld={false}
@@ -362,7 +375,8 @@ export function NotSaved({
   answers,
   folder,
   points,
-}: InPaper & { points: readonly Point[] }): ReactNode {
+  context = "",
+}: InPaper & { points: readonly Answerable[] } & Pick<Given, "context">): ReactNode {
   const { t } = useTranslation();
   useSyncExternalStore(answers.subscribe, () => answers.state);
   const wrong = answers.notKept(folder);
@@ -375,7 +389,7 @@ export function NotSaved({
           {wrong.said !== null && <OutsideText>{wrong.said}</OutsideText>}
         </p>
       )}
-      {count > 0 && <p className="note">{t("wrote.answer.is_back", { count })}</p>}
+      {count > 0 && <p className="note">{t("wrote.answer.is_back", { count, context })}</p>}
     </>
   );
 }
@@ -385,7 +399,7 @@ export function LeftTyped({
   answers,
   folder,
   points,
-}: InPaper & { points: readonly Point[] }): ReactNode {
+}: InPaper & { points: readonly Answerable[] }): ReactNode {
   const { t } = useTranslation();
   useSyncExternalStore(answers.subscribe, () => answers.state);
   const left = answers.typedIn(folder).filter(({ mark, typed }) => {

@@ -1,6 +1,7 @@
-// What the authors answer to the points of the panel's readers. An answer goes in the record of the
-// reading, which the engine writes on the person's own press and on nothing else. What is typed and not
-// saved is kept on this computer until then (kept-answers.ts).
+// What the authors answer to the points of the panel's readers, and to the comments of the co-authors. An
+// answer goes in the record of the reading or of the comments, which the engine writes on the person's own
+// press and on nothing else. What is typed and not saved is kept on this computer until then
+// (kept-answers.ts).
 
 import { samePath } from "../commands/paths.ts";
 import { type Outcome, type RunningJob, waitsAfter } from "../engine/client.ts";
@@ -9,7 +10,14 @@ import type { Turns } from "../project/turns.ts";
 import { Store } from "../settings/store.ts";
 import { type AnswerStore, KeptAnswers, type NotKept } from "./kept-answers.ts";
 import type { NotDone } from "./models.ts";
-import { type Answer, type Mark, type Point, pointsOf, sameMark, type Told } from "./told.ts";
+import {
+  type Answer,
+  type Answerable,
+  answerablesOf,
+  type Mark,
+  sameMark,
+  type Told,
+} from "./told.ts";
 import type { Wrote } from "./wrote.ts";
 
 /** The two answers that count: the text was changed, or an author leaves it as it is. */
@@ -201,7 +209,7 @@ export class Answers extends Store<AnswersState> {
   }
 
   /** Whether the point has another answer than when the person began. Theirs would take its place. */
-  isOther(folder: string, { mark, raised }: Point): boolean {
+  isOther(folder: string, { mark, raised }: Answerable): boolean {
     const known = this.state.typed.find(isAt(folder, mark));
     return known !== undefined && !isSame(known.from, raised.answer);
   }
@@ -226,7 +234,7 @@ export class Answers extends Store<AnswersState> {
 
   /** Has the engine write it, and gives whether it said that it did. To be called on the person's own
    * press, and by nothing else. */
-  async write(folder: string, point: Point, act: Act): Promise<boolean> {
+  async write(folder: string, point: Answerable, act: Act): Promise<boolean> {
     const { mark, raised, record } = point;
     const { digest } = record;
     if (this.#isHeld() || digest === null) return false;
@@ -361,8 +369,8 @@ export class Answers extends Store<AnswersState> {
   }
 }
 
-const pointIn = (told: Told, mark: Mark): Point | undefined =>
-  told.rounds.flatMap(pointsOf).find((one) => sameMark(one.mark, mark));
+const pointIn = (told: Told, mark: Mark): Answerable | undefined =>
+  answerablesOf(told).find((one) => sameMark(one.mark, mark));
 
 /** The day is none of it: an answer that is written again as it was is the same. */
 const isSame = (one: Answer | null, other: Answer | null): boolean =>
@@ -387,7 +395,7 @@ function valuesOf(act: Act): Record<string, unknown> {
   return act.kind === "done" ? { done: act.words } : { leave: act.words, as_: act.by };
 }
 
-const namesOf = ({ raised, mark, place }: Point) => ({
+const namesOf = ({ raised, mark, place }: Answerable) => ({
   ...{ answer: raised.id, in_: mark.file, place },
 });
 

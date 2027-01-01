@@ -1,37 +1,74 @@
 // The comments of the co-authors, by whose they are: each word for word, with its place in the paper and
 // what was replied in Word, and below it what the authors answer.
 
-import { type ReactNode, useId } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { Doing } from "../commands/InUse.tsx";
+import { type Answering, AnswerPoint, LeftTyped, NotSaved } from "../panel/AnswerPoint.tsx";
 import { Checked } from "../panel/Checked.tsx";
+import type { Comment, Commented } from "../panel/comments.ts";
+import { Not } from "../panel/NotRun.tsx";
+import { Answered } from "../panel/OnePoint.tsx";
+import { answerablesOf, placedIn, type Told } from "../panel/told.ts";
+import { readOf } from "../panel/wrote.ts";
 import { PersonText } from "../quoted.tsx";
 import { Words } from "../respond/Words.tsx";
-import type { Comment, Commented } from "./comments.ts";
+import type { Reviews } from "./co-authors.ts";
 import { When } from "./shared.tsx";
 
 /** What the engine says of one with no answer, which the page says in words of its own. */
 const OPEN = "comment-unanswered";
 
-/** A comment, and which of its record it is, from 1. */
-export interface Placed {
-  comment: Comment;
-  place: number;
-}
-
 interface Given {
-  records: readonly Commented[];
+  reviews: Reviews;
   /** The paper's folder. */
   folder: string;
-  /** What stands below a comment: its answer. */
-  children: (one: Placed, record: Commented) => ReactNode;
+  /** Whether the engine puts on record what came back, in which there can be comments. */
+  isRecording: boolean;
 }
 
-export function Comments({ records, folder, children }: Given) {
+export function Comments({ reviews, folder, isRecording }: Given) {
   const { t } = useTranslation();
+  const { wrote, answers } = reviews;
+  const state = useSyncExternalStore(wrote.subscribe, () => wrote.state);
+  const isHeld = useHeld(reviews);
+  const { doing, waitsFor, told, failed } = readOf(state, folder);
   return (
     <section aria-labelledby="their-comments">
       <h2 id="their-comments">{t("co_authors.comments.title")}</h2>
-      {records.length === 0 ? (
+      <p role="status" className="status">
+        {doing && <Doing says={t("co_authors.comments.reading")} waitsFor={waitsFor} />}
+      </p>
+      {failed && <Not title={t("co_authors.comments.failed")} done={failed} />}
+      {failed && told && <p className="note">{t("wrote.old")}</p>}
+      {reviews.busy && <p className="note">{t("co_authors.comments.panel_runs")}</p>}
+      {told && <Records {...{ told, answers, folder }} held={isHeld || isRecording} />}
+    </section>
+  );
+}
+
+/** Whether the engine does something for the panel, which an answer waits for. */
+function useHeld(reviews: Reviews): boolean {
+  const { models, wrote, answers } = reviews;
+  const isHeld = () => reviews.held;
+  useSyncExternalStore(models.subscribe, isHeld);
+  useSyncExternalStore(wrote.subscribe, isHeld);
+  useSyncExternalStore(answers.subscribe, isHeld);
+  return useSyncExternalStore(reviews.subscribe, isHeld);
+}
+
+function Records({ told, ...answering }: { told: Told } & Answering) {
+  const { t } = useTranslation();
+  const { comments } = told;
+  return (
+    <>
+      <NotSaved
+        {...answering}
+        points={comments.flatMap((one) => placedIn(one))}
+        context="comment"
+      />
+      <LeftTyped {...answering} points={answerablesOf(told)} />
+      {comments.length === 0 ? (
         <p>{t("co_authors.comments.none")}</p>
       ) : (
         <>
@@ -39,25 +76,18 @@ export function Comments({ records, folder, children }: Given) {
           <p>{t("co_authors.comments.label")}</p>
         </>
       )}
-      {records.map((record) => (
-        <OneRecord key={record.file} record={record} folder={folder}>
-          {(one) => children(one, record)}
-        </OneRecord>
+      {comments.map((record) => (
+        <OneRecord key={record.file} record={record} {...answering} />
       ))}
-    </section>
+    </>
   );
 }
 
-interface RecordGiven {
-  record: Commented;
-  folder: string;
-  children: (one: Placed) => ReactNode;
-}
-
-function OneRecord({ record, folder, children }: RecordGiven) {
+function OneRecord({ record, ...answering }: { record: Commented } & Answering) {
   const { t } = useTranslation();
   const named = useId();
-  const { commenter, document, filed_on: day, counts, raised, findings } = record;
+  const { commenter, document, filed_on: day, counts, findings } = record;
+  const { folder } = answering;
   return (
     <>
       <h3 id={named}>
@@ -72,14 +102,23 @@ function OneRecord({ record, folder, children }: RecordGiven) {
       </p>
       <Checked findings={findings} folder={folder} label={t("co_authors.comments.checked")} />
       <ul className="findings" aria-labelledby={named}>
-        {raised.map((comment, at) => (
-          // Two comments of one record can have one name.
-          // biome-ignore lint/suspicious/noArrayIndexKey: the place is what tells them apart
-          <li key={at} data-severity={comment.answered ? "info" : "fail"}>
-            <OneComment comment={comment} folder={folder} />
-            {children({ comment, place: at + 1 })}
-          </li>
-        ))}
+        {placedIn(record).map((one) => {
+          const { raised: comment, place } = one;
+          const { answered, answer, paragraph } = comment;
+          return (
+            // Two comments of one record can have one name.
+            <li key={place} data-severity={answered ? "info" : "fail"}>
+              <OneComment comment={comment} folder={folder} />
+              {answer && <Answered answer={answer} />}
+              <AnswerPoint
+                point={one}
+                standing={paragraph === "as-filed" ? "stands" : null}
+                context="comment"
+                {...answering}
+              />
+            </li>
+          );
+        })}
       </ul>
     </>
   );

@@ -28,10 +28,12 @@ import {
   person,
   recorded,
   returned,
+  reviews,
   SOME_ANSWERED,
   stands,
 } from "../support/co-authors.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { panelOf } from "../support/panel-answers.ts";
 import { command } from "../support/shell.ts";
 
 const words = (key: string, given = {}) => i18n.t(key as "name", given);
@@ -42,7 +44,7 @@ const IMPORTS = command("import", "take a Word file back");
 async function page(told: Standing | null = NOBODY_YET, { importing = true } = {}) {
   const one = engine();
   const open = project();
-  const all = new CoAuthors(one.turns);
+  const all = new CoAuthors(one.turns, panelOf(one.turns));
   const documents = { open: vi.fn(async () => {}), show: vi.fn(async () => {}) };
   const leads = vi.fn();
   render(
@@ -62,9 +64,11 @@ async function page(told: Standing | null = NOBODY_YET, { importing = true } = {
       await settled();
       await one.ends(how, said);
     });
+  const last = () => one.jobs.at(-1)?.job;
   const stand = async (now: Standing, approvals = APPROVALS) => {
     await ends(stands(now));
     await ends(approved(approvals));
+    if (last()?.command === "review") await ends(reviews([]));
   };
   if (told) await stand(told);
   const user = userEvent.setup();
@@ -78,7 +82,6 @@ async function page(told: Standing | null = NOBODY_YET, { importing = true } = {
     await drops(BACK);
     await ends(looks(said, said.refused ? 2 : 0));
   };
-  const last = () => one.jobs.at(-1)?.job;
   return { ...one, all, open, documents, leads, user, press, ends, stand, drops, back, last };
 }
 
@@ -300,7 +303,7 @@ test("a page is made for the person that is ticked, and the page says that it se
 test("with nobody ticked it says so, and makes none", async () => {
   const { jobs, press, user } = await page();
   await press(words("co_authors.pages.run"));
-  expect(jobs).toHaveLength(2);
+  expect(jobs).toHaveLength(3);
   expect(screen.getByRole("group")).toHaveAccessibleDescription(words("co_authors.pages.none"));
   await user.click(box(ADA));
   expect(screen.queryByText(words("co_authors.pages.none"))).toBeNull();
@@ -477,7 +480,7 @@ test("a file is named by its whole path, or chosen", async () => {
 test("a Word file leads to the engine's tool for it, with the file filled in", async () => {
   const { drops, jobs, leads, press } = await page();
   await drops("C:\\back\\paper.docx");
-  expect(jobs).toHaveLength(2);
+  expect(jobs).toHaveLength(3);
   await press(words("findings.tool", { command: "import" }));
   expect(leads).toHaveBeenCalledWith(IMPORTS, { document: "C:\\back\\paper.docx" });
 });
@@ -521,7 +524,7 @@ test("whose approval it is, is not said where two authors have one name", async 
 
 test("what is dropped goes to this page while it is shown, and not after", async () => {
   const one = engine();
-  const all = new CoAuthors(one.turns);
+  const all = new CoAuthors(one.turns, panelOf(one.turns));
   const { unmount } = render(
     <CoAuthorsScreen
       coAuthors={all}

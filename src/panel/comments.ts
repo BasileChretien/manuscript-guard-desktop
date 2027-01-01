@@ -2,10 +2,8 @@
 // (`comments` of `review --json`). Whether one is answered, where its paragraph is now and whether that
 // has changed is the engine's word.
 
-import type { Outcome } from "../engine/client.ts";
-import { documentOf } from "../engine/providers.ts";
-import { type Finding, readFinding } from "../findings/findings.ts";
-import type { Answer, Filed, Severity } from "../panel/told.ts";
+import type { Finding } from "../findings/findings.ts";
+import type { Answer, Filed, Severity } from "./told.ts";
 
 export type Block =
   | "paragraph"
@@ -52,26 +50,4 @@ export interface Commented extends Filed {
   raised: Comment[];
   /** What the checks say of the record, and of none of its comments. */
   findings: Finding[];
-}
-
-/** What the engine said, or `null` where any of it cannot be read, or where it says nothing of comments.
- * Exit status 1 is a document too: something found would stop a submission. */
-export function commentsOf(outcome: Outcome): Commented[] | null {
-  const said = documentOf<{ comments?: Commented[] }>(
-    outcome,
-    "manuscript-guard/review-rounds/1",
-    [0, 1],
-  );
-  if (!Array.isArray(said?.comments)) return null;
-  const all = said.comments.map((one) => {
-    const raised = one.raised.map(withFindings);
-    return withFindings(raised.every((each) => each !== null) ? { ...one, raised } : null);
-  });
-  return all.every((one) => one !== null) ? all : null;
-}
-
-/** The same with its findings as the app has them, or `null` where one of them cannot be read. */
-function withFindings<Of extends { findings: Finding[] }>(one: Of | null): Of | null {
-  const findings = one?.findings.map(readFinding) ?? [];
-  return one && findings.every((each) => each !== null) ? { ...one, findings } : null;
 }

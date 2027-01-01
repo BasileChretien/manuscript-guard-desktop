@@ -1,7 +1,6 @@
 // What the engine says of the co-authors of a paper, in the shape of its schemas `checker-status`,
 // `checker-build`, `checker-import` and `approve`.
 
-import type { Comment, Commented } from "../../src/co-authors/comments.ts";
 import type {
   Approval,
   Given,
@@ -14,6 +13,7 @@ import type {
 } from "../../src/co-authors/told.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Outcome } from "../../src/engine/client.ts";
+import type { Comment, Commented } from "../../src/panel/comments.ts";
 import { done } from "./ai-use.ts";
 import { command } from "./shell.ts";
 

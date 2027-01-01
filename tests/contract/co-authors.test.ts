@@ -1,5 +1,6 @@
 // The page "Co-authors" against the engine: whom a page is made for, whose a file that came back is, and
-// that what it says is recorded on a yes to it as it was shown, and never otherwise.
+// that what it says is recorded on a yes to it as it was shown, and never otherwise. Then the comments that
+// came with it, and what the authors answer to them.
 
 import {
   existsSync,
@@ -16,9 +17,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { CoAuthorsOf, checksIn } from "../../src/co-authors/co-authors.ts";
-import { commentsOf } from "../../src/co-authors/comments.ts";
 import type { Look, Pages, Standing } from "../../src/co-authors/told.ts";
 import type { Capabilities } from "../../src/engine/capabilities.ts";
+import type { Panel } from "../../src/panel/panel.ts";
+import { placedIn, toldOf } from "../../src/panel/told.ts";
 import { Turns } from "../../src/project/turns.ts";
 import {
   ADA,
@@ -31,6 +33,7 @@ import {
   returned,
   SOME_ANSWERED,
 } from "../support/co-authors.ts";
+import { panelOf } from "../support/panel-answers.ts";
 
 const AUTHORS = `schema: manuscript-guard/authors/1
 authors:
@@ -43,7 +46,9 @@ const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-te
 const paper = join(home, "論文 1");
 const path = (file: string) => join(paper, file);
 let engine: PinnedEngine;
+let turns: Turns;
 let people: CoAuthorsOf;
+let panel: Panel;
 
 beforeAll(async () => {
   engine = startPinnedEngine();
@@ -56,7 +61,9 @@ beforeAll(async () => {
   writeFileSync(path("authors.yaml"), AUTHORS);
   const main = path("manuscript/main.md");
   writeFileSync(main, `${readFileSync(main, "utf8")}\n${SENTENCE}\n`);
-  people = new CoAuthorsOf(new Turns(engine.client), paper);
+  turns = new Turns(engine.client);
+  panel = panelOf(turns);
+  people = new CoAuthorsOf(turns, paper, panel);
   await people.look();
 });
 afterAll(async () => {
@@ -241,12 +248,12 @@ test("a file that is no file of answers is refused with why, and there is nothin
   expect(record()).toEqual(before);
 });
 
-/** The comments on record, as `review --json` says them now. */
+/** The comments on record, as `review --json` says them now. It takes its turn with what the app reads. */
 async function comments() {
   const asks = { command: "review", values: { json: true }, folder: paper };
-  const said = commentsOf(await engine.client.run(asks, () => {}).ended);
+  const said = toldOf(await turns.run(asks, () => {}).ended);
   if (!said) throw new Error("the comments cannot be read");
-  return said;
+  return said.comments;
 }
 
 test("a comment that came back is on record with its words and its place, until its paragraph is changed", async () => {
@@ -269,4 +276,57 @@ test("a comment that came back is on record with its words and its place, until 
   writeFileSync(main, text.replace(SENTENCE, `${SENTENCE} They took ten minutes.`));
   const [now] = (await comments()).filter(({ commenter }) => commenter === ADA);
   expect(now?.raised[0]).toMatchObject({ paragraph: "changed", answered: false });
+});
+
+/** Her comment as the page has it, which an answer is written for. */
+function asked() {
+  const all = panel.wrote.state.told?.comments ?? [];
+  const [one] = all.filter(({ commenter }) => commenter === ADA).flatMap((each) => placedIn(each));
+  if (!one) throw new Error(JSON.stringify(panel.wrote.state.failed));
+  return one;
+}
+
+test("what was done about a comment is in its record, and at once on the page", async () => {
+  await panel.wrote.look(paper);
+  const { file } = asked().mark;
+  const words = 'We name them now: "age" and 性別.';
+  expect(await panel.answers.write(paper, asked(), { kind: "done", words })).toBe(true);
+  expect(asked().raised).toMatchObject({ answered: true, answer: { resolution: words } });
+  // The engine says the same when it reads the record again.
+  const now = (await comments()).find((one) => one.file === file);
+  expect(now).toMatchObject({ counts: { raised: 1, open: 0 }, digest: asked().record.digest });
+  expect(now?.raised[0]).toMatchObject({ answered: true, findings: [] });
+  expect(now?.raised[0]?.answer).toEqual(asked().raised.answer);
+});
+
+test("why one is left is written with the name of who decides it, in place of that", async () => {
+  await panel.answers.askAuthors(paper);
+  const by = panel.answers.state.authors?.list?.find(({ name }) => name === BLAISE)?.as ?? "";
+  const left = { kind: "leave", words: "The form lists them.", by } as const;
+  expect(await panel.answers.write(paper, asked(), left)).toBe(true);
+  expect(asked().raised.answer).toMatchObject({
+    ...{ resolution: null, overridden: left.words, overridden_by: BLAISE },
+  });
+});
+
+test("an answer that is taken back leaves nothing of itself in the record", async () => {
+  const { file } = asked().mark;
+  expect(await panel.answers.write(paper, asked(), { kind: "back" })).toBe(true);
+  expect(asked().raised).toMatchObject({ answered: false, answer: null });
+  const text = readFileSync(path(file), "utf8");
+  for (const one of ["The form lists them.", "We name them now", "overridden", "resolution"])
+    expect(text).not.toContain(one);
+  expect(text).toContain("Which ones?");
+});
+
+test("an answer to a record that somebody changed since is not written, and is said not to be", async () => {
+  await panel.wrote.look(paper);
+  const one = asked();
+  const theirs = `${readFileSync(path(one.mark.file), "utf8")}# looked at on Monday\n`;
+  writeFileSync(path(one.mark.file), theirs);
+  expect(await panel.answers.write(paper, one, { kind: "done", words: "Mine." })).toBe(false);
+  expect(readFileSync(path(one.mark.file), "utf8")).toBe(theirs);
+  await expect
+    .poll(() => panel.answers.state.last?.how, { timeout: 100_000 })
+    .toMatchObject({ kind: "refused", why: "changed" });
 });

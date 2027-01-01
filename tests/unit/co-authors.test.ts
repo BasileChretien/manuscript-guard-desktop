@@ -6,6 +6,7 @@ import { CoAuthors } from "../../src/co-authors/co-authors.ts";
 import type { Standing } from "../../src/co-authors/told.ts";
 import { answerIn, hasNew, isOlder, toSee } from "../../src/co-authors/told.ts";
 import type { Outcome } from "../../src/engine/client.ts";
+import type { Commented } from "../../src/panel/comments.ts";
 import { done, engine, project, ROOT, settled } from "../support/ai-use.ts";
 import {
   ADA,
@@ -13,6 +14,7 @@ import {
   approved,
   BLAISE,
   CLEO,
+  commented,
   given,
   look,
   looks,
@@ -22,32 +24,38 @@ import {
   PRINT,
   person,
   returned,
+  reviews,
   SOME_ANSWERED,
   stands,
 } from "../support/co-authors.ts";
+import { panelOf } from "../support/panel-answers.ts";
 
 const STATUS = { command: "checker", values: { verb: "status", json: true }, folder: ROOT };
 const APPROVED = { command: "approve", values: { json: true }, folder: ROOT };
+/** What says the comments. */
+const REVIEW = { command: "review", values: { json: true }, folder: ROOT };
 const BACK = ["C:\\back\\answers-ada.json"];
 const LOOKS = { verb: "import", answers: BACK, json: true, dry_run: true };
 const RECORDS = { verb: "import", answers: BACK, json: true, agreed: PRINT };
 
-/** The page of a paper, once the engine has said where they stand. */
-async function read(told: Standing = NOBODY_YET) {
+/** The page of a paper, once the engine has said where they stand and that there is no comment. */
+async function read(told: Standing = NOBODY_YET, comments: readonly Commented[] = []) {
   const one = engine();
   const open = project();
-  const all = new CoAuthors(one.turns);
+  const panel = panelOf(one.turns);
+  const all = new CoAuthors(one.turns, panel);
   const people = all.of(ROOT);
+  const last = () => one.jobs.at(-1)?.job;
   const leave = people.enter(open);
-  /** The engine says where they stand, and who approved. */
+  /** The engine says where they stand, who approved, and what the comments are where it is asked. */
   const stand = async (now = told) => {
     await settled();
     await one.ends(stands(now));
     await one.ends(approved());
+    if (last()?.command === "review") await one.ends(reviews(comments));
   };
   await stand();
-  const last = () => one.jobs.at(-1)?.job;
-  return { ...one, open, all, people, leave, stand, last };
+  return { ...one, open, panel, all, people, leave, stand, last };
 }
 
 /** The same with a file that came back, once the engine has said what it says. */
@@ -60,7 +68,7 @@ async function back(said: Outcome = looks(look())) {
 }
 
 test("they are the same for a folder however that is written, and others for another", () => {
-  const all = new CoAuthors(engine().turns);
+  const all = new CoAuthors(engine().turns, panelOf(engine().turns));
   expect(all.of("c:\\papers\\論文\\")).toBe(all.of(ROOT));
   expect(all.of("C:/papers/two")).not.toBe(all.of(ROOT));
 });
@@ -70,6 +78,7 @@ test("where they stand is read as the person comes, and nothing else is run", as
   expect(jobs.map(({ job, own }) => [job, own])).toEqual([
     [STATUS, false],
     [APPROVED, false],
+    [REVIEW, false],
   ]);
   expect(people.state).toMatchObject({
     ...{ standing: NOBODY_YET, approvals: APPROVALS, failed: null, doing: null },
@@ -114,15 +123,15 @@ test("where nobody can say who approved, the rest is there all the same", async 
 test("it is read again when a file changes, once they are still, and as the app's own", async () => {
   const { jobs, open, stand, people } = await read();
   await open.becomes({ changing: true, changes: 1 });
-  expect(jobs).toHaveLength(2);
+  expect(jobs).toHaveLength(3);
   await open.becomes({ changing: false });
-  expect(jobs.slice(2).map(({ job, own }) => [job, own])).toEqual([[STATUS, true]]);
+  expect(jobs.slice(3).map(({ job, own }) => [job, own])).toEqual([[STATUS, true]]);
   // Nobody asked, so the page does not say that it reads.
   expect(people.state.doing).toBeNull();
   await stand(SOME_ANSWERED);
   expect(jobs.at(-1)?.own).toBe(true);
   expect(people.state.standing).toMatchObject(SOME_ANSWERED);
-  expect(jobs).toHaveLength(4);
+  expect(jobs).toHaveLength(6);
 });
 
 test("a reading that gave way to what the person runs is made again, at either half of it", async () => {
@@ -131,7 +140,7 @@ test("a reading that gave way to what the person runs is made again, at either h
   await ends({ kind: "stopped" });
   await ends(stands(NOBODY_YET));
   await ends({ kind: "stopped" });
-  expect(jobs.slice(2).map(({ job }) => job)).toEqual([STATUS, STATUS, APPROVED, STATUS]);
+  expect(jobs.slice(3).map(({ job }) => job)).toEqual([STATUS, STATUS, APPROVED, STATUS]);
   expect(people.state).toMatchObject({ failed: null, approvals: APPROVALS });
   await stand(SOME_ANSWERED);
   expect(people.state.standing).toMatchObject(SOME_ANSWERED);
@@ -142,7 +151,7 @@ test("it follows no file once the person has left", async () => {
   leave();
   expect(open.watched).toBe(0);
   await open.becomes({ changes: 1 });
-  expect(jobs).toHaveLength(2);
+  expect(jobs).toHaveLength(3);
 });
 
 test("a page is made for those that are ticked, and for no other", async () => {
@@ -173,7 +182,7 @@ test("with nobody ticked, or nobody a page can be made for, none is made", async
   people.tick([ADA, "Eve Else"]);
   expect(people.chosen).toEqual([]);
   await people.make();
-  expect(jobs).toHaveLength(2);
+  expect(jobs).toHaveLength(3);
 });
 
 test("once the pages are made they are said, nobody is ticked, and it is read again", async () => {
@@ -207,7 +216,7 @@ test("where they were not made, that is said with why, and who was ticked still 
 
 test("what is asked for while it reads waits for that, and is not lost", async () => {
   const one = engine();
-  const people = new CoAuthors(one.turns).of(ROOT);
+  const people = new CoAuthors(one.turns, panelOf(one.turns)).of(ROOT);
   people.enter(project());
   void people.bring(BACK);
   // The page says at once what it does with the file.
@@ -228,7 +237,7 @@ test("what is asked for while it reads waits for that, and is not lost", async (
 test("a file that came back is looked at, which records nothing", async () => {
   const { jobs, people } = await back();
   expect(jobs.at(-1)?.job.values).toEqual(LOOKS);
-  expect(jobs).toHaveLength(3);
+  expect(jobs).toHaveLength(4);
   expect(people.state.came).toEqual({
     files: BACK,
     look: expect.anything(),
@@ -256,7 +265,7 @@ test("a file the engine says nothing of is told with why", async () => {
   const { people, jobs } = await back({ kind: "refused", said: "no" });
   expect(people.state.came).toMatchObject({ look: null, failed: { outcome: { kind: "refused" } } });
   await people.record();
-  expect(jobs).toHaveLength(3);
+  expect(jobs).toHaveLength(4);
 });
 
 test("on the yes what was shown is recorded, by its fingerprint, and it is read again", async () => {
@@ -403,4 +412,89 @@ test("there is something to record in an answer that is new, or a note, and not 
   expect(all({ answers: [known, given({ became: "gone" })] })).toBe(true);
   expect(all({ answers: [], comments: [filing] })).toBe(false);
   expect(all({ answers: [], comments: [filing, { ...filing, filed: [note] }] })).toBe(true);
+});
+
+/** The engine's reading of the comments, which nothing else of the page is. */
+const readings = ({ jobs }: Pick<Awaited<ReturnType<typeof read>>, "jobs">) =>
+  jobs.filter(({ job }) => job.command === "review");
+
+test("the comments are read once it is known where they stand, as those of this paper", async () => {
+  const { panel, people } = await read(NOBODY_YET, [commented()]);
+  expect(panel.wrote.state).toMatchObject({ folder: ROOT, doing: false, failed: null });
+  expect(panel.wrote.state.told?.comments).toEqual([commented()]);
+  expect(people.reviews).toBe(panel);
+});
+
+test("they are read again after a change of the files, as the app's own, which holds nothing up", async () => {
+  const page = await read();
+  await page.open.becomes({ changes: 1 });
+  await page.ends(stands(NOBODY_YET));
+  await page.ends(approved());
+  expect(readings(page).map(({ own }) => own)).toEqual([false, true]);
+  expect(page.panel.held).toBe(false);
+  await page.ends(reviews([commented()]));
+  expect(page.panel.wrote.state.told?.comments).toHaveLength(1);
+});
+
+test("they are read again once what came back is on record, and when the person asks", async () => {
+  const page = await back();
+  void page.people.record();
+  await settled();
+  await page.ends(looks(look({ written: true })));
+  expect(readings(page)).toHaveLength(1);
+  await page.stand();
+  expect(readings(page)).toHaveLength(2);
+  void page.people.look();
+  await page.stand();
+  expect(readings(page).map(({ own }) => own)).toEqual([false, false, false]);
+});
+
+test("making pages changes no comment, so they are not read for that", async () => {
+  const page = await read();
+  page.people.tick([ADA]);
+  void page.people.make();
+  await settled();
+  await page.ends(makes(PAGES));
+  await page.stand();
+  expect(readings(page)).toHaveLength(1);
+});
+
+test("where those of another paper were read meanwhile, these are read again, once, and only while the person is here", async () => {
+  const page = await read(NOBODY_YET, [commented()]);
+  const { wrote } = page.panel;
+  void wrote.look("C:/papers/two");
+  await page.ends(reviews([]));
+  expect(readings(page).map(({ job }) => job.folder)).toEqual([ROOT, "C:/papers/two", ROOT]);
+  await page.ends(reviews([commented()]));
+  expect(wrote.state).toMatchObject({ folder: ROOT, doing: false });
+  page.leave();
+  void wrote.look("C:/papers/two");
+  await page.ends(reviews([]));
+  expect(wrote.state.folder).toBe("C:/papers/two");
+  expect(readings(page)).toHaveLength(4);
+});
+
+test("a change that comes while they are being read is not missed", async () => {
+  const page = await read();
+  void page.panel.wrote.look(ROOT);
+  await settled();
+  const first = page.jobs.at(-1);
+  await page.open.becomes({ changes: 1 });
+  await page.ends(stands(NOBODY_YET));
+  await page.ends(approved());
+  expect(readings(page)).toHaveLength(2);
+  first?.end(reviews([]));
+  await settled();
+  expect(readings(page)).toHaveLength(3);
+});
+
+test("what the engine could not say of them is not asked for over and over", async () => {
+  const page = await read();
+  void page.people.look();
+  await settled();
+  await page.ends(stands(NOBODY_YET));
+  await page.ends(approved());
+  await page.ends(done(null, 2), "manuscript-guard: review/comments/a.yaml: bad\n");
+  expect(page.panel.wrote.state.failed?.said).toContain("bad");
+  expect(readings(page)).toHaveLength(2);
 });

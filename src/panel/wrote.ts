@@ -1,5 +1,5 @@
-// What the readers of a paper wrote, as the panel's page shows it. The engine reads the project's own
-// files for it, sends nothing and writes nothing.
+// What the readers of a paper wrote, as the panel's page shows it, and the comments of its co-authors, as
+// theirs does. The engine reads the project's own files for it, sends nothing and writes nothing.
 
 import { type RunningJob, waitsAfter } from "../engine/client.ts";
 import type { Turns } from "../project/turns.ts";
@@ -19,6 +19,12 @@ export interface WroteState {
   /** Why it could not be read the last time, where it could not. */
   failed: NotDone | null;
 }
+
+const NOTHING = { doing: false, waitsFor: null, told: null, failed: null };
+
+/** What a page shows of this paper. What was read of another is not shown for it. */
+export const readOf = (state: WroteState, folder: string): Omit<WroteState, "folder"> =>
+  state.folder === folder ? state : NOTHING;
 
 interface Hearing {
   /** Whether an answer is being written in what this reads. */
