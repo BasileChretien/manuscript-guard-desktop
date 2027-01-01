@@ -10,7 +10,7 @@ import { pathFrom } from "../commands/paths.ts";
 import { Failed } from "../project/Failed.tsx";
 import { EngineText, OutsideText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import { wrongFolder } from "./asking.tsx";
+import { wrongPath } from "./asking.tsx";
 import type { Division } from "./division.ts";
 import type { Fault, JournalLetter } from "./journal-letter.ts";
 import { OnDisk } from "./OnDisk.tsx";
@@ -185,7 +185,7 @@ function Give({
     if (tried?.what === "file") second.current?.querySelector("input")?.focus();
   }, [tried, first, second]);
   const isEmpty = text.trim() === "";
-  const wrong = wrongFolder(file);
+  const wrong = wrongPath(file);
   const submit = (event: FormEvent, what: "text" | "file") => {
     event.preventDefault();
     if (isHeld) return;
