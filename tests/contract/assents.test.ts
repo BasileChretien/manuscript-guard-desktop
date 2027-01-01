@@ -81,7 +81,7 @@ const files = () =>
 /** What the page of this paper reads. */
 async function read(): Promise<AssentsOf> {
   const run = engine.client.run.bind(engine.client);
-  const assents = new Assents({ run, own: run }).of(root);
+  const assents = new Assents({ run, look: run, own: run }).of(root);
   await assents.look();
   const { approvals, signOffs } = assents.state;
   expect([approvals.failed, signOffs.failed]).toEqual([null, null]);

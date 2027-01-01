@@ -74,6 +74,54 @@ test("two of the person's run side by side, as the engine lets them", () => {
   expect(one.started()).toEqual(["build", "audit"]);
 });
 
+test("what a page reads goes one after the other, and what the person then starts goes after it", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.own(job("check"), nothing, nothing);
+  turns.look(job("approve"), nothing);
+  const second = turns.look(job("submit"), nothing);
+  turns.run(job("build"), nothing);
+  await settled();
+  // The app's own gives way to a reading too.
+  expect(one.stopped).toEqual(["check", "check", "check"]);
+  await one.end("check", { kind: "stopped" });
+  expect(one.started()).toEqual(["check", "approve"]);
+  await one.end("approve");
+  expect(one.started()).toEqual(["check", "approve", "submit"]);
+  await one.end("submit");
+  expect(await second.ended).toEqual(DONE);
+  expect(one.started()).toEqual(["check", "approve", "submit", "build"]);
+});
+
+test("of several things a page reads, each goes after the one before it", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  for (const command of ["approve", "submit", "respond"]) turns.look(job(command), nothing);
+  await one.end("approve");
+  await settled();
+  expect(one.started()).toEqual(["approve", "submit"]);
+  await one.end("submit");
+  expect(one.started()).toEqual(["approve", "submit", "respond"]);
+});
+
+test("the app's own waits for what a page reads", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.look(job("approve"), nothing);
+  turns.own(job("check"), nothing, nothing);
+  expect(one.started()).toEqual(["approve"]);
+  await one.end("approve");
+  expect(one.started()).toEqual(["approve", "check"]);
+});
+
+test("a reading does not wait for what the person runs: the engine says what that is", () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.run(job("panel"), nothing);
+  turns.look(job("approve"), nothing);
+  expect(one.started()).toEqual(["panel", "approve"]);
+});
+
 test("one stopped before its turn never starts, and ends at once", async () => {
   const one = engine();
   const turns = new Turns(one);

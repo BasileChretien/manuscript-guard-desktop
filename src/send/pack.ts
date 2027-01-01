@@ -109,7 +109,7 @@ export type Standing =
   | { kind: "lacking"; all: string[] }
   /** Nobody can say whether these parts of the paper have changed since. */
   | { kind: "untold"; all: string[] }
-  /** Its checks passed, and nothing of the paper has changed since. */
+  /** Its checks passed, and the engine finds no change in the paper since. */
   | { kind: "done" };
 
 export function standing(run: Run | null, there: ThereState): Standing {

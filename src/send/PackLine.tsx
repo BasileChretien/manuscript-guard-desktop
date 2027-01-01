@@ -174,9 +174,10 @@ function Stands({ stands, pack }: { stands: Standing; pack: Pack | null }) {
         {t(`send.pack.stands.${stands.kind}`)}{" "}
         {"all" in stands && <EngineText>{stands.all.join(", ")}</EngineText>}
       </p>
-      {isApart && stands.kind !== "done" && (
+      {isApart && (
         <p>
-          {t("findings.hint")} <EngineText>{again.says}</EngineText>
+          {t(stands.kind === "done" ? "send.pack.again" : "findings.hint")}{" "}
+          <EngineText>{again.says}</EngineText>
         </p>
       )}
     </div>

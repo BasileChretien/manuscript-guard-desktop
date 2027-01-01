@@ -190,12 +190,16 @@ test("one that this page's button would not make again says how it is made", asy
   for (const values of [{ latex: true }, null]) {
     await app.press(LOOK);
     await app.finds(there({ version: "earlier", changed: [TEXT], again: { says, values } }));
+    expect(stands()).toHaveTextContent(/What to do: `/);
     expect(within(stands()).getByText(says)).toHaveAttribute("data-from", "engine");
   }
-  // Nothing is to be made again of one that is as it has to be.
+  // Of one that is as it has to be too: the button is still there, and would build another document in
+  // the place of the one a co-author wrote in.
   await app.press(LOOK);
   await app.finds(there({ again: { says, values: null } }));
-  expect(within(pack()).queryByText(says)).toBeNull();
+  expect(stands()).toHaveTextContent(/^Done .* If you make it again: `/);
+  expect(stands()).not.toHaveTextContent(/What to do/);
+  expect(within(stands()).getByText(says)).toHaveAttribute("data-from", "engine");
 });
 
 test.each([
@@ -290,6 +294,14 @@ test("where no new one is made, the page says what became of the one before", as
   await app.makes(failed, without("part", ["title-page.md"]), 2);
   expect(stands()).toHaveTextContent(/^To make again The pack was not finished/);
   expect(screen.getByText(/^No new pack was made, and the one of before is gone/)).toBeVisible();
+  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
+});
+
+test("while one is made, nothing is said to be in the one before, which is taken away for it", async () => {
+  const app = await sending({}, EARLIER);
+  expect(listed("What is in the pack")).toContain("The paper: manuscript.docx");
+  await app.press(MAKE);
+  expect(stands()).toHaveTextContent(/^Being made/);
   expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
 });
 

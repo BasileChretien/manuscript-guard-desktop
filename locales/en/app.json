@@ -1002,8 +1002,9 @@
         "old": "The paper has changed since the pack was made. What has changed:",
         "lacking": "Files of the pack are gone from its folder:",
         "untold": "A pack is there, and the engine cannot tell whether it is of the paper as it is now. What it does not know:",
-        "done": "The pack that is there passed its checks, and nothing of the paper has changed since."
+        "done": "The pack that is there passed its checks, and the engine finds no change in the paper since."
       },
+      "again": "If you make it again:",
       "look": "Look at the folder again",
       "failed": "The engine could not say which pack is there.",
       "where": "Its folder:",

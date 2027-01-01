@@ -257,7 +257,9 @@ describe("which pack is there is asked of the engine", () => {
     };
     return {
       asked,
-      engine: { run: job, own: job } as unknown as ConstructorParameters<typeof PackOf>[0],
+      engine: { run: job, look: job, own: job } as unknown as ConstructorParameters<
+        typeof PackOf
+      >[0],
     };
   };
   const ok = (json: object): Outcome => ({ kind: "done", exit: 0, line: [], json }) as Outcome;
@@ -298,9 +300,9 @@ describe("which pack is there is asked of the engine", () => {
   });
 
   test("a file that changes while the engine looks has it look again", async () => {
-    const first = Promise.withResolvers<Outcome>();
-    const { engine } = answers(first.promise as unknown as Outcome, ok(EARLIER));
-    const one = new PackOf(new Turns(engine), ROOT);
+    const [first, second] = [Promise.withResolvers<Outcome>(), Promise.withResolvers<Outcome>()];
+    const held = [first.promise, second.promise] as unknown as Outcome[];
+    const one = new PackOf(new Turns(answers(...held).engine), ROOT);
     let tells = () => {};
     const project = {
       state: { changes: 0, changing: false },
@@ -313,7 +315,11 @@ describe("which pack is there is asked of the engine", () => {
     project.state = { changes: 1, changing: false };
     tells();
     expect(one.state.isOld).toBe(true);
+    // What it says then is of the files as they were.
     first.resolve(ok(there()));
+    await vi.waitFor(() => expect(one.state.told?.pack?.version).toBe("current"));
+    expect(one.state.isOld).toBe(true);
+    second.resolve(ok(EARLIER));
     await vi.waitFor(() => expect(one.state.told?.pack?.version).toBe("earlier"));
     expect(one.state.isOld).toBe(false);
     leave();

@@ -22,6 +22,7 @@ import { askedOf } from "../../src/commands/effects.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Assents } from "../../src/send/assents.ts";
 import { givenFor, KNOWN, make, paperOf, standing, toldOf, wentHow } from "../../src/send/pack.ts";
 import { foundOf, KINDS, LOOK, PackOf } from "../../src/send/there.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
@@ -119,6 +120,20 @@ test("its tests say what the engine's schema does of the pack that is there", ()
   expect(sorted(one.pack.files[0] ?? {})).toEqual(file?.required?.toSorted());
   const again = pack?.properties?.again as { required?: string[] } | undefined;
   expect(sorted(one.pack.again)).toEqual(again?.required?.toSorted());
+});
+
+test("the lines of the page are read side by side, and neither is refused for the other", async () => {
+  const turns = new Turns(engine.client);
+  const assents = new Assents(turns).of(root);
+  const one = new PackOf(turns, root);
+  const looks = [assents.look(), one.look()];
+  // Nor is what the person presses meanwhile.
+  const { ended } = turns.run({ command: "submit", values: LOOK, folder: root }, () => {});
+  await Promise.all(looks);
+  const { approvals, signOffs } = assents.state;
+  expect([approvals.failed, signOffs.failed, one.state.failed]).toEqual([null, null, null]);
+  expect(one.state.told?.state).toBe("none");
+  expect(await ended).toMatchObject({ kind: "done" });
 });
 
 test("a rule that is broken makes no pack, and the page says which", async () => {

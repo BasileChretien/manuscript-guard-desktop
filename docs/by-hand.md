@@ -120,11 +120,12 @@ worked example will do.
 It needs no account, but a person has to look at what a journal would receive. The worked example will do,
 with its folder `review` this time: the engine makes no pack of a paper that nobody has read.
 
-1. Open the copy of the example and press **Send it**. The page says that the app sends nothing, and that it
-   does not know of a pack.
+1. Open the copy of the example and press **Send it**. The page says that the app sends nothing, and that
+   there is no pack.
 2. Press **Make the pack**. It ends with a list of files. Press **Show the folder**: the files are those of
    the list. Open the paper and the title page, and read them as an editor would.
 3. Change a word of the paper, in the app or in another program. The page says that the pack is of an
-   earlier version, and what has changed. Put the word back: the pack is of the paper again.
+   earlier version, and what has changed. Put the word back: the pack is of the paper again. Delete the title
+   page from the folder of the pack and come back to the app: the page names it as gone.
 4. Turn on **Keep the citations linked to Zotero** and press **Make the pack**, with Zotero open, then
    closed. The page asks first. Closed, it says why there is no pack, and offers one with plain citations.

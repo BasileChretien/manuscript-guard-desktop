@@ -8,8 +8,9 @@ import { Store } from "../settings/store.ts";
 import type { Project } from "./project.ts";
 import type { Turns } from "./turns.ts";
 
-export type Engine = Pick<Turns, "run" | "own">;
-/** Whose job it is: one the person started, or the app's own, which gives way to theirs. */
+export type Engine = Pick<Turns, "run" | "look" | "own">;
+/** Whose job it is: one the person started, what the page reads for them as they come or ask, or the
+ * app's own, which gives way to both. */
 export type Whose = keyof Engine;
 /** The project that is open, whose files the page follows. */
 export type Followed = Pick<Project, "state" | "subscribe">;
@@ -80,7 +81,7 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
   readonly look = async (): Promise<void> => {
     if (this.state.doing) return;
     this.#does("reading");
-    this.shows((await this.read("run")).now, "run");
+    this.shows((await this.read("look")).now, "look");
     this.#does(null);
   };
 
@@ -119,12 +120,12 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
       { command, values, folder: this.root },
       (event) => {
         if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
-        else if (whose === "run") waits(waitsAfter(event));
+        else if (whose !== "own") waits(waitsAfter(event));
       },
       () => {},
     );
     const outcome = await running.ended;
-    if (whose === "run") waits(null);
+    if (whose !== "own") waits(null);
     return { outcome, said };
   }
 }

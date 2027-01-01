@@ -255,8 +255,8 @@ If the text changes afterwards, the page says that the pack is of an earlier ver
 (`submit --made`), whoever made it and when, and never what the app remembers of its own last run: the folder
 can have been deleted since, or the pack made again in another program without its checks. It is asked as the
 person comes, as they come back to the window, as a file of the paper changes, and once a pack was asked for.
-A pack is "Done" where its checks passed, it is for this submission, no file of it is gone and nothing of the
-paper has changed since. Anything else says what is the matter, and what cannot be told is said so. One thing
+A pack is "Done" where its checks passed, it is for this submission, no file of it is gone and the engine
+finds no change in the paper since. Anything else says what is the matter, and what cannot be told is said so. One thing
 the app does remember: a pack it had made, and that the engine said not to send, is not "Done" until the app
 has another made.
 

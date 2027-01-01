@@ -390,6 +390,8 @@ test("what the engine could not say is said, and the other half is still there",
   await app.press("Send it");
   expect(stands()).toHaveTextContent(/^Being read/);
   await app.ends("approve", { schema: "manuscript-guard/approve/1", ...NOBODY });
+  // The other line of the page has its turn.
+  await app.ends("submit", without("none"));
   await app.prints("results/01.json cannot be read\n");
   await app.ends("sign", null, 2);
   expect(stands()).toHaveTextContent(/^Not known/);

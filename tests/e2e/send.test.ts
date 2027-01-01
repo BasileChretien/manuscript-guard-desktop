@@ -122,6 +122,10 @@ describe("the page where a paper is made ready to be sent", () => {
   }, async () => {
     await press("Make the pack");
     await says(/^The pack is made\. Read what is in it before you send it\./);
+    // What is in it is asked of its folder, once it is made.
+    await says(
+      "The pack that is there passed its checks, and the engine finds no change in the paper since.",
+    );
     const list = app.page.getByRole("list", { name: "What is in the pack" });
     const listed = await list.locator("[data-from=engine]").allTextContents();
     const files = readdirSync(packed, { recursive: true, encoding: "utf8" })
@@ -129,15 +133,12 @@ describe("the page where a paper is made ready to be sent", () => {
       .map((one) => one.replaceAll("\\", "/"));
     assert.ok(files.includes("manuscript.docx"), files.join());
     assert.deepEqual(listed.flatMap((one) => one.split(", ")).toSorted(), files.toSorted());
-    await says(
-      "The pack that is there passed its checks, and nothing of the paper has changed since.",
-    );
     await looksRight("the page with a pack");
 
     // Somebody changes a word in another program.
     const text = readFileSync(manuscript, "utf8");
     writeFileSync(manuscript, text.replace(SENTENCE, "They are not very old."));
-    await says(/^The paper has changed since the pack was made/);
+    await says("The paper has changed since the pack was made. What has changed:");
     await says("the manuscript's text");
     await says(/^To make again/);
     await says("They approved an earlier version of the paper, not this one.");
