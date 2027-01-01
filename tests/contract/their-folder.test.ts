@@ -335,7 +335,11 @@ async function holding(program: string, ...args: string[]) {
     });
 }
 
-test.concurrent("a file another program has open is named, and goes once that lets it go", async () => {
+/** Only Windows keeps a file or a folder that another program has in hand from being deleted. Elsewhere
+ * it goes at once, and there is nothing to say. */
+const onWindows = process.platform === "win32" ? test.concurrent : test.skip;
+
+onWindows("a file another program has open is named, and goes once that lets it go", async () => {
   const all = await keeping("in use");
   const file = join(all.folder, "version-1", "論文.md");
   const letGo = await holding("import sys\nkept = open(sys.argv[1])", file);
@@ -354,13 +358,16 @@ test.concurrent("a file another program has open is named, and goes once that le
   expect(existsSync(all.folder)).toBe(false);
 });
 
-test.concurrent("a folder that another program is in stays, empty, and the paper is gone all the same", async () => {
-  const all = await keeping("entered");
-  const letGo = await holding("import os, sys\nos.chdir(sys.argv[1])", all.folder);
-  await all.audit.askToDelete();
-  await all.audit.answer(named("audit"), true);
-  expect(all.theirs.state).toMatchObject({ held: null, went: { deleted: false } });
-  expect(all.theirs.state.went?.left.map((one) => one.path)).toEqual(["."]);
-  expect(readdirSync(all.folder)).toEqual([]);
-  await letGo();
-});
+onWindows(
+  "a folder that another program is in stays, empty, and the paper is gone all the same",
+  async () => {
+    const all = await keeping("entered");
+    const letGo = await holding("import os, sys\nos.chdir(sys.argv[1])", all.folder);
+    await all.audit.askToDelete();
+    await all.audit.answer(named("audit"), true);
+    expect(all.theirs.state).toMatchObject({ held: null, went: { deleted: false } });
+    expect(all.theirs.state.went?.left.map((one) => one.path)).toEqual(["."]);
+    expect(readdirSync(all.folder)).toEqual([]);
+    await letGo();
+  },
+);
