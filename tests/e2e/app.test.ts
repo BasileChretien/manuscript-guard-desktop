@@ -568,8 +568,45 @@ describe("the app", () => {
     },
   );
 
-  test("a paper is sent to its panel on a yes, with the key its author typed", LONG, async () => {
+  /** An author answers the first point of the panel, takes that back, and leaves it as it is. */
+  const answered = async (lab: Lab) => {
+    const answers = () => {
+      const records = join(lab.folder, "review", "round-1");
+      const all = readdirSync(records).map((one) => readFileSync(join(records, one), "utf-8"));
+      return all.join("\n").match(/^ +(resolution|overridden(_by)?): .*/gm) ?? [];
+    };
+    await press(/^Answer this point/);
+    const form = app.page.getByRole("form", { name: /^Your answer to/ });
+    await form.getByText("I changed the text").click();
+    await form.getByLabel("What was done").fill("We say it in the Methods.");
+    await readable("the form of an answer");
+    await form.getByRole("button", { name: "Save the answer" }).click();
+    await app.page.getByText("Your answer is in the reader’s record.").waitFor(LONG);
+    assert.deepEqual(answers(), ["  resolution: We say it in the Methods."]);
+    await press(/^Take the answer back/);
+    await form.getByText("I leave it as it is").click(LONG);
+    assert.deepEqual(answers(), []);
+    await form.getByLabel("Why it is left as it is").fill("It is in the protocol.");
+    await form.getByRole("button", { name: /Who decides this/ }).click(LONG);
+    await app.page.getByRole("option", { name: "Ada Example" }).click();
+    await readable("who leaves a point as it is");
+    await form.getByRole("button", { name: "Save the answer" }).click();
+    await app.page.getByText("Your answer is in the reader’s record.").waitFor(LONG);
+    assert.deepEqual(answers(), [
+      "  overridden: It is in the protocol.",
+      "  overridden_by: Ada Example",
+    ]);
+    await readable("a point with its answer");
+    // The app reads the rest again by itself, in the paper's folder. Once this is read, that has ended.
+    await press("Read it again");
+    const reading = app.page.getByText("The engine is reading what they wrote.");
+    await reading.waitFor();
+    await reading.waitFor({ state: "detached", ...LONG });
+  };
+
+  test("a paper is sent to its panel on a yes, with the key its author typed", LONGER, async () => {
     const lab = await Lab.open();
+    lab.authors({ given: "Ada", family: "Example", orcid: "0000-0002-1825-0097" });
     try {
       await press("Review panel");
       await app.page.getByLabel(/^Folder of the paper/).fill(lab.folder);
@@ -613,6 +650,7 @@ describe("the app", () => {
       await app.page.getByText(/^1 round was read/).waitFor(LONG);
       await app.page.getByText("Say what was counted.").first().waitFor();
       await readable("a panel that has read, with what it wrote");
+      await answered(lab);
       await press("Audit a paper");
     } finally {
       lab.close();

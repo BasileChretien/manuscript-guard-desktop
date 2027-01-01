@@ -78,8 +78,8 @@ function older(number: number) {
 }
 
 const ACTS: Act[] = [
-  { kind: "open", sent: null },
-  { kind: "open", sent: before },
+  { kind: "open", sent: [] },
+  { kind: "open", sent: [before] },
   { kind: "give", round: 1, sent: before },
 ];
 
@@ -90,7 +90,7 @@ test("nothing the page asks for goes out of the folder, so there is nothing to a
 
 test("a folder that is no project is refused, with why, and nothing is written", async () => {
   const [was, held] = [files(root), files(other)];
-  const { how, printed } = await does({ kind: "open", sent: other });
+  const { how, printed } = await does({ kind: "open", sent: [other] });
   expect(how).toBe("not");
   expect(printed).toContain("holds no paper.yaml");
   // What is for a program to read is not for the person.
@@ -102,7 +102,7 @@ test("a folder that is no project is refused, with why, and nothing is written",
 
 test("a round is opened from the project as it was sent, in which nothing is changed", async () => {
   const held = files(before);
-  const { how, opened } = await does({ kind: "open", sent: before });
+  const { how, opened } = await does({ kind: "open", sent: [before] });
   expect([how, opened]).toEqual(["done", 1]);
   expect(files(before)).toEqual(held);
   expect(readFileSync(join(root, "revision/round-1/submitted/main.md"), "utf-8")).toBe(SENT);
@@ -124,7 +124,7 @@ test("another round leaves the first as it is, and keeps the text as it is saved
   const first = () => files(root).filter(([path]) => path?.includes("round-1"));
   const was = first();
   expect(was).toHaveLength(2);
-  const { how, opened } = await does({ kind: "open", sent: null });
+  const { how, opened } = await does({ kind: "open", sent: [] });
   expect([how, opened]).toEqual(["done", 2]);
   expect(first()).toEqual(was);
   expect(readFileSync(join(root, "revision/round-2/submitted/main.md"), "utf-8")).toBe(NOW);
@@ -165,6 +165,6 @@ test("a round with no copy is given the text it was opened for, and no other", a
 test("an engine that stops on an error of its own does not say how the rounds are", async () => {
   rmSync(join(root, "revision"), { recursive: true });
   writeFileSync(join(root, "revision"), "a file where the folder is to be");
-  const { how, opened } = await does({ kind: "open", sent: null });
+  const { how, opened } = await does({ kind: "open", sent: [] });
   expect([how, opened]).toEqual(["unsure", null]);
 });

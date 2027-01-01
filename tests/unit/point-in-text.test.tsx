@@ -30,9 +30,11 @@ import {
 const beside = () => screen.getByRole("region", { name: "The point you came from" });
 const SHOW = "Show these words in the text";
 /** What is said under the button of the first change that is claimed. */
-const says = () => within(beside()).getAllByRole("status").at(-1) as HTMLElement;
+const says = () => within(shownBeside()).getAllByRole("status").at(-1) as HTMLElement;
 /** Where the point stands, which is said again when it is another. */
-const state = () => within(beside()).getAllByRole("status")[0];
+const state = () => within(shownBeside()).getAllByRole("status")[0];
+/** The point itself, under what is done for it from the text. */
+const shownBeside = () => within(beside()).getByRole("region", { name: /^Point / });
 const DEFINED = point("1.2", {
   comment: "Define a case.",
   claims: [claim({ quote: "We counted.", section: "Methods" })],

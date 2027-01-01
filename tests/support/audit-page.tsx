@@ -20,9 +20,11 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
+import { StandInStore } from "./letters.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -178,6 +180,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
@@ -185,7 +188,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers, new StandInStore())}
     />,
   );
   const user = userEvent.setup();

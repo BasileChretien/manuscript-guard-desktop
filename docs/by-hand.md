@@ -46,6 +46,18 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
 6. Look at **What they wrote**, further down: the readings that came back are there, though nobody asked
    for them. Take the words that one point is about out of the paper in another program, and press **Read
    it again**. That point says that its words are no longer in the paper, and it still has no answer.
+7. Press **Answer this point** under one of them, choose **I changed the text**, write what was done and
+   press **Save the answer**. The point has your answer. Open the file of that reader in another program:
+   it has the answer, and what the reader wrote is as it was. The checks do not say that the reading was
+   changed.
+8. Answer another with **I leave it as it is**. The list has the authors of `authors.yaml`, and none is
+   chosen for you. Press **Take the answer back**: its words are in the form again.
+9. Type an answer to a third, and do not save it. Add an answer to the same point in that reader's file,
+   in another program, then press **Save the answer**. The page says that nothing was saved, and has both
+   the answer in the file and what you typed.
+10. Close the app with those words in the form, open it again, and press **Show what they wrote**. The page
+    says that what you typed is here again, and the form has it. Where you had chosen who decides, you are
+    asked again.
 
 ## The assistant
 

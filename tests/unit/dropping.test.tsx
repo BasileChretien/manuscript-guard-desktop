@@ -2,10 +2,11 @@ import "vscode-jsonrpc/node";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, assert, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Audit } from "../../src/audit/audit.ts";
 import { TheirFolder } from "../../src/audit/their-folder.ts";
+import { CoAuthors } from "../../src/co-authors/co-authors.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Drag } from "../../src/dropped/landing.ts";
 import { Session } from "../../src/engine/session.ts";
@@ -19,9 +20,11 @@ import { noAssistant } from "../support/assistant.ts";
 import { COMPARE, CONFIDENTIAL, label, kept as told } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -77,6 +80,7 @@ async function ready({
   document = CAPABLE as unknown,
   /** The folders that hold a paper somebody else wrote. */
   marked = [] as string[],
+  coAuthors = CO_AUTHORS,
 } = {}) {
   const shell = new StandInShell();
   shell.document = document;
@@ -106,6 +110,7 @@ async function ready({
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={coAuthors}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
@@ -115,7 +120,7 @@ async function ready({
       }}
       choose={{ file: nothing, folder: nothing, newFile: nothing }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, new StandInStore())}
     />,
   );
   await screen.findByRole("heading", { name: words("ready.title") });
@@ -451,4 +456,26 @@ test("each word of it can be translated, and each part be read by everyone", asy
     rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
   });
   expect(violations.map((one) => one.id)).toEqual([]);
+});
+
+test("what a co-author sent back goes to their page while that is shown", async () => {
+  const coAuthors = new CoAuthors({
+    run: () => assert.fail("nothing is run here"),
+    own: () => assert.fail("nothing is read here"),
+  });
+  const people = coAuthors.of("C:/papers/one");
+  const take = vi.spyOn(people, "take").mockImplementation(() => {});
+  const app = await ready({ coAuthors });
+  coAuthors.here = people;
+  await app.drags({ kind: "over" });
+  expect(screen.getByText(words("drop.returned_says"))).toBeInTheDocument();
+  await app.drops("C:\\back\\ada.json", "C:\\back\\b.json");
+  expect(take).toHaveBeenCalledWith(["C:\\back\\ada.json", "C:\\back\\b.json"]);
+  await app.drops("C:\\back\\t.csv");
+  expect(screen.getByRole("alert")).toHaveTextContent(words("drop.returned_nothing"));
+  expect(take).toHaveBeenCalledTimes(1);
+  // On any other page the same Word file is a paper to audit.
+  coAuthors.here = null;
+  await app.drops("C:\\back\\one.docx");
+  expect(paper()).toHaveValue("C:\\back\\one.docx");
 });

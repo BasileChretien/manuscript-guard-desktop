@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Builds } from "../../src/build/build.ts";
+import { CoAuthors } from "../../src/co-authors/co-authors.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Call } from "../../src/engine/client.ts";
@@ -170,6 +171,11 @@ export const BUILDS = new Builds(
 export const AI_USES = new AiUses({
   run: () => assert.fail("no test here declares how AI was used"),
   own: () => assert.fail("no test here looks at how AI was used"),
+});
+/** Of a test in which nobody looks at the co-authors. */
+export const CO_AUTHORS = new CoAuthors({
+  run: () => assert.fail("no test here asks a co-author"),
+  own: () => assert.fail("no test here looks at where a co-author stands"),
 });
 /** Of a test in which no reviewer is answered. */
 export const ROUNDS = new Rounds(

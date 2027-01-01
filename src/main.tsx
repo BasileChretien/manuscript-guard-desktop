@@ -9,6 +9,7 @@ import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
 import { TheirFolder } from "./audit/their-folder.ts";
 import { Builds } from "./build/build.ts";
+import { CoAuthors } from "./co-authors/co-authors.ts";
 import { Desk } from "./commands/desk.ts";
 import { LiveChecks } from "./engine/live.ts";
 import { Session } from "./engine/session.ts";
@@ -32,6 +33,7 @@ import {
   tauriKeys,
   tauriLetters,
   tauriLive,
+  tauriPanelAnswers,
   tauriRecent,
   tauriShell,
   tauriTheirRecent,
@@ -62,8 +64,14 @@ const rounds = new Rounds(turns, {
   store: tauriLetters,
   answers: tauriAnswers,
 });
+const panel = new Panel(turns, providers, tauriPanelAnswers);
 tauriClosing(async () => {
-  await Promise.all([writing.keepNow(), rounds.letter.keepNow(), rounds.drafts.keepNow()]);
+  await Promise.all([
+    writing.keepNow(),
+    rounds.letter.keepNow(),
+    rounds.drafts.keepNow(),
+    panel.answers.keepNow(),
+  ]);
 });
 const assistant = new Assistant(session, turns, providers);
 const root = document.getElementById("root");
@@ -77,6 +85,7 @@ createRoot(root).render(
       project={project}
       builds={builds}
       aiUses={new AiUses(turns)}
+      coAuthors={new CoAuthors(turns)}
       writing={writing}
       assistant={assistant}
       rounds={rounds}
@@ -84,7 +93,7 @@ createRoot(root).render(
       drops={tauriDrops}
       choose={tauriChoose}
       providers={providers}
-      panel={new Panel(turns, providers)}
+      panel={panel}
     />
   </StrictMode>,
 );

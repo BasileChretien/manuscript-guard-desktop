@@ -9,7 +9,7 @@ import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
-import type { LetterStore } from "../respond/journal-letter.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
 import type { KeyShell } from "../settings/providers.ts";
 import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
@@ -103,16 +103,25 @@ export const tauriCopies: HeldCopies = {
   drop: (project, file) => invoke("unsaved_drop", { project, file }),
 };
 
-export const tauriLetters: LetterStore = {
+export const tauriLetters: ProjectStore = {
   held: (project) => invoke("letter_held", { project }),
   keep: (project, letter) => invoke("letter_keep", { project, letter }),
   drop: (project) => invoke("letter_drop", { project }),
+  dropOlder: (project) => invoke("letter_older_drop", { project }),
 };
 
-export const tauriAnswers: LetterStore = {
+export const tauriAnswers: ProjectStore = {
   held: (project) => invoke("answers_held", { project }),
   keep: (project, answers) => invoke("answers_keep", { project, answers }),
   drop: (project) => invoke("answers_drop", { project }),
+  dropOlder: (project) => invoke("answers_older_drop", { project }),
+};
+
+export const tauriPanelAnswers: ProjectStore = {
+  held: (project) => invoke("panel_answers_held", { project }),
+  keep: (project, answers) => invoke("panel_answers_keep", { project, answers }),
+  drop: (project) => invoke("panel_answers_drop", { project }),
+  dropOlder: (project) => invoke("panel_answers_older_drop", { project }),
 };
 
 export const tauriAside: Aside = {

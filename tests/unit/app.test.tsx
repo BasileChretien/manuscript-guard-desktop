@@ -16,9 +16,11 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -68,11 +70,12 @@ async function drawn(name: keyof typeof STATES) {
       session={session}
       desk={new Desk(session)}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers, new StandInStore())}
       audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Locator } from "playwright-core";
 import { RunningApp } from "../support/app.ts";
+import { holding } from "../support/holding.ts";
 import { ownFolder } from "../support/own-folder.ts";
 import { APP_HAS_PANDOC, makeWordFile } from "../support/pandoc.ts";
 import { fits, readable } from "../support/readable.ts";
@@ -97,7 +98,7 @@ describe("the page where the reviewers are answered", () => {
 
   test("a round is opened on the page, from the project as it was sent", LONG, async () => {
     await says(/^There is no round of review in this project yet/);
-    await app.page.getByText(/^No, or I am not sure/).click();
+    await app.page.getByText(/I have a copy of the whole project/).click();
     // A folder that holds no project is refused, and why is in sight.
     await app.page.setViewportSize({ width: 1100, height: 780 });
     const where = app.page.getByRole("textbox", { name: /^The folder of the project as it was/ });
@@ -139,6 +140,54 @@ describe("the page where the reviewers are answered", () => {
       for (const words of ["How old were they? 何歳?", "-- They were adults.", "We say so now."])
         assert.ok(saved.includes(words), words);
       await expectSoon(() => copies() === others, "the copy goes once it is saved");
+    },
+  );
+
+  test(
+    "one that is dropped while a backup has it goes once it can, though another is still typed",
+    LONG,
+    async () => {
+      const first = point("Point 1.1 of reviewer-1");
+      const kept = join(ownFolder(settings), "answers");
+      const copies = () => (existsSync(kept) ? readdirSync(kept) : []);
+      const has = (words: string) => copies().some((one) => read(one)?.includes(words));
+      const read = (one: string) => {
+        try {
+          return readFileSync(join(kept, one), "utf8");
+        } catch {
+          // The app has just taken it away, or another program has it.
+          return null;
+        }
+      };
+      await expectSoon(() => copies().length === 0, "nothing is kept before");
+      await press("Add a point");
+      const reviewer = app.page.getByLabel("The reviewer", { exact: true });
+      const adding = app.page.locator("form").filter({ has: reviewer });
+      await adding.getByLabel("The comment").fill("And the children? 子供は?");
+      await first.getByLabel("The answer").fill("This is to be dropped.");
+      await expectSoon(() => has("And the children?") && has("dropped."), "both are kept");
+      const [held = ""] = copies();
+      const letGo = await holding(join(kept, held));
+      try {
+        await first.getByRole("button", { name: "Drop what I typed" }).click();
+        await press("Yes, drop it");
+        await says(
+          /^Words you typed for a point, and saved or dropped since, could not be removed/,
+        );
+        await readable(app.page, "an answer that could not be removed");
+        assert.equal(copies().length, 2);
+      } finally {
+        await letGo();
+      }
+      // Nobody does anything.
+      await expectSoon(() => !copies().includes(held), "the one with the dropped answer is gone");
+      assert.ok(has("And the children?") && !has("dropped."));
+      const said = app.page.getByText(/could not be removed/);
+      await said.waitFor({ ...LONG, state: "detached" });
+      await adding.getByRole("button", { name: "Drop what I typed" }).click();
+      await press("Yes, drop it");
+      await expectSoon(() => copies().length === 0, "nothing is kept any more");
+      await press("Add a point");
     },
   );
 
@@ -270,6 +319,27 @@ ${more.join("\n")}
       await says("32 points: 2 answered, 0 refused by the checks, 30 not answered.");
     },
   );
+
+  test("the words selected in the text are what an answer says was changed", LONG, async () => {
+    const beside = app.page.getByRole("region", { name: "The point you came from" });
+    const its = () => readFileSync(join(revision, "round-2.yaml"), "utf8");
+    await app.page.getByRole("radio", { name: "Round 2" }).click();
+    await point("Point 1.1 of reviewer-1").waitFor(LONG);
+    await press("Go to the text");
+    await app.page.getByRole("textbox", { name: "The text of manuscript/main.md" }).click(LONG);
+    for (const key of ["Control+Home", "ArrowDown", "ArrowDown", "End", "Shift+Home"]) {
+      await app.page.keyboard.press(key);
+    }
+    await readable(app.page, "the text with a point it can be claimed for");
+    await press("This answers point 1.1");
+    await beside.getByText(/^The answer now says that the text reads this\./).waitFor(LONG);
+    assert.match(its(), /quote: A case was any adult\./);
+    await beside.getByRole("button", { name: "Take this out of the answer" }).click();
+    await beside.getByText(/^The answer no longer says that this was changed\./).waitFor(LONG);
+    assert.doesNotMatch(its(), /any adult/);
+    await press("Back to point 1.1");
+    await point("Point 1.1 of reviewer-1").waitFor();
+  });
 
   test("the page says which points are not ready, and leads to each", LONG, async () => {
     const end = app.page.getByRole("region", { name: /^The response letter/ });

@@ -7,6 +7,7 @@ import { App } from "../../src/App.tsx";
 import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Assistant } from "../../src/assistant/assistant.ts";
 import { Audit } from "../../src/audit/audit.ts";
+import { CoAuthors } from "../../src/co-authors/co-authors.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
@@ -17,8 +18,10 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { NOTHING_SAID, READING } from "../support/ai-use.ts";
 import { ASSISTANT, ended, SENDING } from "../support/assistant.ts";
+import { ADA, APPROVALS, CHECKS, CHECKS_BLINDLY, NOBODY_YET } from "../support/co-authors.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   BUILDS,
   command,
@@ -116,6 +119,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       aiUses={new AiUses(turns)}
+      coAuthors={new CoAuthors(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}
@@ -123,7 +127,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, new StandInStore())}
     />,
   );
   const user = userEvent.setup();
@@ -202,6 +206,23 @@ test("a project leads to how AI was used for it, and back", async () => {
 test("an engine that records no declaration has no such page", async () => {
   await opened();
   expect(screen.queryByRole("button", { name: "How AI was used" })).toBeNull();
+});
+
+test("a project leads to its co-authors, and back", async () => {
+  const app = await openedBy({ ...CAPABLE, commands: [...CAPABLE.commands, CHECKS] });
+  await app.press("Co-authors");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Co-authors");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  await app.ends("checker", { schema: "manuscript-guard/checker-status/1", ...NOBODY_YET });
+  await app.ends("approve", { schema: "manuscript-guard/approve/1", authors: APPROVALS });
+  expect(screen.getByRole("checkbox", { name: ADA })).toBeInTheDocument();
+  await app.press("Back to the project");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(i18n.t("project.title"));
+});
+
+test("an engine that cannot look at a file before it records it has no such page", async () => {
+  await openedBy({ ...CAPABLE, commands: [...CAPABLE.commands, CHECKS_BLINDLY] });
+  expect(screen.queryByRole("button", { name: "Co-authors" })).toBeNull();
 });
 
 test("a folder has to be named, and whole, before anything runs", async () => {

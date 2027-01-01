@@ -498,6 +498,17 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
    shows the nearest sentence of the file that was sent, the person says whether theirs is new, and the
    claim says that it rests on their word. The assistant cannot say it for them.
 
+   As it was built (2026-12-31):
+   - The page asks whether the text or the results have changed since the paper was sent. If they have, the
+     person names the file that the journal received, with its supplement where that was a file of its
+     own, or a copy of the whole project from that day. The round keeps the text of it.
+   - A PDF does not do. The engine asks for the document that it was made from.
+   - What Basile chose for the person's word (2026-12-29): it is a sign-off, kept with the others in
+     `approvals/`. Any author of `authors.yaml` can give it. It no longer counts once the sentence, or the
+     file that was sent, is another.
+   - The app shows the two passages beside each other, asks which author says so, and then asks once more
+     with all that they say. The page then names them, with the day.
+
 2. **The letter.** Pasted, or opened from Word, PDF or a text file. `screen` reads it. The engine
    divides it into points, by reviewer and number. The person sees the letter with its divisions, and
    joins, splits or renames them. Every line is in a point, or in a list of what was left out. Nothing
@@ -536,13 +547,25 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
      nothing is written, and the page shows their words beside those that are typed.
    - What is typed and not saved is kept in the app's own folder, as unsaved text is, and the list says
      which points have such words. Where a point is no longer in the round, its words are shown until the
-     person drops them.
+     person drops them. What is saved or dropped goes from that folder. Where another program has its file
+     at that moment, the page says so until it is gone, as it does of a letter.
    - A point can be added and taken out, and a change taken out of those that an answer claims. A claim is
      made from the text, where its words are.
 
 4. **A change.** The person makes it in the text, or accepts a proposal. They select the new words and
    press "This answers point 2.3". The engine writes the claim: the whole sentences they stand in, or
    the whole title, heading or table cell, in this section.
+
+   As it was built (2026-12-31):
+   - The button is over the point that stands beside the text. It takes the words that are selected as the
+     file holds them, with a value as its code, and the line they begin in, so that words which stand twice
+     are the ones the person means.
+   - Text that is not saved is saved first, since the engine reads the file. Where it cannot be saved,
+     nothing is written in the answer.
+   - The claim is written where the words are in the text, new or not. Whether they are new stands with the
+     claim, as for every other one.
+   - A claim can be taken out there too, since what was claimed by mistake is seen beside the text.
+   - The app offers no other kind of claim.
 5. **No change.** "We did not do this, and why" is an answer too, and asks for the reason.
 6. **The end.** When every point is answered and no claim is refused, the page makes the response letter
    as a Word document, and the copy of the paper with its changes marked. Until then it says which

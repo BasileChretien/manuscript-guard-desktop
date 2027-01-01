@@ -97,6 +97,24 @@ test("another file is opened from the list, and the person is in its text", asyn
   expect(file(MAIN)).toHaveAttribute("aria-current", "false");
 });
 
+test("the covering letter is listed after the paper, by what it is", async () => {
+  const app = await opened();
+  const one = (name: string, part: string) => ({
+    ...{ file: name, part, format: "markdown", digest: "0", named_by: null },
+  });
+  const letter = "submission/1/covering-letter.md";
+  const files = [one(MAIN, "main"), one(letter, "letter")];
+  app.shell.texts.instead.set("text/files", { kind: "given", value: { files, left_out: [] } });
+  await app.press("Write");
+  const list = await screen.findByRole("list", { name: "The covering letter" });
+  expect(
+    within(list)
+      .getAllByRole("button")
+      .map((each) => each.textContent),
+  ).toEqual([letter]);
+  expect(file(MAIN)).toHaveAttribute("aria-current", "page");
+});
+
 test("files that are not edited here are named with why, and so is a script that may write one", async () => {
   const app = await opened();
   app.shell.texts.leftOut = [
