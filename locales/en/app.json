@@ -335,6 +335,7 @@
     "parts": {
       "main": "The paper",
       "supplement": "The supplement",
+      "letter": "The covering letter",
       "gone": "Open here, and no longer in the paper’s text"
     },
     "not_saved": "Not saved",
@@ -894,7 +895,6 @@
     "word": {
       "button": "An author says that these words are new",
       "says": "The checks cannot be sure of these words. Read them beside what the journal received. If they are new, an author of the paper can say so, and the answer then rests on their word.",
-      "in_part": "The checks cannot be sure of these words. A value of the results stands in them, and the engine does not give the app the whole of the sentence with its number in it. The app asks nobody to vouch for words that it cannot show, so an author’s word cannot be given here.",
       "by": "Who says so",
       "by_help": "One of the authors that authors.yaml names.",
       "reading": "The names of the authors are being read.",
