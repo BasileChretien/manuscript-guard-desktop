@@ -72,6 +72,7 @@ reports, such as how many people installed it and how it crashed.
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | What you typed for a reviewer's point, or to add one, unsaved  | the app's private folder       | Windows removes it      |
+| What you typed for a point of the review panel, unsaved        | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
@@ -101,6 +102,14 @@ What you type for a reviewer's point, or to add one, is copied there as you type
 for, the words it is to replace and the name of the point. The copy goes when you save the point or drop
 what you typed. If you do neither, or rename or move the paper's folder, it stays there for as long as
 the app is installed. What you save is in the file of the round, in the paper's own folder.
+
+What you type for a point of the review panel is copied there too, with the name of the reader's file, the
+name of the point in it, and the answer the point had when you began, which can name the author who decided
+it. Whom you choose as the one who decides is not in the copy. It goes when you save the answer or throw it
+away. Where Windows does not let it be removed at once, the page says so, and the app tries again; if you
+close the app before that, what you threw away can be there again. If you do neither, or rename or move the
+paper's folder, it stays there for as long as the app is installed. What you save is in the reader's file,
+in the paper's own folder.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

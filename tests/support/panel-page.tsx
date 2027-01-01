@@ -8,6 +8,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import type { Sending } from "../../src/engine/sending.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import type { AnswerStore } from "../../src/panel/kept-answers.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import type { Told } from "../../src/panel/told.ts";
 import { Project } from "../../src/project/project.ts";
@@ -16,6 +17,7 @@ import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
+import { StandInStore } from "./letters.ts";
 import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
 import {
@@ -43,18 +45,23 @@ export const withKeys = (...places: { variable: string; address: string }[]) => 
   return keys;
 };
 
-export async function opened(keys = withKeys(MISTRAL, LAB)) {
+export async function opened(
+  keys = withKeys(MISTRAL, LAB),
+  /** Where what is typed for the points is kept. */
+  store: AnswerStore = new StandInStore(),
+) {
   const shell = new StandInShell();
   const session = new Session(shell);
   const providers = new Providers(session, keys);
-  const panel = new Panel(session, providers);
+  const turns = new Turns(session);
+  const panel = new Panel(turns, providers, store);
   const desk = new Desk(session);
   render(
     <App
       session={session}
       desk={desk}
       audit={new Audit(new Desk(session), FILES)}
-      project={new Project(new Turns(session), WATCHER)}
+      project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
