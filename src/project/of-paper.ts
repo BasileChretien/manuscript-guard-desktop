@@ -127,3 +127,54 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
     return { outcome, said };
   }
 }
+
+/** One that says whether what it shows can be from before a change of the paper's files. */
+export abstract class OfPaperNow<State extends Reads & { old: boolean }> extends OfPaper<State> {
+  /** Counts what can have changed it, so that a reading from before one is known to be old. */
+  #changes = 0;
+
+  override enter(project: Followed): () => void {
+    // Nobody followed the files meanwhile, and what is being read since before is as old as what was.
+    this.#changed();
+    const leaves = [this.#follows(project), super.enter(project)];
+    return () => {
+      for (const leave of leaves) leave();
+    };
+  }
+
+  /** Hears what the project says is old: each change that its folder tells of, and each save of the app's
+   * own, of which a folder that nobody can watch says nothing. */
+  #follows(project: Followed): () => void {
+    let { old, report, next, changes } = project.state;
+    return project.subscribe(() => {
+      const now = project.state;
+      // What the app finds in the project can be old by then, and is itself no change.
+      const isFound = now.report !== report || now.next !== next;
+      const isChanged = now.old !== old && now.old.check && !isFound;
+      const isTold = now.changes !== changes;
+      ({ old, report, next, changes } = now);
+      if (!isChanged) return;
+      this.#changed();
+      // What the folder tells of is read once its files are still.
+      if (!isTold && !now.changing) this.again();
+    });
+  }
+
+  #changed(): void {
+    this.#changes += 1;
+    this.become({ old: true } as Partial<State>);
+  }
+
+  /** It is read as the app's own. The engine takes one job at a time in a paper, and this is one line of a
+   * page: what the person presses in another meanwhile goes first. */
+  protected override comes(): void {
+    this.again();
+  }
+
+  /** What the engine answers, and whether that can be old by the time it has. */
+  protected async says(...asked: Parameters<OfPaper<State>["runs"]>) {
+    const changes = this.#changes;
+    const done = await this.runs(...asked);
+    return { done, old: changes !== this.#changes };
+  }
+}

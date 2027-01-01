@@ -38,6 +38,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         "panel_answers_keep",
         "panel_answers_older_drop",
         "panel_answers_drop",
+        "figure_readings_held",
+        "figure_readings_keep",
+        "figure_readings_older_drop",
+        "figure_readings_drop",
         "aside_held",
         "aside_keep",
         "aside_drop",
@@ -46,6 +50,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "closing_done",
         "document_open",
         "document_show",
+        "picture_read",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(own))?;
     Ok(())

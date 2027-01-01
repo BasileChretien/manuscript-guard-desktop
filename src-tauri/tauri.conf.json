@@ -25,7 +25,7 @@
         "default-src": "'none'",
         "script-src": "'self'",
         "style-src": "'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='",
-        "img-src": "'self'",
+        "img-src": "'self' blob:",
         "font-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost",
         "base-uri": "'none'",

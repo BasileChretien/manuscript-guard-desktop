@@ -2,7 +2,7 @@
 //! folder until its points are in the project, so that closing the app costs none of that work. There is
 //! one for each project. Reviewers write in confidence: it goes when the window says so, and the window
 //! says to the person that it is there. And what the person has typed for those points, or for those of the
-//! review panel, and not saved yet, which goes once it is in the project.
+//! review panel, or of what they see in a figure, and not saved yet, which goes once it is in the project.
 //!
 //! Each is kept as the text that is not saved is (`unsaved`), in a folder of its own.
 
@@ -27,6 +27,7 @@ struct What {
 const LETTER: What = What { folder: "letters", file: "letter" };
 const ANSWERS: What = What { folder: "answers", file: "answers" };
 const PANEL: What = What { folder: "panel-answers", file: "panel" };
+const FIGURES: What = What { folder: "figure-readings", file: "figures" };
 
 /// The letter of this project as the window gave it last, if there is one.
 #[tauri::command(async)]
@@ -160,6 +161,51 @@ pub fn panel_answers_drop(
 ) -> Result<(), Fault> {
     let _turn = unsaved.turn();
     remove(&called(&folder(&app, &PANEL)?, &project, PANEL.file)).map_err(not_kept)
+}
+
+/// What a person saw in the figures of this project's paper and has not finished, as the window gave it
+/// last, if there is any.
+#[tauri::command(async)]
+pub fn figure_readings_held(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<Option<String>, Fault> {
+    let _turn = unsaved.turn();
+    held(&folder(&app, &FIGURES)?, &FIGURES, &project).map_err(not_read)
+}
+
+#[tauri::command(async)]
+pub fn figure_readings_keep(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+    readings: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    keep(&folder(&app, &FIGURES)?, &copy(&FIGURES, project, readings)).map_err(not_kept)
+}
+
+/// What another program had when the readings there are now were kept, as `answers_older_drop` does.
+#[tauri::command(async)]
+pub fn figure_readings_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &FIGURES)?, &project, FIGURES.file)).map_err(not_kept)
+}
+
+/// All of it is in the project, or the person wants none of it.
+#[tauri::command(async)]
+pub fn figure_readings_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove(&called(&folder(&app, &FIGURES)?, &project, FIGURES.file)).map_err(not_kept)
 }
 
 fn folder(app: &AppHandle, what: &What) -> Result<PathBuf, Fault> {

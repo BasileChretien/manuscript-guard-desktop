@@ -15,6 +15,7 @@ mod language;
 mod letters;
 mod ollama;
 mod openrouter;
+mod pictures;
 mod settings;
 mod unsaved;
 mod watch;
@@ -72,6 +73,10 @@ fn main() -> tauri::Result<()> {
             letters::panel_answers_keep,
             letters::panel_answers_older_drop,
             letters::panel_answers_drop,
+            letters::figure_readings_held,
+            letters::figure_readings_keep,
+            letters::figure_readings_older_drop,
+            letters::figure_readings_drop,
             unsaved::unsaved_held,
             unsaved::unsaved_keep,
             unsaved::unsaved_drop,
@@ -82,7 +87,8 @@ fn main() -> tauri::Result<()> {
             closing::closing_tell,
             closing::closing_done,
             documents::document_open,
-            documents::document_show
+            documents::document_show,
+            pictures::picture_read
         ])
         .setup(|app| window::open(app))
         .build(tauri::generate_context!())?;

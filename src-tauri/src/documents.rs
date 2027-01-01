@@ -1,16 +1,17 @@
-//! The files a build made. The person opens a document in the program Windows opens such a file with,
-//! or sees it in its folder, as they see a page the engine wrote. Nothing else is opened: the window
-//! names the file, from what the engine says it built, and a program of that name would be run.
+//! The files a build made, and the figures of a paper. The person opens one in the program Windows opens
+//! such a file with, or sees it in its folder, as they see a page the engine wrote. Nothing else is opened:
+//! the window names the file, from what the engine says of the paper, and a program of that name would be run.
 
 use std::io::{Error, ErrorKind, Result as Done};
 use std::path::{Path, PathBuf};
 
 use engine_host::Fault;
 
-/// How the documents end that are opened.
-const OPENED: &[&str] = &["docx", "pdf"];
+/// How the files end that are opened. An SVG is none: it can hold a script, and the window draws it.
+const OPENED: &[&str] = &["docx", "pdf", "png", "jpg", "jpeg", "webp", "tif", "tiff"];
 /// How the files end that are shown in their folder.
-const SHOWN: &[&str] = &["docx", "pdf", "html"];
+const SHOWN: &[&str] =
+    &["docx", "pdf", "html", "svg", "png", "jpg", "jpeg", "webp", "tif", "tiff", "eps"];
 
 #[tauri::command(async)]
 pub fn document_open(path: PathBuf) -> Result<(), Fault> {
@@ -91,9 +92,9 @@ mod tests {
     }
 
     #[test]
-    fn a_word_file_and_a_pdf_are_opened() {
+    fn a_word_file_a_pdf_and_a_picture_are_opened() {
         let own = Own::new("both");
-        for name in ["論文.docx", "manuscript.UNCHECKED.PDF"] {
+        for name in ["論文.docx", "manuscript.UNCHECKED.PDF", "ages.tif", "ages.PNG"] {
             let path = own.file(name);
             let (went, all) = opened(&path);
             assert!(went.is_ok());
@@ -106,7 +107,7 @@ mod tests {
         let own = Own::new("else");
         let folder = own.0.join("folder.docx");
         fs::create_dir(&folder).unwrap();
-        let others = ["run.exe", "macro.docm", "paper.docx.lnk", "docx", "page.html"];
+        let others = ["run.exe", "macro.docm", "paper.docx.lnk", "docx", "page.html", "ages.svg"];
         let mut paths = others.map(|name| own.file(name)).to_vec();
         paths.extend([folder, own.0.join("gone.docx"), "paper.docx".into(), PathBuf::new()]);
         for path in paths {
@@ -121,10 +122,13 @@ mod tests {
     #[test]
     fn a_page_is_shown_in_its_folder_and_a_program_is_not() {
         let own = Own::new("page");
-        let page = own.file("code-links.html");
-        let (went, all) = used(&page, SHOWN);
-        assert!(went.is_ok());
-        assert_eq!(all, [page]);
+        // And a picture that is not opened, or that no program here may open.
+        for name in ["code-links.html", "ages.svg", "ages.EPS"] {
+            let page = own.file(name);
+            let (went, all) = used(&page, SHOWN);
+            assert!(went.is_ok());
+            assert_eq!(all, [page]);
+        }
         let (went, all) = used(&own.file("run.exe"), SHOWN);
         assert_eq!(went.unwrap_err().code, "not-opened");
         assert!(all.is_empty());
