@@ -10,7 +10,7 @@ import { pathFrom } from "../commands/paths.ts";
 import { Failed } from "../project/Failed.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import { wrongFolder } from "./asking.tsx";
+import { wrongPath } from "./asking.tsx";
 import type { Division } from "./division.ts";
 import type { Fault, JournalLetter } from "./journal-letter.ts";
 import { Pieces } from "./Pieces.tsx";
@@ -31,14 +31,13 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(letter.subscribe, () => letter.state);
   const [isAsked, setAsked] = useState(false);
-  const { doing, division, entered, failed, notKept, notGone, elsewhere } = state;
+  const { doing, division, entered, failed, unread, notKept, notGone, earlier, elsewhere } = state;
   const isThere = division !== null;
-  /** One is kept, and what it is cannot be told. */
-  const isUnread = failed?.what === "held";
   const { lead, title, done, ask } = useLead(isThere, entered !== null);
   // How the last one went is not said again to who comes back.
   useEffect(() => () => letter.forget(), [letter]);
-  const isToSay = isThere || isUnread || notGone !== null || elsewhere.length > 0;
+  const isKept = isThere || unread !== null || notGone !== null || earlier !== null;
+  const isToSay = isKept || elsewhere.length > 0;
   if (doing === "held" || (round === null && !isToSay)) return null;
   const discard = (
     <Sure
@@ -89,11 +88,25 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
       {notGone !== null && (
         <OnDisk says={isThere ? "older_not_removed" : "not_removed"} quoted={notGone} />
       )}
-      {elsewhere.map(({ project, said }) => (
-        <OnDisk key={project} says="elsewhere_not_removed" folder={project} quoted={said} />
+      {earlier !== null && <OnDisk says="earlier_not_removed" quoted={earlier} />}
+      {elsewhere.map(({ project, said, isOver }) => (
+        <OnDisk
+          key={project}
+          says={isOver ? "elsewhere_not_removed" : "elsewhere_earlier_not_removed"}
+          folder={project}
+          quoted={said}
+        />
       ))}
+      {unread && (
+        <>
+          <p className="wrong">
+            {t("respond.letter.not_read")}{" "}
+            {unread.said !== null && <OutsideText>{unread.said}</OutsideText>}
+          </p>
+          {discard}
+        </>
+      )}
       {failed && <Why fault={failed} />}
-      {isUnread && discard}
       {!isThere && isAsked && (
         <Give
           paste={(text) => given(letter.paste(text))}
@@ -149,7 +162,13 @@ function OnDisk({
   folder,
   quoted,
 }: {
-  says: "not_kept" | "not_removed" | "older_not_removed" | "elsewhere_not_removed";
+  says:
+    | "not_kept"
+    | "not_removed"
+    | "older_not_removed"
+    | "earlier_not_removed"
+    | "elsewhere_not_removed"
+    | "elsewhere_earlier_not_removed";
   folder?: string;
   quoted: string;
 }) {
@@ -202,7 +221,7 @@ function Give({
     if (tried?.what === "file") second.current?.querySelector("input")?.focus();
   }, [tried, first, second]);
   const isEmpty = text.trim() === "";
-  const wrong = wrongFolder(file);
+  const wrong = wrongPath(file);
   const submit = (event: FormEvent, what: "text" | "file") => {
     event.preventDefault();
     if (isHeld) return;
@@ -274,14 +293,6 @@ function Going({ says, stop }: { says: string; stop: (() => void) | null }) {
 /** Why something was not done. */
 function Why({ fault }: { fault: Fault }) {
   const { t } = useTranslation();
-  if (fault.what === "held") {
-    return (
-      <p className="wrong">
-        {t("respond.letter.not_read")}{" "}
-        {fault.said !== null && <OutsideText>{fault.said}</OutsideText>}
-      </p>
-    );
-  }
   if (fault.what === "changed") return <p className="note">{t("respond.letter.changed")}</p>;
   if (fault.what === "locked") {
     return (

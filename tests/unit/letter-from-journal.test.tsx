@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { divided, LETTER } from "../support/journal-letter.ts";
+import { BEFORE, divided, LETTER } from "../support/journal-letter.ts";
 import { StandInStore } from "../support/letters.ts";
 import { ROOT, round, said } from "../support/respond.ts";
 import { answering, FOUND, NEXT } from "../support/respond-page.tsx";
@@ -189,6 +189,18 @@ test("where the next point is another reviewer's, the button says so before the 
   expect(names()).toEqual(FIRST.toSpliced(5, 2));
 });
 
+test("where the next point's reviewer has no name, the button says that", async () => {
+  const { press, user } = await letter();
+  await press("reviewer-2, point 2.1");
+  await press("Change its name");
+  const reviewer = screen.getByLabelText("The reviewer");
+  await user.clear(reviewer);
+  await user.type(reviewer, " {Enter}");
+  await press("reviewer-1, point 1.2");
+  await press("Join it with the next point, which has no reviewer’s name");
+  expect(names()).toEqual(FIRST.toSpliced(5, 2));
+});
+
 test("in a list of buttons each part that is no point has a name of its own", async () => {
   const long = `${"年".repeat(100)}\n`;
   const last = { kind: "left-out", text: `\n${long}`, doubts: [], says: "a heading" };
@@ -240,8 +252,13 @@ test("a point is left out, and what was left out is made one or added to the one
   await press("reviewer-1, point 1.0");
   await press("It is no point");
   expect(names()[2]).toBe("No point");
+  // The person has said of it what they think, and need not look at it again.
+  expect(screen.getByText(/1 place to look at/)).toBeVisible();
+  expect(screen.queryByText(BEFORE.says)).toBeNull();
   await press("Make it a point");
   expect(names()[2]).toBe("reviewer-1, point 1.0");
+  expect(screen.getByText(/2 places to look at/)).toBeVisible();
+  expect(screen.getByText(BEFORE.says)).toBeVisible();
   await press("No point: Reviewer #2:");
   await press("Add it to the point above");
   expect(names()).toHaveLength(7);
@@ -386,6 +403,44 @@ test.each([
   await waitFor(() => expect(letters.kept.size).toBe(0));
   // The button that was pressed is gone.
   if (json === TWO) expect(button("Put the journal’s letter in round 2")).toHaveFocus();
+});
+
+test("a letter that could not be read can be thrown away also after another was not divided", async () => {
+  const letters = new StandInStore();
+  letters.kept.set(ROOT, "{");
+  const app = await page(TWO, { letters });
+  await app.press("Put the journal’s letter in round 2");
+  await app.user.click(screen.getByLabelText("The text of the letter"));
+  await app.user.paste(LETTER);
+  await app.press("Divide this text");
+  // Nothing goes while another is on its way to take its place.
+  expect(button("Throw the letter away")).toHaveAttribute("aria-disabled", "true");
+  await app.answers({ error: { code: -32602, message: "the letter is too long" } });
+  expect(await screen.findByText("The letter was not divided.")).toBeVisible();
+  expect(screen.getByText(/A letter is kept for this project/)).toBeVisible();
+  await look(app);
+  await app.press("Throw the letter away");
+  await app.press("Yes, throw it away");
+  expect(screen.queryByText(/A letter is kept for this project/)).toBeNull();
+  await waitFor(() => expect(letters.kept.size).toBe(0));
+});
+
+test("an earlier copy that cannot be removed is said, here and at the next project", async () => {
+  const letters = new StandInStore();
+  letters.kept.set(ROOT, JSON.stringify({ text: LETTER, division: divided() }));
+  letters.older.set(ROOT, "older");
+  letters.open = { letter: "older", says: "The file is in use." };
+  const app = await page(TWO, { letters });
+  expect(await screen.findByText(/^An earlier copy/)).toHaveTextContent(
+    "An earlier copy could not be removed from this computer yet. It may be of a letter you threw away. The app tries again. The file is in use.",
+  );
+  expect(names()).toEqual(FIRST);
+  await look(app);
+  await act(() => app.rounds.letter.enter("C:\\papers\\two"));
+  expect(screen.getByText(/^An earlier copy/)).toHaveTextContent(
+    `An earlier copy of another project’s letter could not be removed from this computer yet. It may be of one you threw away. The app tries again. The project is in this folder: ${ROOT} The file is in use.`,
+  );
+  await look(app);
 });
 
 test.each([

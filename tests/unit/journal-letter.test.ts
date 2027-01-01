@@ -242,7 +242,7 @@ test("a letter that cannot be read or kept is said, with what Windows says", asy
   const store = new StandInStore();
   store.says = "Access is denied.";
   const { letter } = await page(undefined, store);
-  expect(letter.state.failed).toEqual({ what: "held", said: "Access is denied." });
+  expect(letter.state).toMatchObject({ unread: { said: "Access is denied." }, failed: null });
   await letter.paste(LETTER);
   await letter.keepNow();
   expect(letter.state).toMatchObject({ notKept: "Access is denied.", notGone: null });
@@ -253,7 +253,7 @@ test("a letter that cannot be read or kept is said, with what Windows says", asy
   // One that this version of the app cannot read is not said to be none.
   store.kept.set(OTHER, "{");
   await letter.enter(OTHER);
-  expect(letter.state.failed).toEqual({ what: "held", said: null });
+  expect(letter.state.unread).toEqual({ said: null });
 });
 
 test("a letter that could not be kept is as the person left it after a visit to another project", async () => {
@@ -321,15 +321,183 @@ test("a letter that was thrown away and could not go goes once it can, though an
   }
 });
 
+test("that a letter was thrown away and could not go is said, though one before it has gone meanwhile", async () => {
+  const { letter, store } = await page();
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  store.opens(ROOT);
+  letter.discard();
+  await letter.keepNow();
+  await letter.paste(LETTER);
+  letter.change(join(division(letter), 3));
+  await letter.keepNow();
+  expect([store.kept.size, store.older.size]).toEqual([1, 1]);
+  // The program goes on to the next one, which is thrown away too.
+  store.opens(ROOT, "It has this one now.");
+  letter.discard();
+  await letter.keepNow();
+  expect([store.kept.size, store.older.size]).toEqual([1, 0]);
+  expect(letter.state).toMatchObject({ division: null, notGone: "It has this one now." });
+  store.open = null;
+  await letter.keepNow();
+  expect(letter.state.notGone).toBeNull();
+  expect(store.kept.size).toBe(0);
+});
+
+test("once the two of them have gone, neither is said to be there", async () => {
+  vi.useFakeTimers();
+  try {
+    const { letter, store } = await page();
+    await letter.paste(LETTER);
+    await letter.keepNow();
+    store.opens(ROOT);
+    letter.discard();
+    await letter.keepNow();
+    await letter.paste(LETTER);
+    letter.change(join(division(letter), 3));
+    await letter.keepNow();
+    expect(letter.state.notGone).toBe(OPEN);
+    store.open = null;
+    letter.discard();
+    // At once, and not when the first would have been tried again.
+    await vi.advanceTimersByTimeAsync(0);
+    expect([store.kept.size, store.older.size]).toEqual([0, 0]);
+    expect(letter.state.notGone).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("that one went is heard late, and is not taken for the one that is older since", async () => {
+  vi.useFakeTimers();
+  try {
+    const { letter, store } = await page();
+    const throwAwayAndDivide = async () => {
+      store.opens(ROOT);
+      letter.discard();
+      await vi.advanceTimersByTimeAsync(0);
+      await letter.paste(LETTER);
+    };
+    await letter.paste(LETTER);
+    await vi.advanceTimersByTimeAsync(AT_MOST);
+    await throwAwayAndDivide();
+    letter.change(join(division(letter), 3));
+    await vi.advanceTimersByTimeAsync(AT_MOST);
+    expect([store.kept.size, store.older.size]).toEqual([1, 1]);
+    // The first goes, and the window does not hear of it yet.
+    const heard = Promise.withResolvers<void>();
+    const { dropOlder } = store;
+    store.open = null;
+    store.dropOlder = async (project) => {
+      store.dropOlder = dropOlder;
+      await dropOlder(project);
+      await heard.promise;
+    };
+    await vi.advanceTimersByTimeAsync(AT_MOST);
+    expect([store.kept.size, store.older.size]).toEqual([1, 0]);
+    // The second cannot go either, and Windows says the same of it.
+    await throwAwayAndDivide();
+    await vi.advanceTimersByTimeAsync(AT_MOST);
+    expect([store.kept.size, store.older.size]).toEqual([1, 1]);
+    heard.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(letter.state.notGone).toBe(OPEN);
+    store.open = null;
+    await vi.advanceTimersByTimeAsync(AT_MOST);
+    expect(letter.state.notGone).toBeNull();
+    expect(store.older.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const THROWN = "one that was thrown away";
+
 test("where the app was closed before it could go, it goes once somebody is at the page again", async () => {
   const { letter, store } = await page();
   await letter.paste(LETTER);
   await letter.keepNow();
-  store.older.set(ROOT, "one that was thrown away");
+  store.older.set(ROOT, THROWN);
   const after = await page(undefined, store);
   await after.letter.keepNow();
   expect(store.older.size).toBe(0);
-  expect(after.letter.state.division).toEqual(letter.state.division);
+  expect(after.letter.state).toMatchObject({ division: letter.state.division, earlier: null });
+});
+
+test("where it cannot go then either, that is said, as of a copy that may be of it", async () => {
+  const { letter, store } = await page();
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  store.older.set(ROOT, THROWN);
+  store.open = { letter: THROWN, says: OPEN };
+  const { letter: after } = await page(undefined, store);
+  await after.keepNow();
+  expect(after.state).toMatchObject({ notKept: null, notGone: null, earlier: OPEN });
+  expect(after.state.division).toEqual(letter.state.division);
+  await after.enter(OTHER);
+  expect(after.state).toMatchObject({
+    ...{ notGone: null, earlier: null },
+    elsewhere: [{ project: ROOT, said: OPEN, isOver: false }],
+  });
+  await after.enter(ROOT);
+  expect(after.state).toMatchObject({ earlier: OPEN, elsewhere: [] });
+  store.open = null;
+  await after.keepNow();
+  expect(after.state.earlier).toBeNull();
+  expect(store.older.size).toBe(0);
+  // What is left behind from now on is of the letter that is there.
+  store.opens(ROOT);
+  after.change(join(division(after), 3));
+  await after.keepNow();
+  expect(store.older.size).toBe(1);
+  expect(after.state).toMatchObject({ notGone: null, earlier: null });
+});
+
+test("once the letter there is was thrown away too, all that is left of them is over", async () => {
+  const store = new StandInStore();
+  store.kept.set(ROOT, JSON.stringify({ text: LETTER, division: divided() }));
+  store.older.set(ROOT, THROWN);
+  store.open = { letter: THROWN, says: OPEN };
+  const { letter } = await page(undefined, store);
+  await letter.keepNow();
+  expect(letter.state).toMatchObject({ notGone: null, earlier: OPEN });
+  letter.discard();
+  await letter.keepNow();
+  expect(letter.state).toMatchObject({ notGone: OPEN, earlier: null });
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  expect(letter.state).toMatchObject({ notGone: OPEN, earlier: null });
+});
+
+test("that a letter which could not be read is still there once another took its place is said", async () => {
+  const store = new StandInStore();
+  store.kept.set(ROOT, "{");
+  store.opens(ROOT);
+  const { letter } = await page(undefined, store);
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  expect(letter.state).toMatchObject({ unread: null, notGone: null, earlier: OPEN });
+});
+
+test("so is that of one which could be read before, and no longer once the person was back", async () => {
+  const { letter, store } = await page();
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  await letter.enter(OTHER);
+  store.says = OPEN;
+  await letter.enter(ROOT);
+  expect(letter.state).toMatchObject({ division: null, unread: { said: OPEN } });
+  // It can be read again, and cannot go yet.
+  store.says = null;
+  store.opens(ROOT);
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  expect(store.older.size).toBe(1);
+  expect(letter.state).toMatchObject({ unread: null, notGone: null, earlier: OPEN });
+  store.open = null;
+  await letter.keepNow();
+  expect(store.older.size).toBe(0);
+  expect(letter.state.earlier).toBeNull();
 });
 
 test("an older state of the letter that is there is no matter to speak of, and goes too", async () => {
@@ -340,13 +508,14 @@ test("an older state of the letter that is there is no matter to speak of, and g
   letter.change(join(division(letter), 3));
   await letter.keepNow();
   expect(store.older.size).toBe(1);
-  expect(letter.state).toMatchObject({ notKept: null, notGone: null });
+  expect(letter.state).toMatchObject({ notKept: null, notGone: null, earlier: null });
   store.open = null;
   await letter.keepNow();
   expect(store.older.size).toBe(0);
 });
 
 test("that the letter of another project could not go is said at the one they are at", async () => {
+  const IT = { project: ROOT, said: OPEN, isOver: true };
   const { letter, store } = await page();
   await letter.paste(LETTER);
   await letter.keepNow();
@@ -354,7 +523,7 @@ test("that the letter of another project could not go is said at the one they ar
   letter.discard();
   await letter.enter(OTHER);
   await letter.keepNow();
-  expect(letter.state).toMatchObject({ notGone: null, elsewhere: [{ project: ROOT, said: OPEN }] });
+  expect(letter.state).toMatchObject({ notGone: null, elsewhere: [IT] });
   await letter.enter(ROOT);
   expect(letter.state).toMatchObject({ notGone: OPEN, elsewhere: [] });
   await letter.enter(OTHER);
@@ -472,6 +641,25 @@ test("who comes back finds why the points were not put in, and can put them in",
   expect(letter.state.entered).toMatchObject({ added: 3 });
 });
 
+test("nor is why they were not put in lost where the letter was still being read then", async () => {
+  const { promise, resolve } = Promise.withResolvers<Answer>();
+  const { letter, store, next } = await page();
+  next(promise);
+  await letter.paste(LETTER);
+  const going = letter.put(ROUND);
+  await letter.enter(OTHER);
+  const read = Promise.withResolvers<string | null>();
+  store.held = () => read.promise;
+  const back = letter.enter(ROOT);
+  await vi.waitFor(() => expect(letter.state.doing).toBe("held"));
+  resolve(refused(-32004, "Word has it open"));
+  await going;
+  read.resolve(store.kept.get(ROOT) ?? null);
+  await back;
+  expect(letter.state).toMatchObject({ doing: null, failed: { what: "locked" } });
+  expect(letter.state.division).not.toBeNull();
+});
+
 test("a letter that is read slowly for one project is no part of that of the next", async () => {
   const { letter, asked, store, next } = await page();
   const others = "1. Of another paper.\n";
@@ -514,9 +702,46 @@ test("a kept letter that cannot be read can be thrown away", async () => {
   const store = new StandInStore();
   store.kept.set(ROOT, "{");
   const { letter } = await page(undefined, store);
-  expect(letter.state.failed).toEqual({ what: "held", said: null });
+  expect(letter.state.unread).toEqual({ said: null });
   letter.discard();
   await letter.keepNow();
-  expect(letter.state).toMatchObject({ failed: null, notGone: null });
+  expect(letter.state).toMatchObject({ unread: null, notGone: null });
   expect(store.kept.size).toBe(0);
+});
+
+test("that a letter cannot be read is known until another takes its place, and not only until one is tried", async () => {
+  const store = new StandInStore();
+  store.kept.set(ROOT, "{");
+  const { letter, jobs, next } = await page(refused(-32602, "it is too long"), store);
+  const unread = { said: null };
+  await letter.paste(LETTER);
+  expect(letter.state).toMatchObject({ unread, failed: { what: "dividing" } });
+  const going = letter.open("C:\\mail\\decision.docx");
+  expect(letter.state).toMatchObject({ doing: "dividing", unread, failed: null });
+  // Who leaves the page meanwhile and comes back finds it under way.
+  await letter.enter(ROOT);
+  expect(jobs[0]?.stopped).toBe(false);
+  letter.stop();
+  await going;
+  expect(letter.state).toMatchObject({ doing: null, unread, failed: { what: "dividing" } });
+  expect(store.kept.get(ROOT)).toBe("{");
+  next(given(divided()));
+  await letter.paste(LETTER);
+  await letter.paste(LETTER);
+  expect(letter.state).toMatchObject({ unread: null, failed: null });
+  await letter.keepNow();
+  expect(store.kept.get(ROOT)).toContain("Dear author");
+});
+
+test("a letter that could not be read is read again when the person is back, also after they tried another", async () => {
+  const store = new StandInStore();
+  store.kept.set(ROOT, JSON.stringify({ text: LETTER, division: divided() }));
+  store.says = "Access is denied.";
+  const { letter } = await page(refused(-32602, "it is too long"), store);
+  await letter.paste(LETTER);
+  expect(letter.state.unread).toEqual({ said: "Access is denied." });
+  store.says = null;
+  await letter.enter(ROOT);
+  expect(letter.state).toMatchObject({ unread: null, failed: null });
+  expect(whole(division(letter))).toBe(LETTER);
 });

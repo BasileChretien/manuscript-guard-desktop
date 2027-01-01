@@ -178,12 +178,13 @@ const isAnswer = (status: string): status is Answer => ANSWERS.some((one) => one
 export const answerIn = (status: string): Answer | null => (isAnswer(status) ? status : null);
 
 /** The answers of a file that a person should see one by one before they say yes: each that says that
- * something is not right, that counts for nothing or cannot be recorded, or that takes the place of
- * another. What is in the record already changes nothing. */
+ * something is not right, that says something more beside its yes, that counts for nothing or cannot
+ * be recorded, or that takes the place of another. What is in the record already changes nothing. */
 export const toSee = ({ answers }: Returned): Given[] =>
   answers.filter(
-    ({ status, became, replaces }) =>
-      became !== "already" && (status !== "ok" || became !== "counts" || replaces !== null),
+    ({ status, note, became, replaces }) =>
+      became !== "already" &&
+      (status !== "ok" || (note ?? "").trim() !== "" || became !== "counts" || replaces !== null),
   );
 
 /** Whether it takes the place of an answer that was given after it, as where an older file is brought in

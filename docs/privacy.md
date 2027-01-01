@@ -97,9 +97,11 @@ review, or when you throw it away on the page. Another program, such as a backup
 that moment, and then Windows does not let it be removed. The page says so, and the app tries again every ten
 seconds until it is gone, also when you divide another letter meanwhile. If you close the app before that, it
 tries again only when you are back on that page of that paper, where the letter may be shown once more: then
-throw it away again. If you do neither, or rename or move the paper's folder, it stays there for as long as
-the app is installed. So does one that the app cannot read any more, until you throw it away or divide
-another letter for that paper. Reviewers write in confidence, and any program that runs as you can read it.
+throw it away again. Where you had divided another letter before you closed the app, the page shows that one,
+and tells you while an earlier copy is still there. If you do neither, or rename or move the paper's folder, it
+stays there for as long as the app is installed. So does one that the app cannot read any more, until you throw
+it away or divide another letter for that paper. Reviewers write in confidence, and any program that runs as
+you can read it.
 
 What you type for a reviewer's point, or to add one, is copied there as you type, with the comment it is
 for, the words it is to replace and the name of the point. The copy goes when you save the point or drop
