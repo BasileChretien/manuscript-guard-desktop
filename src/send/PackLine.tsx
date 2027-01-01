@@ -9,6 +9,7 @@ import { useStep, Web } from "../build/BuildScreen.tsx";
 import { NotAllSaved, useSavedFirst } from "../build/saved-first.tsx";
 import { askedOf } from "../commands/effects.ts";
 import { OnOff } from "../commands/FieldInput.tsx";
+import { Doing } from "../commands/InUse.tsx";
 import { samePath } from "../commands/paths.ts";
 import { RunView } from "../commands/RunView.tsx";
 import { Not } from "../panel/NotRun.tsx";
@@ -23,6 +24,7 @@ import {
   make,
   STEPS,
   type Standing,
+  saidOf,
   standing,
   wentHow,
 } from "./pack.ts";
@@ -53,7 +55,8 @@ export function PackLine({
   const button = useRef<HTMLButtonElement>(null);
   const step = useStepOfPack();
   const stands = standing(run, found);
-  const pack = run?.kind === "running" ? null : (found.told?.pack ?? null);
+  const isMaking = run?.kind === "running";
+  const pack = isMaking ? null : (found.told?.pack ?? null);
   useEffect(() => there.enter(project), [there, project]);
   useEffect(() => {
     // What another program did to the folder of a pack is no change of the project's files.
@@ -77,11 +80,10 @@ export function PackLine({
     void start(false);
   };
   const went = run && wentHow(run);
-  const isOld = stands.kind === "old";
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>{t("send.pack.title")}</h2>
-      <Stands stands={stands} pack={pack} />
+      <Stands stands={stands} pack={pack} waitsFor={found.waitsFor} />
       {state.unwatched !== null && (
         <p className="note">
           {t("project.faults.not-watched")} <OutsideText>{state.unwatched}</OutsideText>
@@ -90,13 +92,16 @@ export function PackLine({
       <div className="buttons">
         <Button
           className="quiet-button"
-          onPress={() => void there.look()}
-          aria-disabled={found.doing !== null}
+          onPress={() => {
+            if (!isMaking) void there.look();
+          }}
+          aria-disabled={isMaking || found.doing !== null}
         >
           {t("send.pack.look")}
         </Button>
       </div>
-      {found.failed && <Not title={t("send.pack.failed")} done={found.failed} />}
+      {/* While one is made, the engine refuses to look. It is asked again after it. */}
+      {!isMaking && found.failed && <Not title={t("send.pack.failed")} done={found.failed} />}
       {pack && found.told && <InPack {...{ pack, root, documents }} there={found.told} />}
       <p>{t("send.pack.says")}</p>
       <p>{t("send.pack.replaces")}</p>
@@ -128,7 +133,7 @@ export function PackLine({
         open={open}
         own={{
           step,
-          ended: went && t(`send.pack.went.${went === "made" && isOld ? "old" : went}`),
+          ended: went && t(`send.pack.went.${saidOf(went, stands.kind)}`),
           verdict: run && isApart(run) ? t("send.pack.apart") : null,
           after: run && (
             <AfterPack
@@ -158,26 +163,35 @@ export function PackLine({
   );
 }
 
+interface StandsGiven {
+  stands: Standing;
+  pack: Pack | null;
+  /** What of an agent's the look at the folder waits for, where it does. */
+  waitsFor: string | null;
+}
+
 /** Whether the line is done, in a word or two, and what is known of the pack. */
-function Stands({ stands, pack }: { stands: Standing; pack: Pack | null }) {
+function Stands({ stands, pack, waitsFor }: StandsGiven) {
   const { t } = useTranslation();
   // The button makes one of the most common kind. Where that is another, the engine says what to do.
   const again = pack?.again;
   const isApart =
     again !== undefined && (again.values === null || Object.keys(again.values).length > 0);
+  const says = t(`send.pack.stands.${stands.kind}`);
+  // Nobody is told to make one again that is as it has to be, or may be.
+  const isToDo = stands.kind !== "done" && stands.kind !== "looking";
   return (
     <div role="status">
       <p>
         <span className="chip" data-stands={stands.kind}>
           {t(`send.pack.is.${stands.kind}`)}
         </span>{" "}
-        {t(`send.pack.stands.${stands.kind}`)}{" "}
+        {stands.kind === "looking" ? <Doing says={says} waitsFor={waitsFor} /> : says}{" "}
         {"all" in stands && <EngineText>{stands.all.join(", ")}</EngineText>}
       </p>
       {isApart && (
         <p>
-          {t(stands.kind === "done" ? "send.pack.again" : "findings.hint")}{" "}
-          <EngineText>{again.says}</EngineText>
+          {t(isToDo ? "findings.hint" : "send.pack.again")} <EngineText>{again.says}</EngineText>
         </p>
       )}
     </div>

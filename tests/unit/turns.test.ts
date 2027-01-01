@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { Turns } from "../../src/project/turns.ts";
 
-const job = (command: string): Job => ({ command, values: {}, folder: "C:/papers/one" });
+const job = (command: string, folder = "C:/papers/one"): Job => ({ command, values: {}, folder });
 const DONE: Outcome = { kind: "done", exit: 0, line: [], json: null };
 const nothing = () => {};
 /** Lets what waits for a promise go on. */
@@ -10,18 +10,26 @@ const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 /** An engine that says it stopped a job only when the test makes it. */
 function engine() {
-  const jobs: { command: string; end: (how: Outcome) => void }[] = [];
+  const jobs: {
+    command: string;
+    end: (how: Outcome) => void;
+    say: (event: JobEvent) => void;
+  }[] = [];
   const stopped: string[] = [];
-  const run = ({ command }: Job) => {
+  const run = ({ command }: Job, say: (event: JobEvent) => void) => {
     const { promise, resolve } = Promise.withResolvers<Outcome>();
-    jobs.push({ command, end: resolve });
+    jobs.push({ command, end: resolve, say });
     return { ended: promise, stop: () => stopped.push(command) };
   };
   const end = (command: string, how: Outcome = DONE) => {
     jobs.findLast((one) => one.command === command)?.end(how);
     return settled();
   };
-  return { run, end, stopped, started: () => jobs.map((one) => one.command) };
+  const say = (command: string, event: JobEvent) => {
+    jobs.findLast((one) => one.command === command)?.say(event);
+    return settled();
+  };
+  return { run, end, say, stopped, started: () => jobs.map((one) => one.command) };
 }
 
 test("what the person starts stops the app's own, and goes once it has ended", async () => {
@@ -102,6 +110,76 @@ test("of several things a page reads, each goes after the one before it", async 
   expect(one.started()).toEqual(["approve", "submit"]);
   await one.end("submit");
   expect(one.started()).toEqual(["approve", "submit", "respond"]);
+});
+
+test("where the reading before it is stopped, one still goes after those before that", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.look(job("approve"), nothing);
+  const second = turns.look(job("submit"), nothing);
+  turns.look(job("respond"), nothing);
+  turns.run(job("build"), nothing);
+  second.stop();
+  await settled();
+  expect(one.started()).toEqual(["approve"]);
+  await one.end("approve");
+  expect(one.started()).toEqual(["approve", "respond"]);
+  await one.end("respond");
+  expect(one.started()).toEqual(["approve", "respond", "build"]);
+});
+
+test("what a page reads of one paper holds up nothing of another, nor what is of none", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.look(job("approve"), nothing);
+  turns.run(job("audit", "C:/papers/two"), nothing);
+  turns.look(job("submit", "C:/papers/two"), nothing);
+  turns.run({ command: "providers", values: {} }, nothing);
+  expect(one.started()).toEqual(["approve", "audit", "submit", "providers"]);
+  // It is the same paper however its folder is written.
+  turns.run(job("build", "c:\\papers\\one\\"), nothing);
+  await settled();
+  expect(one.started()).not.toContain("build");
+  await one.end("approve");
+  expect(one.started()).toContain("build");
+});
+
+test("what waits for a reading is told which tool of an agent the reading waits for", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  const heard: string[] = [];
+  const tells = (who: string) => (event: JobEvent) =>
+    heard.push(`${who}: ${event.kind === "waiting" ? event.command : event.kind}`);
+  turns.look(job("approve"), nothing);
+  turns.look(job("submit"), tells("before"));
+  await one.say("approve", { kind: "waiting", command: "bind" });
+  expect(heard).toEqual(["before: bind"]);
+  // It is told to what comes later too, and to none that was stopped or is of another paper.
+  turns.run(job("build"), tells("after"));
+  turns.run(job("audit", "C:/papers/two"), tells("another"));
+  turns.run(job("check"), tells("stopped")).stop();
+  await settled();
+  expect(heard).toEqual(["before: bind", "after: bind"]);
+  await one.say("approve", { kind: "begun" });
+  expect(heard.slice(2).toSorted()).toEqual(["after: begun", "before: begun"]);
+  // What it prints and how far it is are its own.
+  await one.say("approve", { kind: "step", step: "read", done: 0, total: 0 });
+  await one.say("approve", { kind: "output", stream: "stderr", text: "Reading" });
+  turns.run(job("panel"), tells("last"));
+  await settled();
+  expect(heard).toHaveLength(4);
+});
+
+test("what waited for a reading that never began no longer says that it waits", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  const heard: string[] = [];
+  turns.look(job("approve"), nothing);
+  turns.run(job("build"), (event) => heard.push(event.kind));
+  await one.say("approve", { kind: "waiting", command: "bind" });
+  await one.end("approve", { kind: "stopped", isUnbegun: true });
+  expect(heard).toEqual(["waiting", "begun"]);
+  expect(one.started()).toEqual(["approve", "build"]);
 });
 
 test("the app's own waits for what a page reads", async () => {

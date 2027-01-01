@@ -4,7 +4,7 @@ import type { Command } from "../../src/engine/capabilities.ts";
 import type { Outcome } from "../../src/engine/client.ts";
 import { readReport } from "../../src/findings/findings.ts";
 import { Turns } from "../../src/project/turns.ts";
-import { insteadOf, make, paperOf, standing, those, wentHow } from "../../src/send/pack.ts";
+import { insteadOf, make, paperOf, saidOf, standing, those, wentHow } from "../../src/send/pack.ts";
 import { KINDS, PackOf, Packs, type There, type ThereState } from "../../src/send/there.ts";
 import { readPacked } from "../../src/send/told.ts";
 import {
@@ -45,7 +45,7 @@ const cut = (at: string | null) => ended({ kind: "stopped" }, at);
 
 /** What is known of the folder once the engine was asked. */
 const found = (told: object | null, otherwise: Partial<ThereState> = {}): ThereState => ({
-  ...{ told: told as There | null, failed: null },
+  ...{ told: told as There | null, failed: null, isHeld: false },
   ...{ isOld: false, doing: null, waitsFor: null },
   ...otherwise,
 });
@@ -139,6 +139,12 @@ test("the folder is shown by the paper in it, and by no file of a folder below o
   expect(paperOf(files([put("latex/manuscript.pdf", "manuscript")]))).toBeNull();
   expect(paperOf(files([put("manuscript.docx", "manuscript", "missing")]))).toBeNull();
   expect(paperOf(files([put("manuscript.docx", "manuscript", "changed")]))).toBe(PAPER);
+  // One that was given to the engine keeps its own name, and a pack of before says no kinds.
+  const given = put("paper-ada.docx", "manuscript");
+  expect(paperOf(files([given, put("supplementary.docx", "supplement")]))).toBe(given.path);
+  expect(paperOf(files([put("manuscript.docx", null)]))).toBe(PAPER);
+  expect(paperOf(files([put("paper.docx", null)]))).toBeNull();
+  expect(paperOf(files([put("paper.tex", "manuscript")]))).toBeNull();
   expect(paperOf(null)).toBeNull();
 });
 
@@ -219,9 +225,10 @@ describe("where the line of the pack stands", () => {
   });
 
   test("one that the engine said not to send is not done, though its folder is in order", () => {
-    const error = { code: "unexpected", says: "the engine failed", instead: [] };
-    const run = done(said({ ok: false, error }), 1);
-    expect(standing(run, found(there()))).toEqual({ kind: "held" });
+    const held = found(there(), { isHeld: true });
+    expect(standing(null, held)).toEqual({ kind: "held" });
+    // Nor once another was asked for, and none was made.
+    expect(standing(done(REFUSED, 1), held)).toEqual({ kind: "held" });
   });
 
   test("the one that the journal has is not one to send, changed or not", () => {
@@ -245,6 +252,40 @@ describe("where the line of the pack stands", () => {
 
   test("a pack that is said to be there and not described is not taken for one", () => {
     expect(standing(null, found(there({}, { pack: null })))).toEqual({ kind: "unread" });
+  });
+});
+
+describe("how the last one went is said beside what is there now", () => {
+  test.each([
+    ["made", "done", "made"],
+    ["made", "looking", "made"],
+    ["made", "untold", "made"],
+    ["made", "old", "old"],
+    // It is gone, was made again by another program, or is not to be sent.
+    ["made", "none", "then"],
+    ["made", "part", "then"],
+    ["made", "unread", "then"],
+    ["made", "unchecked", "then"],
+    ["made", "held", "then"],
+    ["made", "lacking", "then"],
+    ["made", "sent", "then"],
+    ["held", "held", "held"],
+    ["held", "looking", "held"],
+    ["held", "none", "then"],
+    ["held", "done", "then"],
+    ["kept", "done", "kept"],
+    ["kept", "looking", "kept"],
+    ["kept", "none", "not"],
+    ["kept", "part", "not"],
+    ["gone", "none", "gone"],
+    ["gone", "part", "gone"],
+    ["gone", "looking", "gone"],
+    ["gone", "done", "not"],
+    ["gone", "old", "not"],
+    ["not", "done", "not"],
+    ["unread", "none", "unread"],
+  ] as const)("%s, where the line says %s", (went, stands, says) => {
+    expect(saidOf(went, stands)).toBe(says);
   });
 });
 
@@ -329,8 +370,25 @@ describe("which pack is there is asked of the engine", () => {
     const { engine } = answers(ok(there()));
     const one = new PackOf(engine, ROOT);
     await one.look();
-    one.renew();
+    one.renew(null);
     expect(one.state.told).toBeNull();
+  });
+
+  test("that it is not to be sent is remembered until another is made, or there is none", async () => {
+    const { engine } = answers(ok(there()), ok(without("part")), ok(there()), ok(without("none")));
+    const one = new PackOf(engine, ROOT);
+    one.renew(true);
+    // Another was asked for, and none was made.
+    one.renew(null);
+    for (let looks = 0; looks < 3; looks += 1) {
+      await one.look();
+      expect(one.state.isHeld).toBe(true);
+    }
+    await one.look();
+    expect(one.state.isHeld).toBe(false);
+    one.renew(true);
+    one.renew(false);
+    expect(one.state.isHeld).toBe(false);
   });
 
   test("each paper has its own, the same as long as the app runs", () => {
@@ -367,6 +425,24 @@ describe("the pack is asked for", () => {
   test("its folder is looked at again however it went", async () => {
     for (const run of [done(said()), done(REFUSED, 1), cut("pack"), cut(null)]) {
       expect((await asked(run, false)).there.renew).toHaveBeenCalledOnce();
+    }
+  });
+
+  test("whether the one that was made is not to be sent is remembered with it", async () => {
+    const error = { code: "unexpected", says: "the engine failed", instead: [] };
+    const emptied = stopped("pack", "it is in use", [], { emptied: true });
+    for (const [run, isHeld] of [
+      [done(said()), false],
+      [done(said({ ok: false, error }), 1), true],
+      [done(emptied, 2), false],
+      // None was made, or nobody can tell: what was known of the one that is there stays so.
+      [done(REFUSED, 1), null],
+      [done({ ...REFUSED, earlier_pack: PACK }, 1), null],
+      [done({ ok: true }), null],
+      [cut("pack"), null],
+    ] as const) {
+      const { there } = await asked(run, false);
+      expect(there.renew).toHaveBeenCalledExactlyOnceWith(isHeld);
     }
   });
 

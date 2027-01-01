@@ -31,8 +31,8 @@ export async function make(
   live: boolean,
 ): Promise<void> {
   await desk.run(command, { folder, values: {}, more: givenFor(live) });
-  there.renew();
   const { run } = desk.of(command);
+  there.renew(isHeldBy(run && wentHow(run)));
   if (run && hasWritten(run)) project.built(folder);
 }
 
@@ -56,6 +56,40 @@ export function wentHow(run: Run): Went | null {
   return told.pack.isChecked && told.isOk && told.error === null ? "made" : "held";
 }
 
+/** Whether the pack that is there then is not to be sent, or null where the run says nothing of it. */
+function isHeldBy(went: Went | null): boolean | null {
+  if (went === "held") return true;
+  return went === "made" || went === "gone" ? false : null;
+}
+
+/** What is said of how it went. `then` is one that was made, and that is not what is there now. */
+export type Says = Went | "old" | "then";
+
+/** How the last one went, as it can be said beside what is there now: its folder can have been deleted
+ * since, or the pack made again by another program. */
+export function saidOf(went: Went, stands: Standing["kind"]): Says {
+  const isGone = NO_PACK.includes(stands);
+  switch (went) {
+    case "made":
+      return stands === "old" ? "old" : AS_MADE.includes(stands) ? "made" : "then";
+    case "held":
+      return isGone || stands === "done" ? "then" : "held";
+    case "kept":
+      return isGone ? "not" : "kept";
+    case "gone":
+      return isGone || NOT_SAID.includes(stands) ? "gone" : "not";
+    default:
+      return went;
+  }
+}
+
+type Kinds = readonly Standing["kind"][];
+const NO_PACK: Kinds = ["none", "part", "unread"];
+/** What is there is not known, or not yet. */
+const NOT_SAID: Kinds = ["making", "looking", "unsure"];
+/** Nothing is said against one that was made. */
+const AS_MADE: Kinds = [...NOT_SAID, "untold", "done"];
+
 /** The run as the page shows it. Of what the engine says and the app cannot read whole it shows no
  * part: what was printed then says how it went. */
 export const asShown = (run: Run): Run =>
@@ -75,10 +109,14 @@ export const insteadOf = (run: Run): string[] =>
     .map(({ says }) => says);
 
 /** The paper of a pack, by which the shell shows the folder. It shows a file of these kinds alone
- * (src-tauri/src/documents.rs), and none that is gone. */
+ * (src-tauri/src/documents.rs), and none that is gone. A document that was given to the engine keeps its
+ * own name, and a pack of an older engine does not say which file is the paper. */
 export const paperOf = (pack: Pack | null): string | null =>
   pack?.files.find(
-    ({ name, since }) => since !== "missing" && /^manuscript\.(docx|pdf)$/i.test(name),
+    ({ name, kind, since }) =>
+      since !== "missing" &&
+      /^[^\\/]+\.(docx|pdf)$/i.test(name) &&
+      (kind === "manuscript" || /^manuscript\./i.test(name)),
   )?.path ?? null;
 
 /** The names of the files that this became of since the pack was made. */
@@ -101,7 +139,7 @@ export type Standing =
   | { kind: "sent" }
   /** Nothing says that its checks passed. */
   | { kind: "unchecked" }
-  /** The engine says not to send it: as the app had it made, or now. */
+  /** The engine says not to send it: as this page had it made, or now. */
   | { kind: "held" }
   /** It is of an earlier version of the paper. `all` says of which parts. */
   | { kind: "old"; all: string[] }
@@ -113,15 +151,14 @@ export type Standing =
   | { kind: "done" };
 
 export function standing(run: Run | null, there: ThereState): Standing {
-  const { told, failed, isOld, doing } = there;
+  const { told, failed, isOld, isHeld, doing } = there;
   if (run?.kind === "running") return { kind: "making" };
   if (isOld || doing) return { kind: "looking" };
   if (failed) return { kind: "unsure" };
   if (!told) return { kind: "looking" };
   if (told.state !== "made") return { kind: told.state };
   if (!told.pack) return { kind: "unread" };
-  const isHeld = (run && wentHow(run) === "held") || foundOf(told).some(isFailing);
-  return ofPack(told.pack, isHeld);
+  return ofPack(told.pack, isHeld || foundOf(told).some(isFailing));
 }
 
 const isFailing = ({ severity }: { severity: string }): boolean => severity === "fail";

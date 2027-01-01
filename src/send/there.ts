@@ -87,6 +87,8 @@ export interface ThereState {
   failed: NotDone | null;
   /** Whether the paper's files have changed since it was asked. */
   isOld: boolean;
+  /** Whether the engine said not to send the last one this page had made, which its folder does not say. */
+  isHeld: boolean;
   doing: "reading" | null;
   waitsFor: string | null;
 }
@@ -96,7 +98,8 @@ export class PackOf extends OfPaper<ThereState> {
   #changes = 0;
 
   constructor(engine: Engine, root: string) {
-    super(engine, root, { told: null, failed: null, isOld: false, doing: null, waitsFor: null });
+    const nothing = { told: null, failed: null, isOld: false, isHeld: false };
+    super(engine, root, { ...nothing, doing: null, waitsFor: null });
   }
 
   protected override changed(): void {
@@ -105,9 +108,10 @@ export class PackOf extends OfPaper<ThereState> {
     this.again();
   }
 
-  /** One was asked for, so that what was said of the folder is no longer known to be so. */
-  readonly renew = (): void => {
-    this.become({ told: null, failed: null });
+  /** One was asked for, so that what was said of the folder is no longer known to be so. `isHeld` is
+   * whether the one that was made is not to be sent, or null where none was. */
+  readonly renew = (isHeld: boolean | null): void => {
+    this.become({ told: null, failed: null, ...(isHeld !== null && { isHeld }) });
     this.again();
   };
 
@@ -117,7 +121,11 @@ export class PackOf extends OfPaper<ThereState> {
     if (done.outcome.kind === "stopped") return { now: {}, gaveWay: true };
     const told = thereOf(done.outcome);
     const isOld = before !== this.#changes;
-    return { now: { told, failed: told ? null : done, isOld }, gaveWay: false };
+    const isGone = told?.state === "none";
+    return {
+      now: { told, failed: told ? null : done, isOld, ...(isGone && { isHeld: false }) },
+      gaveWay: false,
+    };
   }
 }
 

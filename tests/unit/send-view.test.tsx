@@ -198,6 +198,8 @@ test("one that this page's button would not make again says how it is made", asy
   await app.press(LOOK);
   await app.finds(there({ again: { says, values: null } }));
   expect(stands()).toHaveTextContent(/^Done .* If you make it again: `/);
+  await app.press(LOOK);
+  expect(stands()).toHaveTextContent(/^Being looked at .* If you make it again: `/);
   expect(stands()).not.toHaveTextContent(/What to do/);
   expect(within(stands()).getByText(says)).toHaveAttribute("data-from", "engine");
 });
@@ -331,6 +333,63 @@ test("a pack that something went wrong with is not done", async () => {
   expect(screen.getByText(/^A pack was made, and the engine says not to send it/)).toBeVisible();
   expect(listed("Why it is not to be sent")).toEqual(["the engine failed"]);
   expect(screen.getByText(/^Nothing listed below must be fixed now/)).toBeVisible();
+});
+
+test("one that is not to be sent stays so where another is asked for and none is made", async () => {
+  const app = await sending();
+  const error = { code: "unexpected", says: "the engine failed", instead: [] };
+  await app.makes(said({ ok: false, error }), there(), 1);
+  await app.makes({ ...REFUSED, earlier_pack: PACK }, there(), 1);
+  expect(stands()).toHaveTextContent(/^Not done .* the engine says not to send it/);
+  await app.makes(said(), there());
+  expect(stands()).toHaveTextContent(/^Done/);
+});
+
+test("how the last one went does not say the other thing of what is there now", async () => {
+  const app = await sending();
+  await app.makes(said(), there());
+  for (const [now, says] of [
+    [NONE, /^Not done There is no pack\./],
+    [there({ checked: false }), /^Not done .* Do not send it\.$/],
+  ] as const) {
+    await app.press(LOOK);
+    await app.finds(now);
+    expect(stands()).toHaveTextContent(says);
+    expect(screen.queryByText(/^The pack is made\./)).toBeNull();
+    expect(screen.getByText(/^A pack was made then\./)).toBeVisible();
+  }
+  await app.makes({ ...REFUSED, earlier_pack: PACK }, EARLIER, 1);
+  await app.press(LOOK);
+  await app.finds(NONE);
+  expect(screen.queryByText(/the one of before is still there/)).toBeNull();
+  expect(screen.getByText("No pack was made. Why is said below.")).toBeVisible();
+});
+
+test("while one is made the folder is not looked at, and a look that is refused for it is no fault", async () => {
+  const app = await sending({}, there());
+  await app.press(MAKE);
+  const ran = app.runs().length;
+  expect(screen.getByRole("button", { name: LOOK })).toHaveAttribute("aria-disabled", "true");
+  await app.press(LOOK);
+  expect(app.runs()).toHaveLength(ran);
+  // The person leaves and comes back. The engine refuses a second job in the paper.
+  await app.press("Back to the project");
+  await app.press("Send it");
+  await app.fails(-32001, "a job runs there already", { command: "submit", folder: ROOT });
+  expect(stands()).toHaveTextContent(/^Being made/);
+  expect(within(pack()).queryByRole("alert")).toBeNull();
+});
+
+test("where an agent is at work in the paper, the page says that it has not looked yet", async () => {
+  const app = await sending({}, there({ again: { says: "make it again", values: null } }));
+  await app.press(LOOK);
+  await app.waits();
+  expect(stands()).toHaveTextContent(
+    /It has not started\. An AI agent runs bind in the same paper/,
+  );
+  expect(stands()).not.toHaveTextContent(/The engine is looking/);
+  await app.finds();
+  expect(stands()).toHaveTextContent(/^Done/);
 });
 
 test("citations linked to Zotero are asked about, and plain ones are offered where it is not ready", async () => {

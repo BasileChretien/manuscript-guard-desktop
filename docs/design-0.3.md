@@ -257,8 +257,10 @@ can have been deleted since, or the pack made again in another program without i
 person comes, as they come back to the window, as a file of the paper changes, and once a pack was asked for.
 A pack is "Done" where its checks passed, it is for this submission, no file of it is gone and the engine
 finds no change in the paper since. Anything else says what is the matter, and what cannot be told is said so. One thing
-the app does remember: a pack it had made, and that the engine said not to send, is not "Done" until the app
-has another made.
+the app does remember: a pack this page had made, and that the engine said not to send, is not "Done" until the
+page has another made, or the engine finds none there. How the last one went is said beside that, and never
+against it. While an agent's tool is at work in the paper, the page says that it has not looked yet, and which
+command it waits for.
 
 **6. Data and code.** Where the journal asks for them in a repository, the app makes the file to deposit,
 and shows what is in it, what is left out and why. The person puts it on the repository's site, and types
