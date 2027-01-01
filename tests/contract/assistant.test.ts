@@ -11,6 +11,8 @@ import {
   type Asked,
   AssistantCalls,
   type Got,
+  isUnsent,
+  NOT_THEIRS,
   roundsOf,
   type Sending,
   type TurnEvent,
@@ -151,6 +153,18 @@ test.each([
 ])("with a yes %s nothing is sent, and the engine says which", async (_, change, kind) => {
   const { turn } = await begun();
   expect(given(await turn(change))).toMatchObject({ how: "refused", kind });
+  expect(lab.calls).toEqual([]);
+});
+
+test("of a paper that is marked as somebody else's nothing is sent, in a conversation too", async () => {
+  const { turn } = await begun();
+  writeFileSync(join(lab.folder, "confidential-paper.yaml"), "");
+  const ways = [turn, () => calls.ask(lab.folder, MODEL, []), () => calls.begin(lab.folder, MODEL)];
+  for (const way of ways) {
+    const got = await way();
+    expect(got).toMatchObject({ kind: "refused", code: NOT_THEIRS });
+    expect(got.kind !== "given" && isUnsent(got)).toBe(true);
+  }
   expect(lab.calls).toEqual([]);
 });
 

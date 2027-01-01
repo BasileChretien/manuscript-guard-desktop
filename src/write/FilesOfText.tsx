@@ -1,10 +1,8 @@
 import { useId } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
-import type { TextFiles } from "../engine/texts.ts";
+import { PARTS, type TextFiles } from "../engine/texts.ts";
 import { PersonText } from "../quoted.tsx";
-
-const PARTS = ["main", "supplement"] as const;
 
 /** The files of the paper's text, in the order they are printed, those that are open and no longer
  * there, and those that are not edited here. */

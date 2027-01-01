@@ -10,6 +10,7 @@ import { Card } from "../card.tsx";
 import type { Desk } from "../commands/desk.ts";
 import { PathInput } from "../commands/FieldInput.tsx";
 import { Doing } from "../commands/InUse.tsx";
+import { samePath } from "../commands/paths.ts";
 import { At, Printed, Progress } from "../commands/RunView.tsx";
 import type { Outcome } from "../engine/client.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
@@ -18,8 +19,10 @@ import type { Choose } from "../shell/choose.ts";
 import { AskToSend } from "./AskToSend.tsx";
 import { ModelList } from "./ModelList.tsx";
 import { NotRun } from "./NotRun.tsx";
+import { PersonReads } from "./PersonReads.tsx";
 import type { Panel, Phase } from "./panel.ts";
 import { Statement } from "./Statement.tsx";
+import { Filed, WhoReads } from "./WhoReads.tsx";
 import { Wrote } from "./Wrote.tsx";
 
 interface Given {
@@ -29,13 +32,35 @@ interface Given {
   choose: Choose;
 }
 
-export function ReviewPanel({ panel, providers, desk, choose }: Given) {
+export function ReviewPanel(given: Given) {
+  const { panel, desk } = given;
+  const { readings } = panel;
+  const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
+  const { at } = useSyncExternalStore(readings.subscribe, () => readings.state);
+  // Whatever else the engine does for the panel holds what is asked for here too.
+  useHeld(panel);
+  const reading = at && samePath(at.folder, folder.trim()) ? readings.of(at) : null;
+  if (!reading) return <PanelPage {...given} />;
+  return <PersonReads {...{ readings, reading }} held={panel.held} />;
+}
+
+/** Draws the page again as each part of the panel begins and ends what it does. */
+function useHeld({ models, wrote, answers, who, readings }: Panel): void {
+  useSyncExternalStore(models.subscribe, () => models.state);
+  useSyncExternalStore(wrote.subscribe, () => wrote.state);
+  useSyncExternalStore(answers.subscribe, () => answers.busy);
+  useSyncExternalStore(who.subscribe, () => who.busy);
+  useSyncExternalStore(readings.subscribe, () => readings.busy);
+}
+
+function PanelPage({ panel, providers, desk, choose }: Given) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { design, oneEach, phase } = useSyncExternalStore(panel.subscribe, () => panel.state);
-  const { models, wrote } = panel;
-  useSyncExternalStore(models.subscribe, () => models.state);
-  useSyncExternalStore(wrote.subscribe, () => wrote.state);
+  const { models, wrote, answers, who, readings } = panel;
+  // It is said once, as the person comes back from their reading.
+  const [filed] = useState(readings.state.filed);
+  useEffect(() => readings.seen(), [readings]);
   const [tried, setTried] = useState(false);
   const at = folder.trim();
   const { held } = panel;
@@ -48,10 +73,12 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
     event.preventDefault();
     inPaper(() => panel.look(at));
   };
+  const isFiled = filed !== null && samePath(filed.folder, at);
   // What was shown for another paper is not shown for this one.
   const other = (phase.kind === "shown" || phase.kind === "unshown") && phase.folder !== at;
   return (
-    <Card title={t("menu.panel")} focused>
+    <Card title={t("menu.panel")} focused={!isFiled}>
+      {isFiled && <Filed file={filed.file} />}
       <p>{t("panel.says")}</p>
       <form onSubmit={look} noValidate>
         <PathInput
@@ -65,6 +92,11 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
           wrong={tried && at === "" ? t("wrong.missing") : null}
         />
       </form>
+      <WhoReads
+        {...{ who, readings, models, held }}
+        folder={at}
+        show={() => inPaper(() => who.look(at))}
+      />
       <ModelList
         models={models}
         providers={providers}
@@ -95,6 +127,7 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
       <Now phase={other ? { kind: "none" } : phase} panel={panel} providers={providers} />
       <Wrote
         wrote={wrote}
+        answers={answers}
         folder={at}
         held={held}
         show={() => inPaper(() => wrote.look(at))}

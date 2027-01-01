@@ -117,7 +117,8 @@ function Help({ field }: { field: Field }) {
   );
 }
 
-function useWhy(wrong: Wrong | null): string | null {
+/** What is wrong with what a field holds, in words. */
+export function useWhy(wrong: Wrong | null): string | null {
   const { t } = useTranslation();
   if (!wrong) return null;
   if (wrong.kind === "together") return t("wrong.together", { others: wrong.others.join(", ") });

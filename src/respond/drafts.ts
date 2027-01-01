@@ -1,13 +1,12 @@
 // What the person has typed for the points of the reviewers and not saved yet. It is here whatever point
-// they look at, and is kept on this computer (src-tauri/src/letters.rs) until the round's file says it, so
-// that closing the app costs none of it. The file can change meanwhile: what it said when they began is
+// they look at, and is kept on this computer (`kept-text.ts`) until the round's file says it, so that
+// closing the app costs none of it. The file can change meanwhile: what it said when they began is
 // kept beside what they typed, and neither takes the place of the other without their word.
 
 import { samePath } from "../commands/paths.ts";
 import { isObject, isText } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
-import { type SafetyCopies, safetyCopies } from "../write/unsaved.ts";
-import type { LetterStore } from "./journal-letter.ts";
+import { ALL_GOOD, KeptTexts, type OnDisk, type ProjectStore } from "./kept-text.ts";
 import { type At, listed, type Point, pointAt, sameAt, type Told } from "./told.ts";
 
 /** What a person writes in a point: the comment, as it should have been taken over from the letter, their
@@ -34,35 +33,29 @@ export interface Begun {
   comment: string;
 }
 
-export interface DraftsState {
+export interface DraftsState extends OnDisk {
   all: readonly Draft[];
-  /** Why they could not be kept the last time, or could not be read, where they could not. */
-  fault: { what: "keep" | "held"; said: string | null } | null;
+  /** Some are kept and could not be read, and nothing typed since has taken their place. `said` is `null`
+   * where it is not for Windows' sake. */
+  unread: { said: string | null } | null;
 }
 
-const NONE: DraftsState = { all: [], fault: null };
-/** What stands for the name of a file where a copy of the paper's text has one. */
-const FILE = "answers";
+const NONE: DraftsState = { all: [], unread: null, ...ALL_GOOD };
 
 const wordsOf = ({ comment, answer, why }: Point): Words => ({ comment, answer, why });
 
 export class Drafts {
-  readonly #store: LetterStore;
-  readonly #safety: SafetyCopies;
+  readonly #kept: KeptTexts;
   readonly #watchers = new Set<() => void>();
   #state = NONE;
   /** The project they are of. */
   #root: string | null = null;
   /** Counts the projects the person went to. */
   #visit = 0;
-  #unfollow = () => {};
 
-  constructor(store: LetterStore) {
-    this.#store = store;
-    this.#safety = safetyCopies({
-      keep: ({ project, text }) => store.keep(project, text),
-      drop: (project) => store.drop(project),
-    });
+  constructor(store: ProjectStore) {
+    const tell = () => this.#become(this.#kept.seenFrom(this.#root));
+    this.#kept = new KeptTexts(store, tell, hasLost);
   }
 
   get state(): DraftsState {
@@ -77,35 +70,29 @@ export class Drafts {
   /** The person comes to a page of this project, where they are as they left them. */
   async enter(root: string): Promise<void> {
     const isHere = this.#root !== null && samePath(this.#root, root);
-    if (isHere && this.#state.fault?.what !== "held") return;
+    if (isHere && this.#state.unread === null) return;
     this.#visit += 1;
     const visit = this.#visit;
     this.#root = root;
-    this.#unfollow();
-    const copy = this.#copy(root);
-    const hear = () => {
-      const { fault: said } = copy;
-      this.#become({ fault: said === null ? null : { what: "keep", said } });
+    this.#become({ ...NONE, ...this.#kept.seenFrom(root) });
+    // What is typed before the rest is there takes its place on the disk, and so does dropping that again.
+    const isTaken = () => this.#state.all !== NONE.all;
+    const isUnread = (said: string | null) => {
+      if (visit === this.#visit && !isTaken()) this.#become({ unread: { said } });
     };
-    this.#unfollow = copy.subscribe(hear);
-    this.#become(NONE);
+    // That of the project they left does not wait for its time.
+    void this.#kept.now();
     try {
-      // The last that was typed can be on its way there.
-      await this.#safety.now();
-      // Where it could not be kept, the disk still has what was typed before that.
-      const held = copy.fault === null ? await this.#store.held(root) : copy.unsaved;
-      if (visit !== this.#visit) return;
-      if (copy.fault !== null) hear();
-      if (held === null) return;
+      const held = await this.#kept.of(root).read();
+      if (visit !== this.#visit || held === null) return;
       const read = readKept(held);
-      if (!read) return this.#become({ fault: { what: "held", said: null } });
-      // What was typed since stands before what was kept.
+      if (!read) return isUnread(null);
+      if (!isTaken()) return this.#become({ all: read });
+      // What was typed since stands before what was kept, and would be all that is.
       const now = this.#state.all;
-      this.#become({
-        all: [...read.filter((one) => !now.some((has) => sameAt(has, one))), ...now],
-      });
+      this.#hold([...read.filter((one) => !now.some((has) => sameAt(has, one))), ...now]);
     } catch (error) {
-      if (visit === this.#visit) this.#become({ fault: { what: "held", said: saidOf(error) } });
+      isUnread(saidOf(error));
     }
   }
 
@@ -132,6 +119,11 @@ export class Drafts {
     if (this.of(at)) this.#hold(this.#state.all.filter((one) => !sameAt(one, at)));
   }
 
+  /** The person wants none of what could not be read. */
+  discard(): void {
+    if (this.#state.unread !== null) this.#hold([]);
+  }
+
   /** The rounds are read again, and what they say is no longer to be saved. `saved` is what was just
    * written of one point, which is in the file whatever form the engine gave it. */
   meet(told: Told, saved: { at: At; words: Partial<Words> } | null = null): void {
@@ -154,7 +146,7 @@ export class Drafts {
 
   /** Keeps at once what is still to be kept, as the app closes. */
   keepNow(): Promise<void> {
-    return this.#safety.now();
+    return this.#kept.now();
   }
 
   /** What is typed for this point, less what its file says already. */
@@ -177,14 +169,12 @@ export class Drafts {
 
   /** They are these now, here and on the disk. */
   #hold(all: readonly Draft[]): void {
-    this.#become({ all });
+    this.#become({ all, unread: null });
     if (this.#root === null) return;
-    const copy = this.#copy(this.#root);
-    if (all.length === 0) copy.settled();
-    else copy.typed("", JSON.stringify({ all }));
+    const its = this.#kept.of(this.#root);
+    if (all.length === 0) its.drop();
+    else its.keep(JSON.stringify({ all }));
   }
-
-  readonly #copy = (project: string) => this.#safety.of({ project, file: FILE });
 
   #become(change: Partial<DraftsState>): void {
     this.#state = { ...this.#state, ...change };
@@ -211,6 +201,15 @@ export const homeless = (all: readonly Draft[], told: Told): Draft[] =>
     if (round && !round.readable) return false;
     return !round || (one.key !== NEW && !listed(round).some(({ key }) => key === one.key));
   });
+
+/** Whether something that was typed is there no more: it was saved, or the person wants none of it. */
+function hasLost(before: string, now: string): boolean {
+  const [was, is] = [readKept(before) ?? [], readKept(now) ?? []];
+  return was.some((one) => {
+    const left = is.find((its) => sameAt(its, one))?.typed ?? {};
+    return WORDS.some((name) => one.typed[name] !== undefined && left[name] === undefined);
+  });
+}
 
 function readKept(held: string): Draft[] | null {
   try {

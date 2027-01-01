@@ -18,10 +18,12 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
   ASSENTS,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -29,6 +31,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "../support/shell.ts";
 
@@ -96,10 +99,11 @@ async function ready(document: unknown = WITH_SERVE) {
     <App
       session={session}
       desk={new Desk(session)}
-      audit={new Audit(new Desk(session), FILES)}
+      audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
@@ -107,7 +111,7 @@ async function ready(document: unknown = WITH_SERVE) {
       recent={new Recent(KEPT)}
       drops={() => {}}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers, panelParts())}
       choose={choose}
     />,
   );

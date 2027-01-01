@@ -16,10 +16,12 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import { foreign, INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
   ASSENTS,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -27,6 +29,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "../support/shell.ts";
 
@@ -68,11 +71,12 @@ async function drawn(name: keyof typeof STATES) {
       session={session}
       desk={new Desk(session)}
       providers={providers}
-      panel={new Panel(session, providers)}
-      audit={new Audit(new Desk(session), FILES)}
+      panel={new Panel(new Turns(session), providers, panelParts())}
+      audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
@@ -126,7 +130,7 @@ test("the test of the catalogue finds a word written in a screen", () => {
 test("ready, it says which engine runs and what it can do", async () => {
   await drawn("ready");
   expect(screen.getByText(/9\.9\.9/)).toBeInTheDocument();
-  expect(screen.getByText(/3 commands/)).toBeInTheDocument();
+  expect(screen.getByText(/4 commands/)).toBeInTheDocument();
 });
 
 test("an engine that asks no model has no page for a panel, nor for the services that run one", async () => {

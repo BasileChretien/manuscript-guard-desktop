@@ -2,13 +2,15 @@
 
 import assert from "node:assert/strict";
 import { AiUses } from "../../src/ai-use/ai-use.ts";
+import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Builds } from "../../src/build/build.ts";
+import { CoAuthors } from "../../src/co-authors/co-authors.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Call } from "../../src/engine/client.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
-import type { Kept } from "../../src/project/recent.ts";
+import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { Assents } from "../../src/send/assents.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
@@ -46,6 +48,7 @@ export const DOCUMENT = {
     command("check", "run every gate"),
     command("audit", "read a paper"),
     command("review", "ask a panel"),
+    command("confidential", "keep somebody else's paper"),
   ],
   gates: [{ id: "G1" }],
   features: [{ id: "checks", stage: "check", commands: ["check", "audit"] }],
@@ -141,6 +144,8 @@ export const FILES: AuditFiles = {
     draft: "C:/temp/draft.md",
   }),
   save: async () => false,
+  note: async () => {},
+  drop: async () => {},
 };
 
 /** A folder in which nothing changes. */
@@ -148,6 +153,13 @@ export const WATCHER: Watcher = { watch: async () => {}, leave: async () => {} }
 
 /** No project was opened before, and what is opened now is forgotten. */
 export const KEPT: Kept = { read: async () => [], write: async () => {} };
+
+/** Of a test in which nobody opens a paper that somebody else wrote. */
+export const THEIR_FOLDER = new TheirFolder(
+  { run: () => assert.fail("no test here opens somebody else's paper") },
+  { marked: async () => null, copied: async () => false, ours: async () => [] },
+  new Recent(KEPT),
+);
 
 /** Of a test in which no paper is built. */
 export const BUILDS = new Builds(
@@ -165,6 +177,12 @@ export const AI_USES = new AiUses({
 export const ASSENTS = new Assents({
   run: () => assert.fail("no test here approves or signs anything"),
   own: () => assert.fail("no test here looks at who approved"),
+});
+
+/** Of a test in which nobody looks at the co-authors. */
+export const CO_AUTHORS = new CoAuthors({
+  run: () => assert.fail("no test here asks a co-author"),
+  own: () => assert.fail("no test here looks at where a co-author stands"),
 });
 /** Of a test in which no reviewer is answered. */
 export const ROUNDS = new Rounds(

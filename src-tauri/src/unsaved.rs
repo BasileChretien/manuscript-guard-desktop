@@ -199,14 +199,39 @@ pub fn write(path: &Path, text: &[u8]) -> Done<()> {
 
 /// The oldest goes first: where one of them cannot go yet, what stays is the newest.
 pub fn remove(path: &Path) -> Done<()> {
-    let folder = path.parent().unwrap_or(path);
-    for number in numbers(folder)?.remove(path).unwrap_or_default() {
-        match fs::remove_file(numbered(path, number)) {
-            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
-            _ => {}
+    numbers_of(path)?.into_iter().try_for_each(|number| remove_one(path, number))
+}
+
+/// Removes those from before the newest that is whole, which another program had when that one was made.
+/// Each goes that can, and the error is of one that cannot yet.
+pub fn remove_older(path: &Path) -> Done<()> {
+    let mut older = numbers_of(path)?;
+    while let Some(newest) = older.pop() {
+        match fs::read(numbered(path, newest)) {
+            Ok(text) if serde_json::from_slice::<Copy>(&text).is_ok() => break,
+            // Nothing takes the place of the others where the app ended while it wrote this one.
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            // There is none that could be older.
+            Err(_) if older.is_empty() => break,
+            Err(error) => return Err(error),
         }
     }
-    Ok(())
+    let left: Vec<_> =
+        older.into_iter().filter_map(|number| remove_one(path, number).err()).collect();
+    left.into_iter().next().map_or(Ok(()), Err)
+}
+
+fn numbers_of(path: &Path) -> Done<Vec<u64>> {
+    Ok(numbers(path.parent().unwrap_or(path))?.remove(path).unwrap_or_default())
+}
+
+/// That it is gone already is what was asked for.
+fn remove_one(path: &Path, number: u64) -> Done<()> {
+    match fs::remove_file(numbered(path, number)) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -414,6 +439,56 @@ mod tests {
     }
 
     #[test]
+    fn what_could_not_go_when_the_next_was_kept_goes_by_itself_once_it_can() {
+        let (_own, folder) = own();
+        one(&folder, "thrown away").unwrap();
+        let backup = open_elsewhere(&numbered(&its_path(&folder), 0), READ_IT);
+        one(&folder, "another").unwrap();
+        // One of them cannot go yet, and that is said. The other does not wait for it.
+        fs::write(numbered(&its_path(&folder), 2), HALF).unwrap();
+        one(&folder, "newest").unwrap();
+        fs::write(numbered(&its_path(&folder), 1), HALF).unwrap();
+        assert!(remove_older(&its_path(&folder)).is_err());
+        assert_eq!((texts(&folder), kept(&folder)), (vec!["newest".into()], vec![0, 3]));
+        drop(backup);
+        remove_older(&its_path(&folder)).unwrap();
+        assert_eq!((texts(&folder), kept(&folder)), (vec!["newest".into()], vec![3]));
+        // There is none before it any more, or none at all, and that is what was asked for.
+        remove_older(&its_path(&folder)).unwrap();
+        assert_eq!(texts(&folder), ["newest"]);
+        remove_older(&called(&folder, "C:\\two", "main.md")).unwrap();
+    }
+
+    #[test]
+    fn the_newest_whole_one_never_goes_as_one_that_is_older() {
+        let (_own, folder) = own();
+        one(&folder, "whole").unwrap();
+        // The app ended while it wrote the next.
+        fs::write(numbered(&its_path(&folder), 1), HALF).unwrap();
+        remove_older(&its_path(&folder)).unwrap();
+        assert_eq!(texts(&folder), ["whole"]);
+        // Whether the next is whole cannot be told while a scanner has it.
+        let scanner = open_elsewhere(&numbered(&its_path(&folder), 1), REMOVE_IT);
+        assert!(remove_older(&its_path(&folder)).is_err());
+        drop(scanner);
+        assert_eq!(texts(&folder), ["whole"]);
+        // Where none is whole there is nothing that takes their place.
+        fs::write(numbered(&its_path(&folder), 0), HALF).unwrap();
+        remove_older(&its_path(&folder)).unwrap();
+        assert_eq!(kept(&folder), [0, 1]);
+    }
+
+    #[test]
+    fn where_there_is_one_alone_none_is_said_to_be_older() {
+        let (_own, folder) = own();
+        one(&folder, "alone").unwrap();
+        let scanner = open_elsewhere(&numbered(&its_path(&folder), 0), REMOVE_IT);
+        remove_older(&its_path(&folder)).unwrap();
+        drop(scanner);
+        assert_eq!(texts(&folder), ["alone"]);
+    }
+
+    #[test]
     fn where_it_cannot_be_written_that_is_said_and_the_one_before_is_whole() {
         let (own, folder) = own();
         one(&folder, "before").unwrap();
@@ -459,6 +534,10 @@ mod tests {
                             .extend(OpenOptions::new().read(true).share_mode(may).open(path).ok());
                     }
                     (1, Some(_)) => elsewhere.clear(),
+                    // What another program has stays, and that is all this can say.
+                    (3, Some(_)) => {
+                        let _ = remove_older(&its_path(&folder));
+                    }
                     // The app ends while it writes the next one.
                     (2, Some(_)) => {
                         let number = numbers.last().unwrap() + 1;

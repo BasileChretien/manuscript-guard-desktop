@@ -290,13 +290,13 @@ test("the rounds that the page had written are given back, and are not read for 
   jobs[0]?.begin();
   await jobs[0]?.end(done(said()));
   const respond = CAPABLE.commands.find(({ name }) => name === "respond") as Command;
-  const asked = rounds.sent.start(respond, ROOT, { kind: "open", sent: null });
+  const asked = rounds.sent.start(respond, ROOT, { kind: "open", sent: [] });
   ends(done(said([round(1), round(2)])));
   expect(await asked).toBe(true);
   expect(rounds.state).toMatchObject({ told: TWO, old: false, doing: false });
   expect(jobs).toHaveLength(1);
   // Where it is not known what was written they are read, and once.
-  const again = rounds.sent.start(respond, ROOT, { kind: "open", sent: null });
+  const again = rounds.sent.start(respond, ROOT, { kind: "open", sent: [] });
   ends({ kind: "late" });
   expect(await again).toBe(false);
   expect(jobs).toHaveLength(2);

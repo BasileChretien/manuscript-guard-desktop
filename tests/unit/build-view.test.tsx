@@ -30,7 +30,9 @@ import {
 } from "../support/build.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import {
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -38,6 +40,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "../support/shell.ts";
 
@@ -106,10 +109,11 @@ async function ready(document: unknown = CAPABLE) {
     <App
       session={session}
       desk={new Desk(turns)}
-      audit={new Audit(new Desk(turns), FILES)}
+      audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
+      coAuthors={CO_AUTHORS}
       assents={new Assents(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
@@ -118,7 +122,7 @@ async function ready(document: unknown = CAPABLE) {
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, panelParts())}
     />,
   );
   const user = userEvent.setup();

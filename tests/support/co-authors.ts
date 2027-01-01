@@ -1,0 +1,170 @@
+// What the engine says of the co-authors of a paper, in the shape of its schemas `checker-status`,
+// `checker-build`, `checker-import` and `approve`.
+
+import type {
+  Approval,
+  Given,
+  Look,
+  Pages,
+  Person,
+  Recorded,
+  Returned,
+  Standing,
+} from "../../src/co-authors/told.ts";
+import type { Command } from "../../src/engine/capabilities.ts";
+import type { Outcome } from "../../src/engine/client.ts";
+import { done } from "./ai-use.ts";
+import { command } from "./shell.ts";
+
+export const ADA = "Ada Example";
+export const BLAISE = "Blaise Sample";
+export const CLEO = "Cléo 論";
+
+/** The engine's `checker`, by the arguments that the page is there for. */
+export const CHECKS: Command = {
+  ...command("checker", "send a co-author the numbers to check, and take their answers back"),
+  arguments: {
+    type: "object",
+    properties: {
+      verb: { type: "string", enum: ["build", "import"], "x-argv": { position: 0 } },
+      dry_run: { type: "boolean", "x-argv": { option: "--dry-run", sets: true } },
+    },
+    additionalProperties: false,
+    required: ["verb"],
+  },
+};
+/** The same as an engine has it that cannot look at a file before it records it. */
+export const CHECKS_BLINDLY: Command = {
+  ...CHECKS,
+  arguments: {
+    ...CHECKS.arguments,
+    properties: { verb: { type: "string", "x-argv": { position: 0 } } },
+  },
+};
+
+export const person = (by: string, more: Partial<Person> = {}): Person => ({
+  ...{ by, author: true, why: null, page: null, not_from_a_page: 0 },
+  answers: { ok: 0, wrong: 0, code: 0, unsure: 0 },
+  comments: { filed: 0, open: 0 },
+  ...more,
+});
+
+export const recorded = (more: Partial<Recorded> = {}): Recorded => ({
+  ...{ by: ADA, from_page: true, id: "1cab95912ebd", title: "2.6 — lit.background.ror" },
+  ...{ status: "wrong", note: "the source says 2.8" },
+  ...more,
+});
+
+/** Three authors, for whom no page is made yet. */
+export const NOBODY_YET: Standing = {
+  refused: null,
+  counts: { items: 12, outstanding: 12, already: 0 },
+  people: [person(ADA), person(BLAISE), person(CLEO)],
+  ...{ flags: [], disagreements: [], changed: [], earlier: [], gone: [] },
+  ...{ unread_comments: [], notes: [] },
+};
+
+/** The same once the first has answered from her page, and the second from none. */
+export const SOME_ANSWERED: Standing = {
+  ...NOBODY_YET,
+  counts: { items: 12, outstanding: 4, already: 2 },
+  people: [
+    person(ADA, {
+      page: {
+        built_on: "2026-12-29T18:21:48+09:00",
+        file: "checks/check-ada-example.html",
+        there: true,
+        asks_now: true,
+      },
+      answers: { ok: 7, wrong: 1, code: 0, unsure: 0 },
+      comments: { filed: 3, open: 2 },
+    }),
+    person(BLAISE, {
+      page: {
+        built_on: "2026-12-20T08:00:00+09:00",
+        file: "D:/sent/check-blaise-sample.html",
+        there: false,
+        asks_now: false,
+      },
+      answers: { ok: 1, wrong: 0, code: 1, unsure: 1 },
+      not_from_a_page: 3,
+    }),
+    person(CLEO),
+  ],
+  flags: [
+    recorded(),
+    recorded({
+      by: BLAISE,
+      from_page: false,
+      id: "two",
+      title: "The model",
+      status: "code",
+      note: "",
+    }),
+    recorded({ by: BLAISE, from_page: false, id: "three", title: "Smith 2020", status: "unsure" }),
+  ],
+};
+
+export const APPROVALS: Approval[] = [
+  { name: ADA, state: "approved", approved_on: "2026-12-30" },
+  { name: BLAISE, state: "earlier", approved_on: "2026-12-21" },
+  { name: CLEO, state: "none", approved_on: null },
+];
+
+export const PAGES: Pages = {
+  refused: null,
+  to: ADA,
+  pages: [
+    { by: ADA, path: "C:\\papers\\論文\\checks\\check-ada-example.html" },
+    { by: CLEO, path: "C:\\papers\\論文\\checks\\check-cleo.html" },
+  ],
+  ...{ left_out: [], works: [], for_coauthors_only: false, in_git: [], notes: [] },
+};
+
+export const given = (more: Partial<Given> = {}): Given => ({
+  ...{ id: "one", title: "2.6 — lit.background.ror", status: "ok", note: "" },
+  ...{ became: "counts", why: null, at: "2026-12-30T18:30:02+09:00", replaces: null },
+  ...more,
+});
+
+/** What the engine counts of these answers. */
+const countsOf = (answers: readonly Given[]) => {
+  const counts = { counts: 0, changed: 0, gone: 0, already: 0, "not-recorded": 0 };
+  for (const { became } of answers) counts[became] += 1;
+  return counts;
+};
+
+export const returned = (more: Partial<Returned> = {}): Returned => {
+  const answers = more.answers ?? [
+    given(),
+    given({ id: "two", title: "Smith 2020", status: "wrong", note: "it is another cohort" }),
+  ];
+  return {
+    ...{ file: "C:\\back\\answers-ada.json", by: ADA, says_by: ADA },
+    ...{ author: true, orcid_differs: false, comments: [], screened: { said: [] } },
+    page: {
+      built_for: ADA,
+      built_on: "2026-12-29T18:21:48+09:00",
+      file: "checks/check-ada-example.html",
+      asks_now: true,
+    },
+    ...more,
+    answers,
+    counts: countsOf(answers),
+  };
+};
+
+export const PRINT = "1acbf0747b736a54";
+export const look = (more: Partial<Look> = {}): Look => ({
+  ...{ refused: null, written: false, fingerprint: PRINT, files: [returned()], notes: [] },
+  ...more,
+});
+
+const of =
+  (schema: string) =>
+  (told: object, exit = 0) =>
+    done({ schema: `manuscript-guard/${schema}/1`, ...told }, exit);
+export const stands: (told: Standing, exit?: number) => Outcome = of("checker-status");
+export const makes: (told: Pages, exit?: number) => Outcome = of("checker-build");
+export const looks: (told: Look, exit?: number) => Outcome = of("checker-import");
+export const approved = (authors = APPROVALS): Outcome => of("approve")({ authors });
