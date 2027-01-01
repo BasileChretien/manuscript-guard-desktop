@@ -5,13 +5,14 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
 import { OutsideText } from "../quoted.tsx";
-import { type AuditFile, type AuditFiles, saidOf } from "../shell/audit-files.ts";
+import { type AuditFile, saidOf } from "../shell/audit-files.ts";
 
 interface Given {
   files: readonly AuditFile[];
   /** What the paper's file is called, for the name proposed. */
   paper: string;
-  save: AuditFiles["save"];
+  /** Gives whether the person chose a place. */
+  save: (which: AuditFile, name: string) => Promise<boolean>;
 }
 
 export function Save({ files, paper, save }: Given) {

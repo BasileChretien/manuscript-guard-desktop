@@ -18,25 +18,36 @@ export type Landing =
   | { to: "project"; folder: string }
   /** A paper, or none, and what its numbers come from. */
   | { to: "audit"; paper: string | null; outputs: string[] }
-  /** The revised version of a paper, for the form that asks for one. */
-  | { to: "again"; paper: string };
+  /** The revised version of a paper that somebody else wrote, whose folder is open. */
+  | { to: "again"; paper: string }
+  /** What a co-author sent back, for their page. */
+  | { to: "co-authors"; files: string[] };
 
 /** The form of the audit's page, where that is shown. */
 export interface Form {
   /** Whether it names a paper: what is dropped there and is no paper is where the numbers of one come
    * from. */
   named: boolean;
-  /** Whether it is for a revised version. */
-  again: boolean;
+  /** Whether the folder of a paper somebody else wrote is open there, to which a revised version can be
+   * added. */
+  held: boolean;
+  /** Whether two versions of that are compared, which takes nothing else. */
+  compares: boolean;
 }
+
+/** What the page that is shown takes: the audit's, by its form, and the co-authors' what they sent back. */
+export type Place = Form | "co-authors";
 
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
 /** What the engine reads both as a paper and as the output of an analysis. */
 const EITHER = /\.md$/i;
+/** What a co-author sends back: files of answers, or a Word file. */
+const ANSWERS = /\.json$/i;
+const WORD = /\.docx$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
 /** `null` where the app cannot tell what is meant. */
-export function landing(things: readonly Thing[], form: Form | null): Landing | null {
+export function landing(things: readonly Thing[], place: Place | null): Landing | null {
   const [first] = things;
   if (first === undefined) return null;
   const alone = things.length === 1;
@@ -44,9 +55,20 @@ export function landing(things: readonly Thing[], form: Form | null): Landing | 
     const folder = folderOf(first.path);
     return folder === null ? null : { to: "project", folder };
   }
+  if (place === "co-authors") {
+    if (alone && first.folder) return { to: "project", folder: first.path };
+    const isTaken = ({ path, folder }: Thing) =>
+      !folder && (ANSWERS.test(path) || (alone && WORD.test(path)));
+    return things.every(isTaken) ? { to: place, files: things.map((one) => one.path) } : null;
+  }
+  const form = place;
   const papers = things.filter((one) => !one.folder && PAPER.test(one.path));
-  // Of two, one can be the letter of the authors, and which it is is the person's to say.
-  if (form?.again) return alone && papers[0] ? { to: "again", paper: papers[0].path } : null;
+  if (form?.held) {
+    // Of two, one can be the letter of the authors, and which it is is the person's to say.
+    if (papers[0]) return alone ? { to: "again", paper: papers[0].path } : null;
+    if (form.compares) return null;
+    return { to: "audit", paper: null, outputs: things.map((one) => one.path) };
+  }
   const sure = papers.filter((one) => !EITHER.test(one.path));
   // The engine reads numbers from Markdown as well, so beside a paper that is what it is for.
   const [paper, another] = sure.length > 0 || form?.named ? sure : papers;

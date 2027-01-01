@@ -13,16 +13,21 @@ use std::path::Path;
 use std::sync::mpsc;
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2EnvironmentOptions,
+    COREWEBVIEW2_BROWSING_DATA_KINDS_GENERAL_AUTOFILL, CreateCoreWebView2EnvironmentWithOptions,
+    ICoreWebView2_13, ICoreWebView2Controller, ICoreWebView2EnvironmentOptions,
+    ICoreWebView2Profile2,
 };
-use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
+use webview2_com::{
+    ClearBrowsingDataCompletedHandler, CoreWebView2EnvironmentOptions,
+    CreateCoreWebView2EnvironmentCompletedHandler,
+};
 use windows::Win32::Foundation::{E_POINTER, E_UNEXPECTED};
 use windows::Win32::Globalization::{
     GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES,
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::SystemServices::LOCALE_NAME_MAX_LENGTH;
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{HSTRING, Interface, PCWSTR};
 
 pub use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment;
 
@@ -73,6 +78,20 @@ pub fn environment(folder: &Path) -> Result<ICoreWebView2Environment, Fault> {
         )?;
     }
     Ok(webview2_com::wait_with_pump(told)??)
+}
+
+/// Has the web view remove what was typed in a form and kept, to be offered again. It answers before that
+/// is done. To be called on the thread of the windows.
+#[allow(unsafe_code)]
+pub fn forget_typed(controller: &ICoreWebView2Controller) -> Result<(), Fault> {
+    let done = ClearBrowsingDataCompletedHandler::create(Box::new(|outcome| outcome));
+    // SAFETY: each is asked of the one before it, which is counted by reference, and so is the handler.
+    unsafe {
+        let profile = controller.CoreWebView2()?.cast::<ICoreWebView2_13>()?.Profile()?;
+        let typed = COREWEBVIEW2_BROWSING_DATA_KINDS_GENERAL_AUTOFILL;
+        profile.cast::<ICoreWebView2Profile2>()?.ClearBrowsingData(typed, &done)?;
+    }
+    Ok(())
 }
 
 #[allow(unsafe_code)]

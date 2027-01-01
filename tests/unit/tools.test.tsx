@@ -22,6 +22,7 @@ import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -29,6 +30,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "../support/shell.ts";
 
@@ -96,10 +98,11 @@ async function ready(document: unknown = WITH_SERVE) {
     <App
       session={session}
       desk={new Desk(session)}
-      audit={new Audit(new Desk(session), FILES)}
+      audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
