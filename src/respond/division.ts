@@ -37,8 +37,9 @@ export type LeftOutOf = {
   doubts: Doubt[];
   /** Why it is no point, in the engine's words, or `null` where the person left it out. */
   says: string | null;
-  /** The point it was, where the person left it out. The engine reads nothing of this. */
-  was?: Known;
+  /** The point it was, where the person left it out, and what was not sure of that. The engine reads
+   * nothing of this. */
+  was?: Known & { doubts: Doubt[] };
 };
 
 export type Piece = PointOf | LeftOutOf;
@@ -70,7 +71,7 @@ function readPiece(json: unknown): Piece | null {
   const doubts = every(json.doubts, readDoubt);
   if (!doubts) return null;
   if (kind === "left-out") {
-    const was = readKnown(json.was);
+    const was = readWas(json.was);
     return says === null || isText(says) ? { kind, text, doubts, says, ...(was && { was }) } : null;
   }
   const known = readKnown(json);
@@ -81,6 +82,12 @@ function readKnown(json: unknown): Known | null {
   if (!isObject(json)) return null;
   const { reviewer, id, label } = json;
   return isPlain(reviewer) && isPlain(id) && isPlain(label) ? { reviewer, id, label } : null;
+}
+
+/** One that was kept before its doubts were has none here. */
+function readWas(json: unknown): LeftOutOf["was"] | null {
+  const known = readKnown(json);
+  return known && { ...known, doubts: (isObject(json) && every(json.doubts, readDoubt)) || [] };
 }
 
 /** Most points of a letter without numbers have no label, and a name can be empty as it is typed. */
@@ -120,23 +127,30 @@ export function takeIn(division: Division, at: number): Division {
 
 /** What is not sure of one of them is not sure of them together: whether it is settled is the person's to
  * say (`settle`). */
-const together = (pieces: readonly Piece[]) => {
-  const doubts = pieces.flatMap((piece) => piece.doubts);
-  return {
-    text: pieces.map(({ text }) => text).join(""),
-    doubts: [...new Map(doubts.map((doubt) => [doubt.code, doubt])).values()],
-  };
-};
+const together = (pieces: readonly Piece[]) => ({
+  text: pieces.map(({ text }) => text).join(""),
+  doubts: unsureOf(...pieces),
+});
 
-/** The point at `at` as two, the second of which begins here in its text. */
+/** What is not sure of these in a point, each thing once. One that was left out asks for no look, and what
+ * was not sure of it comes back with its words. */
+function unsureOf(...pieces: readonly Piece[]): Doubt[] {
+  const doubts = pieces.flatMap((piece) => {
+    return (piece.kind === "left-out" && piece.was ? piece.was : piece).doubts;
+  });
+  return [...new Map(doubts.map((doubt) => [doubt.code, doubt])).values()];
+}
+
+/** The point at `at` as two, the second of which begins here in its text. What was not sure of it can be
+ * so of each of them, and both keep it. */
 export function split(division: Division, at: number, offset: number): Division {
   const one = division.pieces[at];
   if (one?.kind !== "point") return division;
   const begins = Math.max(offset, 0);
   const [text, rest] = [one.text.slice(0, begins), one.text.slice(begins)];
   if (!hasWords(text, one.label) || rest.trim() === "") return division;
-  const second = { ...one, text: rest, doubts: [], label: "", id: free(division, one) };
-  return become(division, at, at + 1, { ...one, text, doubts: [] }, second);
+  const second = { ...one, text: rest, label: "", id: free(division, one) };
+  return become(division, at, at + 1, { ...one, text }, second);
 }
 
 /** Whether there are words in it beside the reviewer's number. */
@@ -159,8 +173,8 @@ const SENTENCES = new Intl.Segmenter(undefined, { granularity: "sentence" });
 export function leaveOut(division: Division, at: number): Division {
   const one = division.pieces[at];
   if (one?.kind !== "point") return division;
-  const { text, reviewer, id, label } = one;
-  const was = { reviewer, id, label };
+  const { text, reviewer, id, label, doubts } = one;
+  const was = { reviewer, id, label, doubts };
   return become(division, at, at + 1, { kind: "left-out", text, doubts: [], says: null, was });
 }
 
@@ -172,7 +186,7 @@ export function makePoint(division: Division, at: number): Division {
   const known = was
     ? { ...was, id: isTaken(division, was) ? free(division, was) : was.id }
     : newAt(division, at);
-  return become(division, at, at + 1, { kind: "point", text, doubts: [], ...known });
+  return become(division, at, at + 1, { kind: "point", text, ...known, doubts: unsureOf(one) });
 }
 
 /** By the reviewer of the point nearest above it, or else below. */

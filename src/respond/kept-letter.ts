@@ -21,6 +21,26 @@ export interface LetterStore extends ProjectStore {
 /** What stands for the name of a file where a copy of the paper's text has one. */
 const FILE = "letter";
 
+/** What Windows says of each thing that is not as it is to be, and `null` where it is. */
+interface Faults {
+  /** The letter could not be kept. */
+  notKept: string | null;
+  /** The last letter is over, and could not go. */
+  last: string | null;
+  /** One is over whose place another took, and could not go. */
+  before: string | null;
+  /** What was kept before the app began could not go, and may be of a letter that is over. */
+  earlier: string | null;
+}
+
+/** A project of which something is kept that is to go, and could not yet. */
+export interface Stays {
+  project: string;
+  said: string;
+  /** Whether it is known to be of a letter that is over. */
+  isOver: boolean;
+}
+
 /** That of one project. */
 export class KeptLetter {
   readonly project: string;
@@ -29,8 +49,11 @@ export class KeptLetter {
   readonly #copy: SafetyCopy;
   /** Has none to keep: it tries until what was there before is gone. */
   readonly #older: SafetyCopy;
-  #notKept: string | null = null;
-  #notGone: string | null = null;
+  #faults: Faults = { notKept: null, last: null, before: null, earlier: null };
+  /** Whether all that is there is known, as it is not while there can be some from before the app began. */
+  #isKnown = false;
+  /** How many times one was kept since. */
+  #times = 0;
 
   constructor(project: string, store: LetterStore, tell: () => void) {
     this.project = project;
@@ -44,13 +67,19 @@ export class KeptLetter {
 
   /** Why the letter could not be kept the last time, where it could not. */
   get notKept(): string | null {
-    return this.#notKept;
+    return this.#faults.notKept;
   }
 
   /** Why one that is over is still on this computer, where it is: the person threw it away, or its points
    * are in the round. */
   get notGone(): string | null {
-    return this.#notGone;
+    return this.#faults.last ?? this.#faults.before;
+  }
+
+  /** Why what was kept before the app began is still on this computer, where it is, beside the letter that
+   * is there. It can be an older state of that one, or of one that is over. Never with `notGone`. */
+  get earlier(): string | null {
+    return this.#faults.earlier;
   }
 
   /** The letter is this now. */
@@ -88,35 +117,47 @@ export class KeptLetter {
       this.#become({ notKept: saidOf(error) });
       throw error;
     }
-    this.#become({ notKept: null });
+    this.#times += 1;
+    // The one that could not go is now the one before.
+    const { last, before } = this.#faults;
+    this.#become({ notKept: null, last: null, before: last ?? before });
     this.#older.settled();
   };
 
   readonly #drop = async (): Promise<void> => {
+    // All that is there is over now, whether it goes at once or not.
+    this.#isKnown = true;
     try {
       await this.#store.drop(this.project);
     } catch (error) {
-      this.#become({ notGone: saidOf(error) });
+      this.#become({ last: saidOf(error), earlier: null });
       throw error;
     }
-    this.#become({ notGone: null });
+    this.#become({ last: null, before: null, earlier: null });
   };
 
   readonly #dropOlder = async (): Promise<void> => {
+    const times = this.#times;
     try {
       await this.#store.dropOlder(this.project);
     } catch (error) {
+      const said = saidOf(error);
       // An older state of the letter that is there is no other letter, and goes without a word.
-      if (this.#notGone !== null) this.#become({ notGone: saidOf(error) });
+      if (this.#faults.before !== null) this.#become({ before: said });
+      else if (!this.#isKnown) this.#become({ earlier: said });
       throw error;
     }
-    this.#become({ notGone: null });
+    this.#isKnown = true;
+    // Another letter can have become the one before meanwhile, and is tried next.
+    const { before } = this.#faults;
+    this.#become({ earlier: null, before: times === this.#times ? null : before });
   };
 
-  #become({ notKept = this.#notKept, notGone = this.#notGone }): void {
-    if (notKept === this.#notKept && notGone === this.#notGone) return;
-    [this.#notKept, this.#notGone] = [notKept, notGone];
-    this.#tell();
+  #become(change: Partial<Faults>): void {
+    const was = this.#faults;
+    this.#faults = { ...was, ...change };
+    const names = Object.keys(change) as (keyof Faults)[];
+    if (names.some((name) => was[name] !== this.#faults[name])) this.#tell();
   }
 }
 
@@ -141,11 +182,12 @@ export class KeptLetters {
     return letter;
   }
 
-  /** The projects whose letter is over and could not go yet, and what Windows says of each. */
-  get notGone(): { project: string; said: string }[] {
-    return this.#all.flatMap(({ project, notGone: said }) =>
-      said === null ? [] : [{ project, said }],
-    );
+  /** What could not go yet, of all the projects. */
+  get stays(): Stays[] {
+    return this.#all.flatMap(({ project, notGone, earlier }) => {
+      const said = notGone ?? earlier;
+      return said === null ? [] : [{ project, said, isOver: notGone !== null }];
+    });
   }
 
   async now(): Promise<void> {
