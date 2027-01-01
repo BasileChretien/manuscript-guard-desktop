@@ -30,6 +30,7 @@
     "allow-letter-held",
     "allow-letter-keep",
     "allow-letter-drop",
+    "allow-letter-older-drop",
     "allow-answers-held",
     "allow-answers-keep",
     "allow-answers-drop",
