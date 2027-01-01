@@ -163,7 +163,12 @@ function Changes({
   const isPoint = piece.kind === "point";
   const starts = startsIn(piece);
   const next = nextPoint(division, at);
-  const isOthers = isPoint && next !== null && next.reviewer !== piece.reviewer;
+  const joins = ({ reviewer }: Name) => {
+    if (isPoint && reviewer === piece.reviewer) return t("respond.letter.join");
+    // The person can have taken its name away.
+    if (reviewer === "") return t("respond.letter.join_unnamed");
+    return t("respond.letter.join_other", { reviewer });
+  };
   const taken = takeIn(division, at);
   const act = (says: string, press: () => void) => (
     <Button className="quiet-button" onPress={press}>
@@ -184,13 +189,7 @@ function Changes({
       <div className="buttons">
         {piece.doubts.length > 0 &&
           act(t("respond.letter.right"), () => take(settle(division, at)))}
-        {next &&
-          act(
-            isOthers
-              ? t("respond.letter.join_other", { reviewer: next.reviewer })
-              : t("respond.letter.join"),
-            () => take(join(division, at)),
-          )}
+        {next && act(joins(next), () => take(join(division, at)))}
         {starts.length > 0 && asks("split", t("respond.letter.split"))}
         {isPoint && asks("rename", t("respond.letter.rename"))}
         {isPoint && act(t("respond.letter.leave_out"), () => take(leaveOut(division, at)))}

@@ -120,6 +120,9 @@ test("a point is split where a sentence of it begins, and the second has a name 
   ]);
   expect(at(two, 4)).toMatchObject({ label: "" });
   expect(whole(two)).toBe(LETTER);
+  // What is not sure of it can be so of each of the two.
+  const unsure = split(DIVISION, 6, startsIn(at(DIVISION, 6))[0]?.offset as number);
+  expect([at(unsure, 6).doubts, at(unsure, 7).doubts]).toEqual([[NO_NUMBER], [NO_NUMBER]]);
   // Of a letter in Japanese too, which has no space after a sentence.
   expect(startsIn(at(DIVISION, 6)).map(({ words }) => words)).toEqual(["平均も示してください。"]);
 });
@@ -149,8 +152,9 @@ test("a point can be left out, and what was left out made a point or added to th
   const without = leaveOut(DIVISION, 2);
   expect(at(without, 2)).toMatchObject({ kind: "left-out", says: null, doubts: [] });
   const back = makePoint(without, 2);
-  // It is the point it was, which the person has looked at now.
-  expect(at(back, 2)).toEqual({ ...at(DIVISION, 2), doubts: [] });
+  // It is the point it was, with what the engine is not sure of.
+  expect(at(DIVISION, 2).doubts).toEqual([BEFORE]);
+  expect(at(back, 2)).toEqual(at(DIVISION, 2));
   // One that the engine left out takes the reviewer of the point nearest to it, and a name that is free.
   expect(at(makePoint(DIVISION, 7), 7)).toMatchObject({ reviewer: "reviewer-2", id: "2.1b" });
   const more = takeIn(DIVISION, 5);
@@ -173,6 +177,33 @@ test("a point that was left out is the same reviewer's, with its number, once it
   const given = rename(leaveOut(DIVISION, 4), 3, { reviewer: "reviewer-1", id: "1.2" });
   expect(at(makePoint(given, 4), 4)).toMatchObject({ id: "1.2b", label: "2. " });
   expect(whole(makePoint(given, 4))).toBe(LETTER);
+});
+
+test("what is not sure of a point that was left out comes back with its words, wherever they go", () => {
+  const without = leaveOut(DIVISION, 2);
+  // To the point above it, and into one with the points on both sides of it.
+  const last = leaveOut(DIVISION, 6);
+  expect(at(takeIn(takeIn(last, 5), 5), 4).doubts).toEqual([NO_NUMBER]);
+  const pieces = [ONE, { ...ONE, id: "2", doubts: [NO_NUMBER] }, { ...ONE, id: "3" }];
+  const three = readDivision(divided({ pieces })) as Division;
+  expect(at(join(leaveOut(three, 1), 0), 0).doubts).toEqual([NO_NUMBER]);
+  // Also where the app was closed meanwhile.
+  const kept = readDivision(JSON.parse(JSON.stringify(without))) as Division;
+  expect(at(makePoint(kept, 2), 2)).toEqual(at(DIVISION, 2));
+  // One that was kept by the app of before this was known is read as it was then.
+  const was = { reviewer: "reviewer-1", id: "1.0", label: "" };
+  const before = { ...at(without, 2), was };
+  const older = readDivision(divided({ pieces: [before] })) as Division;
+  expect(at(makePoint(older, 0), 0)).toMatchObject({ ...was, doubts: [] });
+  // What the person has settled stays so.
+  expect(at(makePoint(leaveOut(settle(DIVISION, 2), 2), 2), 2).doubts).toEqual([]);
+});
+
+test("what the engine left out and was not sure of is not sure as a point either", () => {
+  const TITLE = { code: "title-guessed", says: "This line was taken as a title." };
+  const pieces = [{ kind: "left-out", text: "Typos\n", doubts: [TITLE], says: "a heading" }];
+  const one = readDivision(divided({ pieces })) as Division;
+  expect(at(makePoint(one, 0), 0).doubts).toEqual([TITLE]);
 });
 
 test("a letter in which the engine found no point can be given one", () => {

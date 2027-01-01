@@ -146,6 +146,13 @@ describe("the letter of the journal", () => {
         await until("the next one is kept", () => held().length === 2 || undefined);
         await says(/^The letter that was here before could not be removed/);
         await readable(app.page, "a letter beside one that could not be removed");
+        // The app knows no more which of the two it was, and says that one is there all the same.
+        const close = await app.readyToClose();
+        await close();
+        await begin();
+        await says(/^An earlier copy could not be removed from this computer yet\./);
+        await readable(app.page, "a letter beside an earlier copy");
+        assert.equal(held().length, 2);
       } finally {
         await letGo();
       }

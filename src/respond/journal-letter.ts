@@ -7,7 +7,7 @@ import type { Answer, EngineClient, JobEvent, Outcome, RunningJob } from "../eng
 import { isObject } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
 import { type Division, readDivision, whole } from "./division.ts";
-import { KeptLetters, type LetterStore } from "./kept-letter.ts";
+import { KeptLetters, type LetterStore, type Stays } from "./kept-letter.ts";
 import type { Round } from "./told.ts";
 
 /** What is kept of it: the letter as it came, and as it is divided now. */
@@ -32,8 +32,6 @@ type Doing = "held" | "dividing" | "entering";
 
 /** What was asked for and did not go well. */
 export type Fault =
-  /** What was kept could not be read. `said` is `null` where it is not for Windows' sake. */
-  | { what: "held"; said: string | null }
   | { what: "dividing"; outcome: Outcome; printed: string }
   | { what: "entering"; outcome: Outcome }
   /** The round was saved since it was read. */
@@ -48,19 +46,25 @@ export interface LetterState {
   canStop: boolean;
   canUndo: boolean;
   failed: Fault | null;
+  /** One is kept and could not be read, and no other has taken its place. `said` is `null` where it is not
+   * for Windows' sake. */
+  unread: { said: string | null } | null;
   /** The round its points went in, how many they were, and how many it had already. */
   entered: { round: number; added: number; kept: number } | null;
   /** Why the letter could not be kept the last time, where it could not. */
   notKept: string | null;
   /** Why the one that was here before it is still on this computer, where it is. */
   notGone: string | null;
-  /** The other projects of which one is, and what Windows says of each. */
-  elsewhere: readonly { project: string; said: string }[];
+  /** Why what was kept before the app began is, where it may be of a letter that is over. */
+  earlier: string | null;
+  /** What is of the other projects. */
+  elsewhere: readonly Stays[];
 }
 
 const NONE: LetterState = {
   ...{ doing: null, canStop: false, division: null, canUndo: false },
-  ...{ failed: null, entered: null, notKept: null, notGone: null, elsewhere: [] },
+  ...{ failed: null, unread: null, entered: null },
+  ...{ notKept: null, notGone: null, earlier: null, elsewhere: [] },
 };
 
 /** The engine's own codes for a round that was not written. */
@@ -102,7 +106,9 @@ export class JournalLetter {
 
   /** The person comes to the page of this project, where the letter is as they left it. */
   async enter(root: string): Promise<void> {
-    if (this.#isAt(root) && this.#state.failed?.what !== "held") return;
+    // One that could not be read is tried again, unless another is on its way to take its place.
+    const isToRead = this.#state.unread !== null && this.#state.doing === null;
+    if (this.#isAt(root) && !isToRead) return;
     this.#visit += 1;
     this.#root = root;
     // Nobody would hear what comes of a file that is still being read for the last one.
@@ -113,33 +119,38 @@ export class JournalLetter {
     const visit = this.#visit;
     // That of the project they left does not wait for its time.
     void this.#kept.now();
-    const { letter, failed } = await this.#held(root);
+    const { letter, unread } = await this.#held(root);
     // It can be read more slowly than that of the project they went to since.
     if (visit !== this.#visit) return;
     if (letter) this.#text = letter.text;
     const isEntering = this.#entering.some((one) => samePath(one, root));
     const division = letter?.division ?? null;
-    this.#become({ doing: isEntering ? "entering" : null, division, failed });
+    // Why its points were not put in the round can have been heard meanwhile, and stays.
+    this.#become({ doing: isEntering ? "entering" : null, division, unread });
   }
 
-  async #held(root: string): Promise<{ letter: Letter | null; failed: Fault | null }> {
+  async #held(root: string): Promise<{ letter: Letter | null } & Pick<LetterState, "unread">> {
     try {
       const held = await this.#kept.of(root).read();
       const letter = held === null ? null : readKept(held);
       const isUnread = held !== null && letter === null;
-      return { letter, failed: isUnread ? { what: "held", said: null } : null };
+      return { letter, unread: isUnread ? { said: null } : null };
     } catch (error) {
-      return { letter: null, failed: { what: "held", said: saidOf(error) } };
+      return { letter: null, unread: { said: saidOf(error) } };
     }
   }
 
   readonly #isAt = (root: string): boolean => this.#root !== null && samePath(this.#root, root);
 
   /** What of the letters could not be kept, and what could not go. */
-  #onDisk(): Pick<LetterState, "notKept" | "notGone" | "elsewhere"> {
-    const { notKept = null, notGone = null } = this.#root === null ? {} : this.#kept.of(this.#root);
-    const elsewhere = this.#kept.notGone.filter(({ project }) => !this.#isAt(project));
-    return { notKept, notGone, elsewhere };
+  #onDisk(): Pick<LetterState, "notKept" | "notGone" | "earlier" | "elsewhere"> {
+    const its = this.#root === null ? null : this.#kept.of(this.#root);
+    return {
+      notKept: its?.notKept ?? null,
+      notGone: its?.notGone ?? null,
+      earlier: its?.earlier ?? null,
+      elsewhere: this.#kept.stays.filter(({ project }) => !this.#isAt(project)),
+    };
   }
 
   /** Has the engine divide what was pasted. */
@@ -214,7 +225,7 @@ export class JournalLetter {
   /** The letter is this now, here and on the disk. */
   #hold(division: Division): void {
     if (this.#root === null) return;
-    this.#become({ division, canUndo: this.#past.length > 0, failed: null });
+    this.#become({ division, canUndo: this.#past.length > 0, failed: null, unread: null });
     this.#kept.of(this.#root).keep(JSON.stringify({ text: this.#text, division }));
   }
 
