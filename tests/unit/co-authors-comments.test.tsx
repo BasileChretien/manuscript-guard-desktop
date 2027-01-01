@@ -114,6 +114,18 @@ describe("what the engine says", () => {
 describe("the page", () => {
   afterEach(async () => void (await i18n.changeLanguage("en")));
 
+  test("does not say that there is none where a record could not be read", async () => {
+    const said = reviews([]);
+    const why = "reviews/comments/ada-example-manuscript.yaml: what is written cannot be read";
+    const json = {
+      ...(said as { json: object }).json,
+      findings: [found("comments-unreadable", why)],
+    };
+    await page(done(json));
+    expect(screen.getByText(why, { exact: false })).toBeVisible();
+    expect(says("none")).toBeNull();
+  });
+
   test("says that there is none, and how one comes", async () => {
     await shows();
     expect(says("none")).toBeVisible();

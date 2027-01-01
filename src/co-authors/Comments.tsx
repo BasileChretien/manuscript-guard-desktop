@@ -59,9 +59,16 @@ function useHeld(reviews: Reviews): boolean {
 
 function Records({ told, ...answering }: { told: Told } & Answering) {
   const { t } = useTranslation();
-  const { comments } = told;
+  const { comments, findings } = told;
+  // A record that cannot be read is in no list but this one. What is said of a round is the panel's page's.
+  const ofRecords = findings.filter(({ code }) => code.startsWith("comments-"));
   return (
     <>
+      <Checked
+        findings={ofRecords}
+        folder={answering.folder}
+        label={t("co_authors.comments.checked_all")}
+      />
       <NotSaved
         {...answering}
         points={comments.flatMap((one) => placedIn(one))}
@@ -69,7 +76,7 @@ function Records({ told, ...answering }: { told: Told } & Answering) {
       />
       <LeftTyped {...answering} points={answerablesOf(told)} />
       {comments.length === 0 ? (
-        <p>{t("co_authors.comments.none")}</p>
+        ofRecords.length === 0 && <p>{t("co_authors.comments.none")}</p>
       ) : (
         <>
           <p>{t("co_authors.comments.says")}</p>

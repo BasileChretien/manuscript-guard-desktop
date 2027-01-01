@@ -5,11 +5,15 @@ import type { Answer, EngineClient } from "./client.ts";
 
 export type Format = "markdown" | "latex";
 
+/** What a file is, in the order the engine lists them. The covering letter goes with the paper, and is no
+ * part of it. */
+export const PARTS = ["main", "supplement", "letter"] as const;
+
 /** A file of the text that can be edited. */
 export interface TextFile {
   /** Its name as the engine gives it, to be given back so. */
   file: string;
-  part: "main" | "supplement";
+  part: (typeof PARTS)[number];
   format: Format;
   /** `null` where it cannot be read at this moment. */
   digest: string | null;
@@ -121,9 +125,9 @@ function readFiles(value: unknown): TextFiles | null {
 }
 
 function readFile(value: unknown): TextFile | null {
-  const { file, part, format, digest, named_by } = fields(value);
-  if (!isText(file) || !isTextOrNull(digest) || !isTextOrNull(named_by)) return null;
-  if (part !== "main" && part !== "supplement") return null;
+  const { file, format, digest, named_by, ...given } = fields(value);
+  const part = PARTS.find((one) => one === given.part);
+  if (!isText(file) || !isTextOrNull(digest) || !isTextOrNull(named_by) || !part) return null;
   if (format !== "markdown" && format !== "latex") return null;
   return { file, part, format, digest, namedBy: named_by };
 }

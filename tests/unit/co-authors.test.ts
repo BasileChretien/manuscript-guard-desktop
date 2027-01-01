@@ -7,6 +7,7 @@ import type { Standing } from "../../src/co-authors/told.ts";
 import { answerIn, hasNew, isOlder, toSee } from "../../src/co-authors/told.ts";
 import type { Outcome } from "../../src/engine/client.ts";
 import type { Commented } from "../../src/panel/comments.ts";
+import { answerablesOf } from "../../src/panel/told.ts";
 import { done, engine, project, ROOT, settled } from "../support/ai-use.ts";
 import {
   ADA,
@@ -475,6 +476,38 @@ test("where those of another paper were read meanwhile, these are read again, on
   await page.ends(reviews([]));
   expect(wrote.state.folder).toBe("C:/papers/two");
   expect(readings(page)).toHaveLength(4);
+});
+
+test("an answer that ends in another paper does not put that paper's comments here", async () => {
+  const OTHER = "C:/papers/two";
+  const one = engine();
+  const panel = panelOf(one.turns);
+  void panel.wrote.look(OTHER);
+  await settled();
+  await one.ends(reviews([commented()]));
+  const [point] = panel.wrote.state.told ? answerablesOf(panel.wrote.state.told) : [];
+  if (!point) throw new Error("no comment");
+  void panel.answers.write(OTHER, point, { kind: "done", words: "We say so now." });
+  await settled();
+  const saving = one.jobs.at(-1);
+  // It waits for the tool of an agent. The person goes to another paper, which has no comment.
+  const leave = new CoAuthors(one.turns, panel).of(ROOT).enter(project());
+  await settled();
+  const ends = (of: typeof saving, how: Outcome) => {
+    of?.end(how);
+    return settled();
+  };
+  await ends(one.jobs.at(-1), stands(NOBODY_YET));
+  await ends(one.jobs.at(-1), approved());
+  await ends(saving, done(null, 2));
+  for (const each of one.jobs.filter(({ job }) => job.command === "review").slice(1))
+    await ends(each, reviews(each.job.folder === OTHER ? [commented()] : []));
+  for (const each of one.jobs.slice(4))
+    await ends(each, reviews(each.job.folder === OTHER ? [commented()] : []));
+  await settled();
+  expect(panel.wrote.state.folder).toBe(ROOT);
+  expect(panel.wrote.state.told?.comments).toEqual([]);
+  leave();
 });
 
 test("a change that comes while they are being read is not missed", async () => {
