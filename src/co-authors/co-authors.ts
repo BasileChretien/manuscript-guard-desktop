@@ -14,6 +14,7 @@ import {
   type Approval,
   approvalsOf,
   canHavePage,
+  hasNew,
   type Look,
   lookOf,
   type Pages,
@@ -278,8 +279,9 @@ function cameOf(came: Came, done: NotDone): Came {
   const look = lookOf(done.outcome);
   if (look) {
     const went = look.refused?.code === "not-agreed" ? "changed" : "refused";
-    // Notes that could not be kept are refused beside them, in `files`, and the import is not.
-    const isRecorded = look.written && look.refused === null;
+    // Notes that could not be kept are refused beside them, in `files`, and the import is not: the engine
+    // says that it wrote, of a file with nothing else too.
+    const isRecorded = look.written && look.refused === null && hasNew(look);
     return { ...came, look, failed: null, went: isRecorded ? "recorded" : went };
   }
   // With nothing known of it, what was shown is no longer what a yes would be to.

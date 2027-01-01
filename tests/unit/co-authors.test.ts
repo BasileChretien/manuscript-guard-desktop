@@ -373,9 +373,12 @@ test("each answer that is not a plain yes is to be seen, and what is recorded al
     given({ id: "by hand", status: "maybe", became: "not-recorded" }),
     given({ id: "taken back", replaces }),
     given({ id: "known", status: "wrong", became: "already" }),
+    // Their page takes a word beside a yes, and it is recorded with it.
+    given({ id: "yes, but", note: "right, but the source rounds to 2.7" }),
+    given({ id: "only spaces", note: " \n" }),
   ];
   expect(toSee(returned({ answers })).map(({ id }) => id)).toEqual([
-    ...["wrong", "unsure", "changed", "by hand", "taken back"],
+    ...["wrong", "unsure", "changed", "by hand", "taken back", "yes, but"],
   ]);
   expect(answerIn("maybe")).toBeNull();
   expect(answerIn("code")).toBe("code");

@@ -430,13 +430,22 @@ test("where only a part could be recorded, that is said of what is shown, with w
   expect(screen.queryByText(words("co_authors.file.see"))).toBeNull();
 });
 
+test("what is written beside a yes is shown before it is recorded", async () => {
+  const { back } = await page();
+  const note = "right, but the table says 41";
+  await back(look({ files: [returned({ answers: [given({ note })] })] }));
+  const see = screen.getByRole("list", { name: words("co_authors.file.see") });
+  expect(within(see).getByText(note)).toBeInTheDocument();
+  expect(yes()).toBeInTheDocument();
+});
+
 test("notes that could not be written are not said to be recorded", async () => {
   const { back, ends, press, stand } = await page();
   await back(look({ files: [returned({ answers: [], comments: [NOTED] })] }));
   await press(words(YES));
   const refused = "the record is open in another program";
   const comments = [{ ...NOTED, filed: [], already: 0, reworded: [], refused }];
-  await ends(looks(look({ files: [returned({ answers: [], comments })] }), 1));
+  await ends(looks(look({ files: [returned({ answers: [], comments })], written: true }), 1));
   await stand(NOBODY_YET);
   expect(screen.queryByRole("heading", { name: words("co_authors.look.recorded") })).toBeNull();
   expect(screen.getByRole("alert")).toHaveTextContent(words("co_authors.look.not_recorded"));
