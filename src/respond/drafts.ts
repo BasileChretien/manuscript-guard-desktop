@@ -75,19 +75,24 @@ export class Drafts {
     const visit = this.#visit;
     this.#root = root;
     this.#become({ ...NONE, ...this.#kept.seenFrom(root) });
+    // What is typed before the rest is there takes its place on the disk, and so does dropping that again.
+    const isTaken = () => this.#state.all !== NONE.all;
+    const isUnread = (said: string | null) => {
+      if (visit === this.#visit && !isTaken()) this.#become({ unread: { said } });
+    };
     // That of the project they left does not wait for its time.
     void this.#kept.now();
     try {
       const held = await this.#kept.of(root).read();
       if (visit !== this.#visit || held === null) return;
       const read = readKept(held);
-      if (!read) return this.#become({ unread: { said: null } });
+      if (!read) return isUnread(null);
+      if (!isTaken()) return this.#become({ all: read });
       // What was typed since stands before what was kept, and would be all that is.
       const now = this.#state.all;
-      if (now.length === 0) return this.#become({ all: read });
       this.#hold([...read.filter((one) => !now.some((has) => sameAt(has, one))), ...now]);
     } catch (error) {
-      if (visit === this.#visit) this.#become({ unread: { said: saidOf(error) } });
+      isUnread(saidOf(error));
     }
   }
 
