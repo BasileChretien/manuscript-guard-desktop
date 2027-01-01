@@ -21,6 +21,8 @@ export interface CameFor {
   /** The way back there: what its button says, and where it leads. */
   back: string;
   to: () => void;
+  /** What is to be said of it before the text. */
+  first?: ReactNode;
   /** Shows it beside this text. */
   show: (text: OpenText, open: Given["open"]) => ReactNode;
 }
@@ -101,6 +103,7 @@ export function WriteScreen({
           {t("write.back")}
         </Button>
       </div>
+      {cameFor?.first}
       {failed && <Why says={t("write.failed.files")} why={failed} />}
       {files?.files.length === 0 && <p>{t("write.none")}</p>}
       <div className="write">

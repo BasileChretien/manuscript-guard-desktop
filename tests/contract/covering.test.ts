@@ -91,6 +91,22 @@ test("a letter is begun once, with what is on record and a gap where only the au
   expect(readFileSync(path, "utf8")).toBe(begunText);
 });
 
+test("one is written before the results are read, so an end with no answer is not taken for none", async () => {
+  const results = join(root, "results", "01_main.json");
+  const before = readFileSync(results);
+  rmSync(path);
+  writeFileSync(results, "{ not json");
+  await letter.begin();
+  expect(readFileSync(path, "utf8")).toBe(begunText);
+  expect(letter.state.last).toMatchObject({
+    ...{ kind: "not-known", said: expect.stringMatching(/cannot parse/) },
+  });
+  writeFileSync(results, before);
+  await letter.look();
+  expect(letter.state.last).toBeNull();
+  expect(stands()).toEqual({ kind: "left", count: 2 });
+});
+
 test("it is the last file of the text, and a number in it passes only as one put in from the list", async () => {
   const texts = new Texts(engine.client);
   const files = await texts.files(root);

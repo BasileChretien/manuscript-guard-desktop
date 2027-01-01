@@ -255,7 +255,13 @@ another change it says that it may be from before, until it is read again.
 The engine lists the letter of the next submission alone. One that is open when the journal or the round
 changes stays open and is said to be that of an earlier submission. It stops no pack unless something in it
 was typed and not saved, and nothing that is said of the next letter stands beside it. `text/reworded` is what
-tells such a letter from one whose file was deleted, which is then on the screen alone.
+tells such a letter from one whose file was deleted, which is then on the screen alone. It does not say whether
+the file of an earlier letter is still there, so what such a letter says is always kept as its text is closed.
+
+The engine writes the letter before it reads the paper's results, so it can end with no word of the letter
+though one was begun. The page then goes by what is in the folder, and where that cannot be read it says that
+it does not know. Where the letter is no longer among the files of the text, the page for writing says that it
+is not open there, since it would show another file with no word of why.
 
 **4. Approvals and sign-offs.** Below.
 

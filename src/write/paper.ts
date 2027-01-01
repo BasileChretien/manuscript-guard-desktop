@@ -136,6 +136,13 @@ export class Paper {
     return this.#next;
   }
 
+  /** Whether the engine has listed the files and this is none of them, nor one that is still open. */
+  lacks(file: string): boolean {
+    const { files, failed, open } = this.#state;
+    if (files === null || failed !== null) return false;
+    return !this.#listed(file) && !open.some((one) => one.of.file === file);
+  }
+
   /** Shows a file. Of two asked for one after the other, the last. */
   async open(file: string): Promise<void> {
     const open = this.#state.open.find((one) => one.of.file === file);
@@ -224,10 +231,10 @@ export class Paper {
     if (findings) for (const text of this.#state.open) text.checked(findings);
   }
 
-  /** Closes a text that the engine lists no more. Where something of it is in no file, what it says is kept
-   * among the versions not taken. */
+  /** Closes a text that the engine lists no more. What it says is kept among the versions not taken: of a
+   * letter that is no longer the next one, the engine does not say whether its file is still there. */
   async close(text: OpenText): Promise<void> {
-    if (text.state.unsaved && !(await text.putAside())) return;
+    if (!(await text.putAside())) return;
     text.end();
     const open = this.#state.open.filter((one) => one !== text);
     this.#become({ open, at: this.#state.at === text ? null : this.#state.at });

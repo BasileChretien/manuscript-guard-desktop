@@ -85,7 +85,12 @@ export function TextOnScreen({
       {(other?.kind === "gone" || other?.kind === "earlier") && (
         <div role="alert" className="note">
           <p>{t(`write.${other.kind}`)}</p>
-          {other.kind === "earlier" && unsaved && <p>{t("write.earlier_unsaved")}</p>}
+          {other.kind === "earlier" && (
+            <p>
+              {unsaved && `${t("write.earlier_unsaved")} `}
+              {t("write.earlier_kept")}
+            </p>
+          )}
           <Button className="quiet-button" onPress={close}>
             {t("write.close")}
           </Button>
@@ -186,7 +191,7 @@ const WHATS = ["result", "work"] as const satisfies What[];
 const stateOf = ({ saving, unsaved, other }: TextState, isTwo: boolean) => {
   if (saving) return "saving";
   if (other?.kind === "unread") return "unreadable";
-  if (other?.kind === "earlier") return unsaved ? "earlier" : "saved";
+  if (other?.kind === "earlier") return "earlier";
   if (isTwo || other) return "waits";
   return unsaved ? "unsaved" : "saved";
 };

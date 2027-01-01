@@ -139,6 +139,31 @@ test("where the engine does not begin one, its reason is said, and the letter th
   expect(within(line()).queryByRole("alert")).toBeNull();
 });
 
+test("that there is more to do is said for as long as there is", async () => {
+  const app = await sending();
+  await app.press(BEGIN);
+  await app.answers(begun());
+  const isBegun = () => within(line()).getByText(/^The letter is begun\./).textContent;
+  expect(isBegun()).toBe("The letter is begun. What there is still to do in it is listed below.");
+  // The gaps are filled in another program.
+  await app.changes();
+  await app.answers(told());
+  expect(isBegun()).toBe("The letter is begun.");
+  expect(stands()).toHaveTextContent(/^Done/);
+});
+
+test("where the engine ended and it cannot be read how, the page does not say that none was begun", async () => {
+  const app = await sending();
+  await app.press(BEGIN);
+  await app.prints("results.json cannot be parsed");
+  for (const _ of ["begun", "read"]) await app.ends("covering-letter", null, 2);
+  const alerts = within(line()).getAllByRole("alert");
+  expect(alerts.at(-1)).toHaveTextContent(
+    "The app could not find out whether the letter was begun. results.json cannot be parsed",
+  );
+  expect(line()).not.toHaveTextContent(/was not begun/);
+});
+
 test("one that cannot be read is not known, and what was said before is said to be from before", async () => {
   const app = await sending(found(GAPS));
   await app.press("Look again");
@@ -231,6 +256,53 @@ test("the letter is opened where the paper is written, with what the journal ask
   expect(region("Findings in this text")).not.toHaveTextContent("covering letter");
 });
 
+test("where the letter is no file of the text any more, the page says that it is not open", async () => {
+  const app = await opened(undefined, undefined, ABLE as never);
+  await app.press("Send it");
+  await app.ends("covering-letter", told());
+  // It was deleted since the engine spoke of it.
+  await app.press(WRITE);
+  await screen.findByRole("heading", { level: 2, name: MAIN });
+  const note = await screen.findByText(/^The covering letter is not open here/);
+  expect(note.closest("[role=alert]")).toHaveTextContent(/Another file of the text may be shown/);
+  const { violations } = await axe.run(app.view.container);
+  expect(violations).toEqual([]);
+  // Somebody puts it back.
+  app.shell.texts.files.set(LETTER, TEXT);
+  await app.changes({});
+  await waitFor(() => expect(screen.queryByText(/^The covering letter is not open/)).toBeNull());
+  await app.user.click(file(LETTER));
+  await screen.findByRole("heading", { level: 2, name: LETTER });
+});
+
+test("nor is it said of one that was just begun, while the files are being listed", async () => {
+  const app = await opened(undefined, undefined, ABLE as never);
+  await app.press("Write");
+  await screen.findByRole("heading", { level: 2, name: MAIN });
+  await app.press("Back to the project");
+  await app.press("Send it");
+  await app.ends("covering-letter", told());
+  // It is there now, and what the app knows of the files is from before.
+  app.shell.texts.files.set(LETTER, TEXT);
+  const held = Promise.withResolvers<void>();
+  app.shell.texts.holds.set("text/files", held.promise);
+  await app.press(WRITE);
+  expect(screen.getByRole("heading", { level: 2, name: MAIN })).toBeVisible();
+  expect(screen.queryByText(/^The covering letter is not open/)).toBeNull();
+  await act(async () => held.resolve());
+  await screen.findByRole("heading", { level: 2, name: LETTER });
+  expect(screen.queryByText(/^The covering letter is not open/)).toBeNull();
+});
+
+test("nor is it said of a letter to an earlier journal that is still open", async () => {
+  const app = await atLetter(told());
+  const isSaid = () => screen.queryByText(/^The covering letter is not open/) !== null;
+  expect(isSaid()).toBe(false);
+  await goesElsewhere(app);
+  await screen.findByText(EARLIER);
+  expect(isSaid()).toBe(false);
+});
+
 test("what the check finds in the letter stands beside its text, and leads to its place", async () => {
   const app = await atLetter();
   await app.changes({});
@@ -302,6 +374,9 @@ test("a saved letter to an earlier journal is said to be that, and does not stop
   await goesElsewhere(app);
   expect(await screen.findByText(EARLIER)).toBeVisible();
   expect(document.body).not.toHaveTextContent(/is no longer there|not saved|in no file/i);
+  // Whether its file is still there is not known, so neither is that all of it is in it.
+  expect(document.body).not.toHaveTextContent("All of this text is saved");
+  expect(screen.getByText(/^If you close it, the app keeps it for 30 days/)).toBeVisible();
   expect(app.editor().text).toBe(TEXT);
   // Nothing checks it any more, by itself or at a save.
   expect(screen.queryByRole("region", { name: "Findings in this text" })).toBeNull();
@@ -337,7 +412,24 @@ test("beside a letter stands what is said of that letter alone", async () => {
   expect(line()).toHaveTextContent(/^What the engine says is of the letter of the next submission/);
   expect(line()).not.toHaveTextContent(/Done|stops the pack|What the journal asks/);
   await isNext(app, NO_JOURNAL);
-  expect(line()).toHaveTextContent(/^What the engine says is of the letter of the next submission/);
+  expect(line()).toHaveTextContent(
+    `The engine says nothing of this letter now, since it knows of no next submission. Why: ${NO_JOURNAL_SAYS}`,
+  );
+  expect(line()).not.toHaveTextContent(/another one/);
+});
+
+test("nor is that said as of now where it is old, or cannot be read", async () => {
+  const app = await atLetter(told());
+  await goesElsewhere(app);
+  await app.changes({});
+  expect(line()).toHaveTextContent(/^This may be from before the last change\..*another one now/);
+  await app.ends("covering-letter", null);
+  expect(await within(line()).findByRole("alert")).toHaveTextContent(
+    "The app could not read where the letter stands.",
+  );
+  expect(line()).toHaveTextContent(/^This is from before the last change\..*another one now/);
+  const { violations } = await axe.run(app.view.container);
+  expect(violations).toEqual([]);
 });
 
 test("what was said before a save is said to be from before, and is read again", async () => {

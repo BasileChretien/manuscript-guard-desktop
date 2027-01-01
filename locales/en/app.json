@@ -387,7 +387,8 @@
     "see_both": "See the two versions",
     "gone": "This file is no longer there, or no longer one of the paper’s text. Your text stays here and is not saved. Put the file back, under the name it had, and it can be saved again. If you close the text, the app keeps it for 30 days, under the text on this page.",
     "earlier": "This is no longer the letter of the next submission, since the journal or the round of revision has changed. The app saves nothing more in its file. The letter of the next submission is begun and written from the page “Send it”.",
-    "earlier_unsaved": "Some of this text is in no file. If you close it, the app keeps all of it for 30 days, under the text on this page.",
+    "earlier_unsaved": "Some of this text is in no file.",
+    "earlier_kept": "If you close it, the app keeps it for 30 days, under the text on this page.",
     "close": "Close this text",
     "unreadable": "This file was changed outside the app, and it cannot be read as it is now. The text here may not be what the file says. Nothing is saved over the file until it can be read.",
     "still_unreadable": "The app has looked again. The file still cannot be read.",
@@ -908,7 +909,8 @@
       "name_journal": "Name the journal",
       "look": "Look again",
       "beginning": "The engine is beginning the letter.",
-      "begun": "The letter is begun. What you still have to write in it is listed below.",
+      "begun": "The letter is begun.",
+      "to_do": "What there is still to do in it is listed below.",
       "not": "The letter was not begun.",
       "not_known": "The app could not find out whether the letter was begun.",
       "failed": "The app could not read where the letter stands.",
@@ -917,9 +919,12 @@
       "look_at": "What to look at in it",
       "asks": "What the journal asks of it, which no check reads",
       "back": "Back to “Send it”",
+      "not_open": "The covering letter is not open here.",
+      "not_open_why": "Its file is not among the files of the paper’s text now. Another file of the text may be shown. The page “Send it” says where the letter stands.",
       "below": "What stops the pack is among the findings in this text, below.",
       "old": "This may be from before the last change. The app reads the letter again.",
-      "another": "What the engine says is of the letter of the next submission, and that is another one now. To see it, go back to “Send it”."
+      "another": "What the engine says is of the letter of the next submission, and that is another one now. To see it, go back to “Send it”.",
+      "no_next": "The engine says nothing of this letter now, since it knows of no next submission. Why:"
     },
     "pack": {
       "title": "The pack",

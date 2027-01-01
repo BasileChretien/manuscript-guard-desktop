@@ -8,7 +8,7 @@ import {
   coveringOf,
   standingOf,
 } from "../../src/send/covering.ts";
-import { done, engine, project, ROOT } from "../support/ai-use.ts";
+import { done, engine, project, ROOT, settled } from "../support/ai-use.ts";
 import {
   ANOTHER,
   begun,
@@ -157,6 +157,22 @@ test("who comes again is told that it may be from before, until it is read", asy
   expect(letter.state.old).toBe(false);
 });
 
+test("a reading from before they came again does not put the older state back as of now", async () => {
+  const { jobs, open, letter, answers, leave } = await read(told());
+  void letter.look();
+  leave();
+  letter.enter(open);
+  expect(jobs).toHaveLength(3);
+  // The look from before, and then the one since they came.
+  jobs[1]?.end(says(found([NUMBER])));
+  await settled();
+  expect(stands(letter)).toEqual({ kind: "left", count: 1 });
+  expect(letter.state.old).toBe(true);
+  await answers(told());
+  expect(letter.state.old).toBe(false);
+  expect(stands(letter)).toEqual({ kind: "done" });
+});
+
 test("a reading that gave way to what the person runs is made again after it", async () => {
   const { jobs, open, letter, answers, ends } = await read(found(GAPS));
   await open.becomes({ changes: 1 });
@@ -230,6 +246,43 @@ test.each([
   await ends({ kind: "late" });
   await answers(now);
   expect(letter.state.last).toMatchObject(last);
+});
+
+test.each([
+  ["it is there", found(GAPS), { kind: "begun" }],
+  ["it is not", NONE, { kind: "not", said: "results.json cannot be read" }],
+] as const)(
+  "nor does an end that cannot be read say that none was begun: %s",
+  async (_, now, last) => {
+    const { jobs, letter, ends, answers } = await read();
+    void letter.begin();
+    // The engine writes the letter first, and reads the paper's results after it.
+    await ends(done(null, 2), "results.json cannot be read");
+    expect(jobs.at(-1)?.job).toEqual(READ);
+    await answers(now);
+    expect(letter.state.last).toMatchObject(last);
+  },
+);
+
+test("where such an end is all that comes, it is not known whether one was begun", async () => {
+  const { letter, ends, open, answers } = await read();
+  void letter.begin();
+  await ends(done(null, 2), "results.json cannot be read");
+  await ends(done(null, 2), "results.json cannot be read");
+  expect(letter.state.last).toMatchObject({
+    ...{ kind: "not-known", said: "results.json cannot be read" },
+  });
+  await open.becomes({ changes: 1 });
+  await answers(found(GAPS));
+  expect(letter.state.last).toEqual({ kind: "begun" });
+});
+
+test("where the engine took no such job, none was begun", async () => {
+  const { letter, ends, answers } = await read();
+  void letter.begin();
+  await ends({ kind: "busy", command: "check", isElsewhere: true });
+  await answers(found(GAPS));
+  expect(letter.state.last).toMatchObject({ kind: "not", outcome: { kind: "busy" } });
 });
 
 test("where neither is known it says so, until it is", async () => {

@@ -67,10 +67,12 @@ interface Printed {
   findings: unknown[];
 }
 
+const SCHEMA = "manuscript-guard/covering-letter/1";
+
 /** Where the letter stands, or `null` where the answer cannot be read, or says two things that cannot both
  * be: a letter is never done on half an answer. */
 export function coveringOf(outcome: Outcome): Covering | null {
-  const printed = documentOf<Printed>(outcome, "manuscript-guard/covering-letter/1", [0, 1]);
+  const printed = documentOf<Printed>(outcome, SCHEMA, [0, 1]);
   if (!printed) return null;
   const { ok, letter: its, asks, error } = printed;
   const findings = printed.findings.map(readFinding);
@@ -91,7 +93,7 @@ export function coveringOf(outcome: Outcome): Covering | null {
 /** How its beginning went. */
 export type Last =
   | { kind: "begun" }
-  /** `not-known`: no answer came, and the letter could not be read after it. */
+  /** `not-known`: no answer came that can be read, and the letter could not be read after it. */
   | ({ kind: "not" | "not-known" } & NotDone);
 
 export interface CoveringState extends Reads {
@@ -121,7 +123,9 @@ export class CoveringOf extends OfPaper<CoveringState> {
   }
 
   override enter(project: Followed): () => void {
-    // How a beginning went is not said again to who comes back, and nobody followed the files meanwhile.
+    // How a beginning went is not said again to who comes back, and nobody followed the files meanwhile. What
+    // is being read since before is as old as what was.
+    this.#changes += 1;
     this.become({ last: null, old: true });
     const leaves = [this.#follows(project), super.enter(project)];
     return () => {
@@ -192,9 +196,16 @@ export class CoveringOf extends OfPaper<CoveringState> {
   }
 }
 
+/** Whether one can have been begun, for all that the engine answered. It writes the letter before it reads
+ * the rest of the paper, so an end that says nothing of the letter does not say that there is none. */
+function canBeBegun(outcome: Outcome): boolean {
+  if (outcome.kind !== "done") return isUnanswered(outcome);
+  return !documentOf<Printed>(outcome, SCHEMA, [2])?.error;
+}
+
 /** How it went where the engine did not say that it began one, by what is there then. */
 function wentHow(done: NotDone, { told, failed }: Partial<CoveringState>): Last {
-  if (!isUnanswered(done.outcome)) return { kind: "not", ...done };
+  if (!canBeBegun(done.outcome)) return { kind: "not", ...done };
   if (failed !== null || !told) return { kind: "not-known", ...done };
   return isThere({ told }) ? { kind: "begun" } : { kind: "not", ...done };
 }

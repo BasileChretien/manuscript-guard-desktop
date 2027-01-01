@@ -79,15 +79,21 @@ export class Texts {
   }
 
   /** What became of a file that the engine lists no more: it is `gone`, or it is `no-part` of the text, as
-   * the covering letter of an earlier submission is, whether it is there or not. `null` where the engine
-   * does not say which, or the file is listed again. */
-  async unlisted(folder: string, file: string, digest: string): Promise<"gone" | "no-part" | null> {
+   * the covering letter of an earlier submission is, whether it is there or not. `null` where it is one of
+   * the text again, and why where the engine does not say. */
+  async unlisted(
+    folder: string,
+    file: string,
+    digest: string,
+  ): Promise<"gone" | "no-part" | Failure | null> {
     // Of the requests about one file, those that compare tell the two apart. This one writes nothing.
     const asked = { folder, file, text: "", digest };
     const answer = await this.#engine.text("text/reworded", asked);
-    if (answer.kind !== "refused") return null;
-    if (answer.code === CHANGED) return fields(answer.data).digest === null ? "gone" : null;
-    return answer.code === NO_TEXT ? "no-part" : null;
+    if (answer.kind !== "refused") return answer.kind === "lost" ? answer : null;
+    if (answer.code === NO_TEXT) return "no-part";
+    const now = answer.code === CHANGED ? fields(answer.data).digest : undefined;
+    if (now === null) return "gone";
+    return isText(now) ? null : { kind: "refused", said: answer.said };
   }
 
   /** Saves the text over the file with this digest, and over no other. */

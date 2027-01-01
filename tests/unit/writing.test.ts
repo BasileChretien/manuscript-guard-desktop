@@ -431,10 +431,19 @@ test("a letter that is no longer the next one is not taken for one whose file is
   expect(engine.asked).not.toContain("save");
   await settled();
   expect(folder.copies).toEqual([]);
-  // All it says is in its file, so nothing is to be kept of it.
   await paper.close(at());
-  expect(paper.state).toMatchObject({ at: null, versions: [] });
+  expect(paper.state.at).toBeNull();
   expect(paper.state.open).toHaveLength(1);
+});
+
+test("such a letter is kept as it is closed, since its file can have gone meanwhile", async () => {
+  const { engine, folder, paper, at } = await earlier();
+  // To the engine it is no part of the text, there or not.
+  engine.files.delete(LETTER);
+  await paper.look();
+  expect(at().state.other?.kind).toBe("earlier");
+  await paper.close(at());
+  expect(folder.texts.versions).toEqual([["mine", WRITTEN]]);
 });
 
 test("what was typed in such a letter stays unsaved, and is kept as the text is closed", async () => {
@@ -479,15 +488,40 @@ test("a letter whose file went is gone, and stays unsaved though it is no longer
   expect(at().state).toMatchObject({ other: { kind: "earlier" }, unsaved: true });
 });
 
-test("where the engine does not say which of the two it is, the letter stays as it is", async () => {
+test.each([
+  ["it stopped", { kind: "lost" }, { kind: "lost" }],
+  ["another reason", refused(-32004, "it is held"), { kind: "refused", said: "it is held" }],
+  [
+    "what the app cannot read",
+    refused(-32003, "it changed", { digest: 3 }),
+    { kind: "refused", said: "it changed" },
+  ],
+] as const)(
+  "where the engine does not say which of the two it is, that is said: %s",
+  async (_, answer, why) => {
+    const { engine, paper, at } = await writing({ files: { [LETTER]: WRITTEN } });
+    await paper.open(LETTER);
+    engine.unlisted.add(LETTER);
+    engine.instead.set("text/reworded", answer);
+    await paper.look();
+    expect(at().state).toMatchObject({ other: { kind: "unread", why }, unsaved: false });
+    // The next look knows, and what is known stands where the one after it does not.
+    for (const now of [null, answer]) {
+      if (now) engine.instead.set("text/reworded", now);
+      await paper.look();
+      expect(at().state.other).toEqual({ kind: "earlier" });
+    }
+  },
+);
+
+test("a letter that is one of the text again by the time it is asked of stays as it is", async () => {
   const { engine, paper, at } = await writing({ files: { [LETTER]: WRITTEN } });
   await paper.open(LETTER);
   const { state } = at();
   engine.unlisted.add(LETTER);
   for (const answer of [
-    { kind: "lost" },
-    refused(-32004, "it is held"),
-    // It was written again just now, and the next look lists it.
+    { kind: "given", value: { file: LETTER, report: {} } },
+    // It was written again just now, and the next look reads it.
     refused(-32003, "it changed", { digest: digestOf("other") }),
   ] as const) {
     engine.instead.set("text/reworded", answer);
@@ -1445,4 +1479,22 @@ test("while an analysis goes on writing, its numbers are those it has written so
   tell.leave();
   await vi.advanceTimersByTimeAsync(3 * MEANWHILE);
   expect(server.askedUsable).toHaveLength(length);
+});
+
+test("a file is lacking where the engine lists the others, and not where it could not list them", async () => {
+  const { engine, paper } = await writing();
+  expect([paper.lacks(MAIN), paper.lacks(LETTER)]).toEqual([false, true]);
+  engine.instead.set("text/files", UNREADABLE);
+  await paper.look();
+  expect(paper.lacks(LETTER)).toBe(false);
+  engine.files.set(LETTER, "To the editor\n");
+  await paper.look();
+  expect(paper.lacks(LETTER)).toBe(false);
+  await paper.open(LETTER);
+  engine.unlisted.add(LETTER);
+  await paper.look();
+  // It is no file of the text any more, and is still on the screen.
+  expect(paper.lacks(LETTER)).toBe(false);
+  await paper.close(paper.gone[0] as OpenText);
+  expect(paper.lacks(LETTER)).toBe(true);
 });

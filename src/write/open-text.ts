@@ -477,10 +477,13 @@ export class OpenText {
     if (!this.#parts.isLetter) return this.lose();
     const { project, file } = this.of;
     const became = await this.#parts.texts.unlisted(project, file, this.#file.digest);
-    if (became === "gone") this.lose();
-    if (became === "no-part" && this.#state.other?.kind !== "earlier") {
-      this.#goes({ kind: "earlier" });
-    }
+    if (became === null) return;
+    if (became === "gone") return this.lose();
+    const { other } = this.#state;
+    if (became === "no-part") {
+      if (other?.kind !== "earlier") this.#goes({ kind: "earlier" });
+      // What is said of it already stands.
+    } else if (other === null) this.#goes({ kind: "unread", why: became });
   }
 
   /** This file is there no more. What is on the screen is then in no file. */

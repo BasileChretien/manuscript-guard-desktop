@@ -93,7 +93,7 @@ export function CoveringLine({ letter, project, text, capabilities, write, open 
         </Button>
       </div>
       <p role="status" className="status">
-        <Now state={state} />
+        <Now state={state} isLeft={stands.kind === "left"} />
       </p>
       {(last?.kind === "not" || last?.kind === "not-known") && (
         <Not title={t(`send.letter.${last.kind === "not" ? "not" : "not_known"}`)} done={last} />
@@ -117,6 +117,12 @@ export function useUnsaved(text: CoveringGiven["text"], letter: Letter | null): 
   );
 }
 
+/** That what the engine said can be from before a change. */
+export function IsOld({ state: { old, told, failed } }: { state: CoveringState }) {
+  const { t } = useTranslation();
+  return old && told && !failed && <p className="note">{t("send.letter.old")}</p>;
+}
+
 /** Whether the line is done, in a word or two, how much there is still to do, and whether that can be from
  * before a change. */
 export function Stands({ state }: { state: CoveringState }) {
@@ -124,7 +130,7 @@ export function Stands({ state }: { state: CoveringState }) {
   const stands = standingOf(state);
   return (
     <>
-      {state.old && state.told && !state.failed && <p className="note">{t("send.letter.old")}</p>}
+      <IsOld state={state} />
       <div role="status">
         <p>
           <span className="chip" data-stands={stands.kind}>
@@ -149,14 +155,21 @@ function GoesTo({ letter: { journal, round } }: { letter: Letter }) {
   );
 }
 
-/** What runs that the person asked for, or that the letter was begun. */
-function Now({ state: { doing, waitsFor, last } }: { state: CoveringState }) {
+/** What runs that the person asked for, or that the letter was begun, and whether there is more to do. */
+function Now({
+  state: { doing, waitsFor, last },
+  isLeft,
+}: {
+  state: CoveringState;
+  isLeft: boolean;
+}) {
   const { t } = useTranslation();
   if (doing) {
     const says = t(doing === "reading" ? "send.letter.stands.reading" : "send.letter.beginning");
     return <Doing says={says} waitsFor={waitsFor} isAnswered={doing === "answered"} />;
   }
-  return last?.kind === "begun" && t("send.letter.begun");
+  if (last?.kind !== "begun") return null;
+  return isLeft ? `${t("send.letter.begun")} ${t("send.letter.to_do")}` : t("send.letter.begun");
 }
 
 function Found({

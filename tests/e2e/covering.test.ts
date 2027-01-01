@@ -135,7 +135,7 @@ describe("the covering letter", () => {
     writeFileSync(paper, other);
     await app.page.getByText(/^This is no longer the letter of the next submission/).waitFor(LONG);
     await says(/^What the engine says is of the letter of the next submission/);
-    await app.page.getByText("All of this text is saved.").waitFor(LONG);
+    await app.page.getByText("Nothing more is saved in this file.").waitFor(LONG);
     await looksRight("the letter of an earlier submission");
     assert.equal(inFile(), before);
     await press("Back to “Send it”");
