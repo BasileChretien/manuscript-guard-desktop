@@ -21,7 +21,7 @@ import { ASSISTANT, ended, SENDING } from "../support/assistant.ts";
 import { ADA, APPROVALS, CHECKS, CHECKS_BLINDLY, NOBODY_YET } from "../support/co-authors.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
-import { StandInStore } from "../support/letters.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import {
   BUILDS,
   command,
@@ -31,6 +31,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
 } from "../support/shell.ts";
 
 const ROOT = "C:/papers/論文";
@@ -110,12 +111,12 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
   };
   const desk = new Desk(turns);
   const providers = new Providers(session, keys);
-  const panel = new Panel(turns, providers, new StandInStore());
+  const panel = new Panel(turns, providers, panelParts());
   const view = render(
     <App
       session={session}
       desk={desk}
-      audit={new Audit(new Desk(turns), FILES)}
+      audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       aiUses={new AiUses(turns)}

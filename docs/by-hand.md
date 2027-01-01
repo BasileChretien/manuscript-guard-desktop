@@ -59,6 +59,26 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
     says that what you typed is here again, and the form has it. Where you had chosen who decides, you are
     asked again.
 
+## A person who reads
+
+Nothing of this is sent, and no account is needed. Use the copy of the example.
+
+1. Open **Review panel**, choose the paper's folder and press **Show who reads**. The four reviewers are
+   the engine's own. Press **Add a reviewer**, call them what you like in your own language, say what they
+   look at, and press **Add this reviewer**. The file `review/panel-1.yaml` has all five.
+2. Under your reviewer, press **Name who reads** and give your own name. It says that you have not read yet.
+3. Press **Read the paper as this reviewer**. The text has the numbers of the analysis, not their names, and
+   cannot be changed. Select a sentence with a number in it, press **Add a point about the selected words**,
+   say how serious it is and what you found. Do it once with the mouse and once with the keys alone.
+4. Close the app, open it again and press **Show who reads**. Your reviewer has a reading that is begun.
+   Press **Go on with this reading**: all of it is there.
+5. Say how the paper stands. Change a word of the paper in another program, then press **I have finished**.
+   It says that the paper has changed, and shows it as it is now once you ask. Say that you have read it.
+6. Press **I have finished** again. It says whether the words of each point were found
+   in the paper, and that nothing can be put right after. Press **Go on reading**, then finish again and press
+   **File it and seal it**. What you wrote is under **What they wrote**, and the checks do not say that the
+   reading was changed.
+
 ## The assistant
 
 It is on the page of a project that is open, with an engine that has one. Each message is charged to your
@@ -90,6 +110,18 @@ account with the provider.
    used** has the change.
 10. Ask for another change, press **Change the words**, take the result's code out and press **Accept**.
     The page says why it is not taken, and the file is as it was. Press **Leave it out**.
+
+## OneDrive
+
+On a computer where OneDrive is set up, with an account of your own or of your employer. The app learns from
+Windows which folders it copies, and the tests can only make that up.
+
+1. Open **Audit a paper** and choose **Somebody else's**. Name any file that is no real paper, and choose a
+   place inside the OneDrive folder. Press **Keep the paper there**: the app asks before it copies anything.
+   Answer **Choose another place**: OneDrive has no new folder.
+2. If OneDrive backs up your Documents or your Desktop, choose a place there. The app asks as well.
+3. Choose a place outside OneDrive. It does not ask.
+4. With a second OneDrive account, or a library of SharePoint that is synchronised, try its folder too.
 
 ## Ollama
 

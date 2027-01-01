@@ -2,6 +2,7 @@
 // on their yes it sends that and nothing else. It goes on when the person looks at another page.
 
 import { PRINTED_KEPT, type Step } from "../commands/desk.ts";
+import { samePath } from "../commands/paths.ts";
 import {
   type EngineClient,
   type JobEvent,
@@ -24,6 +25,8 @@ import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
 import { Answers } from "./answers.ts";
 import { Models } from "./models.ts";
+import { type ForReading, Readings } from "./readings.ts";
+import { WhoReads } from "./who.ts";
 import { Wrote } from "./wrote.ts";
 
 interface Printed {
@@ -49,6 +52,12 @@ export type Phase =
   | ({ kind: "sending"; step: Step | null; stopping: boolean } & Runs & Printed)
   | ({ kind: "ended"; folder: string; outcome: Outcome } & Printed);
 
+interface Given {
+  /** Where what is typed for the points is kept until it is saved. */
+  answers: ProjectStore;
+  reading: ForReading;
+}
+
 export interface PanelState {
   /** Whether the analysis plan is read, and not the paper. */
   design: boolean;
@@ -64,12 +73,15 @@ export class Panel extends Store<PanelState> {
   readonly wrote: Wrote;
   /** What the authors answer to that. */
   readonly answers: Answers;
+  /** The reviewers of the round to come, and who reads as each. */
+  readonly who: WhoReads;
+  /** What people have read themselves and not finished. */
+  readonly readings: Readings;
   readonly #engine: Pick<EngineClient, "run">;
   readonly #providers: Providers;
   #job: RunningJob | undefined;
 
-  /** `store` is where what is typed for the points is kept until it is saved. */
-  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers, store: ProjectStore) {
+  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers, given: Given) {
     super({ design: false, oneEach: false, phase: { kind: "none" } });
     this.#engine = engine;
     this.#providers = providers;
@@ -77,9 +89,27 @@ export class Panel extends Store<PanelState> {
     this.wrote = new Wrote(engine, {
       isHeld: () => this.answers.busy,
       enters: (folder) => this.answers.enter(folder),
-      heard: (folder, told) => this.answers.heard(folder, told),
+      heard: (folder, told) => {
+        this.answers.heard(folder, told);
+        this.readings.heard(folder, told);
+      },
     });
-    this.answers = new Answers(engine, this.wrote, () => this.held, store);
+    const isHeld = () => this.held;
+    this.answers = new Answers(engine, this.wrote, isHeld, given.answers);
+    this.readings = new Readings(engine, given.reading, {
+      isHeld,
+      filed: (folder) => {
+        this.choose({});
+        return this.#isRead(folder);
+      },
+    });
+    this.who = new WhoReads(engine, {
+      isHeld,
+      enters: (folder) => this.#enters(folder),
+      changed: () => this.choose({}),
+      begun: (folder) => this.readings.begunIn(folder).map((one) => one.reviewer),
+      isUnread: (folder) => this.readings.onDisk(folder).unread !== null,
+    });
   }
 
   get busy(): boolean {
@@ -89,7 +119,22 @@ export class Panel extends Store<PanelState> {
 
   /** Whether the engine does something for the page, so that nothing else can begin. */
   get held(): boolean {
-    return this.busy || this.models.busy || this.wrote.busy || this.answers.busy;
+    const parts = [this.models, this.who, this.wrote, this.answers, this.readings];
+    return this.busy || parts.some((one) => one.busy);
+  }
+
+  /** What was begun before the app was closed is there again, less what is in the project since. */
+  async #enters(folder: string): Promise<void> {
+    await this.readings.enter(folder);
+    const { folder: of, told } = this.wrote.state;
+    if (told && of !== null && samePath(of, folder)) this.readings.heard(folder, told);
+  }
+
+  /** Somebody has read the paper: what they wrote is shown, and that they have. */
+  async #isRead(folder: string): Promise<void> {
+    await this.wrote.look(folder);
+    const { folder: of, told } = this.who.state;
+    if (told && of !== null && samePath(of, folder)) await this.who.look(folder);
   }
 
   /** Another choice makes other requests, so what was shown of the last is taken away. */
@@ -153,7 +198,7 @@ export class Panel extends Store<PanelState> {
     const { printed, cut } = this.#sending ?? begun;
     this.become({ phase: { kind: "ended", folder, outcome, printed, cut } });
     // One that was stopped can have filed some of the readings.
-    if (!design && canHaveSent(outcome)) await this.wrote.look(folder);
+    if (!design && canHaveSent(outcome)) await this.#isRead(folder);
   }
 
   readonly stop = (): void => {

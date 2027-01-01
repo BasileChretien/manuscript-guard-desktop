@@ -12,7 +12,7 @@ import type { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { Lab } from "../support/lab.ts";
-import { StandInStore } from "../support/letters.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import { readPaper } from "../support/panel-read.ts";
 
 const WORDS = "We counted the reports of two years.";
@@ -30,8 +30,7 @@ let page: Panel;
 let turns: Turns;
 
 const authors = () => lab.authors(ADA, TWIN, TWIN);
-const pageOf = (): Panel =>
-  new Panel(turns, new Providers(turns, new StandInKeys()), new StandInStore());
+const pageOf = (): Panel => new Panel(turns, new Providers(turns, new StandInKeys()), panelParts());
 
 /** A paper that one model has read, with a serious point, a small one and a remark. */
 beforeAll(async () => {

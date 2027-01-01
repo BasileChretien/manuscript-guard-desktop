@@ -8,6 +8,7 @@ import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 import { digest, TOLD } from "./panel-rounds.ts";
 
 export const FOLDER = "C:/papers/論文";
@@ -63,7 +64,8 @@ export function engine() {
 export const panelOf = (
   turns: Pick<Turns, "run" | "own">,
   store: ProjectStore = new StandInStore(),
-): Panel => new Panel(turns, new Providers(turns, new StandInKeys()), store);
+): Panel =>
+  new Panel(turns, new Providers(turns, new StandInKeys()), panelParts({ answers: store }));
 
 /** A page that has told what the readers wrote. */
 export async function page(
