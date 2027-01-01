@@ -25,7 +25,8 @@ export interface Held {
   unread: string | null;
   /** Files the list names that are not there. */
   gone: string[];
-  /** Files that are there and in no list, such as a report. */
+  /** Files that are there and in no list, such as a report. In the app those of an audit that are its own
+   * are left out. */
   other: string[];
   /** What making the folder left to the person. */
   started?: {
@@ -73,9 +74,3 @@ export function filesIn({ folder, versions }: Held, before = 0): string[] {
 
 /** Whether there is a version before the newest, to set it beside. */
 export const isRevised = ({ versions }: Held): boolean => (versions?.length ?? 0) > 1;
-
-/** How the shell begins the name of the folder it makes for the files of an audit
- * (src-tauri/src/audit_files.rs). They are the app's until the person saves them. */
-export const OURS = "manuscript-guard-audit-";
-
-export const othersIn = ({ other }: Held): string[] => other.filter((one) => !one.startsWith(OURS));

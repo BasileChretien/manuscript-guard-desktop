@@ -155,11 +155,13 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
     newFile: vi.fn(async (): Promise<string | null> => null),
   };
   const files = {
-    ...{ make: vi.fn(FILES.make), save: vi.fn(FILES.save), drop: vi.fn(FILES.drop) },
+    ...{ make: vi.fn(FILES.make), save: vi.fn(FILES.save) },
+    ...{ note: vi.fn(FILES.note), drop: vi.fn(FILES.drop) },
   };
   const their = {
     marked: vi.fn(async (_: string): Promise<string | null> => null),
     copied: vi.fn(async (_: string) => false),
+    ours: vi.fn(async (_: string): Promise<string[]> => []),
   };
   const list = {
     read: async () => [...papers],

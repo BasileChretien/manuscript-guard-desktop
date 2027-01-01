@@ -56,6 +56,8 @@ fn main() -> tauri::Result<()> {
             openrouter::openrouter_sign_in,
             openrouter::openrouter_stop,
             audit_files::audit_files_new,
+            audit_files::audit_files_note,
+            audit_files::audit_files_ours,
             audit_files::audit_files_drop,
             audit_files::audit_file_save,
             watch::project_watch,

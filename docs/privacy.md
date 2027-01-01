@@ -119,7 +119,9 @@ You have such a paper in confidence, so the app does more for it than for your o
   so that you can delete it there yourself.
 - **What the app writes about it goes into that folder too**: its report, the copy with comments, the
   citations and the start of your own report. They are nowhere else unless you save one elsewhere. Those you
-  do not save go when the next one is read, and when the app closes.
+  do not save go when the next one is read, and when the app closes. One that you wrote in stays, and
+  so does a file you put beside it. Where the app closes before an audit has ended, its files stay too. What
+  stays there goes when you delete the paper.
 - **Nothing of it is sent, but for a lookup you say yes to.** First the page lists what a lookup would send,
   and it sends that only after another yes. A request can point to the paper, a trial's number most of all.
 - **Where OneDrive copies the place you chose to the internet**, the app asks before it puts the paper there.

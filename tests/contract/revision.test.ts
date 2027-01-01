@@ -94,7 +94,7 @@ afterAll(async () => {
 
 /** The first version in a folder of this name, with what a journal sends in the next round. */
 async function kept(name: string): Promise<Held> {
-  const shell = { marked: async () => null, copied: async () => false };
+  const shell = { marked: async () => null, copied: async () => false, ours: async () => [] };
   const theirs = new TheirFolder(engine.client, shell, new Recent(KEPT));
   await theirs.keep([at("v1.md")], at(name));
   const letter = at("letter.md");

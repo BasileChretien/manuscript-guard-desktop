@@ -10,7 +10,7 @@ import type { Deletion } from "./held.ts";
 
 export function Deleting({ command, audit }: { command: Command; audit: Audit }) {
   const { t } = useTranslation();
-  const { asks, isOther } = audit.theirs.state;
+  const { asks, again } = audit.theirs.state;
   return (
     <Question
       title={t("audit.delete.ask")}
@@ -21,7 +21,7 @@ export function Deleting({ command, audit }: { command: Command; audit: Audit })
     >
       {asks && (
         <>
-          {isOther && <p className="wrong">{t("audit.delete.changed")}</p>}
+          {again && <p className="wrong">{t(`audit.delete.${again}`)}</p>}
           <p>{t("audit.delete.says")}</p>
           <p>
             <PersonText>{shown(asks.folder)}</PersonText>

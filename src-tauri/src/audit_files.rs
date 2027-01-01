@@ -8,10 +8,12 @@
 //!
 //! Of a paper somebody else wrote the folder is made in that paper's own, which the engine marked, so
 //! that nothing of it is anywhere else. One that a crash left there goes at the next audit of the paper,
-//! or as the paper is about to be deleted.
+//! or as the paper is about to be deleted. The person can find it there, and go on with their report in
+//! it. So the app notes what the engine wrote, and removes from there what is still as it noted it. What
+//! the person wrote stays, and so does all of a folder that nothing was noted of.
 
 use std::fs::{self, DirEntry, File, OpenOptions};
-use std::io::{Error, ErrorKind, Result as Done};
+use std::io::{Error, ErrorKind, Result as Done, Seek};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -28,7 +30,8 @@ use crate::theirs;
 const NAME: &str = "manuscript-guard-audit-";
 /// A file that the app keeps open in its folder, for itself alone. Windows closes it when the app
 /// ends, however it ends, so a folder is nobody's when its file can be opened. One without it is
-/// being made, or was when its app crashed.
+/// being made, or was when its app crashed. What the engine wrote is noted in it. Where the person's own
+/// files are all that is left in a folder, it goes, and the app removes nothing of that folder from then on.
 const HELD: &str = "in-use";
 /// Far longer than it takes to make one and its file.
 const BEING_MADE: Duration = Duration::from_secs(60);
@@ -43,6 +46,8 @@ pub enum Which {
 }
 
 impl Which {
+    const ALL: [Self; 4] = [Self::Report, Self::Commented, Self::Cited, Self::Draft];
+
     fn ending(self) -> &'static str {
         match self {
             Self::Report => "pdf",
@@ -68,13 +73,41 @@ pub struct Places {
     draft: PathBuf,
 }
 
+/// A file as the engine left it.
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+struct Written {
+    name: String,
+    size: u64,
+    changed: SystemTime,
+}
+
+impl Written {
+    fn of(file: &Path) -> Option<Self> {
+        let about = fs::symlink_metadata(file).ok()?;
+        let name = file.file_name()?.to_str()?.to_owned();
+        Some(Self { name, size: about.len(), changed: about.modified().ok()? })
+    }
+}
+
+/// Where the folder of an audit is.
+#[derive(Clone, Copy, PartialEq)]
+enum Within {
+    /// Among the computer's temporary files. All of it is the app's.
+    Temporary,
+    /// In that of a paper somebody else wrote, where the person can have files of their own.
+    TheirPaper,
+}
+
 struct Folder {
     path: PathBuf,
+    within: Within,
     held: Option<File>,
+    /// What the engine wrote, once it has ended.
+    written: Option<Vec<Written>>,
 }
 
 impl Folder {
-    fn new(among: &Path) -> Done<Self> {
+    fn new(among: &Path, within: Within) -> Done<Self> {
         let mut number = 0_u32;
         let path = loop {
             let path = among.join(format!("{NAME}{}-{number}", std::process::id()));
@@ -84,9 +117,30 @@ impl Folder {
                 Err(error) => return Err(error),
             }
         };
-        let mut folder = Self { path, held: None };
+        let mut folder = Self { path, within, held: None, written: None };
         folder.held = Some(alone(&folder.path.join(HELD), true)?);
         Ok(folder)
+    }
+
+    /// Notes what the engine wrote. It has ended.
+    fn note(&mut self) -> Done<()> {
+        let all = Which::ALL.iter().filter_map(|one| Written::of(&one.within(&self.path)));
+        let written: Vec<_> = all.collect();
+        if let Some(held) = &mut self.held {
+            held.set_len(0)?;
+            held.rewind()?;
+            serde_json::to_writer(held, &written)?;
+        }
+        self.written = Some(written);
+        Ok(())
+    }
+
+    /// Whether this one of it is the app's own. What the engine is writing still is.
+    fn has(&self, file: &Path) -> bool {
+        match &self.written {
+            Some(written) => is_as(written, file),
+            None => Which::ALL.iter().any(|one| one.within(&self.path) == file),
+        }
     }
 }
 
@@ -94,20 +148,47 @@ impl Drop for Folder {
     fn drop(&mut self) {
         self.held = None;
         // What cannot be removed now is nobody's from here on, and goes at a later audit or start.
-        let _ = clear(&self.path);
+        let _ = clear(&self.path, self.within);
     }
 }
 
+/// What is noted in a folder, or `None` where nobody's own file is there to be read.
+fn noted(folder: &Path) -> Option<Vec<Written>> {
+    let held = fs::read(folder.join(HELD)).ok()?;
+    // Where its app ended before the engine did, nothing is.
+    Some(serde_json::from_slice(&held).unwrap_or_default())
+}
+
+/// Whether a file is as it was noted.
+fn is_as(written: &[Written], file: &Path) -> bool {
+    Written::of(file).is_some_and(|now| written.contains(&now))
+}
+
 /// Removes a folder, and last the file that says whose it is: while another program has one of the
-/// others open, the folder stays, and can be removed later.
-fn clear(folder: &Path) -> Done<()> {
+/// others open, the folder stays, and can be removed later. In the folder of somebody else's paper what
+/// is not as it was noted stays, and is the person's from then on.
+fn clear(folder: &Path, within: Within) -> Done<()> {
+    let written = noted(folder).unwrap_or_default();
     for one in fs::read_dir(folder)? {
-        let one = one?;
-        if one.file_name() != HELD {
-            fs::remove_file(one.path())?;
+        let file = one?.path();
+        let goes = within == Within::Temporary || is_as(&written, &file);
+        if goes && !file.ends_with(HELD) {
+            fs::remove_file(file)?;
         }
     }
-    fs::remove_dir_all(folder)
+    if within == Within::Temporary {
+        return fs::remove_dir_all(folder);
+    }
+    fs::remove_file(folder.join(HELD))?;
+    // This removes an empty folder, and no other.
+    let _ = fs::remove_dir(folder);
+    Ok(())
+}
+
+/// Whether this is a folder that the app made for an audit. A link leads to what is another's.
+fn is_ours(one: &DirEntry) -> bool {
+    one.file_name().to_string_lossy().starts_with(NAME)
+        && one.file_type().is_ok_and(|kind| kind.is_dir())
 }
 
 /// Opens a file that no other program can open meanwhile.
@@ -117,22 +198,17 @@ fn alone(file: &Path, new: bool) -> Done<File> {
 
 /// Removes the folders that apps which have ended left among the computer's temporary files.
 pub fn tidy() {
-    sweep(&std::env::temp_dir(), SystemTime::now());
+    sweep(&std::env::temp_dir(), Within::Temporary, SystemTime::now());
 }
 
-fn sweep(among: &Path, now: SystemTime) {
+fn sweep(among: &Path, within: Within, now: SystemTime) {
     let Ok(all) = fs::read_dir(among) else { return };
-    for one in all.flatten() {
-        let ours = one.file_name().to_string_lossy().starts_with(NAME);
-        // A link leads to what is another's.
-        if !ours || !one.file_type().is_ok_and(|kind| kind.is_dir()) {
-            continue;
-        }
+    for one in all.flatten().filter(is_ours) {
         let folder = one.path();
         // Closed again at once, or it would be in the way.
         match alone(&folder.join(HELD), false).map(drop) {
             Ok(()) => {
-                let _ = clear(&folder);
+                let _ = clear(&folder, within);
             }
             // This removes an empty folder, and no other.
             Err(error) if error.kind() == ErrorKind::NotFound && is_old(&one, now) => {
@@ -157,11 +233,11 @@ impl AuditFiles {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn make(&self, among: &Path) -> Done<Places> {
+    fn make(&self, among: &Path, within: Within) -> Done<Places> {
         let mut last = self.folder();
         *last = None;
-        sweep(among, SystemTime::now());
-        let folder = last.insert(Folder::new(among)?);
+        sweep(among, within, SystemTime::now());
+        let folder = last.insert(Folder::new(among, within)?);
         Ok(Places {
             report: Which::Report.within(&folder.path),
             commented: Which::Commented.within(&folder.path),
@@ -174,6 +250,34 @@ impl AuditFiles {
         let last = self.folder();
         let folder = last.as_ref().ok_or_else(|| Error::from(ErrorKind::NotFound))?;
         fs::copy(which.within(&folder.path), to).map(|_| ())
+    }
+
+    /// Notes what the engine wrote.
+    fn note(&self) -> Done<()> {
+        self.folder().as_mut().map_or(Ok(()), Folder::note)
+    }
+
+    /// The app's own files in the folder of a paper, by their paths from it. What another app has there
+    /// is not among them: nothing here can tell which the person wrote in.
+    fn ours(&self, paper: &Path) -> Vec<String> {
+        let last = self.folder();
+        let Ok(all) = fs::read_dir(paper) else { return Vec::new() };
+        let mut ours = Vec::new();
+        for one in all.flatten().filter(is_ours) {
+            let folder = one.path();
+            let own = last.as_ref().filter(|last| last.path == folder);
+            let written = if own.is_some() { Some(Vec::new()) } else { noted(&folder) };
+            let (Some(written), Ok(files)) = (written, fs::read_dir(&folder)) else { continue };
+            for file in files.flatten() {
+                let path = file.path();
+                let is_one = own.map_or_else(|| is_as(&written, &path), |own| own.has(&path));
+                if is_one || file.file_name() == HELD {
+                    let [folder, file] = [one.file_name(), file.file_name()];
+                    ours.push(format!("{}/{}", folder.to_string_lossy(), file.to_string_lossy()));
+                }
+            }
+        }
+        ours
     }
 
     /// Removes the folder, when the app ends.
@@ -200,19 +304,36 @@ pub fn audit_files_new(
     files: State<'_, AuditFiles>,
     theirs: Option<PathBuf>,
 ) -> Result<Places, Fault> {
-    let among = theirs.map_or_else(|| Ok(std::env::temp_dir()), |folder| self::theirs(&folder));
-    among
-        .and_then(|among| files.make(&among))
-        .map_err(|error| Fault::new("no-folder", Some(error.to_string())))
+    let made = match theirs {
+        Some(folder) => {
+            self::theirs(&folder).and_then(|folder| files.make(&folder, Within::TheirPaper))
+        }
+        None => files.make(&std::env::temp_dir(), Within::Temporary),
+    };
+    made.map_err(|error| Fault::new("no-folder", Some(error.to_string())))
+}
+
+/// Notes what the engine wrote there, once it has ended. Where that cannot be noted, those of somebody
+/// else's paper stay until it is deleted.
+#[tauri::command(async)]
+pub fn audit_files_note(files: State<'_, AuditFiles>) {
+    let _ = files.note();
+}
+
+/// Those in the folder of somebody else's paper that are the app's own, and go with no word.
+#[tauri::command(async)]
+pub fn audit_files_ours(files: State<'_, AuditFiles>, theirs: PathBuf) -> Vec<String> {
+    self::theirs(&theirs).map(|folder| files.ours(&folder)).unwrap_or_default()
 }
 
 /// Removes them, as the paper somebody else wrote is about to be deleted: what the app has there is not
-/// the person's to be asked about. What cannot be removed is, and is in the engine's list.
+/// the person's to be asked about. What cannot be removed is, as is what the person wrote, and both are
+/// in the engine's list.
 #[tauri::command(async)]
 pub fn audit_files_drop(files: State<'_, AuditFiles>, theirs: PathBuf) {
     files.finish();
     if let Ok(folder) = self::theirs(&theirs) {
-        sweep(&folder, SystemTime::now());
+        sweep(&folder, Within::TheirPaper, SystemTime::now());
     }
 }
 
@@ -280,7 +401,7 @@ mod tests {
     fn an_audit_has_a_folder_of_its_own_where_none_of_its_files_is_yet() {
         let among = Among::new("own");
         let files = AuditFiles::default();
-        let places = files.make(&among.0).unwrap();
+        let places = files.make(&among.0, Within::Temporary).unwrap();
         for place in [&places.report, &places.commented, &places.cited, &places.draft] {
             assert!(place.parent().unwrap().is_dir());
             assert!(!place.exists());
@@ -295,7 +416,8 @@ mod tests {
     fn each_file_is_saved_under_the_name_the_page_has_for_it() {
         let among = Among::new("each");
         let files = AuditFiles::default();
-        let places = serde_json::to_value(files.make(&among.0).unwrap()).unwrap();
+        let places =
+            serde_json::to_value(files.make(&among.0, Within::Temporary).unwrap()).unwrap();
         for name in ["report", "commented", "cited", "draft"] {
             fs::write(places[name].as_str().unwrap(), name).unwrap();
         }
@@ -311,7 +433,7 @@ mod tests {
     fn a_copy_is_saved_over_what_the_person_named_and_the_file_stays() {
         let among = Among::new("copy");
         let files = AuditFiles::default();
-        let places = files.make(&among.0).unwrap();
+        let places = files.make(&among.0, Within::Temporary).unwrap();
         fs::write(&places.report, "what was found").unwrap();
         let to = among.0.join("論文 - audit.pdf");
         fs::write(&to, "an older one, which is longer").unwrap();
@@ -326,7 +448,7 @@ mod tests {
         let to = among.0.join("copy.docx");
         let files = AuditFiles::default();
         assert!(files.copy(Which::Commented, &to).is_err());
-        files.make(&among.0).unwrap();
+        files.make(&among.0, Within::Temporary).unwrap();
         assert!(files.copy(Which::Commented, &to).is_err());
         assert!(!to.exists());
     }
@@ -335,9 +457,9 @@ mod tests {
     fn what_an_audit_wrote_goes_at_the_next_one_and_when_the_app_ends() {
         let among = Among::new("goes");
         let files = AuditFiles::default();
-        let first = files.make(&among.0).unwrap();
+        let first = files.make(&among.0, Within::Temporary).unwrap();
         fs::write(&first.report, "the first").unwrap();
-        let second = files.make(&among.0).unwrap();
+        let second = files.make(&among.0, Within::Temporary).unwrap();
         fs::write(&second.report, "the second").unwrap();
         assert_eq!(among.holds(), 1);
         assert_eq!(fs::read_to_string(&second.report).unwrap(), "the second");
@@ -356,10 +478,10 @@ mod tests {
         fs::create_dir(&not_ours).unwrap();
         fs::write(not_ours.join(HELD), "").unwrap();
         let other = AuditFiles::default();
-        let theirs = other.make(&among.0).unwrap();
+        let theirs = other.make(&among.0, Within::Temporary).unwrap();
         assert!(!crashed.exists());
         fs::write(&theirs.report, "in use").unwrap();
-        AuditFiles::default().make(&among.0).unwrap();
+        AuditFiles::default().make(&among.0, Within::Temporary).unwrap();
         assert_eq!(fs::read_to_string(&theirs.report).unwrap(), "in use");
         assert!(not_ours.exists());
     }
@@ -368,14 +490,14 @@ mod tests {
     fn a_file_another_program_has_open_goes_at_a_later_audit() {
         let among = Among::new("open");
         let files = AuditFiles::default();
-        let places = files.make(&among.0).unwrap();
+        let places = files.make(&among.0, Within::Temporary).unwrap();
         // Named to come after the file that says whose the folder is.
         let last = places.report.with_file_name("zzz.docx");
         let open = alone(&last, true).unwrap();
         files.finish();
         assert!(last.exists());
         drop(open);
-        files.make(&among.0).unwrap();
+        files.make(&among.0, Within::Temporary).unwrap();
         assert!(!last.exists());
         assert_eq!(among.holds(), 1);
     }
@@ -391,12 +513,122 @@ mod tests {
         // The folder itself, whatever in it the window names.
         assert_eq!(theirs(&version).unwrap(), among.0);
         let files = AuditFiles::default();
-        let places = files.make(&theirs(&among.0).unwrap()).unwrap();
+        let places = files.make(&theirs(&among.0).unwrap(), Within::TheirPaper).unwrap();
         assert!(places.report.starts_with(&among.0));
         fs::write(&places.report, "what was found").unwrap();
+        files.note().unwrap();
         files.finish();
         // The mark and the paper stay.
         assert_eq!(among.holds(), 2);
+    }
+
+    /// Writes all four as the engine does, and gives the names of what is then in the folder.
+    fn write_all(places: &Places) -> Vec<String> {
+        for place in [&places.report, &places.commented, &places.cited, &places.draft] {
+            fs::write(place, "what was found").unwrap();
+        }
+        held_with(places)
+    }
+
+    fn held_with(places: &Places) -> Vec<String> {
+        let Ok(all) = fs::read_dir(places.report.parent().unwrap()) else { return Vec::new() };
+        let mut names: Vec<_> =
+            all.map(|one| one.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn what_the_person_wrote_beside_somebody_elses_paper_stays_and_the_rest_goes() {
+        type End = fn(&AuditFiles, &Path);
+        let ends: [(&str, End); 3] = [
+            ("the app closes", |files, _| files.finish()),
+            ("another audit begins", |files, paper| {
+                files.make(paper, Within::TheirPaper).unwrap();
+            }),
+            ("the app crashed, and the next audit of it begins", |files, paper| {
+                // Windows closes the file, and nothing of the app's own is run.
+                files.folder().as_mut().unwrap().held = None;
+                AuditFiles::default().make(paper, Within::TheirPaper).unwrap();
+            }),
+        ];
+        for (at, (says, end)) in ends.into_iter().enumerate() {
+            let among = Among::new(&format!("wrote-{at}"));
+            let files = AuditFiles::default();
+            let places = files.make(&among.0, Within::TheirPaper).unwrap();
+            assert_eq!(write_all(&places).len(), 5);
+            files.note().unwrap();
+            fs::write(&places.draft, "what was found, and my own judgement of it").unwrap();
+            let own = places.draft.with_file_name("notes.txt");
+            fs::write(&own, "mine").unwrap();
+            end(&files, &among.0);
+            assert_eq!(held_with(&places), ["draft.md", "notes.txt"], "{says}");
+            let kept = fs::read_to_string(&places.draft).unwrap();
+            assert!(kept.ends_with("my own judgement of it"), "{says}");
+            // It is the person's folder from here on, whatever the app does there.
+            files.finish();
+            sweep(&among.0, Within::TheirPaper, SystemTime::now() + BEING_MADE * 2);
+            assert_eq!(held_with(&places), ["draft.md", "notes.txt"], "{says}");
+        }
+    }
+
+    /// The same size, and another day: the person put a figure right.
+    #[test]
+    fn a_file_of_the_same_size_that_was_written_again_is_the_persons() {
+        let among = Among::new("same-size");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0, Within::TheirPaper).unwrap();
+        write_all(&places);
+        files.note().unwrap();
+        let later = SystemTime::now() + Duration::from_secs(1);
+        let draft = OpenOptions::new().write(true).open(&places.draft).unwrap();
+        draft.set_modified(later).unwrap();
+        drop(draft);
+        files.finish();
+        assert_eq!(held_with(&places), ["draft.md"]);
+    }
+
+    #[test]
+    fn where_nothing_was_noted_beside_somebody_elses_paper_all_of_it_stays() {
+        let among = Among::new("not-noted");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0, Within::TheirPaper).unwrap();
+        write_all(&places);
+        files.finish();
+        assert_eq!(held_with(&places), ["audit.docx", "audit.html", "audit.pdf", "draft.md"]);
+        assert!(files.ours(&among.0).is_empty());
+    }
+
+    #[test]
+    fn what_is_the_apps_own_beside_somebody_elses_paper_is_told_from_what_is_not() {
+        let among = Among::new("ours");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0, Within::TheirPaper).unwrap();
+        let folder = places.report.parent().unwrap().file_name().unwrap().to_str().unwrap();
+        let ours = |files: &AuditFiles| {
+            let mut ours = files.ours(&among.0);
+            ours.sort();
+            ours
+        };
+        let of = |names: &[&str]| -> Vec<_> {
+            names.iter().map(|one| format!("{folder}/{one}")).collect()
+        };
+        write_all(&places);
+        let own = places.draft.with_file_name("notes.txt");
+        fs::write(&own, "mine").unwrap();
+        let all = ["audit.docx", "audit.html", "audit.pdf", "draft.md", "in-use"];
+        // While the engine writes them, and once they are noted.
+        assert_eq!(ours(&files), of(&all));
+        files.note().unwrap();
+        assert_eq!(ours(&files), of(&all));
+        // Another window cannot tell, and says so of none.
+        assert!(AuditFiles::default().ours(&among.0).is_empty());
+        fs::write(&places.draft, "what was found, and my own judgement of it").unwrap();
+        let but_the_draft = of(&["audit.docx", "audit.html", "audit.pdf", "in-use"]);
+        assert_eq!(ours(&files), but_the_draft);
+        // The same of a folder that a crash left.
+        files.folder().as_mut().unwrap().held = None;
+        assert_eq!(ours(&AuditFiles::default()), but_the_draft);
     }
 
     #[test]
@@ -404,7 +636,7 @@ mod tests {
         let among = Among::new("making");
         let making = among.0.join(format!("{NAME}0-0"));
         fs::create_dir(&making).unwrap();
-        sweep(&among.0, SystemTime::now());
+        sweep(&among.0, Within::Temporary, SystemTime::now());
         assert!(making.exists());
     }
 
@@ -417,7 +649,7 @@ mod tests {
             fs::create_dir(one).unwrap();
         }
         fs::write(full.join("a-file"), "whose it is, nothing says").unwrap();
-        sweep(&among.0, SystemTime::now() + BEING_MADE * 2);
+        sweep(&among.0, Within::Temporary, SystemTime::now() + BEING_MADE * 2);
         assert!(!empty.exists());
         assert!(full.join("a-file").exists());
     }
@@ -435,7 +667,7 @@ mod tests {
         made.args(["/c", "mklink", "/J"]).arg(&link).arg(&elsewhere);
         assert!(made.output().unwrap().status.success());
         assert!(link.join(HELD).exists());
-        sweep(&among.0, SystemTime::now());
+        sweep(&among.0, Within::Temporary, SystemTime::now());
         assert!(elsewhere.join("paper.docx").exists());
         assert!(elsewhere.join(HELD).exists());
         fs::remove_dir(&link).unwrap();

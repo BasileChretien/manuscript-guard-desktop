@@ -12,6 +12,9 @@ export interface AuditFiles {
   /** Has Windows ask where a copy goes, and gives whether the person chose a place. The name is
    * without an ending. */
   save: (which: AuditFile, name: string, theirs: string | null) => Promise<boolean>;
+  /** Notes them as the engine left them, once it has ended. In the folder of somebody else's paper the
+   * app removes none that is no longer so: the person wrote in it. */
+  note: () => Promise<void>;
   /** Removes those in the folder of somebody else's paper. */
   drop: (theirs: string) => Promise<void>;
 }

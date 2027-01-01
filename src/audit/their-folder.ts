@@ -3,7 +3,7 @@
 // of its own. Only the person's own yes to the list of all that would go has anything deleted.
 
 import { folderOf, pathFrom } from "../commands/paths.ts";
-import { waitsAfter } from "../engine/client.ts";
+import { type Outcome, waitsAfter } from "../engine/client.ts";
 import type { NotDone } from "../panel/models.ts";
 import type { Recent } from "../project/recent.ts";
 import type { Turns } from "../project/turns.ts";
@@ -43,11 +43,13 @@ export interface TheirState {
   doing: Doing | null;
   /** The command of an AI agent that this waits for, or `null` where it waits for none. */
   waitsFor: string | null;
-  failed: ({ what: Doing } & NotDone) | null;
+  /** `isHalf` where a deletion stopped, and what is left of it cannot be told. */
+  failed: ({ what: Doing; isHalf?: true } & NotDone) | null;
   /** All that would go, while the person is asked. */
   asks: Deletion | null;
-  /** Whether they are asked anew, since the folder was not what they had been shown. */
-  isOther: boolean;
+  /** Why they are asked anew: the folder was not what they had been shown, and nothing went, or the
+   * engine ended as it deleted, and some did. */
+  again: "changed" | "stopped" | null;
   /** How the last deletion went, until something else is done. */
   went: Deletion | null;
 }
@@ -55,7 +57,7 @@ export interface TheirState {
 /** What is known of no paper. */
 const CLOSED = {
   ...{ held: null, copied: [], alone: false, cites: false, adding: NOTHING },
-  ...{ failed: null, asks: null, isOther: false, went: null },
+  ...{ failed: null, asks: null, again: null, went: null },
 } as const;
 
 type Engine = Pick<Turns, "run">;
@@ -134,7 +136,7 @@ export class TheirFolder extends Store<TheirState> {
     const { held } = this.state;
     if (!held || this.state.doing) return;
     const { outcome } = await this.#run(held.folder, { verb: "show" });
-    const now = heldOf(outcome);
+    const now = await this.#heldIn(outcome);
     if (now && this.state.held === held) this.become({ held: withStarted(now, held) });
   }
 
@@ -147,13 +149,13 @@ export class TheirFolder extends Store<TheirState> {
   /** The review is sent. Asks for a yes to all that would go, which is listed first. */
   async askToDelete(): Promise<void> {
     if (!this.state.held || this.state.doing) return;
-    await this.#list(false);
+    await this.#list();
   }
 
   /** The person's own answer to that list, and nothing else, has it deleted. */
   async answer(yes: boolean): Promise<void> {
     const { held, asks } = this.state;
-    this.become({ asks: null, isOther: false });
+    this.become({ asks: null, again: null });
     if (!yes || !held || !asks || this.state.doing) return;
     this.become({ doing: "deleting", failed: null, went: null });
     const done = await this.#run(held.folder, { verb: "delete", agreed: asks.fingerprint });
@@ -164,30 +166,46 @@ export class TheirFolder extends Store<TheirState> {
       return;
     }
     if (went) {
-      const now = heldOf((await this.#run(held.folder, { verb: "show" })).outcome);
+      const now = await this.#heldIn((await this.#run(held.folder, { verb: "show" })).outcome);
       this.become({ doing: null, went, ...(now && { held: withStarted(now, held) }) });
       return;
     }
     // What is there may be no longer what the person was shown.
     this.become({ doing: null });
-    await this.#list(true, { asks, failed: { what: "deleting", ...done } });
+    await this.#list({ asks, done });
   }
 
   /** `refused` is the list that the engine did not delete by, and what it said. Where the folder is as
    * that has it, the engine had another reason, and the person is told it. */
-  async #list(
-    isOther: boolean,
-    refused?: { asks: Deletion; failed: TheirState["failed"] },
-  ): Promise<void> {
+  async #list(refused?: { asks: Deletion; done: NotDone }): Promise<void> {
     const { held } = this.state;
     if (!held) return;
     this.become({ doing: "listing", failed: null, went: null });
     const done = await this.#run(held.folder, { verb: "delete", dry_run: true });
     const asks = deletionOf(done.outcome);
-    if (!asks) this.become({ doing: null, failed: { what: "listing", ...done } });
-    else if (refused?.asks.fingerprint === asks.fingerprint) {
-      this.become({ doing: null, failed: refused.failed });
-    } else this.become({ doing: null, asks, isOther });
+    const isCut = refused !== undefined && mayHaveBegun(refused.done.outcome);
+    if (!asks) {
+      this.become({
+        doing: null,
+        failed: { what: "listing", ...(isCut && { isHalf: true }), ...done },
+      });
+    } else if (refused?.asks.fingerprint === asks.fingerprint) {
+      this.become({ doing: null, failed: { what: "deleting", ...refused.done } });
+    } else {
+      const there = new Set(asks.files.map(({ path }) => path));
+      const isHalf = isCut && refused.asks.files.some(({ path }) => !there.has(path));
+      const again = refused ? (isHalf ? "stopped" : "changed") : null;
+      this.become({ doing: null, asks, again });
+    }
+  }
+
+  /** The folder as the engine gives it, without the app's own files of an audit: they go by themselves.
+   * Where the shell cannot tell them, all are named. */
+  async #heldIn(outcome: Outcome): Promise<Held | null> {
+    const held = heldOf(outcome);
+    if (!held || held.other.length === 0) return held;
+    const ours = await this.#shell.ours(held.folder).catch((): string[] => []);
+    return { ...held, other: held.other.filter((one) => !ours.includes(one)) };
   }
 
   /** Runs what gives the folder anew, and shows that with this change. */
@@ -200,7 +218,7 @@ export class TheirFolder extends Store<TheirState> {
     if (this.state.doing) return false;
     this.become({ doing, failed: null, went: null });
     const done = await this.#run(folder, values);
-    const held = heldOf(done.outcome);
+    const held = await this.#heldIn(done.outcome);
     if (!held) {
       this.become({ doing: null, failed: { what: doing, ...done } });
       return false;
@@ -237,6 +255,10 @@ export class TheirFolder extends Store<TheirState> {
     return { outcome, said };
   }
 }
+
+/** Whether a deletion that gave no list may have deleted some all the same. Where the folder is not as the
+ * person was shown, the engine says so and ends before it deletes any. */
+const mayHaveBegun = ({ kind }: Outcome): boolean => ["lost", "late", "refused"].includes(kind);
 
 /** What making the folder left to the person is said for as long as that is open. */
 const withStarted = (now: Held, before: Held | null): Held => {

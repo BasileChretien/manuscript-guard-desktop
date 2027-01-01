@@ -42,7 +42,7 @@ export function WhatWent({ audit }: { audit: Audit }) {
       )}
       {went && !isGone(went) && <SomeLeft audit={audit} went={went} />}
       {(failed?.what === "listing" || failed?.what === "deleting") && (
-        <Not title={t("audit.delete.failed")} done={failed} />
+        <Not title={t(failed.isHalf ? "audit.delete.half" : "audit.delete.failed")} done={failed} />
       )}
     </div>
   );

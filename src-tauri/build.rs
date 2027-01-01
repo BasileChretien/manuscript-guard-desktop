@@ -18,6 +18,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "openrouter_sign_in",
         "openrouter_stop",
         "audit_files_new",
+        "audit_files_note",
+        "audit_files_ours",
         "audit_files_drop",
         "audit_file_save",
         "project_watch",

@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -353,6 +354,30 @@ describe("the app", () => {
       await readable("the question whether the paper is deleted");
       await press("Keep it for the next round");
       assert.ok(existsSync(join(folder, "version-2", "v2.md")));
+      // Nobody wrote in the app's own files, so they went.
+      const audits = () =>
+        readdirSync(folder).filter((one) => one.startsWith("manuscript-guard-audit-"));
+      assert.deepEqual(audits(), []);
+      // The start of a report that the person goes on with, in the folder of the audit, stays.
+      await press("Compare the two versions");
+      const draft = await until("the start of a report is there", () => {
+        const at = join(folder, audits()[0] ?? "", "draft.md");
+        return existsSync(at) ? at : undefined;
+      });
+      await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
+      await until("the app has noted what the engine wrote", () =>
+        statSync(join(draft, "..", "in-use")).size > 0 ? true : undefined,
+      );
+      writeFileSync(draft, "My own judgement.");
+      await press("My review is sent");
+      await question.getByText(/draft\.md/).waitFor(LONG);
+      assert.doesNotMatch(await question.innerText(), /in-use/);
+      await press("Keep it for the next round");
+      assert.equal(readFileSync(draft, "utf-8"), "My own judgement.");
+      await app.page
+        .getByRole("listitem")
+        .filter({ hasText: /draft\.md/ })
+        .waitFor(LONG);
       await press("My review is sent");
       await press("Delete it for good");
       await app.page.getByText(/^The paper is deleted, with its folder/).waitFor(LONG);

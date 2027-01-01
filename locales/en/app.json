@@ -137,6 +137,7 @@
       "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, and a backup.",
       "repository": "Nor does it reach the git repository the folder is in, where a commit may hold the paper:",
       "changed": "Nothing was deleted: something in the folder is not as it was when you were asked. This is what is there now.",
+      "stopped": "The engine stopped before it had deleted all of it, and some of what you were shown is gone. This is what is left.",
       "yes": "Delete it for good",
       "no": "Keep it for the next round",
       "listing": "The app is looking at what is in the folder…",
@@ -148,7 +149,8 @@
       "empty": "Its folder is empty and stays, since a program is in it:",
       "left": "Not all of it could be deleted, and what is left is still marked. Close each of these in the program that has it open, then delete it again:",
       "again": "Delete it again…",
-      "failed": "Nothing was deleted."
+      "failed": "Nothing was deleted.",
+      "half": "The engine stopped as it deleted the paper, and the app cannot tell what is left."
     },
     "way": {
       "ask": "What is to be read?",
@@ -168,7 +170,7 @@
     "cited_help": "In a file with an empty column for your own judgement: does the work say what the sentence says it does? The engine does not judge it.",
     "cited_is": "The file of citations opens in a browser. To write in its last column, open it in Word. What it could not list is said at its top.",
     "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a text file, which Word or any text editor opens.",
-    "quote_it": "What you save here quotes the paper. Saved in the paper’s folder, it goes when you delete the paper. Saved elsewhere, it has no mark and stays: keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep.",
+    "quote_it": "What you save here quotes the paper. Saved in the paper’s folder, it goes when you delete the paper. Saved elsewhere, it has no mark and stays: keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep. One that you wrote in stays in the paper’s folder.",
     "files_went": "The app’s own copies of the files of this one are gone: something was read after it, or you were asked whether to delete the paper. To have them again, run it again.",
     "waits": "Another paper is being read. This can start once that has ended.",
     "would_send": "Nothing was sent. What a lookup would send is among the findings below, under “To know”: each says what would be asked, and of whom. Where none of them says so, a lookup has nothing to ask.",

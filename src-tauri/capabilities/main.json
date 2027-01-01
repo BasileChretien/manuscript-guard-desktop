@@ -19,6 +19,8 @@
     "allow-openrouter-stop",
     "allow-ollama-find",
     "allow-audit-files-new",
+    "allow-audit-files-note",
+    "allow-audit-files-ours",
     "allow-audit-files-drop",
     "allow-audit-file-save",
     "allow-project-watch",

@@ -4,4 +4,7 @@ export interface TheirShell {
   marked: (folder: string) => Promise<string | null>;
   /** Whether OneDrive copies what is put in this place to the internet. */
   copied: (place: string) => Promise<boolean>;
+  /** The files of an audit in this folder that are the app's own, by their paths from it. They go when
+   * another audit begins and when the app closes, and one that the person wrote in is none of them. */
+  ours: (folder: string) => Promise<string[]>;
 }

@@ -142,6 +142,7 @@ export const FILES: AuditFiles = {
     draft: "C:/temp/draft.md",
   }),
   save: async () => false,
+  note: async () => {},
   drop: async () => {},
 };
 
@@ -154,7 +155,7 @@ export const KEPT: Kept = { read: async () => [], write: async () => {} };
 /** Of a test in which nobody opens a paper that somebody else wrote. */
 export const THEIR_FOLDER = new TheirFolder(
   { run: () => assert.fail("no test here opens somebody else's paper") },
-  { marked: async () => null, copied: async () => false },
+  { marked: async () => null, copied: async () => false, ours: async () => [] },
   new Recent(KEPT),
 );
 

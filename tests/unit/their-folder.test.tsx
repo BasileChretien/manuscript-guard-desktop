@@ -285,14 +285,53 @@ describe("a paper that is kept", () => {
     await app.ends({ json: FOUND });
     app.files.save.mockResolvedValueOnce(true);
     await app.press("Start my report");
-    const other = ["my report.docx", "manuscript-guard-audit-4x/audit.pdf"];
-    await app.tells(2, kept({ other }));
-    expect(says("audit.held.other").getAllByRole("listitem")).toHaveLength(1);
-    expect(says("audit.held.other").getByText("my report.docx")).toBeInTheDocument();
+    // The person wrote in one of the app's: it has become theirs.
+    const [report, draft] = ["audit.pdf", "draft.md"].map(
+      (one) => `manuscript-guard-audit-4x/${one}`,
+    );
+    app.their.ours.mockResolvedValueOnce([report ?? ""]);
+    await app.tells(2, kept({ other: ["my report.docx", report ?? "", draft ?? ""] }));
+    const others = await waitFor(() => says("audit.held.other").getAllByRole("listitem"));
+    expect(others.map((one) => one.textContent)).toEqual([
+      ...["my report.docx", "manuscript-guard-audit-4x\\draft.md"],
+    ]);
+    expect(app.their.ours).toHaveBeenLastCalledWith(FOLDER);
     // What making the folder left to the person is still said.
     expect(
       screen.getByText(words("audit.held.claude_code"), { selector: "summary" }),
     ).toBeVisible();
+  });
+
+  test("names all of them where nothing can tell the app's own", async () => {
+    const app = await sent();
+    app.their.ours.mockRejectedValueOnce(new Error("no such folder"));
+    await app.press(words("audit.keep.run"));
+    await app.tells(1, kept({ other: ["manuscript-guard-audit-4x/draft.md"] }));
+    const others = await waitFor(() => says("audit.held.other").getAllByRole("listitem"));
+    expect(others).toHaveLength(1);
+  });
+
+  test("has the files of an audit noted once it has ended, and before any of them goes", async () => {
+    const app = await reviewing();
+    const noting = Promise.withResolvers<void>();
+    app.files.note.mockReturnValueOnce(noting.promise);
+    await run(app);
+    expect(app.files.note).not.toHaveBeenCalled();
+    await app.ends({ json: FOUND });
+    await waitFor(() => expect(app.files.note).toHaveBeenCalledTimes(1));
+    await app.press(words("audit.held.sent"));
+    expect(app.files.drop).not.toHaveBeenCalled();
+    await act(async () => noting.resolve());
+    await waitFor(() => expect(app.files.drop).toHaveBeenCalledTimes(1));
+    await app.tells(2, going());
+    await app.press(words("audit.delete.no"));
+    await app.tells(3, kept());
+    // One that stops or fails has files too, and the next does not wait for ever.
+    app.files.note.mockRejectedValueOnce(new Error("the disk is full"));
+    await run(app, 2);
+    await app.ends(NEITHER);
+    await run(app, 3);
+    expect(app.files.make).toHaveBeenCalledTimes(3);
   });
 
   test("is asked about at once where the app still looks at what was saved there", async () => {
@@ -395,7 +434,10 @@ describe("once the review is sent", () => {
     // The app's own files there went before all was listed.
     expect(app.files.drop).toHaveBeenLastCalledWith(FOLDER);
     await app.press(words("audit.delete.no"));
-    expect(app.folders()).toHaveLength(2);
+    // What the person wrote in the app's files is theirs now, and is named.
+    await app.tells(3, kept({ other: ["manuscript-guard-audit-4x/draft.md"] }));
+    expect(app.folders()[2].params.values).toEqual({ verb: "show", folder: FOLDER, json: true });
+    await waitFor(() => expect(says("audit.held.other").getAllByRole("listitem")).toHaveLength(1));
     expect(isShown()).toBeInTheDocument();
   });
 
@@ -434,6 +476,27 @@ describe("once the review is sent", () => {
     await app.press(words("audit.delete.yes"));
     await waitFor(() => expect(app.folders()).toHaveLength(5));
     expect(app.folders()[4].params.values).toMatchObject({ agreed: "two" });
+  });
+
+  test("where the engine ends as it deletes, it is not said that nothing was deleted", async () => {
+    const app = await reviewing();
+    await asking(app);
+    await app.press(words("audit.delete.yes"));
+    await waitFor(() => expect(app.folders()).toHaveLength(3));
+    await app.says({ id: app.folders()[2].id, error: { code: -32603, message: "no disk" } });
+    const [mark] = going().files;
+    await app.tells(4, going({ fingerprint: "two", files: mark ? [mark] : [] }));
+    const again = await screen.findByRole("alertdialog", { name: words("audit.delete.ask") });
+    expect(again).toHaveTextContent(words("audit.delete.stopped"));
+    expect(again).not.toHaveTextContent(words("audit.delete.changed"));
+    await app.press(words("audit.delete.yes"));
+    await waitFor(() => expect(app.folders()).toHaveLength(5));
+    await app.says({ id: app.folders()[4].id, error: { code: -32603, message: "no disk" } });
+    // Nor where what is left cannot be listed.
+    await waitFor(() => expect(app.folders()).toHaveLength(6));
+    await app.ends(NEITHER);
+    expect(await screen.findByText(words("audit.delete.half"))).toBeInTheDocument();
+    expect(screen.queryByText(words("audit.delete.failed"))).toBeNull();
   });
 
   test("what the engine refuses for another reason is said, and is not asked for ever", async () => {

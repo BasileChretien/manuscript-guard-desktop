@@ -205,6 +205,8 @@ export class Audit {
   /** What was said of the folder for its files, where there was none. */
   #refused: string | null = null;
   #starting = false;
+  /** Until the files of the last run are noted, none of them is to go. */
+  #noting: Promise<void> = Promise.resolve();
 
   constructor(desk: Desk, files: AuditFiles, theirs: TheirFolder) {
     this.desk = desk;
@@ -278,11 +280,13 @@ export class Audit {
   }
 
   /** Asks whether somebody else's paper is to be deleted. The app's own files there go before all is
-   * listed: they are open as long as the app has them, and are not the person's to be asked about. */
+   * listed: they are open as long as the app has them, and are not the person's to be asked about. One
+   * that the person wrote in is, and is in the list. */
   async askToDelete(): Promise<void> {
     const { held, doing } = this.theirs.state;
     if (!held || doing || this.isReading) return;
     this.#latest = null;
+    await this.#noting;
     await this.files.drop(held.folder).catch(() => {});
     await this.theirs.askToDelete();
   }
@@ -290,6 +294,8 @@ export class Audit {
   /** What the person answered. Of a paper that is deleted nothing stays in the window. */
   async answer(command: Command, yes: boolean): Promise<void> {
     await this.theirs.answer(yes);
+    // What the person wrote in the app's files has become theirs.
+    if (!yes) void this.theirs.look();
     if (this.theirs.state.held || !this.theirs.state.went) return;
     this.desk.clear();
     this.#last.clear();
@@ -354,7 +360,8 @@ export class Audit {
     this.#last.set(command.name, { ...audit, files });
     const { folder, values, tells } = audit;
     const more = { json: true, ...(tells && { [KNOWN.dry]: true }), ...places };
-    this.desk.run(command, { folder, values, more });
+    const ended = this.desk.run(command, { folder, values, more });
+    this.#noting = ended.then(() => this.files.note()).catch(() => {});
   }
 
   /** Has the person save one of the files of this run. */
@@ -367,6 +374,7 @@ export class Audit {
   /** Where the engine is to write each file. Without a folder for them the paper is audited all the
    * same, and there is nothing to save. */
   async #places({ files, theirs }: Asked): Promise<Record<string, string>> {
+    await this.#noting;
     try {
       const places = await this.files.make(theirs);
       return Object.fromEntries(files.map((one) => [OPTION[one], places[one]]));

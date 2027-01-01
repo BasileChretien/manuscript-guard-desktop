@@ -62,12 +62,14 @@ export const tauriChoose: Choose = {
 export const tauriAuditFiles: AuditFiles = {
   make: (theirs) => invoke("audit_files_new", { theirs }),
   save: (which, name, theirs) => invoke("audit_file_save", { which, name, theirs }),
+  note: () => invoke("audit_files_note"),
   drop: (theirs) => invoke("audit_files_drop", { theirs }),
 };
 
 export const tauriTheirs: TheirShell = {
   marked: (folder) => invoke("theirs_marked", { folder }),
   copied: (place) => invoke("theirs_copied", { place }),
+  ours: (folder) => invoke("audit_files_ours", { theirs: folder }),
 };
 
 export const tauriDocuments: Documents = {

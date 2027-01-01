@@ -13,7 +13,7 @@ import { Not } from "../panel/NotRun.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import type { Audit } from "./audit.ts";
-import { type Held, othersIn, type Version } from "./held.ts";
+import type { Held, Version } from "./held.ts";
 import type { Adding } from "./their-folder.ts";
 
 interface Given {
@@ -61,7 +61,7 @@ export function TheFolder({ command, audit, held, choose }: Given) {
         </ol>
       )}
       <Files says={t("audit.held.gone")} files={gone.map(from)} />
-      <Files says={t("audit.held.other")} files={othersIn(held).map(from)} />
+      <Files says={t("audit.held.other")} files={held.other.map(from)} />
       <Files says={t("audit.held.copied")} files={copied.map(shown)} />
       <Left held={held} />
       <Add audit={audit} choose={choose} />

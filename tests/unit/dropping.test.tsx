@@ -94,6 +94,7 @@ async function ready({
   const shellOfTheirs = {
     marked: async (folder: string) => marked.find((one) => folder.startsWith(one)) ?? null,
     copied: async () => false,
+    ours: async () => [],
   };
   const theirs = new TheirFolder(turns, shellOfTheirs, new Recent(KEPT));
   const providers = new Providers(session, new StandInKeys());

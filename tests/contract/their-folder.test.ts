@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -17,7 +18,7 @@ import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
 import { Audit, asked, filesOf, parted } from "../../src/audit/audit.ts";
-import { type Held, isRevised, othersIn } from "../../src/audit/held.ts";
+import { type Held, isRevised } from "../../src/audit/held.ts";
 import { askedAgain, partsOf } from "../../src/audit/revision.ts";
 import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Desk } from "../../src/commands/desk.ts";
@@ -74,27 +75,47 @@ const named = (name: string) => commands[name] as Command;
 function page(place: string) {
   const desk = new Desk(engine.client);
   const kept = { read: async () => [], write: vi.fn(async () => {}) };
+  // As src-tauri/src/audit_files.rs does.
+  const OURS = "manuscript-guard-audit-";
+  const noted = new Map<string, string>();
+  let last = "";
+  const inOurs = (folder: string) =>
+    readdirSync(folder)
+      .filter((one) => one.startsWith(OURS))
+      .flatMap((one) => readdirSync(join(folder, one)).map((file) => `${one}/${file}`));
+  const ours = (folder: string) =>
+    inOurs(folder).filter((one) => {
+      const file = join(folder, one);
+      return noted.get(file) === readFileSync(file, "base64");
+    });
   const theirs = new TheirFolder(
     engine.client,
-    { marked: async () => null, copied: async () => false },
+    {
+      ...{ marked: async () => null, copied: async () => false },
+      ours: async (folder) => ours(folder),
+    },
     new Recent(kept),
   );
   const files = {
     ...FILES,
-    // As src-tauri/src/audit_files.rs does.
     make: async (folder: string | null) => {
-      const own = mkdtempSync(join(folder ?? place, "manuscript-guard-audit-"));
+      const own = mkdtempSync(join(folder ?? place, OURS));
+      last = own;
       const into = (name: string) => join(own, name);
       return {
         ...{ report: into("audit.pdf"), commented: into("audit.docx") },
         ...{ cited: into("audit.html"), draft: into("draft.md") },
       };
     },
+    note: vi.fn(async () => {
+      for (const one of readdirSync(last)) {
+        noted.set(join(last, one), readFileSync(join(last, one), "base64"));
+      }
+    }),
     drop: vi.fn(async (folder: string) => {
-      for (const one of readdirSync(folder)) {
-        if (one.startsWith("manuscript-guard-audit-")) {
-          rmSync(join(folder, one), { recursive: true });
-        }
+      for (const one of ours(folder)) rmSync(join(folder, one));
+      for (const one of readdirSync(folder).filter((name) => name.startsWith(OURS))) {
+        if (readdirSync(join(folder, one)).length === 0) rmdirSync(join(folder, one));
       }
     }),
   };
@@ -141,7 +162,7 @@ test.concurrent("a paper is kept in a folder of its own, under the mark that the
   const { versions, since, unread, gone, started } = heldBy(all);
   expect(versions).toEqual([{ files: ["version-1/論文.md"] }]);
   expect(since).toMatch(/^\d{4}-\d\d-\d\d$/);
-  expect({ unread, gone, other: othersIn(heldBy(all)) }).toEqual({
+  expect({ unread, gone, other: heldBy(all).other }).toEqual({
     ...{ unread: null, gone: [], other: [] },
   });
   expect(started?.repository).toBeNull();
@@ -166,9 +187,27 @@ test.concurrent("it is audited where it is kept, with its files in that folder a
   expect(filesOf(run)).toEqual({ written: ["report", "draft"], missing: [] });
   expect(readdirSync(all.place)).toEqual(["review"]);
   await all.theirs.look();
-  expect(heldBy(all).other.length).toBeGreaterThan(0);
   // The app's own are not the person's to look after.
-  expect(othersIn(heldBy(all))).toEqual([]);
+  expect(heldBy(all).other).toEqual([]);
+});
+
+test.concurrent("the start of a report that the person wrote in is theirs, and goes only with the paper", async () => {
+  const all = await keeping("written");
+  await read(all, "audit");
+  const [own] = readdirSync(all.folder).filter((one) => one.startsWith("manuscript-guard-audit-"));
+  const draft = `${own}/draft.md`;
+  // No person is as fast as a test.
+  await vi.waitFor(() => expect(all.files.note).toHaveBeenCalled());
+  writeFileSync(join(all.folder, draft), "What I make of it.");
+  await all.audit.askToDelete();
+  const files = all.theirs.state.asks?.files.map((one) => one.path) ?? [];
+  // Of the app's own, that alone is left, under the name that the shell gives it too.
+  expect(files.filter((one) => one.startsWith("manuscript-guard-audit-"))).toEqual([draft]);
+  await all.audit.answer(named("audit"), false);
+  expect(readFileSync(join(all.folder, draft), "utf-8")).toBe("What I make of it.");
+  // The page reads the folder again by itself. This waits for that, and asks the same.
+  await all.theirs.look();
+  expect(heldBy(all).other).toEqual([draft]);
 });
 
 test.concurrent("each argument of the audit is asked for or given once, where the engine finds the paper", async () => {
@@ -274,7 +313,7 @@ test.concurrent("what came to the folder after the person was asked is asked abo
   await all.audit.askToDelete();
   writeFileSync(join(all.folder, "since.txt"), "Written while the question was there.");
   await all.audit.answer(named("audit"), true);
-  expect(all.theirs.state).toMatchObject({ isOther: true, failed: null });
+  expect(all.theirs.state).toMatchObject({ again: "changed", failed: null });
   expect(all.theirs.state.asks?.files.map((one) => one.path)).toContain("since.txt");
   expect(existsSync(join(all.folder, "since.txt"))).toBe(true);
   await all.audit.answer(named("audit"), true);
