@@ -123,6 +123,17 @@ const LATER: AiUse = {
   damaged: DAMAGED,
   statement: { ...ALL_SAID.statement, text: null, why: "a record cannot be read" },
 };
+/** A model that read the journal's page, and nothing of the paper: the statement does not name it. */
+const APART = {
+  ...{ kind: "journal-page-reading", title: "Readings of the journal's instructions" },
+  ...{ did: "read the journal's page", in_statement: false },
+  records: [{ ...READING, model: "page-reader", reported: null, taken: 0 }],
+};
+const withApart = (kinds: AiUse["kinds"]): AiUse => ({
+  ...NOTHING_SAID,
+  kinds: [...kinds.map((one) => ({ ...one, in_statement: true })), APART],
+});
+const EMPTY = NOTHING_SAID.kinds.map((one) => ({ ...one, records: [] }));
 const UNREAD: AiUse = { ...NOTHING_SAID, unread: ["we used a chat", "tool: another"] };
 const PLACED: AiUse = {
   ...ALL_SAID,
@@ -142,6 +153,7 @@ const STATES: Record<string, (reached: typeof page) => Promise<unknown>> = {
   "where something is declared": (to) => to(ALL_SAID),
   "where the statement stands in the text": (to) => to(PLACED),
   "with an assistant's records, two of them not readable": (to) => to(LATER),
+  "with a model that the statement does not name": (to) => to(withApart(NOTHING_SAID.kinds)),
   "with words that are no declaration": (to) => to(UNREAD),
   "with a declaration that says too little": (to) =>
     to({
@@ -258,6 +270,42 @@ test("a kind the app has never heard of is listed as any other", async () => {
   const kinds = [{ kind: "new", title: "Something new", did: "did it", records: [READING] }];
   await page({ ...NOTHING_SAID, kinds });
   expect(screen.getByRole("heading", { name: "Something new" })).toBeInTheDocument();
+});
+
+test("a model that the statement does not name is listed apart, and it is said why", async () => {
+  await page(withApart(NOTHING_SAID.kinds));
+  const apart = part("ai_use.records.apart");
+  expect(apart).toHaveTextContent(words("ai_use.records.apart_says"));
+  expect(apart).toHaveTextContent("Readings of the journal's instructions");
+  expect(within(apart).getByRole("listitem")).toHaveTextContent("page-reader (mistral)");
+  expect(apart).not.toHaveTextContent("large-latest");
+  expect(screen.getAllByText("page-reader")).toHaveLength(1);
+  // It is no kind with nothing in it, and the others are where they were.
+  expect(part("ai_use.records.title")).toHaveTextContent("2 kinds of record with nothing in them");
+  expect(screen.getByText("large-latest").closest("section")).not.toBe(apart);
+});
+
+test("where such a model is all there is, none worked on the paper, and there is nothing to review", async () => {
+  const { answers } = await page(withApart(EMPTY));
+  expect(screen.getByText(words("ai_use.records.none_on_paper"))).toBeInTheDocument();
+  expect(screen.queryByText(words("ai_use.records.none"))).toBeNull();
+  await answers("no");
+  expect(screen.queryByRole("switch")).toBeNull();
+  await answers("yes");
+  expect(screen.getByRole("switch")).toBeInTheDocument();
+});
+
+test("nothing is listed apart where the statement names every model on record", async () => {
+  const { press, ends } = await page();
+  const apart = () => screen.queryByRole("heading", { name: words("ai_use.records.apart") });
+  expect(apart()).toBeNull();
+  await press(words("ai_use.look"));
+  await ends(says(withApart(NOTHING_SAID.kinds)));
+  expect(apart()).toBeInTheDocument();
+  await press(words("ai_use.look"));
+  await ends(says({ ...NOTHING_SAID, kinds: [{ ...APART, records: [] }] }));
+  expect(apart()).toBeNull();
+  expect(screen.getByText(words("ai_use.records.none"))).toBeInTheDocument();
 });
 
 test("what came of an assistant's proposals is said, with each model that answered", async () => {

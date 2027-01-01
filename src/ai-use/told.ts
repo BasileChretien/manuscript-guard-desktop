@@ -40,6 +40,8 @@ export interface OnRecord {
 export interface Kind {
   kind: string;
   title: string;
+  /** Whether the statement names the models of these records. Every one is where it is not said. */
+  in_statement?: boolean;
   records: OnRecord[];
 }
 
@@ -100,6 +102,15 @@ export interface AiUse {
 export const aiUseOf = (outcome: Outcome) =>
   documentOf<AiUse>(outcome, "manuscript-guard/ai-use/1");
 
-/** Whether any record is there of a tool's work, be it one that cannot be read. */
-export const hasRecords = ({ kinds, damaged = [] }: AiUse): boolean =>
-  damaged.length > 0 || kinds.some((one) => one.records.length > 0);
+/** The kinds that have a record: those whose models the statement names, and those it leaves out. */
+export function onRecord({ kinds }: AiUse): { named: Kind[]; apart: Kind[] } {
+  const some = kinds.filter((one) => one.records.length > 0);
+  return {
+    named: some.filter((one) => one.in_statement !== false),
+    apart: some.filter((one) => one.in_statement === false),
+  };
+}
+
+/** Whether any record is there of a tool's work on the paper, be it one that cannot be read. */
+export const hasRecords = (told: AiUse): boolean =>
+  (told.damaged ?? []).length > 0 || onRecord(told).named.length > 0;

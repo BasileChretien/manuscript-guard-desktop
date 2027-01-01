@@ -1378,6 +1378,11 @@ main:has(.answers) {
   font: 600 1.05rem / 1.3 var(--sans);
 }
 
+.records h4 {
+  margin: 0.75rem 0 0.35rem;
+  font: 600 1rem / 1.3 var(--sans);
+}
+
 .records details {
   margin-top: 1rem;
 }
