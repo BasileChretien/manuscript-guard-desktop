@@ -71,7 +71,10 @@ export type Other =
   /** The engine cannot read what it says now, and why. */
   | { kind: "unread"; why: Failure }
   /** The engine lists it no more. */
-  | { kind: "gone" };
+  | { kind: "gone" }
+  /** It is the covering letter of an earlier submission, and the engine lists that of the next alone. It is
+   * in its file as it was saved last. */
+  | { kind: "earlier" };
 
 export interface TextState {
   /** Whether something of it is in no file. */
@@ -110,7 +113,9 @@ export interface Two {
 }
 
 export interface Parts {
-  texts: Pick<Texts, "read" | "save">;
+  texts: Pick<Texts, "read" | "save" | "unlisted">;
+  /** Whether it is the covering letter. */
+  isLetter: boolean;
   copy: SafetyCopy;
   aside: Pick<Aside, "keep">;
   live: Pick<LiveChecks, "follow" | "offered" | "usable">;
@@ -457,7 +462,7 @@ export class OpenText {
     const { other } = this.#state;
     if (digest === null) {
       // It is back, and why it cannot be read is what there is to say of it.
-      if (other?.kind === "gone") await this.#read();
+      if (other?.kind === "gone" || other?.kind === "earlier") await this.#read();
       return;
     }
     if (other?.kind === "changed" && other.digest === digest) return;
@@ -466,12 +471,27 @@ export class OpenText {
     if (other) this.#comes(this.#file);
   }
 
-  /** The engine lists this file no more. What is on the screen is then in no file. */
+  /** The engine lists this file no more. It lists the covering letter of the next submission alone, and that
+   * is no word of the file of another. This is for whoever has the turn. */
+  async unlisted(): Promise<void> {
+    if (!this.#parts.isLetter) return this.lose();
+    const { project, file } = this.of;
+    const became = await this.#parts.texts.unlisted(project, file, this.#file.digest);
+    if (became === null) return;
+    if (became === "gone") return this.lose();
+    const { other } = this.#state;
+    if (became === "no-part") {
+      if (other?.kind !== "earlier") this.#goes({ kind: "earlier" });
+      // What is said of it already stands.
+    } else if (other === null) this.#goes({ kind: "unread", why: became });
+  }
+
+  /** This file is there no more. What is on the screen is then in no file. */
   lose(): void {
     if (this.#state.other?.kind !== "gone") this.#goes({ kind: "gone" });
   }
 
-  /** There is nothing to be read of the file now, for a moment or for good. */
+  /** There is nothing to be read of the file now, or nothing to be saved in it, for a moment or for good. */
   #goes(other: Other): void {
     const { found } = this.#state;
     if (found) {
@@ -521,8 +541,8 @@ export class OpenText {
   checked(findings: readonly Finding[]): void {
     const { other } = this.#state;
     // Of what the file says, the app has nothing to hold them to.
-    if (other !== null && other.kind !== "changed") return;
-    this.findings.checked(findings, other?.text ?? this.#file.text);
+    if (other?.kind === "gone" || other?.kind === "unread") return;
+    this.findings.checked(findings, other?.kind === "changed" ? other.text : this.#file.text);
   }
 
   /** The person has seen what somebody else changed. */
@@ -594,7 +614,8 @@ export class OpenText {
     const { found, other } = { ...this.#state, ...change };
     // What is from before the app ended is in no file, whatever the one read last says. Nor is a text
     // whose file was gone, before that can be read again.
-    this.#wasGone = other?.kind === "gone" || (other?.kind === "unread" && this.#wasGone);
+    const isAway = other !== null && other.kind !== "changed";
+    this.#wasGone = other?.kind === "gone" || (isAway && this.#wasGone);
     const unsaved = found !== null || this.#wasGone || this.text !== this.#file.text;
     if (unsaved) this.#parts.copy.typed(found?.digest ?? this.#file.digest, this.text);
     else this.#parts.copy.settled();

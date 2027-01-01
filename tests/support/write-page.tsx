@@ -19,6 +19,7 @@ import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { CoveringLetters } from "../../src/send/covering.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
@@ -79,6 +80,7 @@ export async function opened(
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
       rounds={new Rounds(turns, noLetters())}
+      covering={new CoveringLetters(turns)}
       writing={writing}
       assistant={assistant}
       recent={new Recent(KEPT)}

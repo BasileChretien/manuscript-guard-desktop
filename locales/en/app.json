@@ -335,6 +335,7 @@
     "parts": {
       "main": "The paper",
       "supplement": "The supplement",
+      "letter": "The covering letter",
       "gone": "Open here, and no longer in the paper’s text"
     },
     "not_saved": "Not saved",
@@ -379,11 +380,15 @@
       "unsaved": "Not saved yet. Press Ctrl+S, or the button.",
       "saving": "Saving.",
       "waits": "Nothing is saved until you have answered what is asked above.",
-      "unreadable": "Nothing is saved while the file cannot be read."
+      "unreadable": "Nothing is saved while the file cannot be read.",
+      "earlier": "Nothing more is saved in this file."
     },
     "changed": "This file was changed outside the app while you had text that is not saved. Nothing was changed here, and nothing is saved until you have looked at both versions.",
     "see_both": "See the two versions",
     "gone": "This file is no longer there, or no longer one of the paper’s text. Your text stays here and is not saved. Put the file back, under the name it had, and it can be saved again. If you close the text, the app keeps it for 30 days, under the text on this page.",
+    "earlier": "This is no longer the letter of the next submission, since the journal or the round of revision has changed. The app saves nothing more in its file. The letter of the next submission is begun and written from the page “Send it”.",
+    "earlier_unsaved": "Some of this text is in no file.",
+    "earlier_kept": "If you close it, the app keeps it for 30 days, under the text on this page.",
     "close": "Close this text",
     "unreadable": "This file was changed outside the app, and it cannot be read as it is now. The text here may not be what the file says. Nothing is saved over the file until it can be read.",
     "still_unreadable": "The app has looked again. The file still cannot be read.",
@@ -440,10 +445,10 @@
     "kept": {
       "title_one": "{{count, number}} version kept for you",
       "title_other": "{{count, number}} versions kept for you",
-      "says": "The app keeps each version you did not take for 30 days, in its own folder on this computer. It is in no file of the paper.",
+      "says": "The app keeps each version you did not take for 30 days, in its own folder on this computer. It may be in no file of the paper.",
       "mine": "What you had typed, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
       "file": "What the file said, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
-      "lost": "What you typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and did not save. The file is no longer there.",
+      "lost": "What you typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and did not save. The file is no longer there, or no longer one of the paper’s text.",
       "text": "The version kept of {{file}}",
       "copy": "Copy the text",
       "copied": "Copied.",
@@ -471,6 +476,7 @@
       "starting": "The live checks are starting.",
       "on": "The live checks read your numbers as you type. The rest is checked each time you save.",
       "latex": "The live checks do not read a LaTeX file. It is checked each time you save.",
+      "letter": "The live checks do not read the covering letter. It is checked each time you save.",
       "stopped": "The live checks have stopped. You can still type and save, and the text is still checked each time you save.",
       "start": "Start them again",
       "why": "Why they stopped"
@@ -876,6 +882,50 @@
     "title": "Send it",
     "says": "What a journal receives is made here, from your paper. The app sends nothing to a journal. You do that yourself, on the journal’s site.",
     "lines": "What there is to do, from top to bottom",
+    "letter": {
+      "title": "The covering letter",
+      "is": {
+        "reading": "Being read",
+        "unknown": "Not known",
+        "nowhere": "Not begun",
+        "none": "Not begun",
+        "left": "Not done",
+        "done": "Done"
+      },
+      "stands": {
+        "reading": "The app is reading where the letter stands.",
+        "unknown": "The app could not read where the letter stands.",
+        "nowhere": "There is none, and none can be begun yet. The engine says why:",
+        "none": "There is none. Some journals take none, and a pack can be made without it.",
+        "left_one": "{{count, number}} thing in it stops the pack.",
+        "left_other": "{{count, number}} things in it stop the pack.",
+        "done": "Nothing in it stops the pack. That does not say that it is right."
+      },
+      "says": "The engine begins it with what your project has on record, such as the title, the journal and who corresponds, and leaves a marked gap where only the authors can speak. You fill those in. The engine checks a number in it as it checks one in the paper.",
+      "to": "It goes to:",
+      "round": "for round {{round, number}} of the revision",
+      "write": "Write the letter",
+      "begin": "Begin the letter",
+      "name_journal": "Name the journal",
+      "look": "Look again",
+      "beginning": "The engine is beginning the letter.",
+      "begun": "The letter is begun.",
+      "to_do": "What there is still to do in it is listed below.",
+      "not": "The letter was not begun.",
+      "not_known": "The app could not find out whether the letter was begun.",
+      "failed": "The app could not read where the letter stands.",
+      "unsaved": "You typed something in the letter that is not saved. What is said here is of the letter as it is saved.",
+      "stops": "What stops the pack",
+      "look_at": "What to look at in it",
+      "asks": "What the journal asks of it, which no check reads",
+      "back": "Back to “Send it”",
+      "not_open": "The covering letter is not open here.",
+      "not_open_why": "Its file is not among the files of the paper’s text now. Another file of the text may be shown. The page “Send it” says where the letter stands.",
+      "below": "What stops the pack is among the findings in this text, below.",
+      "old": "This may be from before the last change. The app reads the letter again.",
+      "another": "What the engine says is of the letter of the next submission, and that is another one now. To see it, go back to “Send it”.",
+      "no_next": "The engine says nothing of this letter now, since it knows of no next submission. Why:"
+    },
     "pack": {
       "title": "The pack",
       "is": {

@@ -128,7 +128,7 @@ export class Paper {
       for (const text of this.#state.open) {
         const now = this.#listed(text.of.file);
         if (now) await text.meets(now.digest);
-        else text.lose();
+        else await text.unlisted();
         // The check may have ended first, of what is known of the file only now.
         if (this.#found) text.checked(this.#found);
       }
@@ -136,13 +136,21 @@ export class Paper {
     return this.#next;
   }
 
+  /** Whether the engine has listed the files and this is none of them, nor one that is still open. */
+  lacks(file: string): boolean {
+    const { files, failed, open } = this.#state;
+    if (files === null || failed !== null) return false;
+    return !this.#listed(file) && !open.some((one) => one.of.file === file);
+  }
+
   /** Shows a file. Of two asked for one after the other, the last. */
   async open(file: string): Promise<void> {
     const open = this.#state.open.find((one) => one.of.file === file);
     if (open) return this.#become({ at: open, opening: null, unopened: null });
     if (this.#state.opening === file) return;
-    const format = this.#listed(file)?.format;
-    if (!format) return;
+    const its = this.#listed(file);
+    if (!its) return;
+    const { format } = its;
     this.#become({ opening: file, unopened: null });
     // Before anything is typed on it: the two have one place in the app's folder.
     await this.#parts.before.known;
@@ -169,8 +177,8 @@ export class Paper {
         void usable.ask();
       };
     };
-    const its = { copy, saving, usable, aside: { keep: this.#keep }, inTurn: this.#inTurn };
-    const parts = { texts, live, edit, ...its };
+    const own = { copy, saving, usable, aside: { keep: this.#keep }, inTurn: this.#inTurn };
+    const parts = { texts, live, edit, isLetter: its.part === "letter", ...own };
     const isIn = found === undefined || found.text === got.value.text;
     const text = new OpenText(of, format, got.value, parts, isIn ? null : found);
     text.subscribe(this.#tell);
@@ -223,7 +231,8 @@ export class Paper {
     if (findings) for (const text of this.#state.open) text.checked(findings);
   }
 
-  /** Closes a text whose file is gone. What it says is kept among the versions not taken. */
+  /** Closes a text that the engine lists no more. What it says is kept among the versions not taken: of a
+   * letter that is no longer the next one, the engine does not say whether its file is still there. */
   async close(text: OpenText): Promise<void> {
     if (!(await text.putAside())) return;
     text.end();
@@ -238,7 +247,9 @@ export class Paper {
 
   /** The open texts whose file the engine lists no more. */
   get gone(): readonly OpenText[] {
-    return this.#state.open.filter((one) => one.state.other?.kind === "gone");
+    const isGone = ({ state: { other } }: OpenText) =>
+      other?.kind === "gone" || other?.kind === "earlier";
+    return this.#state.open.filter(isGone);
   }
 
   /** The first of the open texts that has this code, by its file. */

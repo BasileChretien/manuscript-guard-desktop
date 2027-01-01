@@ -2,6 +2,7 @@
 // it is done. A line is here once it is built. Nothing on this page sends: that is the person's own
 // act, on the journal's site.
 
+import type { ReactNode } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import type { Builds } from "../build/build.ts";
@@ -27,6 +28,8 @@ export interface SendGiven {
   write: () => void;
   /** Opens a tool, with this filled in where something is. */
   open: (command: Command, filled?: Entries) => void;
+  /** The line of the covering letter, or `null` where the engine cannot begin one. */
+  letter: ReactNode;
 }
 
 export function SendScreen({ back, ...given }: SendGiven & { back: () => void }) {
@@ -43,6 +46,7 @@ export function SendScreen({ back, ...given }: SendGiven & { back: () => void })
         </Button>
       </div>
       <ol className="lines" aria-label={t("send.lines")}>
+        {given.letter && <li className="send-line">{given.letter}</li>}
         <li className="send-line">
           <PackLine {...given} />
         </li>

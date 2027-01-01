@@ -73,7 +73,7 @@ export type Written = { line: string[] } | { said: string };
 /** The requests that give or take a text, which is on no command line. `texts.ts` reads what those about
  * the paper's give, and `journal-letter.ts` those about a journal's letter. */
 export type TextRequest =
-  ("text/files" | "text/read" | "text/save") | ("letter/divide" | "letter/enter");
+  ("text/files" | "text/read" | "text/reworded" | "text/save") | ("letter/divide" | "letter/enter");
 
 /** What the engine gave, or why it did not. */
 export type Answer =

@@ -30,6 +30,7 @@ import {
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import {
+  COVERING,
   command,
   DOCUMENT,
   FILES,
@@ -110,6 +111,7 @@ async function ready(document: unknown = CAPABLE) {
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
       rounds={ROUNDS}
+      covering={COVERING}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

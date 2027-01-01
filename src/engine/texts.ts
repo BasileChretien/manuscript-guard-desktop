@@ -5,11 +5,15 @@ import type { Answer, EngineClient } from "./client.ts";
 
 export type Format = "markdown" | "latex";
 
+/** What a file is, in the order the engine lists them. The covering letter goes with the paper, and is no
+ * part of it. */
+export const PARTS = ["main", "supplement", "letter"] as const;
+
 /** A file of the text that can be edited. */
 export interface TextFile {
   /** Its name as the engine gives it, to be given back so. */
   file: string;
-  part: "main" | "supplement";
+  part: (typeof PARTS)[number];
   format: Format;
   /** `null` where it cannot be read at this moment. */
   digest: string | null;
@@ -54,9 +58,10 @@ export type Saved =
   | { kind: "held"; said: string }
   | Failure;
 
-/** The engine's own codes for a text that was not saved. */
+/** The engine's own codes for a text that was not saved, and for a file that is not one of the text. */
 const CHANGED = -32003;
 const HELD = -32004;
+const NO_TEXT = -32602;
 
 export class Texts {
   readonly #engine: Pick<EngineClient, "text">;
@@ -71,6 +76,24 @@ export class Texts {
 
   async read(folder: string, file: string): Promise<Got<ReadText>> {
     return got(await this.#engine.text("text/read", { folder, file }), readText);
+  }
+
+  /** What became of a file that the engine lists no more: it is `gone`, or it is `no-part` of the text, as
+   * the covering letter of an earlier submission is, whether it is there or not. `null` where it is one of
+   * the text again, and why where the engine does not say. */
+  async unlisted(
+    folder: string,
+    file: string,
+    digest: string,
+  ): Promise<"gone" | "no-part" | Failure | null> {
+    // Of the requests about one file, those that compare tell the two apart. This one writes nothing.
+    const asked = { folder, file, text: "", digest };
+    const answer = await this.#engine.text("text/reworded", asked);
+    if (answer.kind !== "refused") return answer.kind === "lost" ? answer : null;
+    if (answer.code === NO_TEXT) return "no-part";
+    const now = answer.code === CHANGED ? fields(answer.data).digest : undefined;
+    if (now === null) return "gone";
+    return isText(now) ? null : { kind: "refused", said: answer.said };
   }
 
   /** Saves the text over the file with this digest, and over no other. */
@@ -121,9 +144,9 @@ function readFiles(value: unknown): TextFiles | null {
 }
 
 function readFile(value: unknown): TextFile | null {
-  const { file, part, format, digest, named_by } = fields(value);
-  if (!isText(file) || !isTextOrNull(digest) || !isTextOrNull(named_by)) return null;
-  if (part !== "main" && part !== "supplement") return null;
+  const { file, format, digest, named_by, ...given } = fields(value);
+  const part = PARTS.find((one) => one === given.part);
+  if (!isText(file) || !isTextOrNull(digest) || !isTextOrNull(named_by) || !part) return null;
   if (format !== "markdown" && format !== "latex") return null;
   return { file, part, format, digest, namedBy: named_by };
 }

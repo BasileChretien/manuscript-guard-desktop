@@ -25,7 +25,10 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import { CoveringLine } from "../send/CoveringLine.tsx";
+import { type CoveringLetters, canBegin } from "../send/covering.ts";
 import { SendScreen } from "../send/SendScreen.tsx";
+import { WriteLetter } from "../send/WriteLetter.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
@@ -50,6 +53,7 @@ interface Given {
   assistant: Assistant;
   providers: Providers;
   rounds: Rounds;
+  covering: CoveringLetters;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
   open: (command: Command, folder: string, filled?: Entries) => void;
@@ -79,6 +83,7 @@ export function ProjectScreen({
   assistant,
   providers,
   rounds,
+  covering,
   choose,
   open,
   focused,
@@ -92,8 +97,11 @@ export function ProjectScreen({
   const [beside, setBeside] = useState<Beside | null>(back ? wasAt(writing, assistant) : null);
   /** The code of the statement on AI, which the person takes along to the text. */
   const [statement, setStatement] = useState<string | null>(null);
+  /** The covering letter, where they went to the text to write it. */
+  const [letter, setLetter] = useState<string | null>(null);
   const toText = (code: string | null = null) => {
     setStatement(code);
+    setLetter(null);
     setBeside("write");
   };
   // The point of a reviewer that they went to the text for, until they are at the project again.
@@ -125,6 +133,17 @@ export function ProjectScreen({
       ...{ writing, project: state, root, capabilities, statement, back: toProject },
       open: (tool: Command) => open(tool, root),
     };
+    if (letter !== null) {
+      return (
+        <WriteLetter
+          {...page}
+          letter={covering.of(root)}
+          file={letter}
+          follows={project}
+          toSend={() => setBeside("send")}
+        />
+      );
+    }
     if (point === null) return <WriteScreen {...page} />;
     return (
       <WriteForPoint
@@ -206,6 +225,18 @@ export function ProjectScreen({
         back={toProject}
         write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
+        letter={
+          canBegin(capabilities) && (
+            <CoveringLine
+              {...{ project, capabilities, letter: covering.of(root), text: writing.of(root) }}
+              write={(file) => {
+                toText();
+                setLetter(file);
+              }}
+              open={(tool, filled) => open(tool, root, filled)}
+            />
+          )
+        }
       />
     );
   }

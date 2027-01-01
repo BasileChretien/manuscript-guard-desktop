@@ -14,7 +14,7 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { LiveChecks } from "../engine/live.ts";
-import type { Format } from "../engine/texts.ts";
+import type { Format, TextFile } from "../engine/texts.ts";
 import type { Part } from "../findings/findings.ts";
 import { Answer, GateName, OneFinding, Where } from "../findings/OneFinding.tsx";
 import type { ProjectState } from "../project/project.ts";
@@ -32,6 +32,8 @@ export interface ForFindings {
   /** Its own folder. */
   root: string;
   capabilities: Capabilities;
+  /** What the file is, where the engine lists it. */
+  part: TextFile["part"] | null;
   /** Opens the tool that answers a finding. */
   open: (command: Command) => void;
 }
@@ -54,7 +56,7 @@ export function FoundHere({ text, given }: { text: OpenText; given: ForFindings 
     const one = panel.current?.querySelector("li[aria-current]");
     if (panel.current && one) reveal(panel.current, one);
   }, [current]);
-  const { live, project } = given;
+  const { live, project, part } = given;
   const isCurrent = found.checked && !project.old.check && !unsaved && other === null;
   return (
     <section
@@ -67,7 +69,7 @@ export function FoundHere({ text, given }: { text: OpenText; given: ForFindings 
       <h3 ref={title} tabIndex={-1}>
         {t("write.found.title")}
       </h3>
-      <Live live={live} format={format} toTitle={() => title.current?.focus()} />
+      <Live {...{ live, format, part }} toTitle={() => title.current?.focus()} />
       <HowOld project={project} />
       <Led led={now.led} />
       {found.marks.length > 0 && <p>{t("write.found.keys")}</p>}
@@ -103,17 +105,20 @@ function useKeys(lead: (back: boolean) => void): void {
 function Live({
   live,
   format,
+  part,
   toTitle,
 }: {
   live: LiveChecks;
   format: Format;
+  part: ForFindings["part"];
   /** Takes the focus from a button that goes. */
   toTitle: () => void;
 }) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(live.subscribe, () => live.state);
   const { kind } = state;
-  const says = format === "latex" && kind !== "stopped" ? "latex" : kind;
+  const unread = format === "latex" ? "latex" : part === "letter" ? "letter" : null;
+  const says = kind === "stopped" ? kind : (unread ?? kind);
   return (
     <>
       <p role="status">{says !== "off" && t(`write.live.${says}`)}</p>

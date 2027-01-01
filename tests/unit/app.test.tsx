@@ -19,6 +19,7 @@ import { StandInKeys } from "../support/keys.ts";
 import {
   AI_USES,
   BUILDS,
+  COVERING,
   command,
   DOCUMENT,
   FILES,
@@ -73,6 +74,7 @@ async function drawn(name: keyof typeof STATES) {
       builds={BUILDS}
       aiUses={AI_USES}
       rounds={ROUNDS}
+      covering={COVERING}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

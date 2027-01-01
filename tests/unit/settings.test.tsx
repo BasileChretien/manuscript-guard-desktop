@@ -19,6 +19,7 @@ import { PROVIDERS, StandInKeys } from "../support/keys.ts";
 import {
   AI_USES,
   BUILDS,
+  COVERING,
   FILES,
   KEPT,
   noWriting,
@@ -49,6 +50,7 @@ async function opened(keys = new StandInKeys()) {
       builds={BUILDS}
       aiUses={AI_USES}
       rounds={ROUNDS}
+      covering={COVERING}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

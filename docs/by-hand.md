@@ -96,6 +96,22 @@ servers is marked.
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
 
+## A covering letter
+
+An editor reads it, so a person has to judge whether the page helps somebody to write one. The worked example
+will do, with its folder `review` this time: the last step makes a pack, and the engine makes none of a paper
+that nobody has read.
+
+1. Open the copy of the example and press **Send it**. "The covering letter" says that there is none, and
+   which journal it would go to. Nothing is in the folder `covering-letters` yet.
+2. Press **Begin the letter**. The line lists the gaps that are still to write, and what the journal asks of
+   the letter where its rules say that.
+3. Press **Write the letter**. The letter opens where the paper is written. Put your own words in the place
+   of the gaps, type a number in one of them, and save. The number is found, and the page says that it still
+   stops the pack.
+4. Put the number in from the list of the paper's results instead, and save. Go back to **Send it**: the line
+   is done. Make the pack, and open the letter that is in it in Word.
+
 ## A pack for a journal
 
 It needs no account, but a person has to look at what a journal would receive. The worked example will do,

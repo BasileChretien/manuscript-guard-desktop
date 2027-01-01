@@ -13,6 +13,7 @@ import { Project, type Said, type Watcher } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { CoveringLetters } from "../../src/send/covering.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
@@ -66,6 +67,7 @@ export async function ready({
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
       rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
+      covering={new CoveringLetters(turns)}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
