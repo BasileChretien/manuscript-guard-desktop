@@ -1,6 +1,7 @@
 // The audit of a paper. The person names the paper, and the app asks for the rest: where it runs,
-// findings it can read, and the files that can be saved afterwards. Of a paper that a journal sent
-// them, it asks what a reviewer looks for, and says what a lookup would send before it asks for a yes.
+// findings it can read, and the files that can be saved afterwards. A paper that a journal sent them is
+// read where it is kept (`their-folder.ts`). Of that one, it asks what a reviewer looks for, and says
+// what a lookup would send before it asks for a yes.
 
 import type { Desk, Run } from "../commands/desk.ts";
 import {
@@ -15,6 +16,8 @@ import { folderOf, pathFrom, samePath } from "../commands/paths.ts";
 import type { Command } from "../engine/capabilities.ts";
 import { isObject, isText } from "../findings/findings.ts";
 import { AUDIT_FILES, type AuditFile, type AuditFiles, saidOf } from "../shell/audit-files.ts";
+import { filesIn, type Held } from "./held.ts";
+import type { TheirFolder } from "./their-folder.ts";
 
 /** The arguments of the engine's `audit` this screen knows by name. */
 export const KNOWN = {
@@ -47,21 +50,22 @@ export const STUDIES = ["trial", "observational"] as const;
 /** What the person said of the paper that is no argument of the engine's. */
 export interface Said {
   whose: Whose | null;
-  /** Whether they want the citations of somebody else's paper beside their sentences. */
+  /** The folder in which somebody else's paper is kept. */
+  held: Held | null;
+  /** Whether they want the citations of that beside their sentences. */
   cites: boolean;
-  /** Whether somebody else's paper is a revised version of one they read before (`revision.ts`). */
-  again: boolean;
 }
-const UNSAID: Said = { whose: null, cites: false, again: false };
 
 /** What each page asks for in words of its own, and what it gives by itself. */
-function known(whose: Whose | null): { first: readonly string[]; given: readonly string[] } {
+function known({ whose, held }: Said): { first: readonly string[]; given: readonly string[] } {
   if (whose !== "theirs") return KNOWN;
   const { first, given, kind, dry } = KNOWN;
+  // The engine finds the paper in its folder, unless the folder's list cannot be read.
+  const isFound = held !== null && filesIn(held).length > 0;
   const inOrder = first.flatMap((name) =>
-    name === "lookup" ? [kind, name, OPTION.cited] : [name],
+    name === "lookup" ? [kind, name, OPTION.cited] : name === "paper" && isFound ? [] : [name],
   );
-  return { first: inOrder, given: [...given, dry, OPTION.draft] };
+  return { first: inOrder, given: [...given, dry, OPTION.draft, ...(isFound ? ["paper"] : [])] };
 }
 
 /** The steps of an audit the app has words for. */
@@ -69,11 +73,11 @@ export const STEPS = ["read", "numbers", "words", "lookup", "report"] as const;
 
 /** The fields of `audit`: those asked for first, and the others in the engine's order. The engine can
  * audit a package with no paper. This screen is for a paper. */
-export function parted(command: Command, whose: Whose | null): Parted {
+export function parted(command: Command, said: Said): Parted {
   const fields = fieldsOf(command).map((one) =>
     one.name === "paper" ? { ...one, required: true } : one,
   );
-  const { first, given } = known(whose);
+  const { first, given } = known(said);
   return {
     first: first.flatMap((name) => fields.filter((one) => one.name === name)),
     others: fields.filter((one) => ![...first, ...given].includes(one.name)),
@@ -84,8 +88,14 @@ export type Parted = { first: Field[]; others: Field[] };
 /** An audit as the person asked for it, or a comparison of two versions. */
 export interface Asked {
   values: Record<string, unknown>;
-  /** The paper itself: the first that is named, or its revised version. */
+  /** The paper itself: the first that is named, or the newest version of one that is kept. */
   paper: string;
+  /** That with what goes with it. */
+  papers: readonly string[];
+  /** The version before it, where the two are compared. */
+  before: string | null;
+  /** The folder in which somebody else's paper is kept, or `null` for one of the person's own. */
+  theirs: string | null;
   /** Where it runs: the folder the paper is in. */
   folder: string;
   /** Whether it sends something off this computer. */
@@ -101,23 +111,28 @@ export type Wanted = { wrong: Filled["wrong"]; audit: Asked | null };
 
 /** What the form asks for, or `null` where something stops it: this screen needs a paper, and to be
  * told where it is and whose. */
-export function asked(command: Command, desk: Desk, { whose, cites }: Said): Wanted {
-  const form = filled(command, askedFor(desk.of(command).entries, whose));
-  const { values } = form;
+export function asked(command: Command, desk: Desk, { whose, held, cites }: Said): Wanted {
+  const { values: typed, wrong: refused } = filled(
+    command,
+    askedFor(desk.of(command).entries, whose),
+  );
   const wrong: Filled["wrong"] = {
-    ...form.wrong,
+    ...refused,
     ...(whose === null && { whose: { kind: "missing" } }),
   };
-  const [paper] = Array.isArray(values.paper) ? (values.paper as string[]) : [];
+  const found = held ? filesIn(held) : [];
+  const papers = found.length > 0 ? found : ((typed.paper ?? []) as string[]);
+  const [paper] = papers;
   if (paper === undefined) return { wrong: { ...wrong, paper: { kind: "missing" } }, audit: null };
-  const folder = folderOf(paper);
+  const folder = held?.folder ?? folderOf(paper);
   if (folder === null) return { wrong: { ...wrong, paper: { kind: "not-whole" } }, audit: null };
   if (whose === null || Object.keys(wrong).length > 0) return { wrong, audit: null };
-  const looksUp = values.lookup === true && values[KNOWN.dry] !== true;
+  const values = { ...typed, ...(found.length > 0 && { paper: [folder] }) };
+  const looksUp = typed.lookup === true && typed[KNOWN.dry] !== true;
   const tells = looksUp && whose === "theirs";
+  const what = { paper, papers, before: null, theirs: held?.folder ?? null, folder, whose };
   const files = filesFor(paper, whose, cites);
-  const audit = { values, paper, folder, sends: looksUp && !tells, tells, whose, files };
-  return { wrong, audit };
+  return { wrong, audit: { values, ...what, sends: looksUp && !tells, tells, files } };
 }
 
 function filesFor(paper: string, whose: Whose, cites: boolean): AuditFile[] {
@@ -177,9 +192,12 @@ function readMissing(json: unknown, given: readonly AuditFile[]): Missing[] | nu
 export class Audit {
   readonly desk: Desk;
   readonly files: AuditFiles;
+  /** Where a paper somebody else wrote is kept. */
+  readonly theirs: TheirFolder;
   readonly #watchers = new Set<() => void>();
-  /** What was said last, and of which paper: of none yet where it was said before one was named. */
-  #answer: Said & { of: string } = { ...UNSAID, of: "" };
+  /** Whose paper it is, as was said last, and of which: of none yet where it was said before one was
+   * named. */
+  #answer: { whose: Whose | null; of: string } = { whose: null, of: "" };
   /** The last run of each command, whatever is filled in since. */
   readonly #last = new Map<string, Asked>();
   /** The command that ran last. The files are of its run alone: those of the one before went. */
@@ -187,17 +205,24 @@ export class Audit {
   /** What was said of the folder for its files, where there was none. */
   #refused: string | null = null;
   #starting = false;
-  /** The last paper that was named, whatever the form names now: what is in the form of a comparison is
-   * of this one. */
-  #compared = "";
+  /** Until the files of the last run are noted, none of them is to go. */
+  #noting: Promise<void> = Promise.resolve();
 
-  constructor(desk: Desk, files: AuditFiles) {
+  constructor(desk: Desk, files: AuditFiles, theirs: TheirFolder) {
     this.desk = desk;
     this.files = files;
+    this.theirs = theirs;
   }
 
   last(command: Command): Asked | null {
     return this.#last.get(command.name) ?? null;
+  }
+
+  /** The last run of this command where it was of the paper that the page is about now. */
+  run(command: Command): Run | null {
+    const last = this.last(command);
+    const isHere = last !== null && last.theirs === (this.theirs.state.held?.folder ?? null);
+    return isHere ? this.desk.of(command).run : null;
   }
 
   /** Whether the files the app has are of this command's last run. */
@@ -216,57 +241,74 @@ export class Audit {
     return () => this.#watchers.delete(watcher);
   };
 
-  /** What the person said of the paper that the form names. Of another one, however it came there, they
-   * have said nothing. */
-  said(command: Command): Said {
-    const { of } = this.#answer;
-    return of === "" || samePath(of, this.#named(command)) ? this.#answer : UNSAID;
+  /** Whose the paper is that the form names. Of another one, however it came there, they have said
+   * nothing. */
+  whose(command: Command): Whose | null {
+    const { whose, of } = this.#answer;
+    return of === "" || samePath(of, this.#named(command)) ? whose : null;
   }
 
-  /** `comparing` is the engine's `compare`, where it has one. */
-  say(command: Command, said: Partial<Said>, comparing?: Command): void {
-    const before = this.#answer;
-    const next = { ...this.said(command), ...said, of: this.#named(command) };
-    const now = { ...next, again: next.again && next.whose === "theirs" };
-    // The kind of study was said of the paper before. A reviewer sees it as said of this one. Where the
-    // revised version was emptied, that is the paper the comparison was of.
-    const was = before.of === "" && before.again ? this.#compared : before.of;
-    const isAnother = was !== "" && !samePath(was, now.of);
-    if (isAnother && [before.whose, now.whose].includes("theirs")) {
-      this.desk.fill(command, KNOWN.kind, "");
-    }
-    this.#holdTo(now.of, comparing);
-    this.#become(now);
-  }
-
-  /** Empties the form of a comparison, for another paper. The version before, the letter and the comments
-   * there are of one paper, and the report on another would quote them. While none is named, nothing is
-   * known of the next. */
-  #holdTo(paper: string, comparing: Command | undefined): void {
-    if (paper === "") return;
-    const isAnother = this.#compared !== "" && !samePath(this.#compared, paper);
-    if (isAnother && comparing) this.desk.refill(comparing, {});
-    this.#compared = paper;
+  say(command: Command, whose: Whose): void {
+    this.#become({ whose, of: this.#named(command) });
   }
 
   /** Holds what was said before a paper was named to the one that is named now. A path is typed letter
    * by letter, so this waits until the person has left it. */
-  settle(command: Command, comparing?: Command): void {
+  settle(command: Command): void {
     const of = this.#named(command);
-    this.#holdTo(of, comparing);
     if (this.#answer.of === "" && of !== "") this.#become({ ...this.#answer, of });
   }
 
-  /** Names the revised version. A comparison sends nothing, so what the person said holds while they
-   * type, and whatever they name. */
-  revise(command: Command, paper: string): void {
-    this.desk.fill(command, "paper", [paper]);
-    const of = this.#named(command);
-    if (of !== "") this.#compared = of;
-    this.#become({ ...this.#answer, of });
+  /** Keeps the paper that the form names in this folder, and opens that. What its numbers come from
+   * stays in the form: it can have been dropped with the paper. */
+  async keep(command: Command, folder: string): Promise<void> {
+    const { entries } = this.desk.of(command);
+    if (!(await this.theirs.keep(pathsIn(entries.paper), folder))) return;
+    this.#begin(command, { against: entries.against ?? [] });
   }
 
-  #become(answer: Said & { of: string }): void {
+  /** Opens a folder in which somebody else's paper is kept. */
+  async open(command: Command, folder: string): Promise<void> {
+    if (await this.theirs.open(folder)) this.#begin(command, {});
+  }
+
+  /** Leaves it as it is, for another paper. */
+  leave(command: Command): void {
+    if (!this.theirs.state.held) return;
+    this.theirs.leave();
+    if (!this.theirs.state.held) this.#begin(command, {});
+  }
+
+  /** Asks whether somebody else's paper is to be deleted. The app's own files there go before all is
+   * listed: they are open as long as the app has them, and are not the person's to be asked about. One
+   * that the person wrote in is, and is in the list. */
+  async askToDelete(): Promise<void> {
+    const { held, doing } = this.theirs.state;
+    if (!held || doing || this.isReading) return;
+    this.#latest = null;
+    await this.#noting;
+    await this.files.drop(held.folder).catch(() => {});
+    await this.theirs.askToDelete();
+  }
+
+  /** What the person answered. Of a paper that is deleted nothing stays in the window. */
+  async answer(command: Command, yes: boolean): Promise<void> {
+    await this.theirs.answer(yes);
+    // What the person wrote in the app's files has become theirs.
+    if (!yes) void this.theirs.look();
+    if (this.theirs.state.held || !this.theirs.state.went) return;
+    this.desk.clear();
+    this.#last.clear();
+    this.#begin(command, {});
+  }
+
+  /** Begins the form anew, for another paper. */
+  #begin(command: Command, entries: Entries): void {
+    this.desk.refill(command, entries);
+    this.#become({ whose: null, of: "" });
+  }
+
+  #become(answer: { whose: Whose | null; of: string }): void {
     this.#answer = answer;
     for (const watcher of this.#watchers) watcher();
   }
@@ -274,12 +316,6 @@ export class Audit {
   /** The paper itself, as the form names it. */
   #named(command: Command): string {
     return pathsIn(this.desk.of(command).entries.paper)[0] ?? "";
-  }
-
-  /** The same as the person typed it. */
-  typed(command: Command): string {
-    const { paper } = this.desk.of(command).entries;
-    return Array.isArray(paper) ? (paper[0] ?? "") : "";
   }
 
   get refused(): string | null {
@@ -292,39 +328,28 @@ export class Audit {
   }
 
   /** Puts in the form what was dropped on the window. What it held already goes with this paper, and
-   * not with another one. A paper is never where its own numbers come from. */
-  take(
-    command: Command,
-    dropped: { paper: string | null; outputs: readonly string[] },
-    comparing?: Command,
-  ): void {
-    this.settle(command, comparing);
+   * not with another one: the folder of one that a journal sent is left as it is. A paper is never where
+   * its own numbers come from. */
+  take(command: Command, dropped: { paper: string | null; outputs: readonly string[] }): void {
+    const { paper, outputs } = dropped;
+    if (paper !== null) this.leave(command);
+    this.settle(command);
     const { entries } = this.desk.of(command);
     const named = pathsIn(entries.paper);
-    const { paper, outputs } = dropped;
     const isNew = paper !== null && !named.some((one) => samePath(one, paper));
-    // It was not dropped on the form for a revised version, which has no place for results.
-    if (this.#answer.again) {
-      this.#become({ ...UNSAID, of: "" });
-      if (isNew) this.desk.fill(command, KNOWN.kind, "");
-    }
-    if (isNew) {
-      if (comparing) this.desk.refill(comparing, {});
-      this.#compared = paper;
-    }
     const papers = isNew ? [paper] : named;
     const before = isNew && named.length > 0 ? [] : pathsIn(entries.against);
     if (isNew) this.desk.fill(command, "paper", papers);
     const against = outputs.reduce(withPath, before);
     const others = against.filter((one) => !papers.some((itself) => samePath(itself, one)));
     this.desk.fill(command, "against", others);
-    this.settle(command, comparing);
+    this.settle(command);
   }
 
   /** Audits or compares what was asked for. The form can change while the shell makes the folder, and
    * what the person said yes to does not. */
   async start(command: Command, audit: Asked): Promise<void> {
-    if (this.isReading) return;
+    if (this.isReading || this.theirs.state.doing) return;
     this.#starting = true;
     this.#refused = null;
     const places = await this.#places(audit);
@@ -335,14 +360,26 @@ export class Audit {
     this.#last.set(command.name, { ...audit, files });
     const { folder, values, tells } = audit;
     const more = { json: true, ...(tells && { [KNOWN.dry]: true }), ...places };
-    this.desk.run(command, { folder, values, more });
+    const ended = this.desk.run(command, { folder, values, more });
+    // One that got no folder wrote nothing: what is there is of the audit before it, and can have been
+    // written in since.
+    const isMade = Object.keys(places).length > 0;
+    this.#noting = ended.then(() => (isMade ? this.files.note() : undefined)).catch(() => {});
+  }
+
+  /** Has the person save one of the files of this run. */
+  async save({ theirs }: Asked, which: AuditFile, name: string): Promise<boolean> {
+    const isSaved = await this.files.save(which, name, theirs);
+    if (isSaved && theirs !== null) void this.theirs.look();
+    return isSaved;
   }
 
   /** Where the engine is to write each file. Without a folder for them the paper is audited all the
    * same, and there is nothing to save. */
-  async #places({ files }: Asked): Promise<Record<string, string>> {
+  async #places({ files, theirs }: Asked): Promise<Record<string, string>> {
+    await this.#noting;
     try {
-      const places = await this.files.make();
+      const places = await this.files.make(theirs);
       return Object.fromEntries(files.map((one) => [OPTION[one], places[one]]));
     } catch (error) {
       this.#refused = saidOf(error);
@@ -351,7 +388,8 @@ export class Audit {
   }
 }
 
-const pathsIn = (entry: Entry | undefined): string[] =>
+/** The paths a field of several holds, as they are meant. */
+export const pathsIn = (entry: Entry | undefined): string[] =>
   Array.isArray(entry) ? entry.map(pathFrom).filter((one) => one !== "") : [];
 
 const withPath = (paths: string[], path: string): string[] =>

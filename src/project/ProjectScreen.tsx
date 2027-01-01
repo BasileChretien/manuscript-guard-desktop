@@ -11,9 +11,12 @@ import { AssistantScreen } from "../assistant/AssistantScreen.tsx";
 import type { Assistant } from "../assistant/assistant.ts";
 import { ToAnswer } from "../assistant/ToAnswer.tsx";
 import { Box } from "../box.tsx";
+import { IMPORT } from "../build/After.tsx";
 import { BuildScreen } from "../build/BuildScreen.tsx";
 import type { Builds } from "../build/build.ts";
 import { Card } from "../card.tsx";
+import { CoAuthorsScreen } from "../co-authors/CoAuthorsScreen.tsx";
+import { type CoAuthors, checksIn } from "../co-authors/co-authors.ts";
 import { PathInput } from "../commands/FieldInput.tsx";
 import type { Entries } from "../commands/form.ts";
 import { folderOf, pathFrom } from "../commands/paths.ts";
@@ -45,6 +48,7 @@ interface Given {
   capabilities: Capabilities;
   builds: Builds;
   aiUses: AiUses;
+  coAuthors: CoAuthors;
   writing: Writing;
   assistant: Assistant;
   providers: Providers;
@@ -59,7 +63,7 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "ai-use" | "assistant" | "answer";
+type Beside = "build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors";
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -74,6 +78,7 @@ export function ProjectScreen({
   capabilities,
   builds,
   aiUses,
+  coAuthors,
   writing,
   assistant,
   providers,
@@ -194,6 +199,20 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "co-authors") {
+    return (
+      <CoAuthorsScreen
+        coAuthors={coAuthors}
+        root={root}
+        project={project}
+        documents={builds.documents}
+        choose={choose}
+        importing={capabilities.commands.find((one) => one.name === IMPORT.name) ?? null}
+        open={(tool, filled) => open(tool, root, filled)}
+        back={toProject}
+      />
+    );
+  }
   const answers = capabilities.commands.some((one) => one.name === ANSWERING);
   return (
     <Opened
@@ -204,6 +223,7 @@ export function ProjectScreen({
       write={() => toText()}
       ask={tools ? () => setBeside("assistant") : null}
       answer={answers ? () => setBeside("answer") : null}
+      others={checksIn(capabilities) ? () => setBeside("co-authors") : null}
       assistant={assistant}
       writing={writing}
       look={() => project.look()}
@@ -278,6 +298,8 @@ interface OpenedGiven {
   ask: (() => void) | null;
   /** Leads to where the reviewers are answered. */
   answer: (() => void) | null;
+  /** Leads to the co-authors, where the engine can show what came back before it is recorded. */
+  others: (() => void) | null;
   assistant: Assistant;
   writing: Writing;
   look: () => void;
@@ -294,6 +316,7 @@ function Opened({
   write,
   ask,
   answer,
+  others,
   assistant,
   writing,
   look,
@@ -340,6 +363,11 @@ function Opened({
         {whole && answer && (
           <Button className="main-button" onPress={answer}>
             {t("respond.title")}
+          </Button>
+        )}
+        {whole && others && (
+          <Button className="main-button" onPress={others}>
+            {t("co_authors.title")}
           </Button>
         )}
         <Button className="quiet-button" onPress={look} aria-disabled={state.doing !== null}>

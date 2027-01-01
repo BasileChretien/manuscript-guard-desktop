@@ -150,6 +150,15 @@ export class Desk {
     if (this.of(command).run?.kind === "ended") this.#put(command, { run: null });
   }
 
+  /** Forgets all that is filled in and all that was found, but for what runs still. */
+  clear(): void {
+    this.#reports.clear();
+    const running = Object.entries(this.#state.commands).filter(
+      ([, { run }]) => run?.kind === "running",
+    );
+    this.#become({ folder: "", commands: Object.fromEntries(running) });
+  }
+
   stop(command: Command): void {
     const { run } = this.of(command);
     if (run?.kind !== "running" || run.stopping) return;

@@ -9,6 +9,7 @@ import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engin
 import { Audit, asked, filesOf, type Whose, WRITTEN } from "../../src/audit/audit.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
+import { FILES, THEIR_FOLDER } from "../support/shell.ts";
 
 const home = mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-"));
 const paper = join(home, "paper.md");
@@ -35,11 +36,11 @@ async function audited(folder: string, cited = "", whose: Whose = "mine") {
     ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
     ...{ cited: join(folder, "audit.html"), draft: join(folder, "draft.md") },
   };
-  const audit = new Audit(desk, { make: async () => places, save: async () => false });
+  const audit = new Audit(desk, { ...FILES, make: async () => places }, THEIR_FOLDER);
   desk.fill(command, "paper", [paper]);
   desk.fill(command, "against", [join(home, "results")]);
   desk.fill(command, "cited", cited);
-  const { audit: wanted } = asked(command, desk, { whose, cites: false, again: false });
+  const { audit: wanted } = asked(command, desk, { whose, cites: false, held: null });
   if (!wanted) throw new Error("the form does not stand");
   const { promise, resolve } = Promise.withResolvers<void>();
   desk.subscribe(() => desk.of(command).run?.kind === "ended" && resolve());

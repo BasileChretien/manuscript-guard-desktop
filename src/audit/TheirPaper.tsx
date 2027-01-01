@@ -33,19 +33,19 @@ export function WhosePaper({
   );
 }
 
-const VERSIONS = ["first", "again"] as const;
+const WAYS = ["again", "alone"] as const;
 
-/** Whether the person has read the paper before, in the version that this one takes the place of. */
-export function WhichVersion({ again, say }: { again: boolean; say: (again: boolean) => void }) {
+/** Whether the newest version is set beside the one before it, or read by itself. */
+export function WhichVersion({ alone, say }: { alone: boolean; say: (alone: boolean) => void }) {
   const { t } = useTranslation();
   return (
     <Choice
-      ask={t("audit.version.ask")}
+      ask={t("audit.way.ask")}
       wrong={null}
-      among={VERSIONS}
-      chosen={again ? "again" : "first"}
-      choose={(one) => say(one === "again")}
-      name={(one) => t(`audit.version.${one}`)}
+      among={WAYS}
+      chosen={alone ? "alone" : "again"}
+      choose={(one) => say(one === "alone")}
+      name={(one) => t(`audit.way.${one}`)}
     />
   );
 }
@@ -107,14 +107,13 @@ function Choice<One extends string>({
 }
 
 /** The paper that is meant, with what goes with it: by then the form can name another. */
-export function ThePaper({ audit: { values } }: { audit: Asked }) {
+export function ThePaper({ audit: { papers } }: { audit: Asked }) {
   const { t } = useTranslation();
-  const papers = new Set(values.paper as readonly string[]);
   return (
     <>
       <p>{t("audit.about")}</p>
       <ul>
-        {[...papers].map((one) => (
+        {[...new Set(papers)].map((one) => (
           <li key={one}>
             <PersonText>{one}</PersonText>
           </li>

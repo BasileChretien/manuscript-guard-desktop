@@ -1,19 +1,20 @@
 // The revised version of a paper that a journal sent, set beside the version the person read before:
-// what the form asks for, and the parts in which what was found is shown.
+// what the engine is asked, and the parts in which what was found is shown. Which two they are, the
+// authors' letter and the person's comments, the engine finds in the paper's folder.
 
 import type { Desk } from "../commands/desk.ts";
 import { fieldsOf, filled } from "../commands/form.ts";
-import { folderOf } from "../commands/paths.ts";
 import type { Command } from "../engine/capabilities.ts";
 import { type Finding, filtered, type Report } from "../findings/findings.ts";
 import { OPTION, type Parted, type Wanted } from "./audit.ts";
+import { filesIn, type Held } from "./held.ts";
 
 /** The arguments of the engine's `compare` this page knows by name. */
 export const COMPARED = {
-  /** Those it asks for, in words of its own. The first is the paper that the page is about. */
-  first: ["new", "old", "response", "comments"],
-  /** Those it gives by itself. */
-  given: ["json", OPTION.draft],
+  /** Those it gives by itself. The first is the folder. */
+  given: ["old", "json", OPTION.draft],
+  /** Those the engine finds in the folder. */
+  found: ["new", "response", "comments"],
   /** It would put the findings in a file, where the app does not read them. */
   left: ["out"],
 } as const;
@@ -23,31 +24,25 @@ export const COMPARE_STEPS = [
   ...["versions", "differences", "before", "after", "letter", "comments", "written"],
 ] as const;
 
-/** The fields of `compare`: those the page has words for, and others that an engine may have. */
+/** The fields of `compare` that the page asks for: what an engine may have beside those it knows. */
 export function partedAgain(command: Command): Parted {
-  const fields = fieldsOf(command);
-  const { first, given, left } = COMPARED;
-  const known: readonly string[] = [...first, ...given, ...left];
-  return {
-    first: first.flatMap((name) => fields.filter((one) => one.name === name)),
-    others: fields.filter((one) => !known.includes(one.name)),
-  };
+  const known: readonly string[] = Object.values(COMPARED).flat();
+  return { first: [], others: fieldsOf(command).filter((one) => !known.includes(one.name)) };
 }
 
-/** The comparison the form asks for, or what stops it. It runs in the folder of the revised version,
- * and sends nothing. */
-export function askedAgain(command: Command, desk: Desk, revised: string): Wanted {
-  const { values, wrong } = filled(command, { ...desk.of(command).entries, new: revised });
-  const { new: paper } = values;
-  if (typeof paper !== "string") return { wrong, audit: null };
-  const folder = folderOf(paper);
-  if (folder === null) return { wrong: { ...wrong, new: { kind: "not-whole" } }, audit: null };
-  if (Object.keys(wrong).length > 0) return { wrong, audit: null };
-  const nothing = { sends: false, tells: false } as const;
-  return {
-    wrong,
-    audit: { values, paper, folder, ...nothing, whose: "theirs", files: ["draft"] },
-  };
+/** The comparison of the last two versions, or what stops it. It runs in the paper's folder, and sends
+ * nothing. */
+export function askedAgain(command: Command, desk: Desk, held: Held): Wanted {
+  const { folder } = held;
+  const { values, wrong } = filled(command, { ...desk.of(command).entries, old: folder });
+  const papers = filesIn(held);
+  const [paper] = papers;
+  const [before] = filesIn(held, 1);
+  if (paper === undefined || before === undefined || Object.keys(wrong).length > 0) {
+    return { wrong, audit: null };
+  }
+  const what = { paper, papers, before, theirs: folder, folder, whose: "theirs" } as const;
+  return { wrong, audit: { values, ...what, sends: false, tells: false, files: ["draft"] } };
 }
 
 /** The parts of a comparison by the engine's names, in the order a reviewer reads them. */

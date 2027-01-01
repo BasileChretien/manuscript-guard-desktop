@@ -54,7 +54,11 @@ function TheFiles({ run, audit, last }: { run: Run; audit: Audit; last: Asked })
       {written.includes("cited") && <p>{t("audit.cited_is")}</p>}
       {written.length > 0 && last.whose === "theirs" && <p>{t("audit.quote_it")}</p>}
       {written.length > 0 && (
-        <Save files={written} paper={nameOf(last.paper)} save={audit.files.save} />
+        <Save
+          files={written}
+          paper={nameOf(last.paper)}
+          save={(which, name) => audit.save(last, which, name)}
+        />
       )}
     </>
   );
