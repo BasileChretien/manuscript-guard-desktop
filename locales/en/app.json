@@ -1244,7 +1244,7 @@
         "elsewhere_not_removed": "Words you typed for the panel of another paper, and saved or threw away since, could not be removed from this computer yet. The app tries again. The paper is in this folder:",
         "earlier_not_removed": "An earlier copy of what you typed for these points could not be removed from this computer yet. It may have words you saved or threw away. The app tries again.",
         "elsewhere_earlier_not_removed": "An earlier copy of what you typed for the panel of another paper could not be removed from this computer yet. It may have words you saved or threw away. The app tries again. The paper is in this folder:",
-        "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you ask it again what the panel wrote. If you type an answer now, that takes its place.",
+        "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you ask it again what the panel wrote. If you type an answer now, or take one back, that takes its place.",
         "discard": "Throw away what could not be read",
         "discard_says": "What you typed the last time and did not save goes, for every point of this paper. This cannot be undone.",
         "discard_yes": "Yes, throw it away",
@@ -1255,7 +1255,7 @@
         "done": "I changed the text",
         "leave": "I leave it as it is"
       },
-      "stands": "The words that this point is about still stand in the paper as they were. The engine does not judge whether your change is enough.",
+      "stands": "When this page last read the paper, the words that this point is about still stood in it as they were. The engine does not judge whether your change is enough.",
       "words": {
         "done": "What was done",
         "leave": "Why it is left as it is"

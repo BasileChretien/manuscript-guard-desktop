@@ -246,6 +246,8 @@ test("where the words of a point still stand, that is said to one who changed th
   expect(stands()).not.toBeInTheDocument();
   await chooses("done");
   expect(stands()).toBeInTheDocument();
+  // The person may have changed them in another program since.
+  expect(stands()).toHaveTextContent("When this page last read the paper");
   await chooses("leave");
   expect(stands()).not.toBeInTheDocument();
 });

@@ -129,6 +129,9 @@ export class Answers extends Store<AnswersState> {
   readonly #kept: Kept<KeptWords>;
   /** What `last` is about, until nothing more can be said of it. */
   #asked: Asked | null = null;
+  /** The answers the engine was asked to take back. Their words are kept as well as what is typed, until
+   * the records say whether they have them still. */
+  #leaving: readonly Begun[] = [];
   #asking: RunningJob | null = null;
 
   /** `isHeld` says whether the engine does something else for the page. */
@@ -204,9 +207,17 @@ export class Answers extends Store<AnswersState> {
   /** What is typed is now this, here and on this computer. What changed is of this paper. */
   #becomes(folder: string, typed: AnswersState["typed"], more: Partial<AnswersState> = {}): void {
     this.become({ ...more, typed });
+    this.#keeps(folder);
+  }
+
+  #keeps(folder: string): void {
+    const words = this.#withWords(folder);
+    const leaving = this.#leaving.filter(
+      (one) => samePath(one.folder, folder) && !words.some(isAt(folder, one.mark)),
+    );
     this.#kept.keep(
       folder,
-      this.#withWords(folder).map(({ mark, from, typed: { kind, done, leave } }) => ({
+      [...words, ...leaving].map(({ mark, from, typed: { kind, done, leave } }) => ({
         ...{ mark, kind, done, leave, from },
       })),
     );
@@ -216,10 +227,11 @@ export class Answers extends Store<AnswersState> {
     return this.typedIn(folder).filter((one) => hasWords(one.typed, one.from));
   }
 
-  /** Whether the point has another answer than when the person began. Theirs would take its place. */
+  /** Whether the point has another answer than when the person began. Theirs would take its place, so a
+   * point that has none any more is none of these. */
   isOther(folder: string, { mark, raised }: Point): boolean {
     const known = this.state.typed.find(isAt(folder, mark));
-    return known !== undefined && !isSame(known.from, raised.answer);
+    return known !== undefined && raised.answer !== null && !isSame(known.from, raised.answer);
   }
 
   /** What the point has now, as the page shows it. */
@@ -233,11 +245,16 @@ export class Answers extends Store<AnswersState> {
   drop(folder: string, mark: Mark): void {
     const { last } = this.state;
     const isOfIt = last !== null && isAt(folder, mark)(last);
+    this.#leavesNo(folder, mark);
     this.#becomes(folder, this.#without(folder, mark), isOfIt ? { last: null } : {});
   }
 
   #without(folder: string, mark: Mark): AnswersState["typed"] {
     return this.state.typed.filter((one) => !isAt(folder, mark)(one));
+  }
+
+  #leavesNo(folder: string, mark: Mark): void {
+    this.#leaving = this.#leaving.filter((one) => !isAt(folder, mark)(one));
   }
 
   /** Has the engine write it, and gives whether it said that it did. To be called on the person's own
@@ -258,6 +275,7 @@ export class Answers extends Store<AnswersState> {
     this.#asked = null;
     this.become({ writing: { ...its, waitsFor: null }, last: null });
     const wasReading = this.#wrote.pause();
+    if (act.kind === "back") await this.#keepsBack(asked);
     let said = "";
     const values = { ...valuesOf(act), ...namesOf(point), record_digest: digest, json: true };
     const outcome = await this.#engine.run({ command: "review", values, folder }, (event) => {
@@ -286,10 +304,38 @@ export class Answers extends Store<AnswersState> {
     return false;
   }
 
+  /** The words of an answer are kept before the record is without them: the app can be closed before the
+   * engine has said that it is. What could not be read before is read first, or they would take its
+   * place. */
+  async #keepsBack({ folder, mark, was }: Asked): Promise<void> {
+    await this.enter(folder);
+    this.#leavesNo(folder, mark);
+    const its = { folder, mark, typed: begun(was), from: null, isBack: false };
+    this.#leaving = [...this.#leaving, its];
+    this.#keeps(folder);
+    await this.keepNow();
+  }
+
   /** The records of this folder were read again. */
   heard(folder: string, told: Told): void {
     this.#went(folder, told);
+    this.#leaves(folder, told);
     this.#meets(folder, told);
+  }
+
+  /** Where the record has an answer still, no copy of it is left. Where it has it no more, its words are
+   * there for the next one. */
+  #leaves(folder: string, told: Told): void {
+    const all = this.#leaving.filter((one) => samePath(one.folder, folder));
+    if (all.length === 0) return;
+    this.#leaving = this.#leaving.filter((one) => !all.includes(one));
+    const words = this.#withWords(folder);
+    const gone = all.filter(({ mark, typed }) => {
+      const now = pointIn(told, mark)?.raised.answer ?? null;
+      return !words.some(isAt(folder, mark)) && (now === null || !isIn(now, typed, null));
+    });
+    const others = this.state.typed.filter((one) => !gone.some(isAt(one.folder, one.mark)));
+    this.#becomes(folder, [...others, ...gone]);
   }
 
   /** What was saved as the app was closed can still have been kept, and is not typed anew. */
@@ -336,6 +382,7 @@ export class Answers extends Store<AnswersState> {
     const others = this.#without(folder, mark);
     // What was kept is saved, or is typed anew.
     const its = { folder, mark, from, isBack: false };
+    this.#leavesNo(folder, mark);
     this.#becomes(folder, typed ? [...others, { ...its, typed }] : others);
   }
 
