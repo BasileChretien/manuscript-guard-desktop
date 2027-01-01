@@ -49,11 +49,13 @@ export function Comments({ reviews, folder, isRecording }: Given) {
 
 /** Whether the engine does something for the panel, which an answer waits for. */
 function useHeld(reviews: Reviews): boolean {
-  const { models, wrote, answers } = reviews;
+  const { models, wrote, answers, who, readings } = reviews;
   const isHeld = () => reviews.held;
   useSyncExternalStore(models.subscribe, isHeld);
   useSyncExternalStore(wrote.subscribe, isHeld);
   useSyncExternalStore(answers.subscribe, isHeld);
+  useSyncExternalStore(who.subscribe, isHeld);
+  useSyncExternalStore(readings.subscribe, isHeld);
   return useSyncExternalStore(reviews.subscribe, isHeld);
 }
 

@@ -10,6 +10,7 @@ import { Comments } from "../../src/co-authors/Comments.tsx";
 import type { Outcome } from "../../src/engine/client.ts";
 import { i18n } from "../../src/i18n/index.ts";
 import type { Comment, Commented } from "../../src/panel/comments.ts";
+import type { Panel } from "../../src/panel/panel.ts";
 import { toldOf } from "../../src/panel/told.ts";
 import { done, engine, ROOT, settled } from "../support/ai-use.ts";
 import { ADA, BLAISE, comment, commented, reviews } from "../support/co-authors.ts";
@@ -17,6 +18,7 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInStore } from "../support/letters.ts";
 import { AUTHORS, panelOf } from "../support/panel-answers.ts";
 import { digest } from "../support/panel-rounds.ts";
+import { OUTSIDER } from "../support/panel-who.ts";
 
 const words = (key: string, given = {}) =>
   i18n.t(`co_authors.comments.${key}` as "name", given) as string;
@@ -418,6 +420,24 @@ describe("an answer", () => {
       "aria-disabled",
       "true",
     );
+  });
+
+  test.each<[string, (panel: Panel) => Promise<void>]>([
+    ["who reads the paper is asked", (panel) => panel.who.look(ROOT)],
+    ["a person's reading is opened", (panel) => panel.readings.open(ROOT, 1, OUTSIDER, BLAISE)],
+  ])("waits while %s on the panel's page, and no longer", async (_, begins) => {
+    const at = await shows(commented());
+    await at.press(OPENS);
+    const save = screen.getByRole("button", { name: ofAnswer("save") });
+    expect(save).not.toHaveAttribute("aria-disabled", "true");
+    await act(async () => {
+      void begins(at.panel);
+      await settled();
+    });
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    await at.ends(done(null, 2));
+    expect(at.panel.held).toBe(false);
+    expect(save).not.toHaveAttribute("aria-disabled", "true");
   });
 
   test("waits while what came back is being put on record", async () => {
