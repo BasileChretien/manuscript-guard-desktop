@@ -177,7 +177,34 @@ test("a point is joined with the next, and that is undone", async () => {
   expect(screen.getByRole("heading", { name: "The journal’s letter" })).toHaveFocus();
   // Nothing comes after the last point.
   await press("reviewer-2, point 2.1");
+  expect(screen.queryByRole("button", { name: /^Join it/ })).toBeNull();
+});
+
+test("where the next point is another reviewer's, the button says so before the two are one", async () => {
+  const { press } = await letter();
+  await press("reviewer-1, point 1.2");
   expect(screen.queryByRole("button", { name: "Join it with the next point" })).toBeNull();
+  await press("Join it with the next point, which is from reviewer-2");
+  // With the heading between them.
+  expect(names()).toEqual(FIRST.toSpliced(5, 2));
+});
+
+test("in a list of buttons each part that is no point has a name of its own", async () => {
+  const long = `${"年".repeat(100)}\n`;
+  const last = { kind: "left-out", text: `\n${long}`, doubts: [], says: "a heading" };
+  await letter({ pieces: [...divided().pieces, last] });
+  const named = pieces()
+    .getAllByRole("button", { name: /^No point/ })
+    .map((one) => one.getAttribute("aria-label"));
+  expect(named).toEqual([
+    "No point: Dear author,",
+    "No point: Reviewer 1:",
+    "No point: Reviewer #2:",
+    "No point: Yours sincerely,",
+    `No point: ${"年".repeat(80)}…`,
+  ]);
+  // Who sees the page has the words below it.
+  expect(names().at(-1)).toBe("No point");
 });
 
 test("a point is split at a sentence that the person presses", async () => {
@@ -209,19 +236,18 @@ test("a point takes another name", async () => {
 });
 
 test("a point is left out, and what was left out is made one or added to the one above", async () => {
-  const { press, user } = await letter();
+  const { press } = await letter();
   await press("reviewer-1, point 1.0");
   await press("It is no point");
   expect(names()[2]).toBe("No point");
   await press("Make it a point");
   expect(names()[2]).toBe("reviewer-1, point 1.0");
-  const heading = pieces().getAllByRole("button", { name: "No point" })[2] as HTMLElement;
-  await user.click(heading);
+  await press("No point: Reviewer #2:");
   await press("Add it to the point above");
   expect(names()).toHaveLength(7);
   expect(button("reviewer-1, point 1.2")).toHaveFocus();
   // There is none above the first.
-  await user.click(pieces().getAllByRole("button", { name: "No point" })[0] as HTMLElement);
+  await press("No point: Dear author,");
   expect(screen.queryByRole("button", { name: "Add it to the point above" })).toBeNull();
 });
 
@@ -344,17 +370,78 @@ test("a letter that could not be read or kept is said", async () => {
 test.each([
   ["a round is open", TWO],
   ["none is", said([])],
+])("a letter that could not be read can be thrown away, where %s", async (_, json) => {
+  const letters = new StandInStore();
+  letters.kept.set(ROOT, "{");
+  const app = await page(json, { letters });
+  expect(screen.getByText(/A letter is kept for this project/)).toBeVisible();
+  await look(app);
+  await app.press("Throw the letter away");
+  await app.press("No, keep it");
+  expect(letters.kept.size).toBe(1);
+  await app.press("Throw the letter away");
+  await app.press("Yes, throw it away");
+  expect(screen.queryByText(/A letter is kept for this project/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Throw the letter away" })).toBeNull();
+  await waitFor(() => expect(letters.kept.size).toBe(0));
+  // The button that was pressed is gone.
+  if (json === TWO) expect(button("Put the journal’s letter in round 2")).toHaveFocus();
+});
+
+test.each([
+  ["a round is open", TWO],
+  ["none is", said([])],
 ])("a letter that could not be removed is not said to be lost, where %s", async (_, json) => {
   const letters = new StandInStore();
   letters.kept.set(ROOT, JSON.stringify({ text: LETTER, division: divided() }));
   const app = await page(json, { letters });
-  letters.says = "The file is in use.";
+  letters.opens(ROOT, "The file is in use.");
   await app.press("Throw the letter away");
   await app.press("Yes, throw it away");
   expect(await screen.findByText(/^The letter could not be removed/)).toHaveTextContent(
-    "The letter could not be removed from this computer yet. The app tries again. If you close it before that is done, the letter is here again the next time. The file is in use.",
+    "The letter could not be removed from this computer yet. The app tries again. If you close it before that is done, the letter may be here again the next time. The file is in use.",
   );
   expect(screen.queryByText(/could not be kept on this computer/)).toBeNull();
+  await look(app);
+});
+
+test("of a letter that took its place, only that the one before could not be removed is said", async () => {
+  const letters = new StandInStore();
+  letters.kept.set(ROOT, JSON.stringify({ text: "older", division: divided() }));
+  const app = await page(TWO, { letters });
+  letters.opens(ROOT, "The file is in use.");
+  await app.press("Throw the letter away");
+  await app.press("Yes, throw it away");
+  await screen.findByText(/^The letter could not be removed/);
+  await app.press("Put the journal’s letter in round 2");
+  await app.user.click(screen.getByLabelText("The text of the letter"));
+  await app.user.paste(LETTER);
+  await app.press("Divide this text");
+  await app.answers({ result: divided() });
+  expect(screen.getByText(/^The letter that was here before/)).toHaveTextContent(
+    "The letter that was here before could not be removed from this computer yet. The app tries again. The file is in use.",
+  );
+  expect(screen.queryByText(/could not be kept on this computer/)).toBeNull();
+  expect(screen.queryByText(/^The letter could not be removed/)).toBeNull();
+  await look(app);
+});
+
+test("that the letter of another project could not be removed is said with the name of its folder", async () => {
+  const letters = new StandInStore();
+  const elsewhere = "C:\\papers\\two";
+  letters.kept.set(elsewhere, JSON.stringify({ text: LETTER, division: divided() }));
+  const app = await page(said([]), { letters });
+  const { letter: its } = app.rounds;
+  await act(() => its.enter(elsewhere));
+  letters.opens(elsewhere, "The file is in use.");
+  await act(async () => {
+    its.discard();
+    await its.enter(ROOT);
+    await its.keepNow();
+  });
+  expect(screen.getByText(/^The letter of another project/)).toHaveTextContent(
+    `The letter of another project could not be removed from this computer yet. The app tries again. The project is in this folder: ${elsewhere} The file is in use.`,
+  );
   await look(app);
 });
 
