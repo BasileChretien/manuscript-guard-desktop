@@ -29,7 +29,7 @@ export const refused = (code: number, said: string, data: unknown = null): Answe
   data,
 });
 
-/** The three requests of the engine, over files that are only here. */
+/** The requests of the engine about the paper's text, over files that are only here. */
 export class StandInTexts implements Pick<EngineClient, "text"> {
   readonly files = new Map([
     [MAIN, "# Methods\n\nWe counted.\n"],
@@ -38,6 +38,8 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
   format = "markdown";
   leftOut: object[] = [];
   namedBy: string | null = null;
+  /** Those that are no file of the text any more, there or not, as the letter to an earlier journal. */
+  readonly unlisted = new Set<string>();
   /** The files that another program holds, so that none can be read. */
   readonly held = new Set<string>();
   /** What is asked, in order. */
@@ -56,8 +58,10 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
     const { file = "", text = "", digest } = params as Record<string, string | undefined>;
     if (method === "text/files") return { kind: "given", value: this.#list() };
     const now = this.files.get(file);
-    if (method === "text/read") {
-      if (now === undefined) return refused(-32602, `'${file}' is not a file of the paper's text`);
+    if (this.unlisted.has(file) || (method === "text/read" && now === undefined)) {
+      return refused(-32602, `'${file}' is not a file of the paper's text`);
+    }
+    if (method === "text/read" && now !== undefined) {
       if (this.held.has(file)) return refused(-32603, `${file} is held by another program`);
       return { kind: "given", value: { file, text: now, digest: digestOf(now) } };
     }
@@ -65,12 +69,14 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
       const data = { file, digest: now === undefined ? null : digestOf(now) };
       return refused(-32003, `${file} changed since it was read`, data);
     }
+    if (method === "text/reworded") return { kind: "given", value: { file, report: {} } };
     this.files.set(file, text);
     return { kind: "given", value: { file, digest: digestOf(text) } };
   };
 
   #list() {
-    const files = [...this.files].map(([file, text]) => ({
+    const listed = [...this.files].filter(([file]) => !this.unlisted.has(file));
+    const files = listed.map(([file, text]) => ({
       file,
       part: partOf(file),
       format: partOf(file) === "letter" ? "markdown" : this.format,

@@ -380,11 +380,14 @@
       "unsaved": "Not saved yet. Press Ctrl+S, or the button.",
       "saving": "Saving.",
       "waits": "Nothing is saved until you have answered what is asked above.",
-      "unreadable": "Nothing is saved while the file cannot be read."
+      "unreadable": "Nothing is saved while the file cannot be read.",
+      "earlier": "Nothing more is saved in this file."
     },
     "changed": "This file was changed outside the app while you had text that is not saved. Nothing was changed here, and nothing is saved until you have looked at both versions.",
     "see_both": "See the two versions",
     "gone": "This file is no longer there, or no longer one of the paper’s text. Your text stays here and is not saved. Put the file back, under the name it had, and it can be saved again. If you close the text, the app keeps it for 30 days, under the text on this page.",
+    "earlier": "This is no longer the letter of the next submission, since the journal or the round of revision has changed. The app saves nothing more in its file. The letter of the next submission is begun and written from the page “Send it”.",
+    "earlier_unsaved": "Some of this text is in no file. If you close it, the app keeps all of it for 30 days, under the text on this page.",
     "close": "Close this text",
     "unreadable": "This file was changed outside the app, and it cannot be read as it is now. The text here may not be what the file says. Nothing is saved over the file until it can be read.",
     "still_unreadable": "The app has looked again. The file still cannot be read.",
@@ -444,7 +447,7 @@
       "says": "The app keeps each version you did not take for 30 days, in its own folder on this computer. It is in no file of the paper.",
       "mine": "What you had typed, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
       "file": "What the file said, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
-      "lost": "What you typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and did not save. The file is no longer there.",
+      "lost": "What you typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and did not save. The file is no longer there, or no longer one of the paper’s text.",
       "text": "The version kept of {{file}}",
       "copy": "Copy the text",
       "copied": "Copied.",
@@ -914,7 +917,9 @@
       "look_at": "What to look at in it",
       "asks": "What the journal asks of it, which no check reads",
       "back": "Back to “Send it”",
-      "below": "What stops the pack is among the findings in this text, below."
+      "below": "What stops the pack is among the findings in this text, below.",
+      "old": "This may be from before the last change. The app reads the letter again.",
+      "another": "What the engine says is of the letter of the next submission, and that is another one now. To see it, go back to “Send it”."
     },
     "pack": {
       "title": "The pack",

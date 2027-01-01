@@ -44,11 +44,14 @@ export function WriteLetter({
   );
 }
 
+/** What is said of this letter. The engine speaks of the letter of the next submission alone, which can be
+ * another one by now. */
 function Beside({ letter, text }: { letter: CoveringOf; text: OpenText }) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(letter.subscribe, () => letter.state);
   const isUnsaved = useSyncExternalStore(text.subscribe, () => text.state.unsaved);
   const stands = standingOf(state);
+  const isIts = state.told === null || state.told.letter?.file === text.of.file;
   return (
     <section
       className="asked"
@@ -56,11 +59,17 @@ function Beside({ letter, text }: { letter: CoveringOf; text: OpenText }) {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: with no focus the keyboard cannot scroll it
       tabIndex={0}
     >
-      <Stands stands={stands} />
-      {state.failed && <Not title={t("send.letter.failed")} done={state.failed} />}
-      {stands.kind === "left" && <p>{t("send.letter.below")}</p>}
-      {isUnsaved && <p className="note">{t("send.letter.unsaved")}</p>}
-      <Asks asks={state.told?.asks ?? []} level="h3" />
+      {isIts ? (
+        <>
+          <Stands state={state} />
+          {state.failed && <Not title={t("send.letter.failed")} done={state.failed} />}
+          {stands.kind === "left" && <p>{t("send.letter.below")}</p>}
+          {isUnsaved && <p className="note">{t("send.letter.unsaved")}</p>}
+          <Asks asks={state.told?.asks ?? []} level="h3" />
+        </>
+      ) : (
+        <p>{t("send.letter.another")}</p>
+      )}
     </section>
   );
 }

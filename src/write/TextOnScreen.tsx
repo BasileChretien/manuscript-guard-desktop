@@ -19,7 +19,7 @@ interface Given {
   hasUnsaved: boolean;
   /** A script that names the file, and may write it. */
   namedBy: string | null;
-  /** Closes a text whose file is gone. */
+  /** Closes a text that the engine lists no more. */
   close: () => void;
   /** Has the engine look at the files again. */
   look: () => Promise<void>;
@@ -57,6 +57,8 @@ export function TextOnScreen({
   // Somebody who types is not taken from the text, and asks for the two when they want them.
   const isAsked = found !== null && other === null;
   const chooses = two !== null && (isAsked || choosing);
+  // Nothing reads the letter of an earlier submission any more.
+  const findings = other?.kind === "earlier" ? null : <FoundHere text={text} given={given} />;
   const toText = () => {
     setCame(true);
     setChoosing(false);
@@ -80,9 +82,10 @@ export function TextOnScreen({
           </Button>
         </div>
       )}
-      {other?.kind === "gone" && (
+      {(other?.kind === "gone" || other?.kind === "earlier") && (
         <div role="alert" className="note">
-          <p>{t("write.gone")}</p>
+          <p>{t(`write.${other.kind}`)}</p>
+          {other.kind === "earlier" && unsaved && <p>{t("write.earlier_unsaved")}</p>}
           <Button className="quiet-button" onPress={close}>
             {t("write.close")}
           </Button>
@@ -124,10 +127,10 @@ export function TextOnScreen({
           {beside ? (
             <div className="write-side">
               {beside}
-              <FoundHere text={text} given={given} />
+              {findings}
             </div>
           ) : (
-            <FoundHere text={text} given={given} />
+            findings
           )}
         </div>
       )}
@@ -183,6 +186,7 @@ const WHATS = ["result", "work"] as const satisfies What[];
 const stateOf = ({ saving, unsaved, other }: TextState, isTwo: boolean) => {
   if (saving) return "saving";
   if (other?.kind === "unread") return "unreadable";
+  if (other?.kind === "earlier") return unsaved ? "earlier" : "saved";
   if (isTwo || other) return "waits";
   return unsaved ? "unsaved" : "saved";
 };

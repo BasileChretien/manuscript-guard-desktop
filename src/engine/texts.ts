@@ -58,9 +58,10 @@ export type Saved =
   | { kind: "held"; said: string }
   | Failure;
 
-/** The engine's own codes for a text that was not saved. */
+/** The engine's own codes for a text that was not saved, and for a file that is not one of the text. */
 const CHANGED = -32003;
 const HELD = -32004;
+const NO_TEXT = -32602;
 
 export class Texts {
   readonly #engine: Pick<EngineClient, "text">;
@@ -75,6 +76,18 @@ export class Texts {
 
   async read(folder: string, file: string): Promise<Got<ReadText>> {
     return got(await this.#engine.text("text/read", { folder, file }), readText);
+  }
+
+  /** What became of a file that the engine lists no more: it is `gone`, or it is `no-part` of the text, as
+   * the covering letter of an earlier submission is, whether it is there or not. `null` where the engine
+   * does not say which, or the file is listed again. */
+  async unlisted(folder: string, file: string, digest: string): Promise<"gone" | "no-part" | null> {
+    // Of the requests about one file, those that compare tell the two apart. This one writes nothing.
+    const asked = { folder, file, text: "", digest };
+    const answer = await this.#engine.text("text/reworded", asked);
+    if (answer.kind !== "refused") return null;
+    if (answer.code === CHANGED) return fields(answer.data).digest === null ? "gone" : null;
+    return answer.code === NO_TEXT ? "no-part" : null;
   }
 
   /** Saves the text over the file with this digest, and over no other. */

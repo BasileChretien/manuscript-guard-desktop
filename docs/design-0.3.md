@@ -249,7 +249,13 @@ and then only what the engine puts there. A letter is opened on the page for wri
 asks of it beside the text. The engine's live checks read no file but the paper's own, so a number typed in
 the letter is found once the letter is saved, and the page says so there. Where a journal takes no letter,
 none is begun: the line stays "Not begun", and the pack can be made. The line is read as the app's own, since
-the engine takes one job at a time in a paper: what the person presses meanwhile goes first.
+the engine takes one job at a time in a paper: what the person presses meanwhile goes first. After a save or
+another change it says that it may be from before, until it is read again.
+
+The engine lists the letter of the next submission alone. One that is open when the journal or the round
+changes stays open and is said to be that of an earlier submission. It stops no pack unless something in it
+was typed and not saved, and nothing that is said of the next letter stands beside it. `text/reworded` is what
+tells such a letter from one whose file was deleted, which is then on the screen alone.
 
 **4. Approvals and sign-offs.** Below.
 

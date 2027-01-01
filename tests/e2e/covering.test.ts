@@ -2,7 +2,7 @@
 // number that was only typed in it stops the pack, and it goes in the pack once nothing does.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -119,6 +119,29 @@ describe("the covering letter", () => {
     await app.page.getByText(/^The pack is made\. Read what is in it/).waitFor(LONG);
     const list = app.page.getByRole("list", { name: "What is in the pack" });
     assert.match((await list.allInnerTexts()).join(), /covering-letter[^/\s,]*\.docx/);
+  });
+
+  test("once the paper goes to another journal, the letter that is open is said to be an earlier one", {
+    ...LONGER,
+    skip: !APP_HAS_PANDOC,
+  }, async () => {
+    await press("Write the letter");
+    await text().waitFor(LONG);
+    const before = inFile();
+    const paper = join(folder, "paper.yaml");
+    const named = readFileSync(paper, "utf8");
+    const other = named.replace("target_journal: demo-journal", "target_journal: another-journal");
+    assert.notEqual(other, named);
+    writeFileSync(paper, other);
+    await app.page.getByText(/^This is no longer the letter of the next submission/).waitFor(LONG);
+    await says(/^What the engine says is of the letter of the next submission/);
+    await app.page.getByText("All of this text is saved.").waitFor(LONG);
+    await looksRight("the letter of an earlier submission");
+    assert.equal(inFile(), before);
+    await press("Back to “Send it”");
+    await says(/There is none\./);
+    // It says "Save and make the pack" where something of the text is in no file.
+    await app.page.getByRole("button", { name: "Make the pack", exact: true }).waitFor(LONG);
   });
 
   test("the content policy refused nothing", () => {

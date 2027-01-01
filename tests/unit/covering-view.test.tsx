@@ -154,6 +154,7 @@ test("what the person presses while the letter is being read goes before it", as
   const app = await ready({ document: ABLE });
   await app.press("Send it");
   expect(stands()).toHaveTextContent(/^Being read/);
+  expect(line()).not.toHaveTextContent(/from before/);
   await app.press("Make the pack");
   const ran = () => app.runs().map(({ params }) => params.command);
   // The engine takes one job at a time in a paper, and says when the app's own has stopped.
@@ -255,7 +256,6 @@ test("what is typed in the letter is saved as the paper is, and until then both 
   await app.press("Save");
   await waitFor(() => expect(app.shell.texts.files.get(LETTER)).toBe(typed));
   expect(line()).not.toHaveTextContent(/is not saved/);
-  await app.changes({});
   await app.answers(told());
   expect(line()).toHaveTextContent(/^Done/);
 });
@@ -277,4 +277,91 @@ test("the page of the letter is one that everybody can use, in every language", 
   await act(() => i18n.changeLanguage(INVENTED));
   const beside = app.view.container.querySelector(".asked");
   expect(beside && notTranslated(beside)).toEqual([]);
+});
+
+const NEXT_ONE = told({ letter: { ...THERE, file: "covering-letters/b.md" } });
+type AtLetter = Awaited<ReturnType<typeof atLetter>>;
+
+/** The paper goes to another journal from now on, and the engine lists the letter to that one alone. */
+async function goesElsewhere(app: AtLetter) {
+  app.shell.texts.unlisted.add(LETTER);
+  await isNext(app, NEXT_ONE);
+}
+/** Files change, and the engine says this of the letter of the next submission. */
+async function isNext(app: AtLetter, json: Json) {
+  await app.changes({});
+  await app.answers(json);
+  await app.ends("check", { ok: true, stage: "draft", findings: [] });
+  await app.ends("next", NEXT);
+}
+const EARLIER = /^This is no longer the letter of the next submission/;
+const lastRun = (app: AtLetter) => app.runs().at(-1)?.params.command;
+
+test("a saved letter to an earlier journal is said to be that, and does not stop the pack of the next", async () => {
+  const app = await atLetter(told());
+  await goesElsewhere(app);
+  expect(await screen.findByText(EARLIER)).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/is no longer there|not saved|in no file/i);
+  expect(app.editor().text).toBe(TEXT);
+  // Nothing checks it any more, by itself or at a save.
+  expect(screen.queryByRole("region", { name: "Findings in this text" })).toBeNull();
+  const { violations } = await axe.run(app.view.container);
+  expect(violations).toEqual([]);
+  await app.press("Back to “Send it”");
+  await app.answers(NEXT_ONE);
+  await app.press("Make the pack");
+  await waitFor(() => expect(lastRun(app)).toBe("submit"));
+});
+
+test("what is typed in such a letter and not saved is not lost, and the pack waits for it", async () => {
+  const app = await atLetter(told());
+  await app.type(`${TEXT}And more.\n`);
+  await goesElsewhere(app);
+  const note = (await screen.findByText(EARLIER)).closest("[role=alert]");
+  expect(note).toHaveTextContent(/Some of this text is in no file/);
+  expect(await app.button("Save")).toHaveAttribute("aria-disabled", "true");
+  await app.press("Back to “Send it”");
+  await app.answers(NEXT_ONE);
+  await app.press("Save and make the pack");
+  await screen.findByText(/^Not all of the text could be saved, so no pack was made/);
+  expect(lastRun(app)).toBe("covering-letter");
+  await app.press("Go to the text");
+  await app.press("Close this text");
+  expect(await screen.findByText("1 version kept for you")).toBeVisible();
+  expect(app.folder.texts.versions).toEqual([["mine", `${TEXT}And more.\n`]]);
+});
+
+test("beside a letter stands what is said of that letter alone", async () => {
+  const app = await atLetter(found(GAPS));
+  await isNext(app, NEXT_ONE);
+  expect(line()).toHaveTextContent(/^What the engine says is of the letter of the next submission/);
+  expect(line()).not.toHaveTextContent(/Done|stops the pack|What the journal asks/);
+  await isNext(app, NO_JOURNAL);
+  expect(line()).toHaveTextContent(/^What the engine says is of the letter of the next submission/);
+});
+
+test("what was said before a save is said to be from before, and is read again", async () => {
+  const app = await atLetter(told());
+  expect(line()).toHaveTextContent(/^Done/);
+  await app.type(`${TEXT} We saw 4711 people.`);
+  await app.press("Save");
+  await waitFor(() => expect(app.shell.texts.files.get(LETTER)).toContain("4711"));
+  expect(line()).toHaveTextContent(/^This may be from before the last change\..*Done/);
+  const { violations } = await axe.run(app.view.container);
+  expect(violations).toEqual([]);
+  // Of the save alone: nothing was heard of the folder.
+  await app.answers(found([NUMBER]));
+  expect(line()).toHaveTextContent(/^Not done 1 thing/);
+});
+
+test("nor is it said as of now on the page “Send it”, until the letter is read again", async () => {
+  const app = await atLetter(told());
+  await app.type(`${TEXT} We saw 4711 people.`);
+  await app.press("Back to “Send it”");
+  expect(line()).toHaveTextContent(/This may be from before the last change\. .*Done/);
+  await app.answers(told());
+  expect(line()).not.toHaveTextContent(/from before/);
+  await app.press("Save and make the pack");
+  await waitFor(() => expect(app.shell.texts.files.get(LETTER)).toContain("4711"));
+  expect(line()).toHaveTextContent(/This may be from before the last change\. .*Done/);
 });

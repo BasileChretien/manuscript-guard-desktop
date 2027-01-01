@@ -99,21 +99,53 @@ export interface CoveringState extends Reads {
   told: Covering | null;
   /** Why it could not be read the last time, where it could not. */
   failed: NotDone | null;
+  /** Whether what was told can be from before a change of the paper's files. It is read again then. */
+  old: boolean;
   doing: "reading" | "writing" | "answered" | null;
   last: Last | null;
 }
 
 const isThere = ({ told }: Pick<CoveringState, "told">): boolean => told?.letter?.isThere === true;
 
+const AT_FIRST: CoveringState = {
+  ...{ told: null, failed: null, old: false },
+  ...{ doing: null, waitsFor: null, last: null },
+};
+
 export class CoveringOf extends OfPaper<CoveringState> {
+  /** Counts what can have changed the letter, so that a reading from before one is known to be old. */
+  #changes = 0;
+
   constructor(engine: Engine, root: string) {
-    super(engine, root, { told: null, failed: null, doing: null, waitsFor: null, last: null });
+    super(engine, root, AT_FIRST);
   }
 
   override enter(project: Followed): () => void {
-    // How a beginning went is not said again to who comes back.
-    this.become({ last: null });
-    return super.enter(project);
+    // How a beginning went is not said again to who comes back, and nobody followed the files meanwhile.
+    this.become({ last: null, old: true });
+    const leaves = [this.#follows(project), super.enter(project)];
+    return () => {
+      for (const leave of leaves) leave();
+    };
+  }
+
+  /** Hears what the project says is old: each change that its folder tells of, and each save of the app's
+   * own, of which a folder that nobody can watch says nothing. */
+  #follows(project: Followed): () => void {
+    let { old, report, next, changes } = project.state;
+    return project.subscribe(() => {
+      const now = project.state;
+      // What the app finds in the project can be old by then, and is itself no change.
+      const isFound = now.report !== report || now.next !== next;
+      const isChanged = now.old !== old && now.old.check && !isFound;
+      const isTold = now.changes !== changes;
+      ({ old, report, next, changes } = now);
+      if (!isChanged) return;
+      this.#changes += 1;
+      this.become({ old: true });
+      // What the folder tells of is read once its files are still.
+      if (!isTold && !now.changing) this.again();
+    });
   }
 
   /** It is read as the app's own. The engine takes one job at a time in a paper, and this is one line of a
@@ -126,10 +158,14 @@ export class CoveringOf extends OfPaper<CoveringState> {
   readonly begin = async (): Promise<void> => {
     if (this.state.doing) return;
     this.become({ doing: "writing", last: null });
+    const changes = this.#changes;
     const done = await this.runs("run", COMMAND, { [KNOWN.json]: true, [KNOWN.begin]: true });
     const isDone = done.outcome.kind === "done" && done.outcome.exit === 0;
     const told = isDone ? coveringOf(done.outcome) : null;
-    if (told) return this.become({ told, failed: null, doing: null, last: { kind: "begun" } });
+    if (told) {
+      const now = { told, failed: null, old: changes !== this.#changes };
+      return this.become({ ...now, doing: null, last: { kind: "begun" } });
+    }
     this.become({ doing: "answered" });
     const { now } = await this.read("run");
     this.become({ ...now, doing: null, last: wentHow(done, now) });
@@ -147,10 +183,12 @@ export class CoveringOf extends OfPaper<CoveringState> {
   }
 
   protected async read(whose: Whose): Promise<Read<CoveringState>> {
+    const changes = this.#changes;
     const done = await this.runs(whose, COMMAND, { [KNOWN.json]: true });
     if (done.outcome.kind === "stopped") return { now: {}, gaveWay: true };
     const told = coveringOf(done.outcome);
-    return { now: told ? { told, failed: null } : { failed: done }, gaveWay: false };
+    const old = changes !== this.#changes;
+    return { now: told ? { told, failed: null, old } : { failed: done }, gaveWay: false };
   }
 }
 

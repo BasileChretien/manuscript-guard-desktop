@@ -18,7 +18,6 @@ import {
   type CoveringOf,
   type CoveringState,
   type Letter,
-  type Standing,
   standingOf,
 } from "./covering.ts";
 
@@ -54,7 +53,7 @@ export function CoveringLine({ letter, project, text, capabilities, write, open 
       <h2 id={id} ref={title} tabIndex={-1}>
         {t("send.letter.title")}
       </h2>
-      <Stands stands={stands} />
+      <Stands state={state} />
       {failed && <Not title={t("send.letter.failed")} done={failed} />}
       {failed && told && <p className="note">{t("project.old")}</p>}
       {told && !its && told.none !== null && (
@@ -118,20 +117,25 @@ export function useUnsaved(text: CoveringGiven["text"], letter: Letter | null): 
   );
 }
 
-/** Whether the line is done, in a word or two, and how much there is still to do. */
-export function Stands({ stands }: { stands: Standing }) {
+/** Whether the line is done, in a word or two, how much there is still to do, and whether that can be from
+ * before a change. */
+export function Stands({ state }: { state: CoveringState }) {
   const { t } = useTranslation();
+  const stands = standingOf(state);
   return (
-    <div role="status">
-      <p>
-        <span className="chip" data-stands={stands.kind}>
-          {t(`send.letter.is.${stands.kind}`)}
-        </span>{" "}
-        {stands.kind === "left"
-          ? t("send.letter.stands.left", { count: stands.count })
-          : t(`send.letter.stands.${stands.kind}`)}
-      </p>
-    </div>
+    <>
+      {state.old && state.told && !state.failed && <p className="note">{t("send.letter.old")}</p>}
+      <div role="status">
+        <p>
+          <span className="chip" data-stands={stands.kind}>
+            {t(`send.letter.is.${stands.kind}`)}
+          </span>{" "}
+          {stands.kind === "left"
+            ? t("send.letter.stands.left", { count: stands.count })
+            : t(`send.letter.stands.${stands.kind}`)}
+        </p>
+      </div>
+    </>
   );
 }
 

@@ -106,6 +106,57 @@ test("it is read again when a file changes, as the app's own, and no longer once
   expect(jobs).toHaveLength(2);
 });
 
+/** What the project says once something was saved in it: what was found before is old. */
+const saved = () => ({ old: { next: true, check: true } });
+
+test("after a save it is from before, and is read again, also where nothing is heard of the folder", async () => {
+  const { jobs, open, letter, answers } = await read(told());
+  expect(letter.state.old).toBe(false);
+  await open.becomes(saved());
+  expect(letter.state.old).toBe(true);
+  expect(jobs).toHaveLength(2);
+  // Saved once more meanwhile: what comes now is from before that, and it is read a third time.
+  await open.becomes(saved());
+  await answers(found([NUMBER]));
+  expect(letter.state.old).toBe(true);
+  await answers(found(GAPS));
+  expect(jobs).toHaveLength(3);
+  expect(letter.state.old).toBe(false);
+  expect(stands(letter)).toEqual({ kind: "left", count: 2 });
+});
+
+test("while files change it is from before, and it is read once they are still", async () => {
+  const { jobs, open, letter, answers } = await read(told());
+  await open.becomes({ ...saved(), changing: true, changes: 1 });
+  // The app saves something among them.
+  await open.becomes(saved());
+  expect(letter.state.old).toBe(true);
+  expect(jobs).toHaveLength(1);
+  await open.becomes({ ...saved(), changing: false, changes: 2 });
+  await answers(told());
+  expect(jobs).toHaveLength(2);
+  expect(letter.state.old).toBe(false);
+});
+
+test("what the app itself finds in the project is no change of the letter", async () => {
+  const { jobs, open, letter } = await read(told());
+  // A file changed while the project was read, so what was found is old at once.
+  await open.becomes({ ...saved(), report: {} as never });
+  await open.becomes({ ...saved(), next: {} as never });
+  await open.becomes({ old: { next: false, check: false } });
+  expect(letter.state.old).toBe(false);
+  expect(jobs).toHaveLength(1);
+});
+
+test("who comes again is told that it may be from before, until it is read", async () => {
+  const { open, letter, answers, leave } = await read(told());
+  leave();
+  letter.enter(open);
+  expect(letter.state.old).toBe(true);
+  await answers(told());
+  expect(letter.state.old).toBe(false);
+});
+
 test("a reading that gave way to what the person runs is made again after it", async () => {
   const { jobs, open, letter, answers, ends } = await read(found(GAPS));
   await open.becomes({ changes: 1 });

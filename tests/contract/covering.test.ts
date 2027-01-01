@@ -1,7 +1,7 @@
 // The covering letter against the pinned engine: what the page is told of it, its beginning on the page's
 // own call, and that it is written as a file of the paper's text. The journal and the paper are invented.
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
@@ -134,4 +134,30 @@ test("the live checks do not read it, as the page says", async () => {
     live.leave();
     await shell.stop();
   }
+});
+
+test("of a letter that the engine lists no more, it says whether that is gone or of an earlier submission", async () => {
+  const texts = new Texts(engine.client);
+  const now = await texts.read(root, LETTER);
+  if (now.kind !== "given") throw new Error(JSON.stringify(now));
+  const became = () => texts.unlisted(root, LETTER, now.value.digest);
+  const isListed = async () => {
+    const got = await texts.files(root);
+    if (got.kind !== "given") throw new Error(JSON.stringify(got));
+    return got.value.files.some(({ file }) => file === LETTER);
+  };
+  const before = readFileSync(path, "utf8");
+  expect([await isListed(), await became()]).toEqual([true, null]);
+  const paper = join(root, "paper.yaml");
+  const named = readFileSync(paper, "utf8");
+  const other = named.replace("target_journal: demo-journal", "target_journal: another-journal");
+  for (const yaml of [other, named.replace(/^target_journal:.*\n/m, "")]) {
+    expect(yaml).not.toBe(named);
+    writeFileSync(paper, yaml);
+    expect([await isListed(), await became()]).toEqual([false, "no-part"]);
+  }
+  expect(readFileSync(path, "utf8")).toBe(before);
+  writeFileSync(paper, named);
+  rmSync(path);
+  expect([await isListed(), await became()]).toEqual([false, "gone"]);
 });
