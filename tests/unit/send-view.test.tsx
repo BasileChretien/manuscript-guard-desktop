@@ -269,6 +269,15 @@ test("the folder is looked at again as the person comes back from another progra
   expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
 });
 
+test("while the look waits for an agent's tool, which can be at work in the folder, nothing is done", async () => {
+  const app = await sending({}, there());
+  await act(async () => void window.dispatchEvent(new Event("focus")));
+  await app.waits();
+  expect(stands()).toHaveTextContent(/^Waiting .* runs bind in the same paper/);
+  await app.finds();
+  expect(stands()).toHaveTextContent(/^Done/);
+});
+
 test("a rule that is broken makes no pack, and the page says which", async () => {
   const app = await sending();
   await app.makes(REFUSED, NONE, 1);
@@ -340,7 +349,9 @@ test("one that is not to be sent stays so where another is asked for and none is
   const error = { code: "unexpected", says: "the engine failed", instead: [] };
   await app.makes(said({ ok: false, error }), there(), 1);
   await app.makes({ ...REFUSED, earlier_pack: PACK }, there(), 1);
-  expect(stands()).toHaveTextContent(/^Not done .* the engine says not to send it/);
+  expect(stands()).toHaveTextContent(/^Not done .* said not to send it when it was made/);
+  // What is said below is why there is no other.
+  expect(stands()).not.toHaveTextContent(/below/);
   await app.makes(said(), there());
   expect(stands()).toHaveTextContent(/^Done/);
 });
@@ -381,15 +392,29 @@ test("while one is made the folder is not looked at, and a look that is refused 
 });
 
 test("where an agent is at work in the paper, the page says that it has not looked yet", async () => {
-  const app = await sending({}, there({ again: { says: "make it again", values: null } }));
+  const app = await sending({}, there());
+  const waiting = /^Waiting It has not started\. An AI agent runs bind in the same paper/;
   await app.press(LOOK);
   await app.waits();
-  expect(stands()).toHaveTextContent(
-    /It has not started\. An AI agent runs bind in the same paper/,
-  );
-  expect(stands()).not.toHaveTextContent(/The engine is looking/);
+  expect(stands()).toHaveTextContent(waiting);
   await app.finds();
   expect(stands()).toHaveTextContent(/^Done/);
+  // The agent's tool changed a file, and the app looks by itself.
+  await app.changes();
+  expect(app.runs().at(-1)?.params.command).toBe("submit");
+  await app.waits();
+  expect(stands()).toHaveTextContent(waiting);
+  await app.finds();
+  expect(stands()).toHaveTextContent(/^Done/);
+  // Nor is one being made before the tool has ended.
+  await app.press(MAKE);
+  await app.waits();
+  expect(stands()).toHaveTextContent(waiting);
+  await app.says({
+    method: "job/begun",
+    params: { id: (app.runs().at(-1) as { id: number }).id },
+  });
+  expect(stands()).toHaveTextContent(/^Being made The engine is making it/);
 });
 
 test("citations linked to Zotero are asked about, and plain ones are offered where it is not ready", async () => {
@@ -475,7 +500,8 @@ test("a file of a kind the app has no word for is still named", async () => {
 
 test("a folder that is not watched is said, and can be looked at from here", async () => {
   const app = await sending({ unwatched: true }, there());
-  expect(within(pack()).getByText(/cannot tell when a file in this folder changes/)).toBeVisible();
+  // It names the button that is here.
+  expect(within(pack()).getByText(new RegExp(`changes, so press “${LOOK}”`))).toBeVisible();
   await app.press(LOOK);
   expect(stands()).toHaveTextContent(/^Being looked at/);
   await app.finds(EARLIER);

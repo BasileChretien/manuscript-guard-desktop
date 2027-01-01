@@ -138,10 +138,12 @@ test("what a page reads of one paper holds up nothing of another, nor what is of
   expect(one.started()).toEqual(["approve", "audit", "submit", "providers"]);
   // It is the same paper however its folder is written.
   turns.run(job("build", "c:\\papers\\one\\"), nothing);
+  // So it is to the engine from any folder in it.
+  turns.run(job("check", "C:/papers/one/drafts"), nothing);
   await settled();
-  expect(one.started()).not.toContain("build");
+  expect(one.started()).toHaveLength(4);
   await one.end("approve");
-  expect(one.started()).toContain("build");
+  expect(one.started().slice(4)).toEqual(["build", "check"]);
 });
 
 test("what waits for a reading is told which tool of an agent the reading waits for", async () => {
@@ -206,7 +208,8 @@ test("one stopped before its turn never starts, and ends at once", async () => {
   turns.own(job("check"), nothing, nothing);
   const theirs = turns.run(job("build"), nothing);
   theirs.stop();
-  expect(await theirs.ended).toEqual({ kind: "stopped" });
+  // Nothing was run, which is not so of one that is stopped as it runs.
+  expect(await theirs.ended).toEqual({ kind: "stopped", isUnbegun: true });
   await one.end("check", { kind: "stopped" });
   const own = turns.own(job("next"), nothing, nothing);
   await settled();
@@ -221,7 +224,7 @@ test("the app's own, stopped while it waits, never starts", async () => {
   turns.run(job("build"), nothing);
   const own = turns.own(job("check"), nothing, nothing);
   own.stop();
-  expect(await own.ended).toEqual({ kind: "stopped" });
+  expect(await own.ended).toEqual({ kind: "stopped", isUnbegun: true });
   await one.end("build");
   expect(one.started()).toEqual(["build"]);
 });

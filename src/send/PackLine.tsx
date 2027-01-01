@@ -83,10 +83,10 @@ export function PackLine({
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>{t("send.pack.title")}</h2>
-      <Stands stands={stands} pack={pack} waitsFor={found.waitsFor} />
+      <Stands stands={stands} pack={pack} waitsFor={isMaking ? run.waitsFor : found.waitsFor} />
       {state.unwatched !== null && (
         <p className="note">
-          {t("project.faults.not-watched")} <OutsideText>{state.unwatched}</OutsideText>
+          {t("send.pack.unwatched")} <OutsideText>{state.unwatched}</OutsideText>
         </p>
       )}
       <div className="buttons">
@@ -166,7 +166,7 @@ export function PackLine({
 interface StandsGiven {
   stands: Standing;
   pack: Pack | null;
-  /** What of an agent's the look at the folder waits for, where it does. */
+  /** The command of an agent that what runs waits for, where it does. */
   waitsFor: string | null;
 }
 
@@ -180,13 +180,14 @@ function Stands({ stands, pack, waitsFor }: StandsGiven) {
   const says = t(`send.pack.stands.${stands.kind}`);
   // Nobody is told to make one again that is as it has to be, or may be.
   const isToDo = stands.kind !== "done" && stands.kind !== "looking";
+  const isWaiting = waitsFor !== null && (stands.kind === "looking" || stands.kind === "making");
   return (
     <div role="status">
       <p>
         <span className="chip" data-stands={stands.kind}>
-          {t(`send.pack.is.${stands.kind}`)}
+          {t(isWaiting ? "tools.waiting" : `send.pack.is.${stands.kind}`)}
         </span>{" "}
-        {stands.kind === "looking" ? <Doing says={says} waitsFor={waitsFor} /> : says}{" "}
+        {isWaiting ? <Doing says={says} waitsFor={waitsFor} /> : says}{" "}
         {"all" in stands && <EngineText>{stands.all.join(", ")}</EngineText>}
       </p>
       {isApart && (

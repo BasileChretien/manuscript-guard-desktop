@@ -259,8 +259,8 @@ A pack is "Done" where its checks passed, it is for this submission, no file of 
 finds no change in the paper since. Anything else says what is the matter, and what cannot be told is said so. One thing
 the app does remember: a pack this page had made, and that the engine said not to send, is not "Done" until the
 page has another made, or the engine finds none there. How the last one went is said beside that, and never
-against it. While an agent's tool is at work in the paper, the page says that it has not looked yet, and which
-command it waits for.
+against it. While an agent's tool is at work in the paper, the page says that it has not looked yet, or not begun to
+make one, and which command it waits for.
 
 **6. Data and code.** Where the journal asks for them in a repository, the app makes the file to deposit,
 and shows what is in it, what is left out and why. The person puts it on the repository's site, and types
@@ -281,8 +281,8 @@ data's custodian for a provider. The person says who they are, may say why, and 
 engine refuses anybody else, as was tried. (`sign`, R13)
 
 **The limit, said on the page.** The app cannot know who is at the keyboard. An approval says who pressed
-the button here, not that they read. So the page says: "Press only for yourself." An approval that came by
-e-mail is still one, and the pack can be made without it.
+the button here, not that they read. So the page says: "Press only for yourself", and nobody is chosen when
+somebody comes to it. An approval that came by e-mail is still one, and the pack can be made without it.
 
 **As built (2027-01-01).** The engine says of each document which version of the paper it was made from, and
 not its day, so the page says the version. It offers no document of an earlier version, and nobody can

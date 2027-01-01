@@ -317,6 +317,18 @@ test("what was typed with an approval goes once it is given, also where the pers
   expect(draftOf(assents.state, APPROVAL)).toMatchObject({ as: null, note: "" });
 });
 
+test("a note that is typed while the one before is written stays, also with no name to it yet", async () => {
+  const { assents, leave, open, ends, says } = await read();
+  presses(assents, APPROVAL, "Ada Example", "as read");
+  leave();
+  assents.enter(open);
+  assents.fill(APPROVAL, { as: null, note: "but for the title" });
+  await ends(done());
+  await says({ ...NOBODY, authors: [approved(ADA), BLAISE] });
+  expect(assents.state.last).toMatchObject({ kind: "given", name: "Ada Example" });
+  expect(draftOf(assents.state, APPROVAL)).toMatchObject({ as: null, note: "but for the title" });
+});
+
 test("nobody is asked in the name of a person the engine does not list for it", async () => {
   const { assents } = await read();
   assents.fill(RULE.id, { as: BLAISE.as, note: "" });

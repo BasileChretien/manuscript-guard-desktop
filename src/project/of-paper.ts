@@ -57,12 +57,12 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
 
   /** The person comes to the page. It follows the project's files until what this gives is called. */
   enter(project: Followed): () => void {
-    let heard = project.state.changes;
+    const counted = () => project.state.changes + project.state.own;
+    let heard = counted();
     this.#isOn = true;
     const leave = project.subscribe(() => {
-      const { changes, changing } = project.state;
-      if (changing || changes === heard) return;
-      heard = changes;
+      if (project.state.changing || counted() === heard) return;
+      heard = counted();
       this.changed();
     });
     void this.look();
@@ -94,6 +94,8 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
   async #follow(): Promise<void> {
     if (this.#isFollowing) return;
     this.#isFollowing = true;
+    // Several things can be said at once, as of a pack and of the build it was made with.
+    await Promise.resolve();
     while (this.#isOn && this.#changes.read !== this.#changes.heard) {
       const { heard } = this.#changes;
       const { now, gaveWay } = await this.read("own");
@@ -120,12 +122,12 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
       { command, values, folder: this.root },
       (event) => {
         if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
-        else if (whose !== "own") waits(waitsAfter(event));
+        else waits(waitsAfter(event));
       },
       () => {},
     );
     const outcome = await running.ended;
-    if (whose !== "own") waits(null);
+    waits(null);
     return { outcome, said };
   }
 }

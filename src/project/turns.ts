@@ -4,9 +4,9 @@
 // one of its own that is still being stopped. What a page reads as the person comes to it is short, and
 // a page can read several things: they go one after the other, and what the person then starts in the same
 // paper goes after them, where the engine would refuse it. A reading can itself wait for an agent's tool,
-// with no limit: what waits behind it is told so, and nothing of another paper does.
+// with no limit: what the person starts behind it is told so, and in another paper it does not wait.
 
-import { samePath } from "../commands/paths.ts";
+import { isWithin } from "../commands/paths.ts";
 import type { EngineClient, Job, JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 
 type Engine = Pick<EngineClient, "run">;
@@ -58,10 +58,10 @@ export class Turns {
     return running;
   };
 
-  /** What is read of the paper this is of. */
+  /** What is read of the paper this is of. A folder in a paper's own is of that paper to the engine. */
   #looksIn({ folder }: Job): Look[] {
     return [...this.#looks].filter(
-      ({ job }) => folder !== undefined && job.folder !== undefined && samePath(job.folder, folder),
+      ({ job }) => folder !== undefined && job.folder !== undefined && isWithin(folder, job.folder),
     );
   }
 
@@ -158,7 +158,7 @@ function inTurn(
     stop: () => {
       if (job) return job.stop();
       stopped = true;
-      resolve({ kind: "stopped" });
+      resolve({ kind: "stopped", isUnbegun: true });
     },
   };
 }

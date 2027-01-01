@@ -139,8 +139,10 @@ export type Standing =
   | { kind: "sent" }
   /** Nothing says that its checks passed. */
   | { kind: "unchecked" }
-  /** The engine says not to send it: as this page had it made, or now. */
+  /** The engine says not to send it, and why is on the page: how it was made, or what it finds now. */
   | { kind: "held" }
+  /** It said so when it was made, and why is no longer on the page. */
+  | { kind: "held-before" }
   /** It is of an earlier version of the paper. `all` says of which parts. */
   | { kind: "old"; all: string[] }
   /** Files of it are gone. */
@@ -151,23 +153,25 @@ export type Standing =
   | { kind: "done" };
 
 export function standing(run: Run | null, there: ThereState): Standing {
-  const { told, failed, isOld, isHeld, doing } = there;
+  const { told, failed, isOld, isHeld, doing, waitsFor } = there;
   if (run?.kind === "running") return { kind: "making" };
-  if (isOld || doing) return { kind: "looking" };
+  // The tool of an AI agent is at work in the paper, and can be in this very folder.
+  if (isOld || doing || waitsFor !== null) return { kind: "looking" };
   if (failed) return { kind: "unsure" };
   if (!told) return { kind: "looking" };
   if (told.state !== "made") return { kind: told.state };
   if (!told.pack) return { kind: "unread" };
-  return ofPack(told.pack, isHeld || foundOf(told).some(isFailing));
+  const isSaid = (run !== null && wentHow(run) === "held") || foundOf(told).some(isFailing);
+  return ofPack(told.pack, isHeld || isSaid ? (isSaid ? "held" : "held-before") : null);
 }
 
 const isFailing = ({ severity }: { severity: string }): boolean => severity === "fail";
 
 /** What is most against it comes first. */
-function ofPack(pack: Pack, isHeld: boolean): Standing {
+function ofPack(pack: Pack, held: "held" | "held-before" | null): Standing {
   if (!pack.this_submission) return { kind: "sent" };
   if (pack.checked !== true) return { kind: "unchecked" };
-  if (isHeld) return { kind: "held" };
+  if (held) return { kind: held };
   if (pack.version === "earlier") return { kind: "old", all: pack.changed };
   const gone = those(pack, "missing");
   if (gone.length > 0) return { kind: "lacking", all: gone };

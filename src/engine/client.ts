@@ -53,7 +53,7 @@ export const waitsAfter = (event: JobEvent): string | null =>
 export type Outcome =
   /** `line` is what a person would type at a terminal for the same, after the program's name. */
   | { kind: "done"; exit: number; line: string[]; json: unknown }
-  /** `isUnbegun` where it was stopped while it waited for an agent's tool, so that nothing was run. */
+  /** `isUnbegun` where it was stopped while it waited for another to end, so that nothing was run. */
   | { kind: "stopped"; isUnbegun?: true }
   /** Another job of the person's, of `command`, has the paper, or waits for an agent's tool there itself.
    * It is one of this window's, or one that another window or program started, of which the name can be

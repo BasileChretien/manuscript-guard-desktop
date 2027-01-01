@@ -226,9 +226,15 @@ describe("where the line of the pack stands", () => {
 
   test("one that the engine said not to send is not done, though its folder is in order", () => {
     const held = found(there(), { isHeld: true });
-    expect(standing(null, held)).toEqual({ kind: "held" });
-    // Nor once another was asked for, and none was made.
-    expect(standing(done(REFUSED, 1), held)).toEqual({ kind: "held" });
+    const error = { code: "unexpected", says: "the engine failed", instead: [] };
+    expect(standing(done(said({ ok: false, error }), 1), held)).toEqual({ kind: "held" });
+    // Nor once another was asked for, and none was made. Why is then said nowhere.
+    expect(standing(done(REFUSED, 1), held)).toEqual({ kind: "held-before" });
+    expect(standing(null, held)).toEqual({ kind: "held-before" });
+    // Where a check fails now, that is said.
+    const finding = { code: "main-document-format", severity: "fail", message: "no" };
+    const now = found(there({}, { findings: [finding] }), { isHeld: true });
+    expect(standing(null, now)).toEqual({ kind: "held" });
   });
 
   test("the one that the journal has is not one to send, changed or not", () => {

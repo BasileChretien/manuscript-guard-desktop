@@ -359,8 +359,11 @@ test("whoever watches is told of each change", async () => {
 
 test("what was found before a build is old, and is looked at again", async () => {
   const one = await looked("a");
+  const { own } = one.project.state;
   one.project.built("c:\\papers\\one\\");
   expect(one.project.state).toMatchObject({ doing: "check", old: { next: true, check: true } });
+  // Who follows the project is told, since its folder says nothing of a build.
+  expect(one.project.state.own).toBe(own + 1);
   await settled();
   await one.end("check", done(found()));
   await one.end("next", done(next()));
@@ -384,11 +387,14 @@ describe("a file of the project that the app saved", () => {
   test("makes what was found old at once, and is looked at when the folder says so", async () => {
     const one = await looked("a");
     const before = one.jobs.length;
+    const { own } = one.project.state;
     const over = one.project.saving("c:\\papers\\one\\");
-    expect(one.project.state.old).toEqual(FRESH);
+    expect(one.project.state).toMatchObject({ own, old: FRESH });
     over();
-    expect(one.project.state).toMatchObject({ doing: null, old: OLD });
+    expect(one.project.state).toMatchObject({ doing: null, old: OLD, own: own + 1 });
     await one.changed();
+    // What the folder says is counted apart.
+    expect(one.project.state.own).toBe(own + 1);
     expect(one.jobs).toHaveLength(before + 1);
     await one.end("check", done(found()));
     await one.end("next", done(next()));

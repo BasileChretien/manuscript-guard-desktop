@@ -140,7 +140,7 @@ export function engine() {
 /** The project that is open, whose files change when the test says so. */
 export function project() {
   const watchers = new Set<() => void>();
-  let state = { changes: 0, changing: false } as ProjectState;
+  let state = { changes: 0, own: 0, changing: false } as ProjectState;
   return {
     get state() {
       return state;
