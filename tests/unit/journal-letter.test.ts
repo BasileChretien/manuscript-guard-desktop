@@ -479,6 +479,27 @@ test("that a letter which could not be read is still there once another took its
   expect(letter.state).toMatchObject({ unread: null, notGone: null, earlier: OPEN });
 });
 
+test("so is that of one which could be read before, and no longer once the person was back", async () => {
+  const { letter, store } = await page();
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  await letter.enter(OTHER);
+  store.says = OPEN;
+  await letter.enter(ROOT);
+  expect(letter.state).toMatchObject({ division: null, unread: { said: OPEN } });
+  // It can be read again, and cannot go yet.
+  store.says = null;
+  store.opens(ROOT);
+  await letter.paste(LETTER);
+  await letter.keepNow();
+  expect(store.older.size).toBe(1);
+  expect(letter.state).toMatchObject({ unread: null, notGone: null, earlier: OPEN });
+  store.open = null;
+  await letter.keepNow();
+  expect(store.older.size).toBe(0);
+  expect(letter.state.earlier).toBeNull();
+});
+
 test("an older state of the letter that is there is no matter to speak of, and goes too", async () => {
   const { letter, store } = await page();
   await letter.paste(LETTER);

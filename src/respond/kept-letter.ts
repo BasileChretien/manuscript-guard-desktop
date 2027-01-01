@@ -99,7 +99,11 @@ export class KeptLetter {
     await this.#copy.now();
     // Where it could not, the disk still has the letter of before that, or one that was thrown away.
     if (this.#copy.fault !== null) return this.#copy.unsaved;
-    const held = await this.#store.held(this.project);
+    const held = await this.#store.held(this.project).catch((error: unknown) => {
+      // What is there is not known: another letter can take its place while it stays.
+      this.#isKnown = false;
+      throw error;
+    });
     if (held !== null) this.#older.settled();
     return held;
   }
