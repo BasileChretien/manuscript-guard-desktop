@@ -3,28 +3,41 @@
 
 import { describe, expect, test, vi } from "vitest";
 import { missingOf } from "../../src/panel/readings.ts";
-import type { Told } from "../../src/panel/told.ts";
+import type { Raised, Reading as Recorded, Told } from "../../src/panel/told.ts";
 import { StandInStore } from "../support/letters.ts";
 import { done, FOLDER, settled } from "../support/panel-answers.ts";
 import { AGED, COUNTED, DIGEST, personPage, WHICH } from "../support/panel-readings.ts";
 import { digest, raised, reading as record, TOLD } from "../support/panel-rounds.ts";
-import { OUTSIDER } from "../support/panel-who.ts";
+import { OUTSIDER, PANEL, STATISTICS } from "../support/panel-who.ts";
 import { MAIN, MORE, refused } from "../support/writing.ts";
 
 const kept = (store: StandInStore) => JSON.parse(store.kept.get(FOLDER) ?? '{"all":[]}').all;
 
-/** The records, once a reading of this person's with these points is in them. */
+/** The records, once a reading of this person's with these points is in them: the first is about the words
+ * that `reads` selects. */
 const withFiled = (finding: string, who = "Li Wei", ...others: string[]): Told => {
   const told = structuredClone(TOLD);
   const round = told.rounds.find((one) => one.round === 2);
   if (!round) throw new Error("no second round");
-  const points = [finding, ...others].map((one, at) =>
-    raised(`r2-${at + 1}`, { finding: one, severity: "major" }),
-  );
+  const points = [
+    raised("r2-1", { finding, severity: "major", quote: COUNTED }),
+    ...others.map((one, at) => raised(`r2-${at + 2}`, { finding: one })),
+  ];
   const readings = [record(who, points)];
   round.reviewers.push({ ...OUTSIDER, asked: [{ reader: who, filed: true }], readings });
   return told;
 };
+
+/** What a reading that is filed can have otherwise than what was begun. */
+type Its = Pick<Recorded, "verdict" | "summary"> & Pick<Raised, "severity" | "quote">;
+function filedAs({ severity = "major", quote = COUNTED, ...its }: Partial<Its>): Told {
+  const told = withFiled("Who counted?");
+  const at = told.rounds.find((one) => one.round === 2)?.reviewers.at(-1);
+  if (!at) throw new Error("no reviewer");
+  const point = raised("r2-1", { finding: "Who counted?", severity, quote });
+  at.readings = [record("Li Wei", [point], its)];
+  return told;
+}
 
 describe("the paper", () => {
   test("is known by its digest before a word of it is shown", async () => {
@@ -432,6 +445,41 @@ describe("what is not finished", () => {
     one.said.told = withFiled("Who counted?", "Li Wei", "Whose age?");
     await one.wrote.look(FOLDER);
     expect(one.readings.state.begun).toEqual([]);
+  });
+
+  test.each<[string, Partial<Its>]>([
+    ["another verdict", { verdict: "pass" }],
+    ["another word on the whole", { summary: "It does not hold." }],
+    ["another weight of a point", { severity: "minor" }],
+    ["a point about other words", { quote: AGED }],
+    ["a point about none", { quote: null }],
+  ])("stays where the records have a reading with %s", async (_, its) => {
+    const one = personPage();
+    await one.reads();
+    one.readings.type({ summary: "It\nholds." });
+    one.readings.leave();
+    one.said.told = filedAs({ summary: "It holds.", ...its });
+    await one.wrote.look(FOLDER);
+    expect(one.readings.state.begun).toHaveLength(1);
+    one.said.told = filedAs({ summary: "It holds." });
+    await one.wrote.look(FOLDER);
+    expect(one.readings.state.begun).toEqual([]);
+  });
+
+  test("keeps the name of its reviewer, whom the panel has no more", async () => {
+    const one = personPage();
+    await one.who.look(FOLDER);
+    await one.reads();
+    one.readings.leave();
+    one.said.panel = { ...PANEL, digest: digest("b"), reviewers: [STATISTICS] };
+    await one.who.change({ kind: "out", reviewer: OUTSIDER });
+    await one.who.change({
+      kind: "add",
+      words: { role: "疫学者", remit: "Who is in it.", why: "" },
+    });
+    const added = one.jobs.flatMap(({ values }) => ("remit" in values ? [values.reviewer] : []));
+    expect(added).toEqual(["reviewer-3"]);
+    expect(one.readings.of(WHICH)?.role).toBe(OUTSIDER.role);
   });
 
   test("that the records have is not brought back where they were read first", async () => {

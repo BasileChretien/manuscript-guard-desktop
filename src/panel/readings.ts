@@ -12,7 +12,7 @@ import type { Edit } from "../write/open-text.ts";
 import type { Here, Kept } from "./kept.ts";
 import { type Begun, type Finding, keptReadings } from "./kept-readings.ts";
 import { type About, type NotRead, PaperToRead, usableIn } from "./paper-to-read.ts";
-import type { Told } from "./told.ts";
+import type { Raised, Told } from "./told.ts";
 import type { Reviewer } from "./who.ts";
 
 /** What a person's reading needs beside the engine's commands. */
@@ -350,18 +350,30 @@ function finishedOf(begun: Begun): Finished | null {
   };
 }
 
-/** Whether the paper has a reading with all of these points, as this reviewer in this round. */
-function isIn(told: Told, { round, reviewer, who, found }: Begun): boolean {
+/** Whether the paper has this very reading, as this reviewer in this round. */
+function isIn(told: Told, { round, reviewer, who, found, verdict, summary }: Begun): boolean {
   const readings = told.rounds
     .filter((one) => one.round === round)
     .flatMap(({ reviewers }) => reviewers.filter((one) => one.id === reviewer))
     .flatMap((one) => one.readings);
   return readings.some(
-    ({ who: reader, raised }) =>
-      reader === who.trim() &&
-      raised.length === found.length &&
-      raised.every(({ finding }, at) => folded(finding) === folded(found[at]?.words ?? "")),
+    (one) =>
+      one.who === who.trim() &&
+      one.verdict === verdict &&
+      isSame(one.summary, summary) &&
+      one.raised.length === found.length &&
+      one.raised.every((point, at) => isPoint(point, found[at])),
   );
 }
+
+const isPoint = ({ severity, finding, quote }: Raised, one: Finding | undefined): boolean =>
+  one !== undefined &&
+  severity === one.severity &&
+  isSame(finding, one.words) &&
+  isSame(quote, one.about?.quote ?? null);
+
+/** The engine writes lines of its own. */
+const isSame = (words: string | null, those: string | null): boolean =>
+  folded(words ?? "") === folded(those ?? "");
 
 const folded = (words: string): string => words.trim().split(/\s+/u).join(" ");

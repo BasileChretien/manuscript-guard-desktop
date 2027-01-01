@@ -1,5 +1,5 @@
 // The words of a reviewer, in a form: what the person calls them, what they look at, and why they are
-// asked. What is typed stays until it is written, or thrown away.
+// asked. What is typed stays until it is written or thrown away, or the app is closed.
 
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";

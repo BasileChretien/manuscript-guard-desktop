@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { Panel } from "../../src/panel/panel.ts";
-import type { PanelOfRound, Reviewer } from "../../src/panel/who.ts";
+import { type PanelOfRound, type Reviewer, wordsOf } from "../../src/panel/who.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
@@ -115,6 +115,30 @@ test("nothing is written over a panel that somebody else changed, and what was t
   // What is shown is what is there now, so the same words can be written over that.
   expect(await page.who.change({ kind: "words", reviewer: reviewer(first.id), words })).toBe(true);
   expect(readFileSync(file(), "utf8")).toContain("# A co-author's own line.");
+});
+
+test("what a co-author said of a reviewer meanwhile is not put back", async () => {
+  await look();
+  await page.who.change({ kind: "start" });
+  const [first] = told().reviewers;
+  if (!first) throw new Error("nobody");
+  const words = { ...wordsOf(first), remit: "What I say." };
+  page.who.type(lab.folder, first.id, words);
+  // They have the same paper open, in an app of their own.
+  const mine = page;
+  page = pageOf();
+  await look();
+  const theirs = { ...wordsOf(first), role: "Theirs", why: "A reason\nof theirs." };
+  const change = { kind: "words", reviewer: reviewer(first.id), words: theirs } as const;
+  expect(await page.who.change(change)).toBe(true);
+  page = mine;
+  expect(await page.who.change({ kind: "words", reviewer: first, words })).toBe(false);
+  const now = page.who.of(lab.folder, first.id);
+  if (!now) throw new Error("what was typed is gone");
+  const again = { kind: "words", reviewer: reviewer(first.id), words: now } as const;
+  expect(await page.who.change(again)).toBe(true);
+  expect(reviewer(first.id)).toMatchObject({ ...theirs, remit: "What I say." });
+  expect(page.who.of(lab.folder, first.id)).toBeNull();
 });
 
 test("what the engine takes for no reviewer is not written, and it says why", async () => {

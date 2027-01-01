@@ -187,8 +187,12 @@ test("nothing is filed on a paper that has changed since it was shown", async ()
 
 test("a reading that is there is not filed twice, and one that was kept meanwhile goes", async () => {
   await opens();
-  finds(PLAIN, "Why two years?");
-  page.readings.type({ verdict: "minor-revision" });
+  // The engine writes lines of its own, and what is filed is known again all the same.
+  finds(PLAIN, `Why two years?\n\n${"Nobody says why these two were taken. ".repeat(6)}`);
+  finds(WORDS, "Whose age?  ");
+  finds(null, " A fine\nstart. ", "comment");
+  const summary = ` It holds.\n\n${"What was counted is not said in full. ".repeat(6)}`;
+  page.readings.type({ verdict: "minor-revision", summary });
   await page.readings.keepNow();
   const kept = await store.held(lab.folder);
   if (kept === null) throw new Error("nothing was kept");

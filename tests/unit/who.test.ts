@@ -184,6 +184,33 @@ describe("a change", () => {
     expect(one.who.of(FOLDER, "statistics")).toEqual(WORDS);
   });
 
+  test.each<[string, string | null]>([
+    ["a reviewer", "statistics"],
+    ["a new one", null],
+  ])("that is written leaves what was typed for %s since the press", async (_, about) => {
+    const one = await shown();
+    const words = { ...wordsOf(STATISTICS), remit: "The tests." };
+    const change = about
+      ? ({ kind: "words", reviewer: STATISTICS, words } as const)
+      : ({ kind: "add", words } as const);
+    const more = { ...words, remit: "The tests. And the models." };
+    one.who.type(FOLDER, about, words);
+    const changes = one.who.change(change);
+    await settled();
+    one.who.type(FOLDER, about, more);
+    await one.ends(done({ ...PANEL, digest: digest("b") }));
+    expect(await changes).toBe(true);
+    expect(one.who.of(FOLDER, about)).toEqual(more);
+    // What was typed and is the same again is what was sent.
+    const next = one.who.change({ ...change, words: more });
+    await settled();
+    one.who.type(FOLDER, about, { ...more, role: "Nobody" });
+    one.who.type(FOLDER, about, { ...more, role: `${more.role} ` });
+    await one.ends(done(PANEL));
+    await next;
+    expect(one.who.of(FOLDER, about)).toBeNull();
+  });
+
   test("waits for none: while the engine does something for the page, nothing is asked", async () => {
     const one = await shown();
     void one.panel.wrote.look(FOLDER);
@@ -210,6 +237,126 @@ describe("a change", () => {
     await one.ends({ kind: "lost" });
     await late;
     expect(chosen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("what somebody else said of a reviewer meanwhile", () => {
+  const THEIRS = { ...STATISTICS, role: "Biostatistician", why: "A co-author's new reason." };
+  const CHANGED = { ...PANEL, digest: digest("b"), reviewers: [THEIRS, OUTSIDER] };
+  /** The person has changed what this reviewer looks at, and only touched the field of the reason. */
+  const TYPED = { ...wordsOf(STATISTICS), remit: "The tests.", why: `${STATISTICS.why} ` };
+  const typing = async () => {
+    const one = await shown();
+    one.who.type(FOLDER, "statistics", wordsOf(STATISTICS));
+    one.who.type(FOLDER, "statistics", TYPED);
+    return one;
+  };
+  /** What is asked as the person presses, with what the page shows by then. */
+  const pressed = async (one: Awaited<ReturnType<typeof shown>>) => {
+    const words = one.who.of(FOLDER, "statistics");
+    const reviewer = one.who.state.told?.reviewers[0];
+    if (!words || !reviewer) throw new Error("nothing is typed");
+    void one.who.change({ kind: "words", reviewer, words });
+    await settled();
+    return values(one).at(-1);
+  };
+  const MINE = {
+    ...{ panel: true, json: true, round: 2, panel_digest: digest("b") },
+    ...{ reviewer: "statistics", remit: "The tests." },
+  };
+
+  test("is not put back after the engine refused", async () => {
+    const one = await typing();
+    const changes = one.who.change({ kind: "words", reviewer: STATISTICS, words: TYPED });
+    await one.ends(done(null, 2));
+    await one.ends(done(CHANGED));
+    expect(await changes).toBe(false);
+    expect(one.who.of(FOLDER, "statistics")).toEqual({ ...wordsOf(THEIRS), remit: "The tests." });
+    expect(await pressed(one)).toEqual(MINE);
+  });
+
+  test("is not put back after who reads was asked again", async () => {
+    const one = await typing();
+    const looks = one.who.look(FOLDER);
+    await one.ends(done(CHANGED));
+    await looks;
+    expect(await pressed(one)).toEqual(MINE);
+  });
+
+  test("is not put back where they said something else once more", async () => {
+    const one = await typing();
+    for (const why of ["One reason.", THEIRS.why]) {
+      const looks = one.who.look(FOLDER);
+      await one.ends(done({ ...CHANGED, reviewers: [{ ...THEIRS, why }, OUTSIDER] }));
+      await looks;
+    }
+    expect(await pressed(one)).toEqual(MINE);
+  });
+
+  test("is not put back where the person named a reader first", async () => {
+    const one = await typing();
+    const names = one.who.change({ kind: "readers", reviewer: STATISTICS, readers: ["Ada"] });
+    await one.ends(done(PANEL));
+    await names;
+    const looks = one.who.look(FOLDER);
+    await one.ends(done(CHANGED));
+    await looks;
+    expect(await pressed(one)).toEqual(MINE);
+  });
+
+  test("is not put back where the person was at another paper", async () => {
+    const one = await typing();
+    for (const [folder, told] of [
+      ["C:/papers/other", PANEL],
+      [FOLDER, CHANGED],
+    ] as const) {
+      const looks = one.who.look(folder);
+      await one.ends(done(told));
+      await looks;
+    }
+    expect(await pressed(one)).toEqual(MINE);
+  });
+
+  test("has nothing to do with what is typed for another paper", async () => {
+    const one = await typing();
+    const other = { ...wordsOf(STATISTICS), remit: "Of the other." };
+    // While this one is shown, and while the other is.
+    one.who.type("C:/papers/other", "statistics", other);
+    const first = one.who.look("C:/papers/other");
+    await one.ends(done(CHANGED));
+    await first;
+    expect(one.who.of("C:/papers/other", "statistics")).toEqual(other);
+    const more = { ...wordsOf(THEIRS), remit: "More." };
+    one.who.type("C:/papers/other", "statistics", more);
+    const looks = one.who.look(FOLDER);
+    await one.ends(done(PANEL));
+    await looks;
+    expect(one.who.of("C:/papers/other", "statistics")).toEqual(more);
+  });
+
+  test("leaves what the person put back themselves since they pressed", async () => {
+    const one = await typing();
+    const changes = one.who.change({ kind: "words", reviewer: STATISTICS, words: TYPED });
+    await settled();
+    one.who.type(FOLDER, "statistics", wordsOf(STATISTICS));
+    const written = { ...PANEL, reviewers: [{ ...STATISTICS, remit: "The tests." }, OUTSIDER] };
+    await one.ends(done(written));
+    await changes;
+    const looks = one.who.look(FOLDER);
+    await one.ends(done(written));
+    await looks;
+    expect(one.who.of(FOLDER, "statistics")).toEqual(wordsOf(STATISTICS));
+  });
+
+  test("leaves what the person said of the same, and what they typed of one who is gone", async () => {
+    const one = await typing();
+    one.who.type(FOLDER, "reviewer-2", WORDS);
+    const theirs = { ...STATISTICS, remit: "Their own." };
+    const looks = one.who.look(FOLDER);
+    await one.ends(done({ ...CHANGED, reviewers: [theirs] }));
+    await looks;
+    expect(one.who.of(FOLDER, "statistics")?.remit).toBe("The tests.");
+    expect(one.who.of(FOLDER, "reviewer-2")).toEqual(WORDS);
   });
 });
 

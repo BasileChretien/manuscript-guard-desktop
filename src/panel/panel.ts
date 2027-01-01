@@ -107,6 +107,7 @@ export class Panel extends Store<PanelState> {
       isHeld,
       enters: (folder) => this.#enters(folder),
       changed: () => this.choose({}),
+      begun: (folder) => this.readings.begunIn(folder).map((one) => one.reviewer),
     });
   }
 

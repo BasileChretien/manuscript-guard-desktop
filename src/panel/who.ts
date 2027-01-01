@@ -77,6 +77,9 @@ interface Typed {
   folder: string;
   about: string | null;
   words: Words;
+  /** What was said of the reviewer as the page last showed them, so that it is known which words are the
+   * person's. `null` for a new one. */
+  from: Words | null;
 }
 
 export interface WhoState {
@@ -117,7 +120,22 @@ export class WhoReads extends Store<WhoState> {
     const { told, last } = isSame ? this.state : { told: null, last: null };
     this.become({ folder, doing: "looking", told, last, failed: null });
     const [now] = await Promise.all([this.#asks(folder, from), this.#hearing.enters(folder)]);
-    this.become({ doing: null, waitsFor: null, ...now });
+    this.become({ doing: null, waitsFor: null, ...this.#with(folder, now) });
+  }
+
+  /** What is typed goes with who reads by now: the words that the person left as they were are those that
+   * are there now, or somebody else's would be put back with their next change. */
+  #with(folder: string, now: Partial<WhoState>): Partial<WhoState> {
+    const { told } = now;
+    if (!told) return now;
+    const follows = (one: Typed): Typed => {
+      const reviewer = told.reviewers.find(({ id }) => id === one.about);
+      if (!reviewer || !one.from || !samePath(one.folder, folder)) return one;
+      const words = wordsOf(reviewer);
+      const own = othersIn(one.words, one.from).map((key) => [key, one.words[key]]);
+      return { ...one, from: words, words: { ...words, ...Object.fromEntries(own) } };
+    };
+    return { ...now, typed: this.state.typed.map(follows) };
   }
 
   /** A round that is written begins with nothing else, so it is asked first whether it is. */
@@ -142,17 +160,16 @@ export class WhoReads extends Store<WhoState> {
     const done = await this.#run(folder, {
       ...{ round, panel_digest: digest ?? "none" },
       ...(digest === null && { from_: from }),
-      ...valuesOf(change, told),
+      ...valuesOf(change, told, this.#hearing.begun(folder)),
     });
     const its = { folder, kind: change.kind, about: aboutOf(change) };
     const now = panelOf(done.outcome);
     if (now) {
-      const typed = this.#without(folder, its.about);
-      const isTyped = change.kind === "add" || change.kind === "words";
+      const typed =
+        "words" in change ? this.#typedSince(folder, its.about, change.words) : this.state.typed;
       this.become({
-        ...{ told: now, failed: null, doing: null, waitsFor: null },
+        ...{ told: now, typed, failed: null, doing: null, waitsFor: null },
         last: { ...its, how: { kind: "written" } },
-        ...(isTyped && { typed }),
       });
       this.#hearing.changed();
       return true;
@@ -162,7 +179,7 @@ export class WhoReads extends Store<WhoState> {
     // One that has stopped is started again by the person, and not by this.
     const was = from === "file" ? "before" : from;
     const again = done.outcome.kind === "lost" ? {} : await this.#asks(folder, was);
-    this.become({ ...again, doing: null, waitsFor: null });
+    this.become({ ...this.#with(folder, again), doing: null, waitsFor: null });
     if (why === "not-known") this.#hearing.changed();
     return false;
   }
@@ -173,11 +190,30 @@ export class WhoReads extends Store<WhoState> {
   }
 
   type(folder: string, about: string | null, words: Words): void {
-    this.become({ typed: [...this.#without(folder, about), { folder, about, words }] });
+    const from = this.#saidOf(folder, about);
+    this.become({ typed: [...this.#without(folder, about), { folder, about, words, from }] });
   }
 
   drop(folder: string, about: string | null): void {
     this.become({ typed: this.#without(folder, about) });
+  }
+
+  /** What is typed once these words are written. Where the person has typed since they pressed, that was
+   * not sent, and stays as a change to what was. */
+  #typedSince(folder: string, about: string | null, sent: Words): readonly Typed[] {
+    const isIt = isAt(folder, about);
+    return this.state.typed.flatMap((one) => {
+      if (!isIt(one)) return [one];
+      return othersIn(one.words, sent).length === 0 ? [] : [{ ...one, from: sent }];
+    });
+  }
+
+  /** What the page shows of this reviewer. */
+  #saidOf(folder: string, about: string | null): Words | null {
+    const { folder: of, told } = this.state;
+    if (!told || of === null || !samePath(of, folder)) return null;
+    const reviewer = told.reviewers.find(({ id }) => id === about);
+    return reviewer ? wordsOf(reviewer) : null;
   }
 
   #without(folder: string, about: string | null): readonly Typed[] {
@@ -203,6 +239,8 @@ interface Hearing {
   enters: (folder: string) => Promise<void>;
   /** Somebody else reads now, or something else. */
   changed: () => void;
+  /** As whom a reading of this paper is begun. They can have been taken out of the round since. */
+  begun: (folder: string) => readonly string[];
 }
 
 const isAt = (folder: string, about: string | null) => (one: Typed) =>
@@ -218,18 +256,23 @@ const isRefusal = (outcome: Outcome): boolean =>
     : !["late", "lost"].includes(outcome.kind) &&
       !(outcome.kind === "stopped" && !outcome.isUnbegun);
 
-function valuesOf(change: Change, { reviewers }: PanelOfRound): Record<string, unknown> {
+function valuesOf(
+  change: Change,
+  { reviewers }: PanelOfRound,
+  begun: readonly string[],
+): Record<string, unknown> {
   switch (change.kind) {
     case "start":
       return { start: true };
     case "add": {
       const { role, remit, why } = trimmed(change.words);
-      const reviewer = newName(role, new Set(reviewers.map((one) => one.id)));
+      // A reading that is begun stays that of the reviewer it was begun as.
+      const reviewer = newName(role, new Set([...reviewers.map((one) => one.id), ...begun]));
       return { reviewer, remit, ...(role && { role }), ...(why && { why }) };
     }
     case "words": {
-      const [now, was] = [trimmed(change.words), wordsOf(change.reviewer)];
-      const changed = KEYS.filter((one) => now[one] !== was[one]).map((one) => [one, now[one]]);
+      const now = trimmed(change.words);
+      const changed = othersIn(now, wordsOf(change.reviewer)).map((one) => [one, now[one]]);
       return { reviewer: change.reviewer.id, ...Object.fromEntries(changed) };
     }
     case "readers": {
@@ -246,11 +289,15 @@ const trimmed = ({ role, remit, why }: Words): Words => ({
   ...{ role: role.trim(), remit: remit.trim(), why: why.trim() },
 });
 
-/** Whether the person says something else of this reviewer. */
-export function isOther(words: Words, reviewer: Reviewer | null): boolean {
-  const [now, was] = [trimmed(words), reviewer ? wordsOf(reviewer) : NO_WORDS];
-  return KEYS.some((one) => now[one] !== was[one]);
+/** Which of these words are others than those, where more than the space around them is. */
+function othersIn(words: Words, those: Words): (typeof KEYS)[number][] {
+  const [now, was] = [trimmed(words), trimmed(those)];
+  return KEYS.filter((one) => now[one] !== was[one]);
 }
+
+/** Whether the person says something else of this reviewer. */
+export const isOther = (words: Words, reviewer: Reviewer | null): boolean =>
+  othersIn(words, reviewer ? wordsOf(reviewer) : NO_WORDS).length > 0;
 
 /** The longest part of a name that comes from what the person called the reviewer. */
 const LONGEST = 40;
