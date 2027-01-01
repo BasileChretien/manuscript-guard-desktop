@@ -337,6 +337,7 @@
     "parts": {
       "main": "The paper",
       "supplement": "The supplement",
+      "letter": "The covering letter",
       "gone": "Open here, and no longer in the paper’s text"
     },
     "not_saved": "Not saved",
@@ -775,7 +776,15 @@
       "waiting_one": "What you typed for {{count, number}} point is not saved in its round yet. It is kept on this computer until you save it. The response letter does not have it.",
       "waiting_other": "What you typed for {{count, number}} points is not saved in its round yet. It is kept on this computer until you save it. The response letter does not have it.",
       "not_kept": "What you typed could not be kept on this computer, and is lost if you close the app before you save it. The app tries again.",
-      "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. If you type an answer now, that takes its place.",
+      "not_removed": "What you typed for the points is saved or dropped, and could not be removed from this computer yet. The app tries again. If you close it before that is done, what you dropped may be here again the next time.",
+      "older_not_removed": "Words you typed for a point, and saved or dropped since, could not be removed from this computer yet. The app tries again.",
+      "elsewhere_not_removed": "Words you typed for the points of another project, and saved or dropped since, could not be removed from this computer yet. The app tries again. The project is in this folder:",
+      "earlier_not_removed": "An earlier copy of what you typed for the points could not be removed from this computer yet. It may have words you saved or dropped. The app tries again.",
+      "elsewhere_earlier_not_removed": "An earlier copy of what you typed for the points of another project could not be removed from this computer yet. It may have words you saved or dropped. The app tries again. The project is in this folder:",
+      "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you come back to this page. If you type an answer now, that takes its place.",
+      "discard": "Drop what could not be read",
+      "discard_says": "What you typed the last time and did not save goes, for every point of this project. This cannot be undone.",
+      "discarded": "What could not be read is dropped.",
       "homeless": "You typed this for point {{point}} of {{reviewer}} in round {{round, number}}, which is no longer there. Copy what you need of it.",
       "homeless_drop": "I do not need it"
     },
@@ -886,7 +895,6 @@
     "word": {
       "button": "An author says that these words are new",
       "says": "The checks cannot be sure of these words. Read them beside what the journal received. If they are new, an author of the paper can say so, and the answer then rests on their word.",
-      "in_part": "The checks cannot be sure of these words. A value of the results stands in them, and the engine does not give the app the whole of the sentence with its number in it. The app asks nobody to vouch for words that it cannot show, so an author’s word cannot be given here.",
       "by": "Who says so",
       "by_help": "One of the authors that authors.yaml names.",
       "reading": "The names of the authors are being read.",

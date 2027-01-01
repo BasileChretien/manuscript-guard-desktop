@@ -142,12 +142,15 @@ export type Got<Value> =
 export const UNREADABLE = -32602;
 /** And for a turn asked for while another is under way. */
 export const UNDER_WAY = -32001;
+/** And for a folder marked as somebody else's paper, which no assistant is given. */
+export const NOT_THEIRS = -32006;
+/** Each is answered before anything is sent. */
+const BEFORE: readonly number[] = [UNREADABLE, UNDER_WAY, NOT_THEIRS];
 
 /** Whether nothing was sent, by why there is no answer to a turn. An engine that stopped, or that
  * failed over it, can have sent it. */
 export const isUnsent = (got: Exclude<Got<unknown>, { kind: "given" }>): boolean =>
-  got.kind === "unsent" ||
-  (got.kind === "refused" && (got.code === UNREADABLE || got.code === UNDER_WAY));
+  got.kind === "unsent" || (got.kind === "refused" && BEFORE.includes(got.code));
 
 /** The names of the assistant's tools, as a person reads them, or null where the engine has none. */
 export function toolsOf(capabilities: Capabilities): ReadonlyMap<string, string> | null {

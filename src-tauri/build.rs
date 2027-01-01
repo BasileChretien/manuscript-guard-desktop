@@ -32,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "letter_older_drop",
         "answers_held",
         "answers_keep",
+        "answers_older_drop",
         "answers_drop",
         "aside_held",
         "aside_keep",
