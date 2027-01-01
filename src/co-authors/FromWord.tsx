@@ -54,10 +54,11 @@ export function FromWord({ came, people, isAtWork, tool, ...inText }: Given) {
   }, [look, failed]);
   if (!look && !failed) return null;
   const isIn = went === "recorded";
+  const isInText = isIn && (look?.changes.length ?? 0) > 0;
   return (
     <div className="came-back">
       <h3 ref={heading} tabIndex={-1}>
-        {t(isIn ? "co_authors.in_word.is_in" : "co_authors.in_word.title")}
+        {t(`co_authors.in_word.${isInText ? "is_in" : isIn ? "on_record" : "title"}`)}
       </h3>
       {went === "changed" && (
         <p role="alert" className="wrong">

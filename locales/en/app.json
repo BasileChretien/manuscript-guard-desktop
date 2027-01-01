@@ -1065,6 +1065,8 @@
       "file": "The file that came back",
       "file_help": "The file of answers has a name that ends in .json. A Word file of the paper, with their changes and comments, can be given here too.",
       "run": "Show what it says",
+      "waiting": "This came while the app was writing something else, and is not looked at yet:",
+      "look_now": "Look at it now",
       "word": "This is a Word file. The tool below says what your co-author changed and what they wrote beside the text. It changes nothing in the paper until you tell it to."
     },
     "look": {
@@ -1108,9 +1110,10 @@
     "in_word": {
       "title": "What it brings",
       "is_in": "This is in the paper now",
+      "on_record": "This is on record now",
       "changed": "Nothing was written, since the file, the paper or a record has changed since this page showed it. The page shows how it is now. Look at it before you say yes.",
       "not_in": "Nothing of it was written.",
-      "not_known": "The app cannot tell whether this was written. Look at it again: it then says what is in the paper already.",
+      "not_known": "The app cannot tell whether this was written. Look in the text of the paper. Where it was written, the engine says that the paper has changed since the file was made, and takes none of its changes a second time.",
       "names_one": "The name in it:",
       "names_other": "The names in it:",
       "claims": "A name is what Word wrote beside a change or a comment. It does not prove who made it.",

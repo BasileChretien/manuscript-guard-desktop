@@ -27,14 +27,14 @@ interface Given extends InText {
 
 export function CameBack({ people, state, choose, importing, open, ...inText }: Given) {
   const { t } = useTranslation();
-  const { came, inWord, word, doing } = state;
+  const { came, inWord, word, waiting, doing } = state;
   const here = useRef<HTMLElement>(null);
   const files = came?.files;
   const wordFile = inWord?.file ?? word;
   // What is dropped on the window comes here from wherever the person is on the page.
   useEffect(() => {
-    if (files || wordFile) here.current?.scrollIntoView({ block: "nearest" });
-  }, [files, wordFile]);
+    if (files || wordFile || waiting) here.current?.scrollIntoView({ block: "nearest" });
+  }, [files, wordFile, waiting]);
   const toTool = (document: string) =>
     importing && (
       <Button
@@ -49,6 +49,7 @@ export function CameBack({ people, state, choose, importing, open, ...inText }: 
       <h2 id="came-back">{t("co_authors.back_from.title")}</h2>
       <p>{t("co_authors.back_from.says")}</p>
       <Ask people={people} choose={choose} />
+      {waiting && <Waiting files={waiting} people={people} isAtWork={isAtWork(doing)} />}
       {word !== null && (
         <div className="note">
           <p>
@@ -73,6 +74,29 @@ export function CameBack({ people, state, choose, importing, open, ...inText }: 
 }
 
 const isAtWork = (doing: State["doing"]) => doing !== null && doing !== "reading";
+
+/** What came while the app was writing another. */
+function Waiting(given: { files: readonly string[]; people: CoAuthorsOf; isAtWork: boolean }) {
+  const { files, people, isAtWork } = given;
+  const { t } = useTranslation();
+  return (
+    <div className="note">
+      <p>{t("co_authors.back_from.waiting")}</p>
+      {files.map((file) => (
+        <p key={file}>
+          <PersonText>{file}</PersonText>
+        </p>
+      ))}
+      <Button
+        className="main-button"
+        aria-disabled={isAtWork}
+        onPress={() => !isAtWork && people.take(files)}
+      >
+        {t("co_authors.back_from.look_now")}
+      </Button>
+    </div>
+  );
+}
 
 /** Names a file. */
 function Ask({ people, choose }: Pick<Given, "people" | "choose">) {

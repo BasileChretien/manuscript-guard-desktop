@@ -74,7 +74,7 @@ async function page({ unsaved = [] as string[], save = async () => true } = {}) 
     });
     await ends(inWord(said, exit));
   };
-  return { ...one, leads, write, press, ends, stand, back, last };
+  return { ...one, all, leads, write, press, ends, stand, back, last };
 }
 
 const yes = () => screen.queryByRole("button", { name: words("yes") });
@@ -177,6 +177,14 @@ const STATES: Record<string, Reach> = {
     await back();
     await press(words("yes"));
     await ends(done(null, 2), "manuscript-guard: main.md is read-only\n");
+    await stand();
+  },
+  "where another file came while it was written": async (to) => {
+    const { all, back, press, ends, stand } = await to();
+    await back();
+    await press(words("yes"));
+    await act(async () => all.here?.take(["C:\\back\\another.docx"]));
+    await ends(inWord(wrote(), 0));
     await stand();
   },
   "where the person's own text could not be saved": async (to) => {
@@ -335,4 +343,31 @@ test("it is left without a word of it written", async () => {
   await press(i18n.t("co_authors.look.leave"));
   expect(screen.queryByRole("article", { name: "paper.docx" })).toBeNull();
   expect(jobs).toHaveLength(length);
+});
+
+test("where only its comments are put on record, it is not said that it is in the paper", async () => {
+  const { back, ends, press, stand } = await page();
+  await back(brings({ refused: OLDER, changes: [] }));
+  await press(words("yes"));
+  await ends(inWord(wrote({ refused: OLDER, changes: [] }), 1));
+  await stand();
+  expect(screen.getByText(words("refused"))).toBeVisible();
+  expect(screen.queryByRole("heading", { name: words("is_in") })).toBeNull();
+});
+
+test("a file that comes while another is written waits, and is looked at where the person asks", async () => {
+  const { all, back, ends, last, press, stand } = await page();
+  await back();
+  await press(words("yes"));
+  await act(async () => all.here?.take(["C:\\back\\another.docx"]));
+  const now = () => screen.getByRole("button", { name: i18n.t("co_authors.back_from.look_now") });
+  expect(screen.getByText("C:\\back\\another.docx")).toBeVisible();
+  expect(now()).toHaveAttribute("aria-disabled", "true");
+  await ends(inWord(wrote(), 0));
+  await stand();
+  expect(screen.getByRole("heading", { name: words("is_in") })).toBeVisible();
+  await press(i18n.t("co_authors.back_from.look_now"));
+  await act(settled);
+  expect(last()?.values).toMatchObject({ document: "C:\\back\\another.docx" });
+  expect(screen.queryByText(i18n.t("co_authors.back_from.waiting"))).toBeNull();
 });

@@ -281,6 +281,20 @@ test("on the yes what was shown is recorded, by its fingerprint, and it is read 
   expect(people.state).toMatchObject({ doing: null, standing: SOME_ANSWERED });
 });
 
+test("how the yes went is told also where other files came meanwhile, which wait", async () => {
+  const { jobs, ends, people, stand } = await back();
+  void people.record();
+  await settled();
+  const next = ["C:\\back\\b.json"];
+  people.take(next);
+  await ends(looks(look({ written: true })));
+  // It is on the page by now, and where they stand is read: what comes waits still.
+  people.take(next);
+  await stand();
+  expect(people.state).toMatchObject({ came: { files: BACK, went: "recorded" }, waiting: next });
+  expect(jobs.filter(({ job }) => job.values.answers === next)).toEqual([]);
+});
+
 test("what is recorded is not recorded again on another press", async () => {
   const { jobs, ends, people, stand } = await back();
   void people.record();

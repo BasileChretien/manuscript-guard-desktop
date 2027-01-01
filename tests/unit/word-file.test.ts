@@ -108,6 +108,27 @@ test("a comment that could not be put on record is not said to be written", asyn
   expect(people.state.inWord?.went).toBe("refused");
 });
 
+test("how the yes went is told also where another file came meanwhile, which waits", async () => {
+  const { drop, ends, jobs, last, people, stand, yes } = await read();
+  await drop();
+  await yes();
+  const another = ["C:\\back\\another.docx"];
+  people.take(another);
+  await settled();
+  const now = brings({ agreed: false, fingerprint: "b".repeat(16), changes: [] });
+  await ends(inWord(now, 1));
+  await stand();
+  expect(people.state).toMatchObject({
+    inWord: { file: FILE, look: now, went: "changed" },
+    waiting: another,
+  });
+  expect(jobs.filter(({ job }) => job.values.document === another[0])).toEqual([]);
+  people.take(another);
+  await settled();
+  expect(people.state.waiting).toBeNull();
+  expect(last()?.values).toMatchObject({ document: another[0] });
+});
+
 test("where the engine gave no answer to the yes, what was shown is no more agreed to", async () => {
   const { drop, ends, last, people, stand, yes } = await read();
   await drop();

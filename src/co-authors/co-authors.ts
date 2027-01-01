@@ -80,14 +80,19 @@ export interface State {
   inWord: CameInWord | null;
   /** One that the engine cannot show first, and has a tool for. */
   word: string | null;
+  /** What came while another was being written. It is looked at once the person asks. */
+  waiting: readonly string[] | null;
 }
 
 const NONE: State = {
   ...{ standing: null, approvals: null, failed: null, doing: null, waitsFor: null },
-  ...{ ticked: [], made: null, came: null, inWord: null, word: null },
+  ...{ ticked: [], made: null, came: null, inWord: null, word: null, waiting: null },
 };
 
 type Read = Partial<Pick<State, "standing" | "approvals" | "failed">>;
+
+/** What a yes is at, until how it went is on the page. */
+const WRITING: readonly (Doing | null)[] = ["recording", "putting-in", "answered"];
 
 /** What can have begun to write before it ended with no answer. */
 const UNANSWERED: readonly Outcome["kind"][] = ["late", "lost", "stopped"];
@@ -181,6 +186,10 @@ export class CoAuthorsOf extends Store<State> {
   take(files: readonly string[]): void {
     const [first] = files;
     if (first === undefined) return;
+    // How the yes went, and what is left to do by hand, would not be seen where this took its place.
+    const waits = WRITING.includes(this.state.doing);
+    this.become({ waiting: waits ? files : null });
+    if (waits) return;
     if (!isWord(first)) void this.bring(files);
     else if (this.#showsWord) void this.bringWord(first);
     else this.become({ word: first });
@@ -225,8 +234,8 @@ export class CoAuthorsOf extends Store<State> {
       this.become({ doing: "answered" });
       this.#isDue = true;
       const isUnanswered = UNANSWERED.includes(done.outcome.kind);
-      if (this.state.inWord === inWord)
-        this.become({ inWord: afterYes(inWord, done, isUnanswered) });
+      // How it went is told whatever came meanwhile.
+      this.become({ inWord: afterYes(inWord, done, isUnanswered) });
       this.become(await this.#read("run"));
     });
   }
@@ -251,8 +260,7 @@ export class CoAuthorsOf extends Store<State> {
       const done = await this.#run("run", CHECKER, { ...importOf(files), agreed });
       this.become({ doing: "answered" });
       this.#isDue = true;
-      const then = cameOf(came, done);
-      if (this.state.came?.files === files) this.become({ came: then });
+      this.become({ came: cameOf(came, done) });
       this.become(await this.#read("run"));
     });
   }
