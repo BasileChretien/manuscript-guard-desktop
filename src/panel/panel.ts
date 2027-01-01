@@ -19,10 +19,10 @@ import {
   sendingOf,
 } from "../engine/sending.ts";
 import type { Turns } from "../project/turns.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
 import { Answers } from "./answers.ts";
-import type { AnswerStore } from "./kept-answers.ts";
 import { Models } from "./models.ts";
 import { Wrote } from "./wrote.ts";
 
@@ -69,7 +69,7 @@ export class Panel extends Store<PanelState> {
   #job: RunningJob | undefined;
 
   /** `store` is where what is typed for the points is kept until it is saved. */
-  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers, store: AnswerStore) {
+  constructor(engine: Pick<Turns, "run" | "own">, providers: Providers, store: ProjectStore) {
     super({ design: false, oneEach: false, phase: { kind: "none" } });
     this.#engine = engine;
     this.#providers = providers;

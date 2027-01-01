@@ -246,6 +246,8 @@ test("where the words of a point still stand, that is said to one who changed th
   expect(stands()).not.toBeInTheDocument();
   await chooses("done");
   expect(stands()).toBeInTheDocument();
+  // The person may have changed them in another program since.
+  expect(stands()).toHaveTextContent("When this page last read the paper");
   await chooses("leave");
   expect(stands()).not.toBeInTheDocument();
 });
@@ -436,9 +438,32 @@ test("nothing is said to be back that was typed since the app was opened", async
 
 test("where what was typed could not be read, that is said, with what Windows says", async () => {
   await unread();
-  expect(screen.getByText(words("wrote.answer.not_kept.held"), { exact: false })).toHaveTextContent(
-    BUSY,
-  );
+  const said = screen.getByText(words("wrote.answer.on_disk.not_read"), { exact: false });
+  expect(said).toHaveTextContent(BUSY);
+});
+
+test("where words from before can be read only as an answer is taken back, nothing is, and that is said", async () => {
+  const store = new StandInStore();
+  const typed = { kind: "done", done: "Two of us counted.", leave: "", from: null };
+  const mark = { file: "review/round-2/adversarial.yaml", id: "a1", nth: 0 };
+  store.kept.set(FOLDER, JSON.stringify({ all: [{ mark, ...typed }] }));
+  store.says = BUSY;
+  const page = await opened(undefined, store);
+  await page.tells();
+  store.says = null;
+  const { press, field } = inPoint(page, CAUSE);
+  await press("back_for", { point: CAUSE });
+  await waitFor(() => expect(field("done")).toHaveValue("Two of us counted."));
+  expect(page.runs().filter(({ params }) => params.values?.take_back)).toEqual([]);
+  const says = () => point(CAUSE).queryByText(words("wrote.answer.older"));
+  expect(says()).toHaveAttribute("role", "status");
+  expect(field("done")).toHaveFocus();
+  // Once they are thrown away the answer can be taken back.
+  await press("cancel");
+  await press("drop");
+  expect(says()).toBeNull();
+  await press("back_for", { point: CAUSE });
+  await waitFor(() => expect(last(page).values).toMatchObject({ answer: "a1", take_back: true }));
 });
 
 test("words for a point that cannot be answered are shown, and go when the person says", async () => {

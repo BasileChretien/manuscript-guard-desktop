@@ -140,6 +140,17 @@ pub fn panel_answers_keep(
     keep(&folder(&app, &PANEL)?, &copy(&PANEL, project, answers)).map_err(not_kept)
 }
 
+/// What another program had when the answers there are now were kept, as `answers_older_drop` does.
+#[tauri::command(async)]
+pub fn panel_answers_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &PANEL)?, &project, PANEL.file)).map_err(not_kept)
+}
+
 /// All of it is in the project, or the person wants none of it.
 #[tauri::command(async)]
 pub fn panel_answers_drop(

@@ -20,7 +20,9 @@ import { TextInput } from "../commands/FieldInput.tsx";
 import { Doing } from "../commands/InUse.tsx";
 import { samePath } from "../commands/paths.ts";
 import { Pick as OneOf } from "../pick.tsx";
-import { OutsideText, PersonText } from "../quoted.tsx";
+import { PersonText } from "../quoted.tsx";
+import { NotRead } from "../respond/NotRead.tsx";
+import { OnDisk } from "../respond/OnDisk.tsx";
 import { Sure } from "../respond/Sure.tsx";
 import {
   type Answers,
@@ -125,6 +127,7 @@ export function AnswerPoint({ point, standing, answers, folder, held, context = 
           <Doing says={t("wrote.answer.saving", { context })} waitsFor={writing.waitsFor} />
         )}
         {isDone && last.act === "back" && isForm && t("wrote.answer.taken_back", { context })}
+        {last?.how.kind === "older" && isForm && t("wrote.answer.older", { context })}
         {/* What is typed since is not saved, and nothing here says that it is. */}
         {isDone && last.act !== "back" && !isForm && t("wrote.answer.saved", { context })}
       </p>
@@ -370,7 +373,7 @@ function TypedWords({
 }
 
 /** What the app says of the words that are typed and not saved: that some were typed before it was
- * closed, and what went wrong with keeping them. */
+ * closed, and what is not as it is to be with what is kept of them on this computer. */
 export function NotSaved({
   answers,
   folder,
@@ -379,16 +382,16 @@ export function NotSaved({
 }: InPaper & { points: readonly Answerable[] } & Pick<Given, "context">): ReactNode {
   const { t } = useTranslation();
   useSyncExternalStore(answers.subscribe, () => answers.state);
-  const wrong = answers.notKept(folder);
+  const state = answers.onDisk(folder);
   const count = points.filter(({ mark }) => answers.isBack(folder, mark)).length;
   return (
     <>
-      {wrong && (
-        <p className="wrong">
-          {t(`wrote.answer.not_kept.${wrong.what}`)}{" "}
-          {wrong.said !== null && <OutsideText>{wrong.said}</OutsideText>}
-        </p>
-      )}
+      <OnDisk of="wrote.answer.on_disk" state={state} isThere={state.isThere} />
+      <NotRead
+        of="wrote.answer.on_disk"
+        unread={state.unread}
+        discard={() => answers.discard(folder)}
+      />
       {count > 0 && <p className="note">{t("wrote.answer.is_back", { count, context })}</p>}
     </>
   );

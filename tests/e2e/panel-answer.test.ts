@@ -1,5 +1,6 @@
 // An answer to a point of the review panel, in the built app: what is typed is there after the app has
-// crashed, in the form, and once it is saved nothing of it is kept.
+// crashed, in the form, and once it is saved nothing of it is kept. Nor is anything of one that was thrown
+// away while another program had it.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -8,6 +9,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { RunningApp, until } from "../support/app.ts";
+import { holding } from "../support/holding.ts";
 import { Lab } from "../support/lab.ts";
 import { ownFolder } from "../support/own-folder.ts";
 import { readPaper } from "../support/panel-read.ts";
@@ -63,6 +65,49 @@ describe("an answer to a point of the panel", () => {
     lab?.close();
     rmSync(settings, { recursive: true, force: true });
   });
+
+  test(
+    "one that is thrown away while a backup has it goes once it can, though another is typed",
+    LONG,
+    async () => {
+      const types = async (words: string) => {
+        await press(/^Answer this point/);
+        await form().getByText("I changed the text").click();
+        await form().getByLabel("What was done").fill(words);
+      };
+      const throwsAway = async () => {
+        await form().getByRole("button", { name: "Cancel" }).click();
+        await press("Throw it away");
+      };
+      await types("This is to go. 捨てる");
+      await until("what was typed is kept", () => held().length === 1 || undefined);
+      const [copy = ""] = held();
+      const letGo = await holding(join(kept, copy));
+      try {
+        await throwsAway();
+        await app.page
+          .getByText(/^What you typed for these points is saved or thrown away, and could not/)
+          .waitFor(LONG);
+        await readable(app.page, "an answer that could not be removed");
+        assert.deepEqual(held(), [copy]);
+        await types("Another.");
+        await app.page
+          .getByText(/^Words you typed for a point, and saved or threw away since, could not/)
+          .waitFor(LONG);
+        await until("both are there", () => held().length === 2 || undefined);
+      } finally {
+        await letGo();
+      }
+      // Nobody does anything.
+      await until("the first is gone", () => !held().includes(copy) || undefined);
+      const [left = ""] = held();
+      assert.match(readFileSync(join(kept, left), "utf8"), /Another\./);
+      const said = app.page.getByText(/could not be removed/);
+      await said.waitFor({ ...LONG, state: "detached" });
+      await throwsAway();
+      await until("nothing is kept any more", () => held().length === 0 || undefined);
+    },
+  );
 
   test(
     "what is typed is in the form again after a crash, but for who decides",
