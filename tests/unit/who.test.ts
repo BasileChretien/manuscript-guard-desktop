@@ -169,6 +169,22 @@ describe("a change", () => {
     expect(one.who.state.doing).toBeNull();
   });
 
+  test("gives a new reviewer no name that words are typed for", async () => {
+    const one = await shown();
+    one.who.type(FOLDER, "reviewer-2", WORDS);
+    // Those of another paper have their own names.
+    one.who.type("C:/papers/other", "reviewer-3", WORDS);
+    const out = one.who.change({ kind: "out", reviewer: OUTSIDER });
+    await one.ends(done({ ...PANEL, reviewers: [STATISTICS] }));
+    await out;
+    const adds = one.who.change({ kind: "add", words: { ...WORDS, role: "疫学者" } });
+    await settled();
+    const name = values(one).at(-1)?.reviewer;
+    await one.ends(done(PANEL));
+    await adds;
+    expect(name).toBe("reviewer-3");
+  });
+
   test("that is written lets what was typed for it go, and no other", async () => {
     const one = await shown();
     one.who.type(FOLDER, null, WORDS);

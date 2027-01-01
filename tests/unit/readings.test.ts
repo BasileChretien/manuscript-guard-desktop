@@ -482,6 +482,47 @@ describe("what is not finished", () => {
     expect(one.readings.of(WHICH)?.role).toBe(OUTSIDER.role);
   });
 
+  test("keeps the name of its reviewer where it could not be read when the person came", async () => {
+    const store = new StandInStore();
+    const first = personPage(store);
+    await first.who.look(FOLDER);
+    await first.reads();
+    await first.readings.keepNow();
+    store.says = "The process cannot access the file";
+    const one = personPage(store);
+    await one.who.look(FOLDER);
+    expect(one.readings.onDisk(FOLDER).unread).not.toBeNull();
+    one.said.panel = { ...PANEL, digest: digest("b"), reviewers: [STATISTICS] };
+    await one.who.change({ kind: "out", reviewer: OUTSIDER });
+    store.says = null;
+    await one.who.change({
+      kind: "add",
+      words: { role: "疫学者", remit: "Who is in it.", why: "" },
+    });
+    const added = one.jobs.flatMap(({ values }) => ("remit" in values ? [values.reviewer] : []));
+    expect(added).toEqual(["reviewer-3"]);
+  });
+
+  test("that cannot be read still lets nobody be added, who could be taken for its reviewer", async () => {
+    const store = new StandInStore();
+    store.kept.set(FOLDER, "{");
+    store.says = "The process cannot access the file";
+    const one = personPage(store);
+    await one.who.look(FOLDER);
+    const words = { role: "疫学者", remit: "Who is in it.", why: "" };
+    const count = one.jobs.length;
+    expect(await one.who.change({ kind: "add", words })).toBe(false);
+    expect(one.jobs).toHaveLength(count);
+    expect(one.who.state).toMatchObject({
+      ...{ doing: null, last: { kind: "add", about: null, how: { kind: "unread" } } },
+    });
+    // Whoever is there already can be changed.
+    expect(await one.who.change({ kind: "out", reviewer: OUTSIDER })).toBe(true);
+    one.readings.discard(FOLDER);
+    expect(await one.who.change({ kind: "add", words })).toBe(true);
+    expect(one.who.state.last?.how).toEqual({ kind: "written" });
+  });
+
   test("that the records have is not brought back where they were read first", async () => {
     const store = new StandInStore();
     const first = personPage(store);

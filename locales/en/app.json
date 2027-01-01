@@ -1240,7 +1240,8 @@
     },
     "refused": {
       "engine": "This was not written.",
-      "not-known": "The app cannot tell whether this was written. See again who reads."
+      "not-known": "The app cannot tell whether this was written. See again who reads.",
+      "unread": "Nobody was added. A reading that was begun on this computer could not be read, and the app cannot tell which reviewer it is of. Whoever is added now could be taken for that reviewer. Try again in a moment, or throw that reading away first."
     },
     "filed": "Your reading is filed and sealed. It is in the file",
     "filed_says": "What you wrote is further down on this page, with what the others wrote."

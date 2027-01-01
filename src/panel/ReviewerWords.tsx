@@ -21,7 +21,14 @@ import {
 /** Why the last change was not written, where it was about this. */
 export function Refused({ last, about }: { last: Last | null; about: string | null }) {
   const { t } = useTranslation();
-  if (last?.how.kind !== "refused" || last.about !== about) return null;
+  if (!last || last.how.kind === "written" || last.about !== about) return null;
+  if (last.how.kind === "unread") {
+    return (
+      <p role="alert" className="wrong">
+        {t("who.refused.unread")}
+      </p>
+    );
+  }
   return <Not title={t(`who.refused.${last.how.why}`)} done={last.how} />;
 }
 

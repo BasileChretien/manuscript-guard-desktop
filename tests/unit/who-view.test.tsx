@@ -94,6 +94,28 @@ describe("a reviewer", () => {
     expect(section().getByRole("button", { name: words("who.add") })).toHaveFocus();
   });
 
+  test.each([
+    ["the engine refuses it", false, () => words("who.refused.engine")],
+    ["a begun reading cannot be read", true, () => words("who.refused.unread")],
+  ])("is not added where %s, and that is said once, in the form", async (_, isUnread, says) => {
+    const store = new StandInStore();
+    if (isUnread) store.kept.set(FOLDER, "{");
+    const reading = { ...panelParts().reading, store };
+    const page = await shown(PANEL, [undefined, undefined, { reading }]);
+    await page.press(words("who.add"));
+    const form = within(screen.getByRole("form", { name: words("who.add") }));
+    await page.user.type(form.getByLabelText(words("who.words.remit")), "The counts.");
+    await page.press(words("who.add_do"));
+    if (!isUnread) {
+      await page.answers({ result: { exit: 2, line: [], json: null } });
+      await page.answers(answer(PANEL));
+    }
+    expect(await form.findByRole("alert")).toHaveTextContent(says());
+    expect(screen.getAllByText(says())).toHaveLength(1);
+    expect(form.getByLabelText(words("who.words.remit"))).toHaveValue("The counts.");
+    expect(page.runs().some(({ params }) => "remit" in params.values)).toBe(!isUnread);
+  });
+
   test("whose change is refused keeps what was typed, and says why", async () => {
     const page = await shown();
     await page.press(words("who.change_for", { reviewer: "門外漢" }));

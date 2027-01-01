@@ -93,7 +93,8 @@ function OfRound(given: Given & { told: PanelOfRound; last: Last | null }) {
           </Button>
         </NotWritten>
       )}
-      <Refused last={last} about={null} />
+      {/* Why nobody was added is said in the form for that. */}
+      {last?.kind === "start" && <Refused last={last} about={null} />}
       <ReadingNotKept readings={readings} folder={folder} />
       <ul className="findings">
         {reviewers.map((reviewer) => (

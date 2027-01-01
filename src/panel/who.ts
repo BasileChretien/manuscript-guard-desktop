@@ -68,6 +68,9 @@ export interface Last {
   about: string | null;
   how:
     | { kind: "written" }
+    /** Nothing was asked: a reading that was begun could not be read, and whoever is added could get the
+     * name of its reviewer. */
+    | { kind: "unread" }
     /** `not-known`: it can have been written, and what is shown says whether it was. */
     | ({ kind: "refused"; why: "engine" | "not-known" } & NotDone);
 }
@@ -157,12 +160,22 @@ export class WhoReads extends Store<WhoState> {
     if (this.#hearing.isHeld() || folder === null || !told) return false;
     this.become({ doing: "changing", last: null });
     const { round, digest, from } = told;
+    const its = { folder, kind: change.kind, about: aboutOf(change) };
+    if (change.kind === "add") {
+      // What was begun and could not be read before has a name too, which no other is to get.
+      await this.#hearing.enters(folder);
+      if (this.#hearing.isUnread(folder)) {
+        this.become({ doing: null, last: { ...its, how: { kind: "unread" } } });
+        return false;
+      }
+    }
+    const typed = this.state.typed.filter((one) => samePath(one.folder, folder));
+    const taken = [...this.#hearing.begun(folder), ...typed.flatMap(({ about }) => about ?? [])];
     const done = await this.#run(folder, {
       ...{ round, panel_digest: digest ?? "none" },
       ...(digest === null && { from_: from }),
-      ...valuesOf(change, told, this.#hearing.begun(folder)),
+      ...valuesOf(change, told, taken),
     });
-    const its = { folder, kind: change.kind, about: aboutOf(change) };
     const now = panelOf(done.outcome);
     if (now) {
       const typed =
@@ -241,6 +254,8 @@ interface Hearing {
   changed: () => void;
   /** As whom a reading of this paper is begun. They can have been taken out of the round since. */
   begun: (folder: string) => readonly string[];
+  /** Whether one that was begun is kept on this computer and could not be read. */
+  isUnread: (folder: string) => boolean;
 }
 
 const isAt = (folder: string, about: string | null) => (one: Typed) =>
@@ -259,15 +274,15 @@ const isRefusal = (outcome: Outcome): boolean =>
 function valuesOf(
   change: Change,
   { reviewers }: PanelOfRound,
-  begun: readonly string[],
+  taken: readonly string[],
 ): Record<string, unknown> {
   switch (change.kind) {
     case "start":
       return { start: true };
     case "add": {
       const { role, remit, why } = trimmed(change.words);
-      // A reading that is begun stays that of the reviewer it was begun as.
-      const reviewer = newName(role, new Set([...reviewers.map((one) => one.id), ...begun]));
+      // A reading that is begun, or words that are typed, stay those of the reviewer they are of.
+      const reviewer = newName(role, new Set([...reviewers.map((one) => one.id), ...taken]));
       return { reviewer, remit, ...(role && { role }), ...(why && { why }) };
     }
     case "words": {
