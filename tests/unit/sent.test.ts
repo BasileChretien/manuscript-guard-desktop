@@ -6,7 +6,7 @@ import { keyOf, type Told } from "../../src/respond/told.ts";
 import { CAPABLE, ROOT, round, said } from "../support/respond.ts";
 
 const RESPOND = CAPABLE.commands.find((one) => one.name === "respond") as Command;
-const FIRST: Act = { kind: "open", sent: null };
+const FIRST: Act = { kind: "open", sent: [] };
 const DIGEST = "0".repeat(64);
 /** What is done to point 1.3 of the first round. */
 const doing = (change: Change): Act => ({
@@ -45,7 +45,7 @@ const done = (json: unknown, exit = 0): Outcome => ({ kind: "done", exit, line: 
 
 test.each<[string, Act, object]>([
   ["from the project as it is", FIRST, { open: true }],
-  ["from a folder", { kind: "open", sent: "D:\\sent" }, { open: true, sent: ["D:\\sent"] }],
+  ["from a folder", { kind: "open", sent: ["D:\\sent"] }, { open: true, sent: ["D:\\sent"] }],
   // Alone, the folder opens no round.
   ["to one that is there", { kind: "give", round: 1, sent: "D:\\sent" }, { sent: ["D:\\sent"] }],
   // The engine then writes no letter that is not ready, and leaves none that was there.

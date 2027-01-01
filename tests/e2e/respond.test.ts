@@ -97,7 +97,7 @@ describe("the page where the reviewers are answered", () => {
 
   test("a round is opened on the page, from the project as it was sent", LONG, async () => {
     await says(/^There is no round of review in this project yet/);
-    await app.page.getByText(/^No, or I am not sure/).click();
+    await app.page.getByText(/I have a copy of the whole project/).click();
     // A folder that holds no project is refused, and why is in sight.
     await app.page.setViewportSize({ width: 1100, height: 780 });
     const where = app.page.getByRole("textbox", { name: /^The folder of the project as it was/ });

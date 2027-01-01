@@ -4,15 +4,16 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
+import type { UseOfAi } from "../ai-use/ai-use.ts";
 import type { Command } from "../engine/capabilities.ts";
 import type { Choose } from "../shell/choose.ts";
 import type { OpenText } from "../write/open-text.ts";
 import { type Given as OfPage, WriteScreen } from "../write/WriteScreen.tsx";
-import type { Asking } from "./asking.tsx";
+import { type Asking, commandsOf, useForgetting } from "./asking.tsx";
 import { ClaimFromText } from "./ClaimFromText.tsx";
 import type { Given as ForFound } from "./Found.tsx";
 import { OnePoint } from "./OnePoint.tsx";
-import { COMMAND, type Rounds } from "./rounds.ts";
+import type { Rounds } from "./rounds.ts";
 import { type At, isSpoiled, pointAt } from "./told.ts";
 
 export function WriteForPoint({
@@ -20,12 +21,14 @@ export function WriteForPoint({
   at,
   toPoint,
   choose,
+  use,
   named,
   ...page
 }: {
   rounds: Rounds;
   at: At;
   choose: Choose;
+  use: UseOfAi;
   /** The project's folder as the person named it. */
   named: string;
   /** Leads back to it. */
@@ -38,11 +41,11 @@ export function WriteForPoint({
     return () => rounds.leave();
   }, [rounds, root]);
   const { sent } = rounds;
-  const command = capabilities.commands.find((one) => one.name === COMMAND);
-  // How it went is not said again on the page of the point.
-  useEffect(() => () => command && sent.forget(command), [sent, command]);
+  const [command, sign] = commandsOf(capabilities);
+  useForgetting(sent, command);
+  useForgetting(sent, sign);
   const asks = (open: (tool: Command) => void): Asking | undefined =>
-    command && { command, sent, choose, root, named, capabilities, open };
+    command && { command, sign, use, sent, choose, root, named, capabilities, open };
   return (
     <WriteScreen
       {...page}
