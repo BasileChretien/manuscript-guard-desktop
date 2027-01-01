@@ -32,6 +32,7 @@ import {
 import { Desk } from "../../src/commands/desk.ts";
 import { type Entry, fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
+import { FILES, THEIR_FOLDER } from "../support/shell.ts";
 
 /** Says the engine's steps, and writes a Word file with one number that is in no result. */
 const PREPARE = `
@@ -80,7 +81,7 @@ afterAll(async () => {
 async function audited(
   during: (folder: string) => void = () => {},
   also: Record<string, Entry> = {},
-  said: Said = { whose: "mine", cites: false, again: false },
+  said: Said = { whose: "mine", cites: false, held: null },
 ) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(home, "files-"));
@@ -88,7 +89,7 @@ async function audited(
     ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
     ...{ cited: join(folder, "audit.html"), draft: join(folder, "draft.md") },
   };
-  const audit = new Audit(desk, { make: async () => places, save: async () => false });
+  const audit = new Audit(desk, { ...FILES, make: async () => places }, THEIR_FOLDER);
   desk.fill(command, "paper", [paper]);
   desk.fill(command, "against", [join(home, "results.csv")]);
   for (const [name, value] of Object.entries(also)) desk.fill(command, name, value);
@@ -116,7 +117,7 @@ test("what the screen asks for by name is an argument of the audit, of the kind 
   expect(kinds).toMatchObject({ paper: "list", against: "list", lookup: "switch" });
   expect(kinds).toMatchObject({ json: "switch", pdf: "path", commented: "path" });
   expect(kinds).toMatchObject({ [KNOWN.dry]: "switch" });
-  const { first, others } = parted(command, "mine");
+  const { first, others } = parted(command, { whose: "mine", held: null, cites: false });
   expect(first.map((one) => one.name)).toEqual(KNOWN.first);
   // Each argument is asked for, or given by the screen: none is lost.
   expect(first.length + others.length + KNOWN.given.length).toBe(Object.keys(kinds).length);
@@ -127,7 +128,7 @@ test("what the screen asks for by name is an argument of the audit, of the kind 
 test("each argument is asked for or given once, whosever the paper is", () => {
   const every = fieldsOf(command).map((one) => one.name);
   for (const whose of WHOSE) {
-    const { first, others } = parted(command, whose);
+    const { first, others } = parted(command, { whose, held: null, cites: false });
     const theirs = whose === "theirs" ? [KNOWN.dry, OPTION.draft] : [];
     const all = [...first, ...others].map((one) => one.name);
     expect([...all, ...KNOWN.given, ...theirs].sort()).toEqual(every.toSorted());
@@ -160,7 +161,7 @@ async function reviewed(also: Record<string, Entry> = {}, cites = false) {
   const itself = join(mkdtempSync(join(home, "theirs-")), "paper.md");
   writeFileSync(itself, REVIEWED);
   const more = { paper: [itself], against: [], ...also };
-  const said: Said = { whose: "theirs", cites, again: false };
+  const said: Said = { whose: "theirs", cites, held: null };
   return { itself, ...(await audited(undefined, more, said)) };
 }
 const codes = (run: Awaited<ReturnType<typeof reviewed>>["run"]) =>
@@ -222,7 +223,7 @@ test("of a paper with nothing to look up, no finding says that something would b
   const { run } = await audited(
     undefined,
     { paper: [itself], against: [], lookup: true },
-    { whose: "theirs", cites: true, again: false },
+    { whose: "theirs", cites: true, held: null },
   );
   expect(run.outcome).toMatchObject({ kind: "done", exit: 0 });
   expect(run.report?.findings.filter((one) => /would ask/.test(one.message))).toEqual([]);

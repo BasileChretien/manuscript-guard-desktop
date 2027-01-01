@@ -16,16 +16,19 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { PROVIDERS, StandInKeys } from "../support/keys.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
   ASSENTS,
   BUILDS,
+  CO_AUTHORS,
   FILES,
   KEPT,
   noWriting,
   PACKS,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "../support/shell.ts";
 
@@ -46,10 +49,11 @@ async function opened(keys = new StandInKeys()) {
     <App
       session={session}
       desk={new Desk(session)}
-      audit={new Audit(new Desk(session), FILES)}
+      audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       assents={ASSENTS}
       packs={PACKS}
       rounds={ROUNDS}
@@ -59,7 +63,7 @@ async function opened(keys = new StandInKeys()) {
       drops={() => {}}
       choose={NO_CHOICE}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers, panelParts())}
     />,
   );
   const user = userEvent.setup();

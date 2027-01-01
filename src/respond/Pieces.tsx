@@ -12,6 +12,7 @@ import {
   leaveOut,
   makePoint,
   type Name,
+  nextPoint,
   type Piece,
   rename,
   settle,
@@ -105,10 +106,16 @@ export function Pieces({ division, isHeld, change, undo }: Given) {
 function Head({ piece, isOpen, press }: { piece: Piece; isOpen: boolean; press: () => void }) {
   const { t } = useTranslation();
   const isPoint = piece.kind === "point";
+  const named = !isPoint && t("respond.letter.no_point_of", { words: startOf(piece.text) });
   return (
     <>
       <h3>
-        <Button className="piece-name" aria-expanded={isOpen} onPress={press}>
+        <Button
+          className="piece-name"
+          aria-expanded={isOpen}
+          {...(named && { "aria-label": named })}
+          onPress={press}
+        >
           {isPoint
             ? t("respond.letter.name", { reviewer: piece.reviewer, point: piece.id })
             : t("respond.letter.no_point")}
@@ -122,6 +129,16 @@ function Head({ piece, isOpen, press }: { piece: Piece; isOpen: boolean; press: 
       {piece.doubts.length > 0 && <span className="chip">{t("respond.letter.to_look")}</span>}
     </>
   );
+}
+
+/** How many letters of a part that is no point are in the name of its button. */
+const NAMED = 80;
+
+/** The first words of a text, by which it is known in a list where its other words are not. */
+function startOf(text: string): string {
+  const [line = ""] = text.trim().split("\n");
+  const letters = [...line.trim()];
+  return letters.length > NAMED ? `${letters.slice(0, NAMED).join("")}…` : letters.join("");
 }
 
 /** What can be done to the piece that is open. */
@@ -145,7 +162,13 @@ function Changes({
   };
   const isPoint = piece.kind === "point";
   const starts = startsIn(piece);
-  const joined = join(division, at);
+  const next = nextPoint(division, at);
+  const joins = ({ reviewer }: Name) => {
+    if (isPoint && reviewer === piece.reviewer) return t("respond.letter.join");
+    // The person can have taken its name away.
+    if (reviewer === "") return t("respond.letter.join_unnamed");
+    return t("respond.letter.join_other", { reviewer });
+  };
   const taken = takeIn(division, at);
   const act = (says: string, press: () => void) => (
     <Button className="quiet-button" onPress={press}>
@@ -166,7 +189,7 @@ function Changes({
       <div className="buttons">
         {piece.doubts.length > 0 &&
           act(t("respond.letter.right"), () => take(settle(division, at)))}
-        {joined !== division && act(t("respond.letter.join"), () => take(joined))}
+        {next && act(joins(next), () => take(join(division, at)))}
         {starts.length > 0 && asks("split", t("respond.letter.split"))}
         {isPoint && asks("rename", t("respond.letter.rename"))}
         {isPoint && act(t("respond.letter.leave_out"), () => take(leaveOut(division, at)))}

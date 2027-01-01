@@ -6,7 +6,8 @@ import type { JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import type { Project, ProjectState } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
 import { Drafts } from "./drafts.ts";
-import { JournalLetter, type LetterStore, type Letters } from "./journal-letter.ts";
+import { JournalLetter, type Letters } from "./journal-letter.ts";
+import type { ProjectStore } from "./kept-text.ts";
 import { type Act, Sent } from "./sent.ts";
 import { readRounds, type Told } from "./told.ts";
 
@@ -28,7 +29,7 @@ const NONE: RoundsState = { doing: false, waiting: false, told: null, old: false
 /** What it takes beside the engine's commands. */
 export interface Kept extends Letters {
   /** Where what is typed for the points is kept until it is saved. */
-  answers: LetterStore;
+  answers: ProjectStore;
 }
 
 /** The words that were written of a point, where that is what was done. */

@@ -143,8 +143,10 @@ test("why there is no answer says whether anything was sent", async () => {
   };
   expect(await refused(-32602, 1)).toBe(true);
   expect(await refused(-32001, 2)).toBe(true);
+  // The paper is somebody else's.
+  expect(await refused(-32006, 3)).toBe(true);
   // It failed over it, at a moment nobody knows.
-  expect(await refused(-32603, 3)).toBe(false);
+  expect(await refused(-32603, 4)).toBe(false);
   shell.keyless = { code: "no-key", quoted: "MISTRAL_API_KEY" };
   const unsent = await calls.turn(ASKED, () => {});
   expect(unsent).toEqual({ kind: "unsent", fault: shell.keyless });

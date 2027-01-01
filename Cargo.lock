@@ -1929,6 +1929,7 @@ dependencies = [
  "web-view",
  "win32job",
  "windows-native-keyring-store",
+ "windows-registry",
  "zeroize",
 ]
 

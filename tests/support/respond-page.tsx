@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 import { App } from "../../src/App.tsx";
+import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Builds, type Documents } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
@@ -19,8 +20,9 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
-import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
+import { CO_AUTHORS, FILES, KEPT, noWriting, StandInShell, THEIR_FOLDER } from "./shell.ts";
 
 /** What the engine says of the project at `ROOT`. */
 export const NEXT = {
@@ -59,24 +61,26 @@ export async function ready({
   };
   const project = new Project(turns, watcher);
   const providers = new Providers(session, new StandInKeys());
+  const rounds = new Rounds(turns, { text: session.text, store: letters, answers });
   const view = render(
     <App
       session={session}
       desk={new Desk(turns)}
-      audit={new Audit(new Desk(turns), FILES)}
+      audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
-      aiUses={AI_USES}
+      aiUses={new AiUses(turns)}
       assents={new Assents(turns)}
       packs={new Packs(turns)}
-      rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
+      coAuthors={CO_AUTHORS}
+      rounds={rounds}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}
       choose={{ file, folder, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, panelParts())}
     />,
   );
   const user = userEvent.setup();
@@ -134,7 +138,7 @@ export async function ready({
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
   return {
-    ...{ view, shell, user, press, sent, says, runs, asked },
+    ...{ view, shell, rounds, user, press, sent, says, runs, asked },
     ...{ ends, settles, fails, prints, waits, hear, changes },
   };
 }

@@ -8,25 +8,27 @@ import { ProgressBar } from "react-aria-components/ProgressBar";
 import { ToggleButton } from "react-aria-components/ToggleButton";
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup";
 import { useTranslation } from "react-i18next";
+import type { UseOfAi } from "../ai-use/ai-use.ts";
 import { Card } from "../card.tsx";
 import type { Entries } from "../commands/form.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Failed } from "../project/Failed.tsx";
 import { PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
-import type { Asking } from "./asking.tsx";
+import { type Asking, commandsOf, useForgetting } from "./asking.tsx";
 import { Ending, type EndingGiven } from "./Ending.tsx";
 import { LetterFromJournal } from "./LetterFromJournal.tsx";
 import { NewRound } from "./NewRound.tsx";
 import { NotSaved } from "./NotSaved.tsx";
 import { OneRound } from "./OneRound.tsx";
-import { COMMAND, type Rounds, type RoundsState } from "./rounds.ts";
+import type { Rounds, RoundsState } from "./rounds.ts";
 import { type At, pointAt, type Told } from "./told.ts";
 
 interface Given extends EndingGiven {
   rounds: Rounds;
   capabilities: Capabilities;
   choose: Choose;
+  use: UseOfAi;
   /** The project's own folder. */
   root: string;
   /** The same as the person named it when they opened it. */
@@ -50,6 +52,7 @@ export function AnswerScreen({
   text,
   write,
   choose,
+  use,
   root,
   named,
   isUnwatched,
@@ -60,7 +63,7 @@ export function AnswerScreen({
 }: Given) {
   const { t } = useTranslation();
   const { sent } = rounds;
-  const command = capabilities.commands.find((one) => one.name === COMMAND);
+  const [command, sign] = commandsOf(capabilities);
   const isUnsaved = useSyncExternalStore(text.subscribe, () => text.unsaved.length > 0);
   /** Whether the person asks for one more round. */
   const [isAsked, setAsked] = useState(false);
@@ -77,10 +80,10 @@ export function AnswerScreen({
     rounds.enter(root);
     return () => rounds.leave();
   }, [rounds, root]);
-  // How it went is not said again to who comes back.
-  useEffect(() => () => command && sent.forget(command), [sent, command]);
+  useForgetting(sent, command);
+  useForgetting(sent, sign);
   const { told, doing, old, failed } = state;
-  const asking = command && { command, sent, choose, root, named, capabilities, open };
+  const asking = command && { command, sign, use, sent, choose, root, named, capabilities, open };
   const isFirst = told?.rounds.length === 0;
   const goTo = (round: number | null) => {
     setChosen(round);

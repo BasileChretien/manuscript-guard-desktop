@@ -33,14 +33,16 @@ which installs the pinned engine in `engine/.venv`.
   the shell and the tests) and the app's map of it (`app-map.json`).
 - `crates/engine-host/`: starts the engine, passes its frames on, ends it with all it started.
 - `crates/web-view/`: makes the web view that draws the window, so that Microsoft gets no report of its
-  crashes. The project's only unsafe code is there.
+  crashes, and removes what an earlier version kept of what was typed in it. The project's only unsafe
+  code is there.
 - `src-tauri/`: the shell. Its commands for the engine are in `src/engine.rs`, those for its
   language server in `src/language.rs`, those for the person's keys in `src/keys.rs`, OpenRouter's
   sign-in in `src/openrouter.rs`, the look for Ollama in `src/ollama.rs`, those for the files of an
-  audit in `src/audit_files.rs`, those that watch a project's folder in `src/watch.rs`, those for what
+  audit in `src/audit_files.rs`, those that know the marked folder of somebody else's paper and a place that
+  OneDrive copies in `src/theirs.rs`, those that watch a project's folder in `src/watch.rs`, those for what
   the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
   `src/unsaved.rs`, those for the versions a person did not take in `src/aside.rs`, those for a journal's
-  letter and for answers that are not saved in `src/letters.rs`, those that open what was built in `src/documents.rs`, the one for what is
+  letter and for answers and readings that are not finished in `src/letters.rs`, those that open what was built in `src/documents.rs`, the one for what is
   dropped on the window in `src/dropped.rs` and those that have the last words kept as it closes in
   `src/closing.rs`;
   `capabilities/` says who may call them, and which pages the window may open.
@@ -50,11 +52,15 @@ which installs the pinned engine in `engine/.venv`.
   and what it tells meanwhile, are known to `src/engine/assistant.ts` alone, and those for a change it
   proposes to `src/engine/proposed.ts`. `proposals.ts` holds the changes that wait and the person's
   answers; only its `take` has one written, on their own yes.
-- `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review. `revision.ts` is
-  for the revised version of the latter, set beside the one before it with the engine's `compare`.
+- `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review. `their-folder.ts` is
+  the marked folder the latter is kept in, what is added to it, and its deletion on the person's own yes;
+  `revision.ts` is for its revised version, set beside the one before it with the engine's `compare`.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
   and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.
+- `src/co-authors/`: "Co-authors", a page of the project that is open: the pages the engine makes for them,
+  what they sent back, and where each stands. A file is shown first, and only `record` in `co-authors.ts`
+  has one recorded, on the person's own yes to what was shown.
 - `src/dropped/`: what is dropped on the window, and where it goes.
 - `src/project/`: the project that is open, and those opened before. `turns.ts` lets what the person runs go before what the
   app runs by itself, so every desk is given the turns, never the session.
@@ -73,7 +79,11 @@ which installs the pinned engine in `engine/.venv`.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes; and what its
-  readers wrote (`Wrote.tsx`), which `told.ts` reads and `wrote.ts` asks the engine for.
+  readers wrote (`Wrote.tsx`), which `told.ts` reads and `wrote.ts` asks the engine for. `answers.ts` has
+  what the authors answer to it, which only its `write` has written, on their own press, and
+  `kept-answers.ts` keeps what is typed until then. `who.ts` is who reads a round (`WhoReads.tsx`), and
+  `readings.ts` what a person finds as they read (`PersonReads.tsx`), which only its `file` has filed, on
+  their yes to what its `look` said. `kept.ts` is how answers and readings are kept.
 - `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
   was not saved, `open-text.ts` one file of it, `found-in-text.ts` what was found in it, and only
   `editor.ts`, `marks.ts`, `values.ts`, `offering.ts` and `differences.ts` name CodeMirror.

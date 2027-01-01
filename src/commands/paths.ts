@@ -30,6 +30,10 @@ const OF_WINDOWS = /^([a-z]:|[\\/]{2})/i;
 export const shown = (path: string): string =>
   OF_WINDOWS.test(path) ? path.replaceAll("/", "\\") : path;
 
+/** A path from this folder, as Windows shows it where the folder is on one of its drives. */
+export const shownIn = (folder: string, file: string): string =>
+  OF_WINDOWS.test(folder) ? file.replaceAll("/", "\\") : file;
+
 /** A path as it can be held to another. Windows takes capitals and small letters for the same. */
 function plain(path: string): string {
   const bare = shown(path).replace(/(?<=.)[\\/]+$/, "");

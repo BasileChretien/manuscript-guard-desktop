@@ -4,9 +4,10 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PersonText } from "../quoted.tsx";
+import { AuthorsWord } from "./AuthorsWord.tsx";
 import { Found, type Given } from "./Found.tsx";
 import type { Claim, Listed, Point, State } from "./told.ts";
-import { Words } from "./Words.tsx";
+import { Beside, Words } from "./Words.tsx";
 import { TakeOutClaim, WriteWords, type Writing } from "./WritePoint.tsx";
 
 export function OnePoint({
@@ -75,6 +76,13 @@ export function OnePoint({
               <li key={place}>
                 <OneClaim claim={one} />
                 {one.quote !== null && inText?.(one.quote)}
+                {writing && one.unsure && (
+                  <AuthorsWord
+                    key={one.unsure.finding}
+                    asking={writing.asking}
+                    unsure={one.unsure}
+                  />
+                )}
                 {writing && <TakeOutClaim {...{ writing, at }} place={place + 1} />}
                 <Found
                   findings={one.findings}
@@ -135,12 +143,20 @@ function ReadWords({ point, children }: { point: Point; children: ReactNode }) {
 
 function OneClaim({ claim: { kind, name, quote, section, note, unsure } }: { claim: Claim }) {
   const { t } = useTranslation();
+  /** The words that its own are to be read beside. */
+  const nearest = quote !== null && unsure && !unsure.signed ? unsure.nearest : null;
   return (
     <>
-      <p>
-        {t(`respond.kinds.${kind}`)} {name !== null && <PersonText>{name}</PersonText>}
-      </p>
-      {quote !== null && <Words>{quote}</Words>}
+      {quote !== null && nearest !== null ? (
+        <Beside label={t(`respond.kinds.${kind}`)} words={quote} nearest={nearest} />
+      ) : (
+        <>
+          <p>
+            {t(`respond.kinds.${kind}`)} {name !== null && <PersonText>{name}</PersonText>}
+          </p>
+          {quote !== null && <Words>{quote}</Words>}
+        </>
+      )}
       {section !== null && (
         <p>
           {t("respond.section")} <PersonText>{section}</PersonText>
@@ -156,12 +172,6 @@ function OneClaim({ claim: { kind, name, quote, section, note, unsure } }: { cla
           {t("respond.signed")}{" "}
           <PersonText>{`${unsure.signed.by}, ${unsure.signed.on}`}</PersonText>
         </p>
-      )}
-      {unsure && !unsure.signed && unsure.nearest !== null && (
-        <>
-          <p>{t("respond.nearest")}</p>
-          <Words>{unsure.nearest}</Words>
-        </>
       )}
     </>
   );

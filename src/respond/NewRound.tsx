@@ -1,5 +1,6 @@
 // A round of review, opened. What the checks compare the answers with is the copy that is made then, so
-// the person is asked first whether the project is still as the journal received it.
+// the person is asked first whether the project is still as the journal received it. Where it is not, the
+// file that was sent stands for it, or a copy of the whole project from that day.
 
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components/Button";
@@ -8,7 +9,7 @@ import { Label } from "react-aria-components/Label";
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup";
 import { useTranslation } from "react-i18next";
 import { pathFrom, samePath } from "../commands/paths.ts";
-import { type Asking, FolderAsSent, How, useWork, wrongFolder } from "./asking.tsx";
+import { type Asking, FileAsSent, FolderAsSent, How, useWork, wrongPath } from "./asking.tsx";
 import { openedIn } from "./sent.ts";
 
 interface Given {
@@ -29,9 +30,9 @@ interface Given {
 export function NewRound({ asking, isAsked, isFirst, held, isUnsaved, opened }: Given) {
   const { t } = useTranslation();
   const { isAtWork, run } = useWork(asking, (act) => act.kind === "open");
-  const start = async (folder: string | null) => {
+  const start = async (what: readonly string[]) => {
     const { sent, command, root } = asking;
-    if (await sent.start(command, root, { kind: "open", sent: folder })) opened();
+    if (await sent.start(command, root, { kind: "open", sent: what })) opened();
   };
   const round = run && openedIn(run);
   return (
@@ -43,7 +44,7 @@ export function NewRound({ asking, isAsked, isFirst, held, isUnsaved, opened }: 
           isFirst={isFirst}
           isUnsaved={isUnsaved}
           isHeld={isAtWork || held !== null}
-          start={(folder) => void start(folder)}
+          start={(what) => void start(what)}
         >
           {held && !isAtWork && <p className="note">{held}</p>}
         </Form>
@@ -61,7 +62,7 @@ export function NewRound({ asking, isAsked, isFirst, held, isUnsaved, opened }: 
   );
 }
 
-const ANSWERS = ["yes", "no"] as const;
+const ANSWERS = ["yes", "file", "folder"] as const;
 type Answer = (typeof ANSWERS)[number];
 
 function Form({
@@ -77,32 +78,55 @@ function Form({
     /** The names that the app knows the project's own folder by. */
     itself: readonly string[];
     isHeld: boolean;
-    /** Opens it from this folder, or from the project as it is. */
-    start: (folder: string | null) => void;
+    /** Opens it from these files or this folder, or from the project as it is. */
+    start: (what: readonly string[]) => void;
     children: ReactNode;
   }) {
   const { t } = useTranslation();
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState({ file: "", supplement: "", folder: "" });
   /** What was asked for and could not be done, by the answer it was asked with. */
   const [tried, setTried] = useState<{ answer: Answer | null } | null>(null);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!tried) return;
-    const kind = tried.answer === null ? "radio" : "text";
-    form.current?.querySelector<HTMLElement>(`input[type="${kind}"]`)?.focus();
+    const which = tried.answer === null ? "input[type=radio]" : "input[aria-invalid=true]";
+    form.current?.querySelector<HTMLElement>(which)?.focus();
   }, [tried]);
-  const folder = pathFrom(typed);
-  /** What is wrong with the folder. The project itself is none: the person has just said so. */
-  const isItself = itself.some((one) => samePath(folder, one));
-  const wrong = wrongFolder(typed) ?? (isItself ? "itself" : null);
+  /** What was sent, by the answer that it is asked for with. */
+  const what = {
+    yes: [],
+    file: [typed.file, typed.supplement].map(pathFrom).filter((one) => one !== ""),
+    folder: [pathFrom(typed.folder)],
+  };
+  /** The project itself is no folder of what was sent: the person has just said so. */
+  const isItself = itself.some((one) => samePath(pathFrom(typed.folder), one));
+  const supplement = wrongPath(typed.supplement);
+  const wrongs: Record<keyof typeof typed, "missing" | "not-whole" | "itself" | null> = {
+    file: wrongPath(typed.file),
+    // It can be left empty.
+    supplement: supplement === "missing" ? null : supplement,
+    folder: wrongPath(typed.folder) ?? (isItself ? "itself" : null),
+  };
+  const isWrong =
+    answer === "file"
+      ? (wrongs.file ?? wrongs.supplement) !== null
+      : answer === "folder" && wrongs.folder !== null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (isHeld) return;
-    if (answer === null || (answer === "no" && wrong)) setTried({ answer });
-    else start(answer === "no" ? folder : null);
+    if (answer === null || isWrong) setTried({ answer });
+    else start(what[answer]);
   };
-  const why = wrong && t(wrong === "itself" ? "respond.new.itself" : `wrong.${wrong}`);
+  const field = (one: keyof typeof typed) => {
+    const wrong = tried?.answer === answer ? wrongs[one] : null;
+    return {
+      typed: typed[one],
+      type: (text: string) => setTyped({ ...typed, [one]: text }),
+      choose,
+      wrong: wrong && t(wrong === "itself" ? "respond.new.itself" : `wrong.${wrong}`),
+    };
+  };
   return (
     <form ref={form} onSubmit={submit} noValidate>
       <h2>{t(isFirst ? "respond.new.first" : "respond.new.title")}</h2>
@@ -110,7 +134,7 @@ function Form({
       <RadioGroup
         className="field"
         value={answer}
-        onChange={(now) => setAnswer(now === "yes" ? "yes" : "no")}
+        onChange={(now) => setAnswer(ANSWERS.find((one) => one === now) ?? null)}
         isInvalid={tried !== null && answer === null}
       >
         <Label>{t("respond.new.same")}</Label>
@@ -122,14 +146,13 @@ function Form({
         <FieldError>{t("respond.new.unsaid")}</FieldError>
       </RadioGroup>
       {answer === "yes" && isUnsaved && <p className="note">{t("respond.new.unsaved")}</p>}
-      {answer === "no" && (
-        <FolderAsSent
-          typed={typed}
-          type={setTyped}
-          choose={choose}
-          wrong={tried?.answer === "no" ? why : null}
-        />
+      {answer === "file" && (
+        <>
+          <FileAsSent which="file" {...field("file")} />
+          <FileAsSent which="supplement" {...field("supplement")} />
+        </>
       )}
+      {answer === "folder" && <FolderAsSent {...field("folder")} />}
       {children}
       <Button className="main-button" type="submit" aria-disabled={isHeld}>
         {t("respond.new.run")}
