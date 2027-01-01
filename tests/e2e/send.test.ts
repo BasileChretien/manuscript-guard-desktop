@@ -82,7 +82,7 @@ describe("the page where a paper is made ready to be sent", () => {
 
   test("it says that the app sends nothing, and everyone can read it", LONG, async () => {
     await says(/The app sends nothing to a journal/);
-    await says(/cannot tell whether there is a pack of the paper as it is now/);
+    await says("There is no pack.");
     await looksRight("the page before a pack is made");
   });
 
@@ -129,21 +129,29 @@ describe("the page where a paper is made ready to be sent", () => {
       .map((one) => one.replaceAll("\\", "/"));
     assert.ok(files.includes("manuscript.docx"), files.join());
     assert.deepEqual(listed.flatMap((one) => one.split(", ")).toSorted(), files.toSorted());
-    await says("The pack is made, and the engine finds no change to the paper since.");
+    await says(
+      "The pack that is there passed its checks, and nothing of the paper has changed since.",
+    );
     await looksRight("the page with a pack");
 
     // Somebody changes a word in another program.
     const text = readFileSync(manuscript, "utf8");
     writeFileSync(manuscript, text.replace(SENTENCE, "They are not very old."));
-    await says(/^the submission pack is of an earlier version/);
+    await says(/^The paper has changed since the pack was made/);
+    await says("the manuscript's text");
     await says(/^To make again/);
     await says("They approved an earlier version of the paper, not this one.");
     // Nobody has read it as it is now, so there is no new one, and the one of before is as it was.
     const before = readFileSync(join(packed, "MANIFEST.yaml"), "utf8");
     await press("Make the pack");
-    await says("No pack was made. Why is said below.");
+    await says("No new pack was made, and the one of before is still there. Why is said below.");
     await looksRight("the page where no pack was made");
     assert.equal(readFileSync(join(packed, "MANIFEST.yaml"), "utf8"), before);
+
+    // Somebody takes the whole of it away, and the page does not go by what it made itself.
+    rmSync(packed, { recursive: true });
+    await press("Look at the folder again");
+    await says("There is no pack.");
   });
 
   test("the content policy refused nothing", () => {

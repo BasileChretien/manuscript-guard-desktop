@@ -1071,7 +1071,12 @@ main:has(.answers) {
   margin: 0 0 1rem;
 }
 
-.chip:is([data-stands="old"], [data-stands="part"], [data-stands="earlier"]) {
+.chip:is(
+  [data-stands="old"],
+  [data-stands="part"],
+  [data-stands="earlier"],
+  [data-stands="lacking"]
+) {
   background: var(--coral);
   color: var(--on-teal);
 }

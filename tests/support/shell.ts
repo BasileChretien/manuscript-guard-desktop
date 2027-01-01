@@ -11,6 +11,7 @@ import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { Assents } from "../../src/send/assents.ts";
+import { Packs } from "../../src/send/there.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { noLetters } from "./letters.ts";
@@ -165,6 +166,11 @@ export const AI_USES = new AiUses({
 export const ASSENTS = new Assents({
   run: () => assert.fail("no test here approves or signs anything"),
   own: () => assert.fail("no test here looks at who approved"),
+});
+/** Of a test in which nobody comes to a pack. */
+export const PACKS = new Packs({
+  run: () => assert.fail("no test here looks at a pack"),
+  own: () => assert.fail("no test here looks at a pack again"),
 });
 /** Of a test in which no reviewer is answered. */
 export const ROUNDS = new Rounds(

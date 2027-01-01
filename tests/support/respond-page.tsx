@@ -14,6 +14,7 @@ import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { Assents } from "../../src/send/assents.ts";
+import { Packs } from "../../src/send/there.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
@@ -67,6 +68,7 @@ export async function ready({
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={AI_USES}
       assents={new Assents(turns)}
+      packs={new Packs(turns)}
       rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
       writing={writing}
       assistant={noAssistant()}
@@ -88,13 +90,33 @@ export async function ready({
       shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
     });
   const last = () => (runs().at(-1) as { id: number }).id;
+  const ended = new Set<number>();
+  /** What the engine was asked and has not ended, the last one last. */
+  const asked = () => runs().filter(({ id }) => !ended.has(id));
+  const end = async (id: number, how: object) => {
+    ended.add(id);
+    await says({ id, ...how });
+  };
+  /** The last that was asked of this command ends. */
   const ends = async (name: string, json: unknown, exit = 0) => {
-    await waitFor(() => expect(runs().at(-1)?.params.command).toBe(name));
-    await says({ id: last(), result: { exit, line: [name], json } });
+    const its = () => asked().findLast(({ params }) => params.command === name);
+    await waitFor(() => expect(its(), name).toBeDefined());
+    await end(its().id, { result: { exit, line: [name], json } });
+  };
+  /** All that is asked ends, in the order it is asked, with what is said here for its command. */
+  const settles = async (answers: Readonly<Record<string, unknown>>) => {
+    await waitFor(() => expect(asked()).not.toEqual([]));
+    for (let [one] = asked(); one; [one] = asked()) {
+      const { command } = one.params;
+      if (!(command in answers)) throw new Error(`nothing is said here of ${command}`);
+      await end(one.id, { result: { exit: 0, line: [command], json: answers[command] } });
+      // What waited for its turn is asked only then.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    }
   };
   /** It ends without having done what it was asked. */
   const fails = (code: number, message: string, data?: object) =>
-    says({ id: last(), error: { code, message, data } });
+    end(last(), { error: { code, message, data } });
   const prints = (text: string, stream = "stderr") =>
     says({ method: "job/output", params: { id: last(), stream, text } });
   /** An agent's tool is at work in the same paper, so what was asked for last has not begun. */
@@ -111,7 +133,10 @@ export async function ready({
   await ends("check", FOUND);
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
-  return { view, shell, user, press, sent, says, runs, ends, fails, prints, waits, hear, changes };
+  return {
+    ...{ view, shell, user, press, sent, says, runs, asked },
+    ...{ ends, settles, fails, prints, waits, hear, changes },
+  };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */

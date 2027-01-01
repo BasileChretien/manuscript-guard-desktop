@@ -9,51 +9,53 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { FOUND, NEXT, ready } from "../support/respond-page.tsx";
 import {
   CAPABLE,
+  EARLIER,
   FINDING,
   PACK,
   PAPER,
-  packed,
+  put,
   REFUSED,
   ROOT,
-  STALE,
   said,
   stopped,
+  TEXT,
+  there,
+  without,
 } from "../support/send.ts";
 import { noWriting } from "../support/shell.ts";
 
 const MAKE = "Make the pack";
-const FOUND_OLD = { ...FOUND, findings: [STALE] };
+const LOOK = "Look at the folder again";
+const NONE = without("none");
 
 type Given = Parameters<typeof ready>[0];
 
-/** The app at the page "Send it" of a project that was opened, once it was checked. */
-async function sending(given: Given = {}, found: object = FOUND) {
+/** The app at the page "Send it" of a project that was opened, with what the engine finds in the folder of
+ * the pack. */
+async function sending(given: Given = {}, found: object = NONE) {
   const app = await ready({ document: CAPABLE, ...given });
-  // The folder is watched under its own name by now, and is read once more.
-  if (found !== FOUND) {
-    await app.changes();
-    await app.ends("check", found);
-    await app.ends("next", NEXT);
-  }
+  let made = found;
+  /** The engine ends all that it is asked, and finds this in the folder from now on. */
+  const finds = (now = made) => {
+    made = now;
+    return app.settles({ submit: made, check: FOUND, next: NEXT });
+  };
   await app.press("Send it");
+  await finds();
   const reaches = (step: string) =>
     app.says({
       method: "job/step",
       params: { id: (app.runs().at(-1) as { id: number }).id, step, done: 0, total: 0 },
     });
-  /** Has the pack made, and says of it what the engine does. */
-  const makes = async (json: object, exit = 0) => {
+  /** Has the pack made, says of it what the engine does, and then what it finds in the folder. */
+  const makes = async (json: object, now: object = made, exit = 0) => {
     await app.press(MAKE);
-    await waitFor(() => expect(app.runs().at(-1)?.params.command).toBe("submit"));
+    await waitFor(() => expect(app.asked().at(-1)?.params.command).toBe("submit"));
     await reaches((json as { pack: unknown }).pack ? "pack" : "check");
     await app.ends("submit", json, exit);
+    await finds(now);
   };
-  /** The app looks at the project once a document was written. */
-  const looks = async (json: object = FOUND) => {
-    await app.ends("check", json);
-    await app.ends("next", NEXT);
-  };
-  return { ...app, reaches, makes, looks };
+  return { ...app, reaches, makes, finds };
 }
 
 const heading = () => screen.getByRole("heading", { level: 1 });
@@ -97,24 +99,28 @@ test("the page says that the app sends nothing, and shows no line that is not bu
 
 test("nothing on the page sends, mails or deposits", async () => {
   const app = await sending();
-  await app.makes(said());
-  await app.looks();
-  // Each command of the engine that the page ran.
+  await app.makes(said(), there());
+  // Each command of the engine that the page ran, and with what.
   const ran = new Set(app.runs().map(({ params }) => params.command));
   expect([...ran].toSorted()).toEqual(["check", "next", "submit"]);
+  const given = app.runs().filter(({ params }) => params.command === "submit");
+  expect(given.map(({ params }) => params.values)).toEqual([
+    ...[
+      { made: true, json: true },
+      { json: true, offline: true },
+      { made: true, json: true },
+    ],
+  ]);
   const buttons = within(pack())
     .getAllByRole("button")
     .map((one) => one.textContent);
-  expect(buttons).toEqual([MAKE, "Show the folder"]);
+  expect(buttons).toEqual([LOOK, "Show the folder", MAKE]);
 });
 
 test("a pack is made with its citations as plain text, and its folder is shown", async () => {
   const documents = opens();
   const app = await sending({ documents });
-  expect(stands()).toHaveTextContent(/^Not known/);
-  expect(stands()).toHaveTextContent(
-    /cannot tell whether there is a pack of the paper as it is now/,
-  );
+  expect(stands()).toHaveTextContent(/^Not done There is no pack\./);
   await app.press(MAKE);
   expect(app.runs().at(-1)?.params).toEqual({
     ...{ command: "submit", folder: ROOT, values: { json: true, offline: true } },
@@ -132,6 +138,11 @@ test("a pack is made with its citations as plain text, and its folder is shown",
     expect(screen.getByText(words)).toBeVisible();
   }
   await app.ends("submit", said());
+  // What is in the folder is asked of the engine, and is not what the app made of it.
+  expect(stands()).toHaveTextContent(/^Being looked at/);
+  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
+  await app.finds(there());
+  expect(stands()).toHaveTextContent(/^Done/);
   expect(screen.getByText(/^The pack is made\. Read what is in it/)).toBeVisible();
   expect(listed("What is in the pack")).toEqual([
     "The paper: manuscript.docx",
@@ -147,41 +158,115 @@ test("a pack is made with its citations as plain text, and its folder is shown",
   expect(documents.open).not.toHaveBeenCalled();
 });
 
-test("a pack is done once a check made after it has nothing against it, and no longer once a word is changed", async () => {
-  const app = await sending({}, FOUND_OLD);
+test("a pack is done while it is of the paper as it is, and no longer once a word is changed", async () => {
+  const app = await sending({}, EARLIER);
   expect(stands()).toHaveTextContent(/^To make again/);
-  await app.makes(said());
-  // What the check before it found is not of this one.
-  expect(stands()).toHaveTextContent(/^Being checked/);
-  await app.looks();
+  await app.makes(said(), there());
   expect(stands()).toHaveTextContent(/^Done/);
-  expect(screen.getByText(/^The pack is made\. Read what is in it/)).toBeVisible();
   await app.changes();
-  expect(stands()).toHaveTextContent(/^Being checked/);
-  await app.looks(FOUND_OLD);
+  // Until the engine says so again, it is not known to be.
+  expect(stands()).toHaveTextContent(/^Being looked at/);
+  await app.finds(EARLIER);
   expect(stands()).toHaveTextContent(/^To make again/);
-  expect(stands()).toHaveTextContent(STALE.message);
+  expect(within(stands()).getByText(TEXT)).toHaveAttribute("data-from", "engine");
   // What is said of how it was made does not say the other thing.
   expect(screen.queryByText(/^The pack is made\. Read what is in it/)).toBeNull();
   expect(screen.getByText(/^A pack was made, and the paper has changed since/)).toBeVisible();
 });
 
-test("a pack of an earlier version is said so though the app did not make it, with where it is", async () => {
-  await sending({}, FOUND_OLD);
-  expect(stands()).toHaveTextContent(/^To make again/);
-  expect(within(stands()).getByText(STALE.message)).toHaveAttribute("data-from", "engine");
-  // One that was made in another way is made again in that way, which this page's button is not.
-  expect(within(stands()).getByText(STALE.hint)).toHaveAttribute("data-from", "engine");
-  expect(within(stands()).getByText("build\\submission")).toHaveAttribute("data-from", "engine");
+test("a pack that the app did not make is shown, with what is in it and where it is", async () => {
+  await sending({}, EARLIER);
+  expect(stands()).toHaveTextContent(/^To make again The paper has changed since/);
+  expect(listed("What is in the pack")).toContain("The paper: manuscript.docx");
+  expect(within(pack()).getByText("build\\submission")).toHaveAttribute("data-from", "engine");
   // It is the one the journal may have.
   expect(within(pack()).getByText(/keep a copy of its folder first/)).toBeVisible();
 });
 
+test("one that this page's button would not make again says how it is made", async () => {
+  const says = "`manuscript-guard submit --latex` makes it again";
+  const app = await sending({}, EARLIER);
+  expect(stands()).not.toHaveTextContent(/What to do/);
+  for (const values of [{ latex: true }, null]) {
+    await app.press(LOOK);
+    await app.finds(there({ version: "earlier", changed: [TEXT], again: { says, values } }));
+    expect(within(stands()).getByText(says)).toHaveAttribute("data-from", "engine");
+  }
+  // Nothing is to be made again of one that is as it has to be.
+  await app.press(LOOK);
+  await app.finds(there({ again: { says, values: null } }));
+  expect(within(pack()).queryByText(says)).toBeNull();
+});
+
+test.each([
+  [
+    "a part of one",
+    without("part", ["manuscript.docx"]),
+    /^To make again The pack was not finished/,
+  ],
+  ["what nobody can read", without("unread"), /^Not known There are files where the pack goes/],
+  [
+    "the one the journal has",
+    there({ this_submission: false }),
+    /^Not done .* before the journal’s/,
+  ],
+  ["one that says no check passed", there({ checked: false }), /^Not done .* Do not send it\.$/],
+  ["one that says nothing of checks", there({ checked: null }), /^Not done .* Do not send it\.$/],
+  [
+    "one that cannot be compared",
+    there({ version: "unknown", not_compared: ["the figures"] }),
+    /^Not known .* What it does not know: the figures$/,
+  ],
+])("%s is said to be so, and is not done", async (_, found, says) => {
+  await sending({}, found);
+  expect(stands()).toHaveTextContent(says);
+});
+
+test("what became of each file since is said, and what the engine did not put there", async () => {
+  const files = [
+    put("manuscript.docx", "manuscript", "changed"),
+    put("title-page.md", "title-page", "missing"),
+    put("declarations.md", "declarations", "unreadable"),
+    put("MANIFEST.yaml", "manifest"),
+  ];
+  await sending({}, there({ files }, { unlisted: ["notes.txt"] }));
+  expect(stands()).toHaveTextContent(
+    /^To make again Files of the pack are gone .*: title-page\.md$/,
+  );
+  const says = (name: RegExp) => within(pack()).getByText(name).textContent;
+  expect(says(/^Another program changed this/)).toMatch(/: manuscript\.docx$/);
+  expect(says(/^This is gone from the folder/)).toMatch(/: title-page\.md$/);
+  expect(says(/^This cannot be read now/)).toMatch(/: declarations\.md$/);
+  expect(says(/^This is in the folder too/)).toMatch(/: notes\.txt$/);
+  expect(within(pack()).getByText("notes.txt")).toHaveAttribute("data-from", "outside");
+});
+
+test("what the engine finds of the pack is said, but for what the line says already", async () => {
+  const stale = { code: "pack-stale", severity: "warn", message: "it is of an earlier version" };
+  const format = { code: "main-document-format", severity: "warn", message: "it takes no PDF" };
+  const app = await sending({}, there({}, { findings: [stale, format] }));
+  expect(listed("What the engine says of this pack")).toEqual([format.message]);
+  expect(stands()).toHaveTextContent(/^Done/);
+  // One that stops a submission is another thing.
+  await app.press(LOOK);
+  await app.finds(there({}, { findings: [{ ...format, severity: "fail" }] }));
+  expect(stands()).toHaveTextContent(/^Not done .* the engine says not to send it/);
+});
+
+test("the folder is looked at again as the person comes back from another program", async () => {
+  const app = await sending({}, there());
+  act(() => void window.dispatchEvent(new Event("focus")));
+  // It is as it was until the engine says another thing.
+  expect(stands()).toHaveTextContent(/^Done/);
+  await app.finds(NONE);
+  expect(stands()).toHaveTextContent(/^Not done There is no pack\./);
+  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
+});
+
 test("a rule that is broken makes no pack, and the page says which", async () => {
   const app = await sending();
-  await app.makes({ ...REFUSED, earlier_pack: PACK }, 1);
-  expect(stands()).toHaveTextContent(/^Not done/);
-  expect(stands()).toHaveTextContent(/The one that was made before is still there/);
+  await app.makes(REFUSED, NONE, 1);
+  expect(stands()).toHaveTextContent(/^Not done There is no pack\./);
   expect(screen.getByText("No pack was made. Why is said below.")).toBeVisible();
   expect(listed("Why there is none")).toEqual([
     "1 failing. It is not assembled while anything is outstanding.",
@@ -191,7 +276,21 @@ test("a rule that is broken makes no pack, and the page says which", async () =>
   expect(pack()).not.toHaveTextContent("--skip-checks");
   expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Show the folder" })).toBeNull();
-  expect(app.runs().at(-1)?.params.values).not.toHaveProperty("skip_checks");
+  const given = app.runs().map(({ params }) => params.values);
+  expect(given.filter((values) => "skip_checks" in values)).toEqual([]);
+});
+
+test("where no new one is made, the page says what became of the one before", async () => {
+  const app = await sending({}, EARLIER);
+  await app.makes({ ...REFUSED, earlier_pack: PACK }, EARLIER, 1);
+  expect(stands()).toHaveTextContent(/^To make again The paper has changed since/);
+  expect(screen.getByText(/^No new pack was made, and the one of before is still/)).toBeVisible();
+  expect(listed("What is in the pack")).toContain("The paper: manuscript.docx");
+  const failed = stopped("unexpected", "it is in use", [], { emptied: true });
+  await app.makes(failed, without("part", ["title-page.md"]), 2);
+  expect(stands()).toHaveTextContent(/^To make again The pack was not finished/);
+  expect(screen.getByText(/^No new pack was made, and the one of before is gone/)).toBeVisible();
+  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
 });
 
 test("what is not in the pack, and what is left to do, is said in the engine's words", async () => {
@@ -204,6 +303,7 @@ test("what is not in the pack, and what is left to do, is said in the engine's w
       before_sending: [{ code: "approval", says: approval }],
       mode_why: "A work is cited by its DOI.",
     }),
+    there(),
   );
   expect(listed("What is not in it, and why")).toEqual([absent]);
   expect(listed("Before you send it")).toEqual([approval]);
@@ -214,8 +314,7 @@ test("what is not in the pack, and what is left to do, is said in the engine's w
 test("a pack that something went wrong with is not done", async () => {
   const app = await sending();
   const error = { code: "unexpected", says: "the engine failed", instead: [] };
-  await app.makes(said({ ok: false, error }), 1);
-  await app.looks();
+  await app.makes(said({ ok: false, error }), there(), 1);
   expect(stands()).toHaveTextContent(/^Not done/);
   expect(screen.getByText(/^A pack was made, and the engine says not to send it/)).toBeVisible();
   expect(listed("Why it is not to be sent")).toEqual(["the engine failed"]);
@@ -243,6 +342,7 @@ test("citations linked to Zotero are asked about, and plain ones are offered whe
     stopped("zotero-not-ready", "Zotero is not running.", [{ says, values: { offline: true } }]),
     2,
   );
+  await app.finds();
   expect(screen.getByText(says)).toHaveAttribute("data-from", "engine");
   await app.press("Make it with the citations as plain text");
   expect(app.runs().at(-1)?.params.values).toEqual({ json: true, offline: true });
@@ -263,91 +363,73 @@ test("text that is not saved is saved first, and where it cannot be, no pack is 
 });
 
 test("one that is stopped as its folder is filled is not taken for a pack", async () => {
-  const app = await sending();
+  const app = await sending({}, there());
   await app.press(MAKE);
   await app.reaches("pack");
   await app.press("Stop");
   await app.fails(-32800, "it was ended");
-  expect(stands()).toHaveTextContent(/^To make again/);
-  expect(stands()).toHaveTextContent(
-    /can hold a part of one, or still the whole of the one before, and the app cannot tell which/,
-  );
-  await app.looks();
-  expect(stands()).toHaveTextContent(/^To make again/);
+  await app.finds(without("part", ["manuscript.docx"]));
+  expect(stands()).toHaveTextContent(/^To make again .* Use nothing that is in it\.$/);
 });
 
 test("one that is stopped as the paper is written leaves the pack as it was, and says what may have changed", async () => {
-  const app = await sending({}, FOUND_OLD);
+  const app = await sending({}, there());
   await app.press(MAKE);
   await app.reaches("write");
   await app.press("Stop");
   await app.fails(-32800, "it was ended");
-  expect(stands()).toHaveTextContent(STALE.message);
+  await app.finds();
+  expect(stands()).toHaveTextContent(/^Done/);
+  expect(listed("What is in the pack")).toContain("The paper: manuscript.docx");
   expect(screen.getByText(/^The build did not finish/)).toBeVisible();
 });
 
-test("a second one that is stopped before anything is written takes back nothing that is so", async () => {
-  const app = await sending();
-  await app.makes(said());
-  await app.looks();
-  await app.press(MAKE);
-  await app.reaches("check");
-  await app.press("Stop");
-  await app.fails(-32800, "it was ended");
-  // The app made one, and no longer knows which files it has.
-  expect(stands()).toHaveTextContent(/^Not known/);
-  expect(stands()).not.toHaveTextContent(/made no pack|no pack was made/i);
-});
-
-test("an answer the app cannot read is said, and is no pack", async () => {
+test("an answer the app cannot read is said, and no part of it is shown", async () => {
   const app = await sending();
   await app.makes({ ...said({ findings: [FINDING] }), pack: { folder: PACK } });
-  expect(stands()).toHaveTextContent(/^Not known/);
   expect(screen.getByText(/^It ended, and the app cannot read what the engine says/)).toBeVisible();
-  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
-  // No part of it is shown as if it were all.
   expect(screen.queryByText(FINDING.message)).toBeNull();
+  // Which pack is there is what the engine finds, as ever.
+  expect(stands()).toHaveTextContent(/^Not done There is no pack\./);
 });
 
 test("a file of a kind the app has no word for is still named", async () => {
-  const app = await sending();
-  const files = [packed("graphical-poster.png", "poster"), packed("manuscript.docx", "manuscript")];
-  await app.makes(said({ pack: { folder: PACK, checked: true, files } }));
+  const files = [put("graphical-poster.png", "poster"), put("old.xml", null)];
+  await sending({}, there({ files: [...files, put("manuscript.docx", "manuscript")] }));
   expect(listed("What is in the pack").map((one) => one?.trim())).toEqual([
     "The paper: manuscript.docx",
-    "graphical-poster.png",
+    "graphical-poster.png, old.xml",
   ]);
 });
 
 test("a folder that is not watched is said, and can be looked at from here", async () => {
-  const app = await sending({ unwatched: true });
-  await app.makes(said());
-  await app.looks();
-  expect(stands()).toHaveTextContent(/^Done/);
+  const app = await sending({ unwatched: true }, there());
   expect(within(pack()).getByText(/cannot tell when a file in this folder changes/)).toBeVisible();
-  const before = app.runs().length;
-  await app.press("Check again");
-  await waitFor(() => expect(app.runs()).toHaveLength(before + 1));
-  expect(stands()).toHaveTextContent(/^Done/);
+  await app.press(LOOK);
+  expect(stands()).toHaveTextContent(/^Being looked at/);
+  await app.finds(EARLIER);
+  expect(stands()).toHaveTextContent(/^To make again/);
 });
 
-test("a check that fails after it leaves the page unsure, and another can be asked for", async () => {
-  const app = await sending();
-  await app.makes(said());
+test("a look that fails leaves the page unsure, with why, and another can be asked for", async () => {
+  const app = await sending({}, there());
+  await app.press(LOOK);
   await app.fails(-32002, "it ran past its time");
-  await app.ends("next", NEXT);
   expect(stands()).toHaveTextContent(/^Not known/);
-  expect(stands()).toHaveTextContent(/could not check the project since/);
-  await app.press("Check again");
-  await app.looks();
+  expect(within(pack()).getByRole("alert")).toHaveTextContent(
+    "The engine could not say which pack is there.",
+  );
+  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
+  await app.press(LOOK);
+  await app.finds();
   expect(stands()).toHaveTextContent(/^Done/);
+  expect(within(pack()).queryByRole("alert")).toBeNull();
 });
 
 test("a folder that Windows cannot show is said, with what Windows said", async () => {
   const documents = opens();
   documents.show.mockRejectedValueOnce({ code: "not-opened", quoted: "it is gone" });
-  const app = await sending({ documents });
-  await app.makes(said());
+  const app = await sending({ documents }, there());
   await app.press("Show the folder");
   expect(await screen.findByText("it is gone")).toHaveAttribute("data-from", "outside");
 });
@@ -365,11 +447,13 @@ test("a copy of a Word file that was changed is named, and can be brought into t
 
 test("the pack is still there after another page, and is not another project's", async () => {
   const app = await sending();
-  await app.makes(said());
-  await app.looks();
+  await app.makes(said(), there());
   await app.press("Back to the project");
   expect(heading()).toHaveTextContent("Your project");
   await app.press("Send it");
+  // Somebody can have changed it since.
+  expect(stands()).toHaveTextContent(/^Being looked at/);
+  await app.finds();
   expect(stands()).toHaveTextContent(/^Done/);
   await app.press("Back to the project");
   await app.press("Open another project");
@@ -380,7 +464,9 @@ test("the pack is still there after another page, and is not another project's",
   await app.ends("next", { ...NEXT, root: "C:\\papers\\two" });
   await app.ends("check", FOUND);
   await app.press("Send it");
-  expect(stands()).toHaveTextContent(/^Not known/);
+  expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
+  await app.finds(NONE);
+  expect(stands()).toHaveTextContent(/^Not done There is no pack/);
   expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
 });
 
@@ -400,24 +486,37 @@ test("everyone can read it, and every word of it can be translated", async () =>
     await act(() => i18n.changeLanguage("en"));
   };
   await look();
-  const kinds = [
+  const kinds: (string | null)[] = [
     ...["manuscript", "marked-up", "supplement", "box", "title-page", "credit-statement"],
     ...["declarations", "abstract", "covering-letter", "response-letter", "journal-checklist"],
     ...["reporting", "figure", "alternative-text", "coauthor-verification", "latex-source"],
-    ...["manifest", "a kind of a later engine"],
+    ...["manifest", null],
   ];
+  const files = kinds.map((one) => put(`${one}.md`, one));
+  const since = ["changed", "missing", "unreadable"];
   await app.makes(
     said({
-      pack: { folder: PACK, checked: true, files: kinds.map((one) => packed(`${one}.md`, one)) },
       not_packed: [{ kind: "abstract", says: "It is not written." }],
       before_sending: [{ code: "approval", says: "Ada has not approved it." }],
       kept: [kept(`${ROOT}\\build`)],
       mode_why: "A work is cited by its DOI.",
     }),
+    there({ files }),
   );
   await look();
-  await app.looks(FOUND_OLD);
+  const states = [
+    ...[EARLIER, without("part"), without("unread"), there({ this_submission: false })],
+    ...[there({ checked: null }), there({ version: "unknown", not_compared: [TEXT] })],
+    there({ files: since.map((one) => put(`${one}.md`, null, one)) }, { unlisted: ["a.txt"] }),
+  ];
+  for (const one of states) {
+    await app.press(LOOK);
+    await app.finds(one);
+    await look();
+  }
+  await app.press(LOOK);
+  await app.fails(-32002, "it ran past its time");
   await look();
-  await app.makes(REFUSED, 1);
+  await app.makes(REFUSED, NONE, 1);
   await look();
 });

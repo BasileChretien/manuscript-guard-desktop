@@ -14,6 +14,7 @@ import { PersonText } from "../quoted.tsx";
 import { AssentLine } from "./AssentLine.tsx";
 import type { AssentsOf } from "./assents.ts";
 import { PackLine } from "./PackLine.tsx";
+import type { PackOf } from "./there.ts";
 
 export interface SendGiven {
   /** The engine's `submit`. */
@@ -34,12 +35,14 @@ export interface SendGiven {
 interface More {
   /** The approvals and sign-offs, or `null` where the engine cannot say them. */
   assents: AssentsOf | null;
+  /** Which pack is in the project's folder. */
+  there: PackOf;
   /** Leads to where the paper is built. */
   build: () => void;
   back: () => void;
 }
 
-export function SendScreen({ assents, build, back, ...given }: SendGiven & More) {
+export function SendScreen({ assents, there, build, back, ...given }: SendGiven & More) {
   const { t } = useTranslation();
   return (
     <Card title={t("send.title")} focused>
@@ -62,7 +65,7 @@ export function SendScreen({ assents, build, back, ...given }: SendGiven & More)
           </li>
         )}
         <li className="send-line">
-          <PackLine {...given} />
+          <PackLine {...given} there={there} />
         </li>
       </ol>
     </Card>

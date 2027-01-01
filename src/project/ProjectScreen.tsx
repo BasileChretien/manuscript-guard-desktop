@@ -27,6 +27,7 @@ import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
 import { type Assents, canSay } from "../send/assents.ts";
 import { SendScreen } from "../send/SendScreen.tsx";
+import type { Packs } from "../send/there.ts";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
 import { NotSaved } from "../write/NotSaved.tsx";
@@ -48,6 +49,7 @@ interface Given {
   builds: Builds;
   aiUses: AiUses;
   assents: Assents;
+  packs: Packs;
   writing: Writing;
   assistant: Assistant;
   providers: Providers;
@@ -78,6 +80,7 @@ export function ProjectScreen({
   builds,
   aiUses,
   assents,
+  packs,
   writing,
   assistant,
   providers,
@@ -207,6 +210,7 @@ export function ProjectScreen({
         text={writing.of(root)}
         root={root}
         assents={canSay(capabilities) ? assents.of(root) : null}
+        there={packs.of(root)}
         build={() => setBeside("build")}
         back={toProject}
         write={() => toText()}

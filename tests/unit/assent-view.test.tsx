@@ -20,7 +20,7 @@ import {
 } from "../support/assents.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { FOUND, NEXT, ready } from "../support/respond-page.tsx";
-import { CAPABLE, ROOT } from "../support/send.ts";
+import { CAPABLE, ROOT, without } from "../support/send.ts";
 import { command, noWriting } from "../support/shell.ts";
 
 const BUILD = command("build", "make the paper");
@@ -35,10 +35,12 @@ async function assenting(
   given: Parameters<typeof ready>[0] = {},
 ) {
   const app = await ready({ document: CAN_SAY, ...given });
-  const says = async (first = approvals, second = signOffs) => {
-    await app.ends("approve", { schema: "manuscript-guard/approve/1", ...first });
-    await app.ends("sign", { schema: "manuscript-guard/sign/1", ...second });
-  };
+  const says = (first = approvals, second = signOffs) =>
+    app.settles({
+      approve: { schema: "manuscript-guard/approve/1", ...first },
+      sign: { schema: "manuscript-guard/sign/1", ...second },
+      ...{ submit: without("none"), check: FOUND, next: NEXT },
+    });
   await app.press("Send it");
   await says();
   const picks = async (name: string | RegExp, within_: HTMLElement) => {
@@ -218,11 +220,7 @@ test("a paper that changed under a name that was chosen has it chosen again", as
   await app.picks("Ada Example", approving());
   await app.changes();
   // The app looks at the project too, each when the engine is free.
-  const told = { ...NOBODY, fingerprint: OTHER };
-  await app.ends("approve", { schema: "manuscript-guard/approve/1", ...told });
-  await app.ends("check", FOUND);
-  await app.ends("sign", { schema: "manuscript-guard/sign/1", ...WITH_RULE });
-  await app.ends("next", NEXT);
+  await app.says({ ...NOBODY, fingerprint: OTHER });
   expect(
     within(approving()).getByText(/^This has changed since you chose your name/),
   ).toBeVisible();
@@ -268,7 +266,7 @@ test.each([
   [
     "an old paper with a PDF that says no version",
     built(["manuscript.docx", "earlier"], ["manuscript.pdf", "unknown"]),
-    /no longer makes this document/,
+    /do not approve the paper by it/,
   ],
 ])("nobody approves the paper by %s", async (_, approvals, says) => {
   await assenting(approvals);
@@ -281,21 +279,6 @@ test("a paper that is a PDF alone can be approved, with what is not known of it"
   await assenting(built(["manuscript.pdf", "unknown"]));
   expect(approving()).toBeVisible();
   expect(within(line()).getByRole("button", { name: "Build the paper" })).toBeVisible();
-});
-
-test("nobody is offered a press that would take away another author's approval", async () => {
-  // Their address is the same, and so is the file that the engine keeps an approval in.
-  const file = "approvals/lab@invalid.example.yaml";
-  const third = { ...ADA, name: "Carol Sample", as: "Carol Sample", file: "approvals/carol.yaml" };
-  const app = await assenting({
-    ...NOBODY,
-    authors: [{ ...approved(ADA), file }, { ...BLAISE, file, state: "another" }, third],
-  });
-  const [first, second] = authors();
-  expect(first).toBe("Approved Ada Example on 2027-01-01");
-  expect(second).toMatch(/would take the place of the other’s/);
-  await app.user.click(within(approving()).getByRole("button", { name: /Who are you/ }));
-  expect(screen.getAllByRole("option").map((one) => one.textContent)).toEqual(["Carol Sample"]);
 });
 
 test("Enter in what they say with it gives nothing: the press does", async () => {
@@ -316,34 +299,13 @@ test("it is read again as the person comes back from the program they read it in
   expect(within(line()).getByText(/another program has changed the file since/)).toBeVisible();
 });
 
-test.each([
-  ["a supplement that the paper no longer has", ["supplementary.docx"]],
-  ["two of them", ["supplementary.docx", "supplementary.pdf"]],
-])("an old document that no build makes again is named, with what to do: %s", async (_, old) => {
-  const documents = { open: vi.fn(async () => {}), show: vi.fn(async () => {}) };
-  const left = old.map((name) => [name, "earlier"] as [string, "earlier"]);
-  const approvals = built(["manuscript.docx", "current"], ...left);
-  const app = await assenting(approvals, WITH_RULE, { documents });
+test("a document of an earlier version is not one to approve the paper by, and another is built", async () => {
+  await assenting(built(["manuscript.docx", "current"], ["supplementary.docx", "earlier"]));
+  expect(within(line()).getByText(/do not approve the paper by it/)).toBeVisible();
   expect(screen.queryByRole("form", { name: "Approve this version" })).toBeNull();
-  const said = within(line()).getAllByText(/no longer makes/);
-  expect(said.map((one) => one.closest("li")?.querySelector("strong")?.textContent)).toEqual(
-    old.map((name) => `build/${name}`),
-  );
   // The paper itself was built, so the page does not say that there is none to read.
   expect(within(line()).queryByText(/no document of this version to read/)).toBeNull();
-  await app.press(`Show ${old[0]} in its folder`);
-  expect(documents.show).toHaveBeenCalledExactlyOnceWith(`${ROOT}\\build\\${old[0]}`);
-  // Once it was moved away, it can be approved.
-  act(() => void window.dispatchEvent(new Event("focus")));
-  await app.says(built(["manuscript.docx", "current"]));
-  expect(approving()).toBeVisible();
-  expect(within(line()).queryByText(/no longer makes/)).toBeNull();
-});
-
-test("a paper that was only changed since it was built is not told to move its document away", async () => {
-  await assenting(built(["manuscript.docx", "earlier"], ["supplementary.docx", "earlier"]));
-  expect(within(line()).getByText(/no document of this version to read/)).toBeVisible();
-  expect(within(line()).queryByText(/no longer makes/)).toBeNull();
+  expect(within(line()).getByRole("button", { name: "Build the paper" })).toBeVisible();
 });
 
 test("a document that cannot say its version, or was changed since, is said to be so", async () => {
@@ -501,10 +463,10 @@ test("everyone can read it, and every word of it can be translated", async () =>
     await act(() => i18n.changeLanguage("en"));
   };
   await look();
-  // The same with an old document, and with two authors of one address.
+  // The same with an old document.
   await app.press("Look again");
   const old = built(["manuscript.docx", "earlier"]);
-  await app.says({ ...old, authors: [ADA, { ...BLAISE, file: ADA.file }] });
+  await app.says(old);
   await look();
   await app.press("Look again");
   await app.says();

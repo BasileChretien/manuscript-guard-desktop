@@ -25,6 +25,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -58,6 +59,7 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
       builds={BUILDS}
       aiUses={AI_USES}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

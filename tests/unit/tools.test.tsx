@@ -27,6 +27,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -101,6 +102,7 @@ async function ready(document: unknown = WITH_SERVE) {
       builds={BUILDS}
       aiUses={AI_USES}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

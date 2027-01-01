@@ -3,10 +3,16 @@
 // press writes one, and it is of what the page showed as they chose their name.
 
 import { fieldsOf } from "../commands/form.ts";
-import { samePath } from "../commands/paths.ts";
 import type { Capabilities } from "../engine/capabilities.ts";
 import type { NotDone } from "../panel/models.ts";
-import { type Engine, isUnanswered, OfPaper, type Read, type Whose } from "../project/of-paper.ts";
+import {
+  EachPaper,
+  type Engine,
+  isUnanswered,
+  OfPaper,
+  type Read,
+  type Whose,
+} from "../project/of-paper.ts";
 import { type Approving, approvingOf, type Signing, signingOf } from "./assented.ts";
 
 /** The arguments of `approve` and `sign` that the page gives by name. */
@@ -250,20 +256,8 @@ export const canSay = ({ commands }: Capabilities): boolean =>
     return [KNOWN.json, KNOWN.as, KNOWN.agreed, KNOWN.note].every((one) => taken.includes(one));
   });
 
-export class Assents {
-  readonly #engine: Engine;
-  #all: readonly AssentsOf[] = [];
-
+export class Assents extends EachPaper<AssentsOf> {
   constructor(engine: Engine) {
-    this.#engine = engine;
-  }
-
-  /** Those of the paper in this folder, the same as long as the app runs. */
-  of(root: string): AssentsOf {
-    const known = this.#all.find((one) => samePath(one.root, root));
-    if (known) return known;
-    const made = new AssentsOf(this.#engine, root);
-    this.#all = [...this.#all, made];
-    return made;
+    super((root) => new AssentsOf(engine, root));
   }
 }

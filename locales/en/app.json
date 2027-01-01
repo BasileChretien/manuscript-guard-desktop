@@ -927,7 +927,6 @@
         "on": "on",
         "earlier": "They approved an earlier version of the paper, not this one.",
         "unnamed": "authors.yaml does not tell this person from another author, so nobody can approve in their name. An e-mail address or an ORCID iD does.",
-        "shared": "authors.yaml gives this person and another author the same e-mail address or ORCID iD, so an approval of theirs would take the place of the other’s. Give each their own there first.",
         "read": "What an approval is of",
         "documents": "The paper as it was built",
         "version": {
@@ -938,7 +937,6 @@
         },
         "open": "Open {{name}}",
         "build": "Build the paper",
-        "left": "If building does not renew it, the paper no longer makes this document. Move it out of its folder, and the paper can be approved.",
         "not_built": "There is no document of this version to read. Build the paper, and read it, before you approve it. One that was built though its checks did not pass is not such a document.",
         "front": "What the journal is given in the authors’ names",
         "front_of": {
@@ -977,31 +975,37 @@
     "pack": {
       "title": "The pack",
       "is": {
-        "unknown": "Not known",
         "making": "Being made",
-        "done": "Done",
-        "looking": "Being checked",
+        "looking": "Being looked at",
         "unsure": "Not known",
-        "old": "To make again",
-        "held": "Not done",
-        "kept": "Not done",
         "none": "Not done",
         "part": "To make again",
-        "unread": "Not known"
+        "unread": "Not known",
+        "sent": "Not done",
+        "unchecked": "Not done",
+        "held": "Not done",
+        "old": "To make again",
+        "lacking": "To make again",
+        "untold": "Not known",
+        "done": "Done"
       },
       "stands": {
-        "unknown": "The app cannot tell whether there is a pack of the paper as it is now: it knows that of one it has just made. If one is there and is of an earlier version, this page says so.",
         "making": "The engine is making it.",
-        "done": "The pack is made, and the engine finds no change to the paper since.",
-        "looking": "The pack is made. The app is checking that it is of the paper as it is now.",
-        "unsure": "The pack is made. The app could not check the project since, so it cannot tell whether the pack is of the paper as it is now. The page of the project says why.",
-        "old": "The pack that is there is not of the paper as it is now. The engine says what has changed:",
-        "held": "A pack is there, and the engine says not to send it as it is. Why is said below.",
-        "kept": "No new pack was made. The one that was made before is still there.",
+        "looking": "The engine is looking at which pack is there.",
+        "unsure": "The engine could not say which pack is there. Why is said below.",
         "none": "There is no pack.",
-        "part": "The pack was not finished. Its folder can hold a part of one, or still the whole of the one before, and the app cannot tell which. Use nothing that is in it until a pack is made again.",
-        "unread": "The app cannot read what the engine says of the pack. What it printed, below, says how it went."
+        "part": "The pack was not finished, and its folder holds a part of one. Use nothing that is in it.",
+        "unread": "There are files where the pack goes, and the list of them is not one the engine wrote. Nobody can tell what they are of.",
+        "sent": "The pack that is there is from before the journal’s answer. There is none of the revised paper yet.",
+        "unchecked": "A pack is there, and nothing says that the paper passed its checks when it was made. Do not send it.",
+        "held": "A pack is there, and the engine says not to send it as it is. Why is said below.",
+        "old": "The paper has changed since the pack was made. What has changed:",
+        "lacking": "Files of the pack are gone from its folder:",
+        "untold": "A pack is there, and the engine cannot tell whether it is of the paper as it is now. What it does not know:",
+        "done": "The pack that is there passed its checks, and nothing of the paper has changed since."
       },
+      "look": "Look at the folder again",
+      "failed": "The engine could not say which pack is there.",
       "where": "Its folder:",
       "says": "The engine checks the paper as it has to be when it is sent. Then it puts in one folder what a journal asks for: the paper, the title page, who did what, the declarations, the figures, and what else the project has for it.",
       "replaces": "A new pack takes the place of the whole folder of the one before, with anything you put in it yourself. If the journal has the one that is there, keep a copy of its folder first.",
@@ -1013,9 +1017,11 @@
       "yes": "Yes, make it",
       "went": {
         "made": "The pack is made. Read what is in it before you send it.",
-        "old": "A pack was made, and the paper has changed since. This is what was put in it.",
+        "old": "A pack was made, and the paper has changed since.",
         "held": "A pack was made, and the engine says not to send it as it is. Why is said below.",
         "not": "No pack was made. Why is said below.",
+        "kept": "No new pack was made, and the one of before is still there. Why is said below.",
+        "gone": "No new pack was made, and the one of before is gone. Why is said below.",
         "unread": "It ended, and the app cannot read what the engine says of it. What it printed, below, says how it went."
       },
       "steps": {
@@ -1025,7 +1031,14 @@
       },
       "apart": "Nothing listed below must be fixed now. Why there is no pack, or why it is not to be sent, is said above.",
       "plain": "Make it with the citations as plain text",
+      "found": "What the engine says of this pack",
       "files": "What is in the pack",
+      "since": {
+        "changed": "Another program changed this since the pack was made, as Word does when you refresh the citations:",
+        "missing": "This is gone from the folder:",
+        "unreadable": "This cannot be read now. Another program may have it open:"
+      },
+      "unlisted": "This is in the folder too, and the engine did not put it there:",
       "kinds": {
         "manuscript": "The paper:",
         "marked-up": "The copy that shows what changed since the paper was sent:",
@@ -1323,8 +1336,16 @@
     "count_zero": "No point.",
     "count_one": "{{count, number}} point, {{open, number}} with no answer.",
     "count_other": "{{count, number}} points, {{open, number}} with no answer.",
-    "severities": { "major": "Major:", "minor": "Minor:", "comment": "Comments:" },
-    "severity": { "major": "Major", "minor": "Minor", "comment": "Comment" },
+    "severities": {
+      "major": "Major:",
+      "minor": "Minor:",
+      "comment": "Comments:"
+    },
+    "severity": {
+      "major": "Major",
+      "minor": "Minor",
+      "comment": "Comment"
+    },
     "answered": "Answered",
     "unanswered": "No answer",
     "due": "This one needs an answer before the paper is submitted.",

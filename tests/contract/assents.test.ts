@@ -193,23 +193,28 @@ test("only who may can sign, and what they sign is what was shown", async () => 
   rmSync(join(root, ruleIn(assents)?.file ?? ""));
 });
 
-test("two authors with one address are said to have one file, so the page offers neither", async () => {
+test("two authors with one address each have a file of their own, and both can approve", async () => {
   change("authors.yaml", "blaise@invalid.example", "ada@invalid.example");
   const assents = await read();
-  const [ada, blaise] = assents.state.approvals.told?.authors ?? [];
-  expect(ada?.as).not.toBeNull();
-  expect(blaise?.file).toBe(ada?.file);
+  for (const { as, name } of assents.state.approvals.told?.authors ?? []) {
+    await assents.give(pressed(assents, APPROVAL, as ?? "", "as read"));
+    expect(assents.state.last).toMatchObject({ kind: "given", name });
+  }
+  expect(states(assents)).toEqual([
+    ["Ada Example", "approved"],
+    ["Blaise Sample", "approved"],
+  ]);
+  const files = assents.state.approvals.told?.authors.map(({ file }) => file) ?? [];
+  expect(new Set(files).size).toBe(2);
+  for (const file of files) rmSync(join(root, file));
   change(
     "authors.yaml",
     "email: ada@invalid.example\n    credit: [Investigation]",
     "email: blaise@invalid.example\n    credit: [Investigation]",
   );
-  await assents.look();
-  const files = assents.state.approvals.told?.authors.map(({ file }) => file);
-  expect(new Set(files).size).toBe(2);
 });
 
-test("a supplement that the paper no longer has stays in the list as an old one, until it is moved", async () => {
+test("a supplement that the paper no longer has is not one that an approval waits for", async () => {
   const folder = join(root, "manuscript", "supplementary");
   mkdirSync(folder);
   writeFileSync(join(folder, "methods.md"), "# Supplementary methods\n\nNothing more was done.\n");
@@ -223,12 +228,8 @@ test("a supplement that the paper no longer has stays in the list as an old one,
   rmSync(folder, { recursive: true });
   await build();
   await assents.look();
-  expect(versions()).toEqual([
-    ["build/manuscript.docx", "current"],
-    ["build/supplementary.docx", "earlier"],
-  ]);
-  rmSync(join(root, "build", "supplementary.docx"));
-  await assents.look();
+  // It is still there, and the engine no longer lists it.
+  expect(existsSync(join(root, "build", "supplementary.docx"))).toBe(true);
   expect(versions()).toEqual([["build/manuscript.docx", "current"]]);
 });
 

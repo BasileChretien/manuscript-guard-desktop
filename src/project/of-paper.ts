@@ -1,6 +1,7 @@
 // What a page shows of one paper, as the engine says it: read as the person comes, and again as the paper's
 // files change, for as long as they are there. What it writes is each page's own, on the person's press.
 
+import { samePath } from "../commands/paths.ts";
 import { type Outcome, waitsAfter } from "../engine/client.ts";
 import type { NotDone } from "../panel/models.ts";
 import { Store } from "../settings/store.ts";
@@ -61,13 +62,18 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
       const { changes, changing } = project.state;
       if (changing || changes === heard) return;
       heard = changes;
-      this.again();
+      this.changed();
     });
     void this.look();
     return () => {
       this.#isOn = false;
       leave();
     };
+  }
+
+  /** The paper's files changed while the person is at the page. */
+  protected changed(): void {
+    this.again();
   }
 
   /** Reads it, since the person came or asked. */
@@ -120,5 +126,24 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
     const outcome = await running.ended;
     if (whose === "run") waits(null);
     return { outcome, said };
+  }
+}
+
+/** What a page shows of each paper, the same as long as the app runs. */
+export class EachPaper<Paper extends { root: string }> {
+  readonly #make: (root: string) => Paper;
+  #all: readonly Paper[] = [];
+
+  constructor(make: (root: string) => Paper) {
+    this.#make = make;
+  }
+
+  /** That of the paper in this folder. */
+  of(root: string): Paper {
+    const known = this.#all.find((one) => samePath(one.root, root));
+    if (known) return known;
+    const made = this.#make(root);
+    this.#all = [...this.#all, made];
+    return made;
   }
 }

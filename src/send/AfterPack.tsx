@@ -1,17 +1,15 @@
-// What a pack that was asked for leaves: why there is none, or what is in it, what is not, and what is
-// still to do before the person sends it.
+// What a pack that was asked for leaves: why there is none, or what is not in it, and what is still to do
+// before the person sends it.
 
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
-import { BringIn, Copies, NotOpened, Said, usePressed } from "../build/After.tsx";
+import { BringIn, Copies, Said } from "../build/After.tsx";
 import { type Documents, isUnfinished } from "../build/build.ts";
 import type { Run } from "../commands/desk.ts";
 import type { Entries } from "../commands/form.ts";
 import type { Command } from "../engine/capabilities.ts";
-import { placed } from "../findings/findings.ts";
 import { EngineText } from "../quoted.tsx";
-import { insteadOf, paperOf, toldOf } from "./pack.ts";
-import { KINDS, type Pack } from "./told.ts";
+import { insteadOf, toldOf } from "./pack.ts";
 
 interface Given {
   run: Run;
@@ -49,7 +47,6 @@ export function AfterPack({ run, documents, plain, importing, open }: Given) {
         </div>
       ))}
       {pack && <Said title={t("build.before")} all={before} />}
-      {pack && <InPack pack={pack} root={run.folder} documents={documents} />}
       {pack && <Said title={t("send.pack.absent")} all={absent} />}
       {pack && told.plain !== null && (
         <p>
@@ -61,41 +58,6 @@ export function AfterPack({ run, documents, plain, importing, open }: Given) {
         documents={documents}
         more={(one) => <BringIn copied={one} importing={importing} open={open} />}
       />
-    </>
-  );
-}
-
-/** The files, those of one kind together, and the folder they are in. */
-function InPack({ pack, root, documents }: { pack: Pack; root: string; documents: Documents }) {
-  const { t } = useTranslation();
-  const { refused, press } = usePressed();
-  const paper = paperOf(pack);
-  const named = (kind: Pack["files"][number]["kind"]) =>
-    pack.files.filter((one) => one.kind === kind).map((one) => one.name);
-  const title = t("send.pack.files");
-  return (
-    <>
-      <h2>{title}</h2>
-      <ul aria-label={title}>
-        {[...KINDS, null].map((kind) => {
-          const names = named(kind);
-          if (names.length === 0) return null;
-          return (
-            <li key={kind}>
-              {kind && t(`send.pack.kinds.${kind}`)} <EngineText>{names.join(", ")}</EngineText>
-            </li>
-          );
-        })}
-      </ul>
-      <p>
-        {t("send.pack.where")} <EngineText>{placed(pack.folder, root)}</EngineText>
-      </p>
-      {paper !== null && (
-        <Button className="main-button" onPress={() => void press(documents.show, paper)}>
-          {t("send.pack.show")}
-        </Button>
-      )}
-      <NotOpened refused={refused} />
     </>
   );
 }
