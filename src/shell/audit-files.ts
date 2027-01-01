@@ -10,7 +10,7 @@ export interface AuditFiles {
    * are in its folder, and nowhere else. */
   make: (theirs: string | null) => Promise<Record<AuditFile, string>>;
   /** Has Windows ask where a copy goes, and gives whether the person chose a place. The name is
-   * without an ending. */
+   * without an ending. The start of a report is a Word file, and is then opened. */
   save: (which: AuditFile, name: string, theirs: string | null) => Promise<boolean>;
   /** Notes them as the engine left them, once it has ended. In the folder of somebody else's paper the
    * app removes none that is no longer so: the person wrote in it. */
@@ -18,6 +18,10 @@ export interface AuditFiles {
   /** Removes those in the folder of somebody else's paper. */
   drop: (theirs: string) => Promise<void>;
 }
+
+/** Whether the file is saved all the same, and what failed is that it was not opened then. */
+export const isOnlyNotOpened = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && "code" in error && error.code === "not-opened";
 
 /** What Windows said, which the shell quotes, or what refused the call. */
 export function saidOf(error: unknown): string {

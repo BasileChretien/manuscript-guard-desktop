@@ -144,7 +144,7 @@ describe("the form", () => {
     expect(app.runs()[0].params).toEqual({
       command: "compare",
       folder: FOLDER,
-      values: { old: FOLDER, json: true, report_draft: "C:/temp/draft.md" },
+      values: { old: FOLDER, json: true, report_draft: "C:/temp/draft.docx" },
     });
     expect(app.files.make).toHaveBeenLastCalledWith(FOLDER);
     expect(screen.queryByRole("alertdialog")).toBeNull();

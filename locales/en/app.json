@@ -134,7 +134,7 @@
       "files_other": "{{count, number}} files, {{size}}:",
       "size": "({{size}})",
       "link": "(a link: what it leads to stays)",
-      "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, and a backup.",
+      "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, what Word or another program kept of a file it opened, and a backup.",
       "repository": "Nor does it reach the git repository the folder is in, where a commit may hold the paper:",
       "changed": "Nothing was deleted: something in the folder is not as it was when you were asked. This is what is there now.",
       "stopped": "The engine stopped before it had deleted all of it, and some of what you were shown is gone. This is what is left.",
@@ -169,7 +169,7 @@
     "cited": "Set each citation beside its sentence",
     "cited_help": "In a file with an empty column for your own judgement: does the work say what the sentence says it does? The engine does not judge it.",
     "cited_is": "The file of citations opens in a browser. To write in its last column, open it in Word. What it could not list is said at its top.",
-    "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a text file, which Word or any text editor opens.",
+    "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a Word file. Once you say where to save it, it opens in Word, or in the program that opens Word files on this computer. It asks Word to leave out the name of whoever saves it. Another program may write that name into it.",
     "quote_it": "What you save here quotes the paper. Saved in the paper’s folder, it goes when you delete the paper. Saved elsewhere, it has no mark and stays: keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep. One that you wrote in stays in the paper’s folder.",
     "files_went": "The app’s own copies of the files of this one are gone: something was read after it, or you were asked whether to delete the paper. To have them again, run it again.",
     "waits": "Another paper is being read. This can start once that has ended.",
@@ -246,7 +246,8 @@
     "unread_files": "The app cannot read which files were written, so it offers none to save. What the audit printed, below, says it.",
     "faults": {
       "no-folder": "Windows made no folder for the files, so there is nothing to save. This is what it said:",
-      "not-saved": "Windows could not save it. This is what it said:"
+      "not-saved": "Windows could not save it. This is what it said:",
+      "not-opened": "It is saved, but it was not opened. This is why:"
     }
   },
   "tools": {

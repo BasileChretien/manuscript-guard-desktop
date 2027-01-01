@@ -2,7 +2,7 @@
 // engine's parts and steps are those the app has words for, and two versions of an invented paper are
 // compared as the page has them compared.
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -26,6 +26,7 @@ import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { FILES, KEPT, THEIR_FOLDER } from "../support/shell.ts";
+import { wordsOf } from "../support/word.ts";
 
 const NAMES = `
 import json
@@ -109,7 +110,7 @@ async function kept(name: string): Promise<Held> {
 async function compared(held: Held) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-test-files-"));
-  const names = { report: "a.pdf", commented: "a.docx", cited: "a.html", draft: "draft.md" };
+  const names = { report: "a.pdf", commented: "a.docx", cited: "a.html", draft: "draft.docx" };
   const places = Object.fromEntries(
     Object.entries(names).map(([one, name]) => [one, join(folder, name)]),
   ) as typeof names;
@@ -127,7 +128,7 @@ async function compared(held: Held) {
   await promise;
   const { run } = desk.of(command);
   if (run?.kind !== "ended") throw new Error("it has not ended");
-  const draft = existsSync(places.draft) ? readFileSync(places.draft, "utf-8") : null;
+  const draft = existsSync(places.draft) ? wordsOf(places.draft) : null;
   rmSync(folder, { recursive: true });
   return { run, draft, seen: [...seen] };
 }
@@ -176,7 +177,7 @@ test("a revision is set beside the version before it, with the letter and the co
   expect(sections?.found.every((one) => !/the same in both/.test(one.message))).toBe(true);
   // What it wrote is where the app makes a copy from, and nothing else is with the paper.
   expect(filesOf(run)).toEqual({ written: ["draft"], missing: [] });
-  expect(draft).toMatch(/## What was read/);
+  expect(draft).toMatch(/^What was read$/m);
   expect(readdirSync(held.folder, { recursive: true }).sort()).toEqual(before);
   // It audits each version, and says the steps of that as well.
   expect([...COMPARE_STEPS, ...STEPS]).toEqual(expect.arrayContaining(seen));

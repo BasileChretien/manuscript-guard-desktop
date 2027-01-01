@@ -393,6 +393,10 @@ Small choices, each made for the reason given. Any can be changed.
 
 - **The report on somebody else's paper is finished in Word**, not in the app. It ends in a journal's form,
   where it is pasted.
+- **"Start my report" asks where to save it, and then opens it there.** Opened where the engine wrote it, the
+  report would stand among the app's own files, under a name the person did not choose. Where the program of
+  Word files cannot be started, or the person gave it a name that is no Word file's, the page says that it is
+  saved and was not opened.
 - **Nothing reads somebody else's paper before it is in its folder.** The page asks for the paper, a place and
   a name, and has one button, which copies it. A reading of the file as it lies in "Downloads" would leave
   its report among the computer's temporary files, with no mark.
