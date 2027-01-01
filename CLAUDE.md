@@ -66,8 +66,9 @@ which installs the pinned engine in `engine/.venv`.
   points, `drafts.ts` what is typed for a point and not saved in its round, and `sent.ts` what the engine
   is asked to write in one.
 - `src/send/`: "Send it", a page of the project that is open: what there is to do before a journal has the
-  paper, a line for each once it is built. `pack.ts` is the submission pack and where its line stands. No
-  part of it sends, mails or deposits.
+  paper, a line for each once it is built. `pack.ts` is the submission pack and where its line stands, and
+  `covering.ts` the covering letter, which is written on the page for writing (`WriteLetter.tsx`). No part of
+  it sends, mails or deposits.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes; and what its

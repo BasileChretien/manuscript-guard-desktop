@@ -79,8 +79,10 @@ export function WriteScreen({
     writing.on = null;
     to();
   };
+  const its = files?.files.find((one) => one.file === at?.of.file);
   const given = {
     live: writing.live,
+    part: its?.part ?? null,
     ...{ project, root, capabilities },
     open: (command: Command) => leave(() => open(command)),
   };
@@ -131,7 +133,7 @@ export function WriteScreen({
               key={at.of.file}
               text={at}
               hasUnsaved={paper.unsaved.length > 0}
-              namedBy={files?.files.find((one) => one.file === at.of.file)?.namedBy ?? null}
+              namedBy={its?.namedBy ?? null}
               close={() => void paper.close(at)}
               look={() => paper.look()}
               focused={chosen === at.of.file}

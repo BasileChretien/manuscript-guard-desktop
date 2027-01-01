@@ -21,6 +21,7 @@ import { StandInKeys } from "./keys.ts";
 import {
   AI_USES,
   BUILDS,
+  COVERING,
   command,
   DOCUMENT,
   FILES,
@@ -121,6 +122,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
       builds={BUILDS}
       aiUses={AI_USES}
       rounds={ROUNDS}
+      covering={COVERING}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

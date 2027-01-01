@@ -243,6 +243,14 @@ the journal, the authors, the statements the journal wants there. The person wri
 app as they write the paper, so a number in it is checked as one in the paper is. It goes in the pack as a
 Word file. (R14)
 
+As built (2027-01-01): the line says what still stops the pack, each in the engine's words, apart from what is
+only to look at. "Begin the letter" is there only while there is none. Nothing is written before that press,
+and then only what the engine puts there. A letter is opened on the page for writing, with what the journal
+asks of it beside the text. The engine's live checks read no file but the paper's own, so a number typed in
+the letter is found once the letter is saved, and the page says so there. Where a journal takes no letter,
+none is begun: the line stays "Not begun", and the pack can be made. The line is read as the app's own, since
+the engine takes one job at a time in a paper: what the person presses meanwhile goes first.
+
 **4. Approvals and sign-offs.** Below.
 
 **5. The pack.** One button. The app shows the engine's steps, then the files: the paper, the supplement,

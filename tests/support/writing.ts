@@ -72,14 +72,19 @@ export class StandInTexts implements Pick<EngineClient, "text"> {
   #list() {
     const files = [...this.files].map(([file, text]) => ({
       file,
-      part: file === MAIN ? "main" : "supplement",
-      format: this.format,
+      part: partOf(file),
+      format: partOf(file) === "letter" ? "markdown" : this.format,
       digest: this.held.has(file) ? null : digestOf(text),
       named_by: file === MAIN ? this.namedBy : null,
     }));
     return { files, left_out: this.leftOut };
   }
 }
+
+const partOf = (file: string): string => {
+  if (file.startsWith("covering-letters/")) return "letter";
+  return file === MAIN ? "main" : "supplement";
+};
 
 /** An editor that is told what the person types. */
 export class StandInEditor implements Edited {

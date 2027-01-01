@@ -472,6 +472,7 @@
       "starting": "The live checks are starting.",
       "on": "The live checks read your numbers as you type. The rest is checked each time you save.",
       "latex": "The live checks do not read a LaTeX file. It is checked each time you save.",
+      "letter": "The live checks do not read the covering letter. It is checked each time you save.",
       "stopped": "The live checks have stopped. You can still type and save, and the text is still checked each time you save.",
       "start": "Start them again",
       "why": "Why they stopped"
@@ -877,6 +878,44 @@
     "title": "Send it",
     "says": "What a journal receives is made here, from your paper. The app sends nothing to a journal. You do that yourself, on the journal’s site.",
     "lines": "What there is to do, from top to bottom",
+    "letter": {
+      "title": "The covering letter",
+      "is": {
+        "reading": "Being read",
+        "unknown": "Not known",
+        "nowhere": "Not begun",
+        "none": "Not begun",
+        "left": "Not done",
+        "done": "Done"
+      },
+      "stands": {
+        "reading": "The app is reading where the letter stands.",
+        "unknown": "The app could not read where the letter stands.",
+        "nowhere": "There is none, and none can be begun yet. The engine says why:",
+        "none": "There is none. Some journals take none, and a pack can be made without it.",
+        "left_one": "{{count, number}} thing in it stops the pack.",
+        "left_other": "{{count, number}} things in it stop the pack.",
+        "done": "Nothing in it stops the pack. That does not say that it is right."
+      },
+      "says": "The engine begins it with what your project has on record, such as the title, the journal and who corresponds, and leaves a marked gap where only the authors can speak. You fill those in. The engine checks a number in it as it checks one in the paper.",
+      "to": "It goes to:",
+      "round": "for round {{round, number}} of the revision",
+      "write": "Write the letter",
+      "begin": "Begin the letter",
+      "name_journal": "Name the journal",
+      "look": "Look again",
+      "beginning": "The engine is beginning the letter.",
+      "begun": "The letter is begun. What you still have to write in it is listed below.",
+      "not": "The letter was not begun.",
+      "not_known": "The app could not find out whether the letter was begun.",
+      "failed": "The app could not read where the letter stands.",
+      "unsaved": "You typed something in the letter that is not saved. What is said here is of the letter as it is saved.",
+      "stops": "What stops the pack",
+      "look_at": "What to look at in it",
+      "asks": "What the journal asks of it, which no check reads",
+      "back": "Back to “Send it”",
+      "below": "What stops the pack is among the findings in this text, below."
+    },
     "pack": {
       "title": "The pack",
       "is": {

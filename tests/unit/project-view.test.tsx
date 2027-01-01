@@ -21,6 +21,7 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
 import {
   BUILDS,
+  COVERING,
   command,
   DOCUMENT,
   FILES,
@@ -116,6 +117,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       builds={BUILDS}
       aiUses={new AiUses(turns)}
       rounds={ROUNDS}
+      covering={COVERING}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}
       recent={new Recent(KEPT)}
