@@ -20,7 +20,17 @@ import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
 import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
-import { AI_USES, BUILDS, FILES, KEPT, noWriting, ROUNDS, StandInShell, WATCHER } from "./shell.ts";
+import {
+  AI_USES,
+  BUILDS,
+  CO_AUTHORS,
+  FILES,
+  KEPT,
+  noWriting,
+  ROUNDS,
+  StandInShell,
+  WATCHER,
+} from "./shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -54,6 +64,7 @@ export async function opened(
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

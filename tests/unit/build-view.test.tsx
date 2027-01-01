@@ -31,6 +31,7 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { StandInStore } from "../support/letters.ts";
 import {
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -110,6 +111,7 @@ async function ready(document: unknown = CAPABLE) {
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

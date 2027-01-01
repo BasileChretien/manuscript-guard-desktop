@@ -20,6 +20,7 @@ import { StandInStore } from "../support/letters.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   FILES,
   KEPT,
   noWriting,
@@ -49,6 +50,7 @@ async function opened(keys = new StandInKeys()) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

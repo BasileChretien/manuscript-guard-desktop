@@ -55,6 +55,26 @@ test.each([
 });
 
 test.each([
+  ["a file of answers", [file("C:\\b\\ada.JSON")], ["C:\\b\\ada.JSON"]],
+  ["two of them", [file("C:\\a.json"), file("C:\\b.json")], ["C:\\a.json", "C:\\b.json"]],
+  ["a Word file", [PAPER], [PAPER.path]],
+  ["a Word file and a file of answers", [PAPER, file("C:\\a.json")], null],
+  ["two Word files", [PAPER, file("C:\\b.docx")], null],
+  ["another file", [file("C:\\t.csv")], null],
+  ["a folder and a file of answers", [folder("C:\\r"), file("C:\\a.json")], null],
+  ["a folder of that name with another", [folder("C:\\r.json"), file("C:\\a.json")], null],
+  ["nothing with a name", [], null],
+] as const)("%s, dropped on the co-authors' page", (_, things, files) => {
+  expect(landing([...things], "co-authors")).toEqual(files && { to: "co-authors", files });
+});
+
+test("a project dropped on the co-authors' page is opened", () => {
+  const opens = (folder: string) => ({ to: "project", folder });
+  expect(landing([folder("C:\\two")], "co-authors")).toEqual(opens("C:\\two"));
+  expect(landing([file("C:\\two\\paper.yaml")], "co-authors")).toEqual(opens("C:\\two"));
+});
+
+test.each([
   // The engine reads numbers from one, and the form has its paper.
   ["a Markdown file", [file("C:\\t.md")], { to: "audit", paper: null, outputs: ["C:\\t.md"] }],
   [

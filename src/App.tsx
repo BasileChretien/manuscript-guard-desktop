@@ -9,6 +9,7 @@ import { AuditScreen } from "./audit/AuditScreen.tsx";
 import type { Audit } from "./audit/audit.ts";
 import type { Builds } from "./build/build.ts";
 import { Card } from "./card.tsx";
+import type { CoAuthors } from "./co-authors/co-authors.ts";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
 import { DropHere, Unknown, useDrops } from "./dropped/dropping.tsx";
@@ -37,6 +38,7 @@ interface Given {
   project: Project;
   builds: Builds;
   aiUses: AiUses;
+  coAuthors: CoAuthors;
   writing: Writing;
   assistant: Assistant;
   rounds: Rounds;
@@ -54,6 +56,7 @@ export function App({
   project,
   builds,
   aiUses,
+  coAuthors,
   writing,
   assistant,
   rounds,
@@ -101,15 +104,20 @@ export function App({
     go("project", { tool: null });
   };
   // What is said there changes with no word to this one, so it is asked as it is needed.
-  const form = () =>
-    at === "audit" && auditing
-      ? {
-          named: audit.isNamed(auditing),
-          again: comparing !== undefined && audit.said(auditing).again,
-        }
-      : null;
+  const place = () => {
+    if (coAuthors.here) return "co-authors";
+    if (at !== "audit" || !auditing) return null;
+    return {
+      named: audit.isNamed(auditing),
+      again: comparing !== undefined && audit.said(auditing).again,
+    };
+  };
   const take = (things: readonly Thing[]): boolean => {
-    const where = landing(things, form());
+    const where = landing(things, place());
+    if (where?.to === "co-authors") {
+      coAuthors.here?.take(where.files);
+      return true;
+    }
     if (where === null || (where.to !== "again" && !pages.includes(where.to))) return false;
     if (where.to === "project") openProject(where.folder);
     else if (where.to === "again") {
@@ -131,8 +139,8 @@ export function App({
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && at !== "start" ? "off" : "polite"}>
-          {over && <DropHere form={form()} />}
-          {ready && unknown && <Unknown form={form()} />}
+          {over && <DropHere place={place()} />}
+          {ready && unknown && <Unknown place={place()} />}
           {ready && at === "tools" && (
             <Tools
               capabilities={state.capabilities}
@@ -173,6 +181,7 @@ export function App({
               capabilities={state.capabilities}
               builds={builds}
               aiUses={aiUses}
+              coAuthors={coAuthors}
               writing={writing}
               assistant={assistant}
               providers={providers}

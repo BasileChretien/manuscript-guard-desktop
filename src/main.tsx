@@ -8,6 +8,7 @@ import { AiUses } from "./ai-use/ai-use.ts";
 import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
 import { Builds } from "./build/build.ts";
+import { CoAuthors } from "./co-authors/co-authors.ts";
 import { Desk } from "./commands/desk.ts";
 import { LiveChecks } from "./engine/live.ts";
 import { Session } from "./engine/session.ts";
@@ -80,6 +81,7 @@ createRoot(root).render(
       project={project}
       builds={builds}
       aiUses={new AiUses(turns)}
+      coAuthors={new CoAuthors(turns)}
       writing={writing}
       assistant={assistant}
       rounds={rounds}

@@ -22,6 +22,7 @@ import { StandInStore } from "./letters.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   command,
   DOCUMENT,
   FILES,
@@ -121,6 +122,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
