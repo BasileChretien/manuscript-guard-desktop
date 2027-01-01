@@ -334,6 +334,20 @@ describe("a paper that is kept", () => {
     expect(app.files.make).toHaveBeenCalledTimes(3);
   });
 
+  test("the files of the last audit are not noted again after one that got no folder", async () => {
+    const app = await reviewing();
+    await run(app);
+    await app.ends({ json: FOUND });
+    await waitFor(() => expect(app.files.note).toHaveBeenCalledTimes(1));
+    // The person writes in its draft. Then the folder of the paper is not where it was.
+    app.files.make.mockRejectedValueOnce(new Error("no such folder"));
+    await run(app, 2);
+    await app.ends(NEITHER);
+    await run(app, 3);
+    expect(app.files.make).toHaveBeenCalledTimes(3);
+    expect(app.files.note).toHaveBeenCalledTimes(1);
+  });
+
   test("is asked about at once where the app still looks at what was saved there", async () => {
     const app = await reviewing();
     await run(app);

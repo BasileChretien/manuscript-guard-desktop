@@ -361,7 +361,10 @@ export class Audit {
     const { folder, values, tells } = audit;
     const more = { json: true, ...(tells && { [KNOWN.dry]: true }), ...places };
     const ended = this.desk.run(command, { folder, values, more });
-    this.#noting = ended.then(() => this.files.note()).catch(() => {});
+    // One that got no folder wrote nothing: what is there is of the audit before it, and can have been
+    // written in since.
+    const isMade = Object.keys(places).length > 0;
+    this.#noting = ended.then(() => (isMade ? this.files.note() : undefined)).catch(() => {});
   }
 
   /** Has the person save one of the files of this run. */
