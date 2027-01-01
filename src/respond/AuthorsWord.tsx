@@ -20,21 +20,12 @@ interface Given {
 }
 
 export function AuthorsWord({ asking, unsure }: Given) {
-  const { t } = useTranslation();
   const { sign } = asking;
-  const { filled, signed } = unsure;
   // An engine that has no such command asks for no word either.
-  if (!sign) return null;
-  // Nobody is asked to vouch for words that they are not shown.
-  if (filled === null) return signed ? null : <p>{t("respond.word.in_part")}</p>;
-  return <TheWord asking={{ ...asking, command: sign }} {...{ unsure }} words={filled} />;
+  return sign ? <TheWord asking={{ ...asking, command: sign }} {...{ unsure }} /> : null;
 }
 
-function TheWord({
-  asking,
-  words,
-  unsure: { finding, nearest, signed },
-}: Given & { words: string }) {
+function TheWord({ asking, unsure: { finding, filled: words, nearest, signed } }: Given) {
   const { t } = useTranslation();
   const { command, sent, root, use } = asking;
   const [isAsked, setAsked] = useState(false);

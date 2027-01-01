@@ -69,7 +69,8 @@ export const against = (code: string, message: string, context: string | null = 
 
 /** That the engine cannot be sure whether the words of a change are new. */
 export const unsure = (otherwise: object = {}) => ({
-  ...{ why: "signs", nearest: "We counted cases twice.", finding: "G13/round-1/0123456789ab" },
+  ...{ why: "signs", filled: "We counted each case twice.", nearest: "We counted cases twice." },
+  ...{ finding: "G13/round-1/0123456789ab" },
   ...{ signed: null, ...otherwise },
 });
 
