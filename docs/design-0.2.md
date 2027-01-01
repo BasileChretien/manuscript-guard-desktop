@@ -547,7 +547,8 @@ A page of the project, "Answer the reviewers". It needs no AI and no key.
      nothing is written, and the page shows their words beside those that are typed.
    - What is typed and not saved is kept in the app's own folder, as unsaved text is, and the list says
      which points have such words. Where a point is no longer in the round, its words are shown until the
-     person drops them.
+     person drops them. What is saved or dropped goes from that folder. Where another program has its file
+     at that moment, the page says so until it is gone, as it does of a letter.
    - A point can be added and taken out, and a change taken out of those that an answer claims. A claim is
      made from the text, where its words are.
 

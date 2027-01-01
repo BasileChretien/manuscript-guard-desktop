@@ -94,6 +94,18 @@ pub fn answers_keep(
     keep(&folder(&app, &ANSWERS)?, &copy(&ANSWERS, project, answers)).map_err(not_kept)
 }
 
+/// What another program had when the answers there are now were kept, one of which may be over since. The
+/// window asks again until it is gone.
+#[tauri::command(async)]
+pub fn answers_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &ANSWERS)?, &project, ANSWERS.file)).map_err(not_kept)
+}
+
 /// All of it is in the project, or the person wants none of it.
 #[tauri::command(async)]
 pub fn answers_drop(

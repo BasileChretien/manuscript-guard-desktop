@@ -8,11 +8,12 @@ import { useTranslation } from "react-i18next";
 import { PathInput, TextInput } from "../commands/FieldInput.tsx";
 import { pathFrom } from "../commands/paths.ts";
 import { Failed } from "../project/Failed.tsx";
-import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
+import { EngineText, OutsideText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { wrongPath } from "./asking.tsx";
 import type { Division } from "./division.ts";
 import type { Fault, JournalLetter } from "./journal-letter.ts";
+import { OnDisk } from "./OnDisk.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { Sure } from "./Sure.tsx";
 import type { Round } from "./told.ts";
@@ -31,7 +32,7 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(letter.subscribe, () => letter.state);
   const [isAsked, setAsked] = useState(false);
-  const { doing, division, entered, failed, unread, notKept, notGone, earlier, elsewhere } = state;
+  const { doing, division, entered, failed, unread, notGone, earlier, elsewhere } = state;
   const isThere = division !== null;
   const { lead, title, done, ask } = useLead(isThere, entered !== null);
   // How the last one went is not said again to who comes back.
@@ -84,19 +85,7 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
           {t("respond.letter.title")}
         </h2>
       )}
-      {notKept !== null && <OnDisk says="not_kept" quoted={notKept} />}
-      {notGone !== null && (
-        <OnDisk says={isThere ? "older_not_removed" : "not_removed"} quoted={notGone} />
-      )}
-      {earlier !== null && <OnDisk says="earlier_not_removed" quoted={earlier} />}
-      {elsewhere.map(({ project, said, isOver }) => (
-        <OnDisk
-          key={project}
-          says={isOver ? "elsewhere_not_removed" : "elsewhere_earlier_not_removed"}
-          folder={project}
-          quoted={said}
-        />
-      ))}
+      <OnDisk of="letter" state={state} isThere={isThere} />
       {unread && (
         <>
           <p className="wrong">
@@ -153,31 +142,6 @@ export function LetterFromJournal({ letter, round, waits, choose }: Given) {
         </>
       )}
     </>
-  );
-}
-
-/** What is not as it is to be with what is kept on this computer, with what Windows says. */
-function OnDisk({
-  says,
-  folder,
-  quoted,
-}: {
-  says:
-    | "not_kept"
-    | "not_removed"
-    | "older_not_removed"
-    | "earlier_not_removed"
-    | "elsewhere_not_removed"
-    | "elsewhere_earlier_not_removed";
-  folder?: string;
-  quoted: string;
-}) {
-  const { t } = useTranslation();
-  return (
-    <p className="wrong">
-      {t(`respond.letter.${says}`)} {folder && <PersonText>{folder} </PersonText>}
-      <OutsideText>{quoted}</OutsideText>
-    </p>
   );
 }
 
