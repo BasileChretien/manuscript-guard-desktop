@@ -33,6 +33,7 @@ import {
   returned,
   SOME_ANSWERED,
 } from "../support/co-authors.ts";
+import { HAS_PANDOC } from "../support/pandoc.ts";
 import { panelOf } from "../support/panel-answers.ts";
 
 const AUTHORS = `schema: manuscript-guard/authors/1
@@ -158,85 +159,103 @@ test("this engine can say what is in a file before it records it, so there is su
   expect(checksIn((await engine.client.capabilities()) as Capabilities)).toBe(true);
 });
 
-test("pages are made for those that are ticked and for nobody else", async () => {
-  expect(standing().refused).toBeNull();
-  expect(standing().counts?.items).toBeGreaterThan(0);
-  expect(standing().people.map(({ by, page }) => [by, page])).toEqual([
-    [ADA, null],
-    [BLAISE, null],
-    ["Cleo Third", null],
-  ]);
-  expect(people.state.approvals).toHaveLength(3);
-  people.tick([BLAISE, ADA]);
-  await people.make();
-  expect(made().refused).toBeNull();
-  expect(made().pages.map(({ by }) => by)).toEqual([ADA, BLAISE]);
-  for (const { path: file } of made().pages) expect(existsSync(file)).toBe(true);
-  expect(one(ADA)?.page).toMatchObject({ there: true, asks_now: true });
-  expect(one("Cleo Third")?.page).toBeNull();
-  // The tests of the page have an engine of their own: what that says, this one says by the same names.
-  expect(namesIn(made())).toMatchObject(namesIn(PAGES) as object);
-  expect(namesIn(people.state.approvals)).toMatchObject(namesIn(APPROVALS) as object);
-});
+test.skipIf(!HAS_PANDOC)(
+  "pages are made for those that are ticked and for nobody else",
+  async () => {
+    expect(standing().refused).toBeNull();
+    expect(standing().counts?.items).toBeGreaterThan(0);
+    expect(standing().people.map(({ by, page }) => [by, page])).toEqual([
+      [ADA, null],
+      [BLAISE, null],
+      ["Cleo Third", null],
+    ]);
+    expect(people.state.approvals).toHaveLength(3);
+    people.tick([BLAISE, ADA]);
+    await people.make();
+    expect(made().refused).toBeNull();
+    expect(made().pages.map(({ by }) => by)).toEqual([ADA, BLAISE]);
+    for (const { path: file } of made().pages) expect(existsSync(file)).toBe(true);
+    expect(one(ADA)?.page).toMatchObject({ there: true, asks_now: true });
+    expect(one("Cleo Third")?.page).toBeNull();
+    // The tests of the page have an engine of their own: what that says, this one says by the same names.
+    expect(namesIn(made())).toMatchObject(namesIn(PAGES) as object);
+    expect(namesIn(people.state.approvals)).toMatchObject(namesIn(APPROVALS) as object);
+  },
+);
 
-test("a file from a page made here is shown as such, and recorded once it is agreed to", async () => {
-  const before = record();
-  await people.bring([saved(pageOf(ADA), "wrong")]);
-  const [file] = shown().files;
-  expect(shown()).toMatchObject({ refused: null, written: false });
-  expect(file).toMatchObject({ by: ADA, says_by: ADA, author: true, orcid_differs: false });
-  expect(file?.page).toMatchObject({ built_for: ADA, asks_now: true });
-  expect(file?.answers.every(({ became }) => became === "counts")).toBe(true);
-  expect(file?.comments[0]?.filed).toMatchObject([{ text: "Which ones?" }]);
-  expect(record()).toEqual(before);
-  await people.record();
-  expect(people.state.came).toMatchObject({ went: "recorded", look: { written: true } });
-  expect(record()).not.toEqual(before);
-  expect(one(ADA)?.answers.wrong).toBe(file?.answers.length);
-  expect(one(ADA)?.comments).toEqual({ filed: 1, open: 1 });
-  expect(standing().flags.map(({ by, from_page }) => [by, from_page])).toContainEqual([ADA, true]);
-  const said = returned({ comments: file?.comments ?? [] });
-  expect(namesIn(shown())).toMatchObject(namesIn(lookAs({ files: [said] })) as object);
-  expect(namesIn(standing())).toMatchObject(
-    namesIn({ ...SOME_ANSWERED, flags: SOME_ANSWERED.flags.slice(0, 1) }) as object,
-  );
-});
+test.skipIf(!HAS_PANDOC)(
+  "a file from a page made here is shown as such, and recorded once it is agreed to",
+  async () => {
+    const before = record();
+    await people.bring([saved(pageOf(ADA), "wrong")]);
+    const [file] = shown().files;
+    expect(shown()).toMatchObject({ refused: null, written: false });
+    expect(file).toMatchObject({ by: ADA, says_by: ADA, author: true, orcid_differs: false });
+    expect(file?.page).toMatchObject({ built_for: ADA, asks_now: true });
+    expect(file?.answers.every(({ became }) => became === "counts")).toBe(true);
+    expect(file?.comments[0]?.filed).toMatchObject([{ text: "Which ones?" }]);
+    expect(record()).toEqual(before);
+    await people.record();
+    expect(people.state.came).toMatchObject({ went: "recorded", look: { written: true } });
+    expect(record()).not.toEqual(before);
+    expect(one(ADA)?.answers.wrong).toBe(file?.answers.length);
+    expect(one(ADA)?.comments).toEqual({ filed: 1, open: 1 });
+    expect(standing().flags.map(({ by, from_page }) => [by, from_page])).toContainEqual([
+      ADA,
+      true,
+    ]);
+    const said = returned({ comments: file?.comments ?? [] });
+    expect(namesIn(shown())).toMatchObject(namesIn(lookAs({ files: [said] })) as object);
+    expect(namesIn(standing())).toMatchObject(
+      namesIn({ ...SOME_ANSWERED, flags: SOME_ANSWERED.flags.slice(0, 1) }) as object,
+    );
+  },
+);
 
-test("one that was changed to look as if it came from another page is not taken", async () => {
-  const before = record();
-  await people.bring([saved(pageOf(BLAISE), "ok", { token: pageOf(ADA).token })]);
-  expect(shown().refused?.code).toBe("not-its-page");
-  await people.record();
-  expect(record()).toEqual(before);
-});
+test.skipIf(!HAS_PANDOC)(
+  "one that was changed to look as if it came from another page is not taken",
+  async () => {
+    const before = record();
+    await people.bring([saved(pageOf(BLAISE), "ok", { token: pageOf(ADA).token })]);
+    expect(shown().refused?.code).toBe("not-its-page");
+    await people.record();
+    expect(record()).toEqual(before);
+  },
+);
 
-test("one that names no page made here is shown as only claiming the name", async () => {
-  await people.bring([saved(pageOf(BLAISE), "ok", { bundle: "made elsewhere" })]);
-  expect(shown().refused).toBeNull();
-  expect(shown().files[0]).toMatchObject({ says_by: BLAISE, page: null });
-  await people.record();
-  expect(people.state.came?.went).toBe("recorded");
-  expect(one(BLAISE)?.not_from_a_page).toBe(one(BLAISE)?.answers.ok);
-  expect(one(ADA)?.not_from_a_page).toBe(0);
-});
+test.skipIf(!HAS_PANDOC)(
+  "one that names no page made here is shown as only claiming the name",
+  async () => {
+    await people.bring([saved(pageOf(BLAISE), "ok", { bundle: "made elsewhere" })]);
+    expect(shown().refused).toBeNull();
+    expect(shown().files[0]).toMatchObject({ says_by: BLAISE, page: null });
+    await people.record();
+    expect(people.state.came?.went).toBe("recorded");
+    expect(one(BLAISE)?.not_from_a_page).toBe(one(BLAISE)?.answers.ok);
+    expect(one(ADA)?.not_from_a_page).toBe(0);
+  },
+);
 
-test("what changed since it was shown is not recorded, and is shown as it is now", async () => {
-  const page = pageOf(BLAISE);
-  await people.bring([saved(page, "unsure")]);
-  expect(shown().files[0]?.answers[0]?.replaces).toMatchObject({ status: "ok" });
-  const before = record();
-  const [item] = page.items;
-  // The same file, in which there is another answer by now.
-  const other = { ...item, status: "unsure", note: "no", at: "2026-12-29T09:00:00+09:00" };
-  saved(page, "unsure", { answers: [other] });
-  await people.record();
-  expect(people.state.came?.went).toBe("changed");
-  expect(record()).toEqual(before);
-  expect(shown().files[0]?.answers).toMatchObject([{ note: "no" }]);
-  await people.record();
-  expect(people.state.came?.went).toBe("recorded");
-  expect(record()).not.toEqual(before);
-});
+test.skipIf(!HAS_PANDOC)(
+  "what changed since it was shown is not recorded, and is shown as it is now",
+  async () => {
+    const page = pageOf(BLAISE);
+    await people.bring([saved(page, "unsure")]);
+    expect(shown().files[0]?.answers[0]?.replaces).toMatchObject({ status: "ok" });
+    const before = record();
+    const [item] = page.items;
+    // The same file, in which there is another answer by now.
+    const other = { ...item, status: "unsure", note: "no", at: "2026-12-29T09:00:00+09:00" };
+    saved(page, "unsure", { answers: [other] });
+    await people.record();
+    expect(people.state.came?.went).toBe("changed");
+    expect(record()).toEqual(before);
+    expect(shown().files[0]?.answers).toMatchObject([{ note: "no" }]);
+    await people.record();
+    expect(people.state.came?.went).toBe("recorded");
+    expect(record()).not.toEqual(before);
+  },
+);
 
 test("a file that is no file of answers is refused with why, and there is nothing to agree to", async () => {
   const file = join(home, "other.json");
@@ -256,27 +275,30 @@ async function comments() {
   return said.comments;
 }
 
-test("a comment that came back is on record with its words and its place, until its paragraph is changed", async () => {
-  const [hers] = (await comments()).filter(({ commenter }) => commenter === ADA);
-  expect(hers).toMatchObject({ document: "manuscript", counts: { raised: 1, open: 1 } });
-  const [asked] = hers?.raised ?? [];
-  expect(asked).toMatchObject({
-    ...{ finding: "Which ones?", anchored: "the same questions", block: "paragraph" },
-    ...{ on_the_page: true, resolved_in_word: false, answered: false, answer: null },
-    ...{ paragraph: "as-filed", replies: [] },
-  });
-  const main = path("manuscript/main.md");
-  const text = readFileSync(main, "utf8");
-  const line = text.split("\n").findIndex((one) => one.includes("the same questions")) + 1;
-  expect(asked?.at).toEqual({ file: "manuscript/main.md", line });
-  expect(asked?.findings.map(({ code }) => code)).toEqual(["comment-unanswered"]);
-  // The tests of the page have an engine of their own, which says it by the same names.
-  expect(Object.keys(hers ?? {}).sort()).toEqual(Object.keys(commented()).sort());
-  expect(Object.keys(asked ?? {}).sort()).toEqual(Object.keys(comment()).sort());
-  writeFileSync(main, text.replace(SENTENCE, `${SENTENCE} They took ten minutes.`));
-  const [now] = (await comments()).filter(({ commenter }) => commenter === ADA);
-  expect(now?.raised[0]).toMatchObject({ paragraph: "changed", answered: false });
-});
+test.skipIf(!HAS_PANDOC)(
+  "a comment that came back is on record with its words and its place, until its paragraph is changed",
+  async () => {
+    const [hers] = (await comments()).filter(({ commenter }) => commenter === ADA);
+    expect(hers).toMatchObject({ document: "manuscript", counts: { raised: 1, open: 1 } });
+    const [asked] = hers?.raised ?? [];
+    expect(asked).toMatchObject({
+      ...{ finding: "Which ones?", anchored: "the same questions", block: "paragraph" },
+      ...{ on_the_page: true, resolved_in_word: false, answered: false, answer: null },
+      ...{ paragraph: "as-filed", replies: [] },
+    });
+    const main = path("manuscript/main.md");
+    const text = readFileSync(main, "utf8");
+    const line = text.split("\n").findIndex((one) => one.includes("the same questions")) + 1;
+    expect(asked?.at).toEqual({ file: "manuscript/main.md", line });
+    expect(asked?.findings.map(({ code }) => code)).toEqual(["comment-unanswered"]);
+    // The tests of the page have an engine of their own, which says it by the same names.
+    expect(Object.keys(hers ?? {}).sort()).toEqual(Object.keys(commented()).sort());
+    expect(Object.keys(asked ?? {}).sort()).toEqual(Object.keys(comment()).sort());
+    writeFileSync(main, text.replace(SENTENCE, `${SENTENCE} They took ten minutes.`));
+    const [now] = (await comments()).filter(({ commenter }) => commenter === ADA);
+    expect(now?.raised[0]).toMatchObject({ paragraph: "changed", answered: false });
+  },
+);
 
 /** Her comment as the page has it, which an answer is written for. */
 function asked() {
@@ -286,47 +308,59 @@ function asked() {
   return one;
 }
 
-test("what was done about a comment is in its record, and at once on the page", async () => {
-  await panel.wrote.look(paper);
-  const { file } = asked().mark;
-  const words = 'We name them now: "age" and 性別.';
-  expect(await panel.answers.write(paper, asked(), { kind: "done", words })).toBe(true);
-  expect(asked().raised).toMatchObject({ answered: true, answer: { resolution: words } });
-  // The engine says the same when it reads the record again.
-  const now = (await comments()).find((one) => one.file === file);
-  expect(now).toMatchObject({ counts: { raised: 1, open: 0 }, digest: asked().record.digest });
-  expect(now?.raised[0]).toMatchObject({ answered: true, findings: [] });
-  expect(now?.raised[0]?.answer).toEqual(asked().raised.answer);
-});
+test.skipIf(!HAS_PANDOC)(
+  "what was done about a comment is in its record, and at once on the page",
+  async () => {
+    await panel.wrote.look(paper);
+    const { file } = asked().mark;
+    const words = 'We name them now: "age" and 性別.';
+    expect(await panel.answers.write(paper, asked(), { kind: "done", words })).toBe(true);
+    expect(asked().raised).toMatchObject({ answered: true, answer: { resolution: words } });
+    // The engine says the same when it reads the record again.
+    const now = (await comments()).find((one) => one.file === file);
+    expect(now).toMatchObject({ counts: { raised: 1, open: 0 }, digest: asked().record.digest });
+    expect(now?.raised[0]).toMatchObject({ answered: true, findings: [] });
+    expect(now?.raised[0]?.answer).toEqual(asked().raised.answer);
+  },
+);
 
-test("why one is left is written with the name of who decides it, in place of that", async () => {
-  await panel.answers.askAuthors(paper);
-  const by = panel.answers.state.authors?.list?.find(({ name }) => name === BLAISE)?.as ?? "";
-  const left = { kind: "leave", words: "The form lists them.", by } as const;
-  expect(await panel.answers.write(paper, asked(), left)).toBe(true);
-  expect(asked().raised.answer).toMatchObject({
-    ...{ resolution: null, overridden: left.words, overridden_by: BLAISE },
-  });
-});
+test.skipIf(!HAS_PANDOC)(
+  "why one is left is written with the name of who decides it, in place of that",
+  async () => {
+    await panel.answers.askAuthors(paper);
+    const by = panel.answers.state.authors?.list?.find(({ name }) => name === BLAISE)?.as ?? "";
+    const left = { kind: "leave", words: "The form lists them.", by } as const;
+    expect(await panel.answers.write(paper, asked(), left)).toBe(true);
+    expect(asked().raised.answer).toMatchObject({
+      ...{ resolution: null, overridden: left.words, overridden_by: BLAISE },
+    });
+  },
+);
 
-test("an answer that is taken back leaves nothing of itself in the record", async () => {
-  const { file } = asked().mark;
-  expect(await panel.answers.write(paper, asked(), { kind: "back" })).toBe(true);
-  expect(asked().raised).toMatchObject({ answered: false, answer: null });
-  const text = readFileSync(path(file), "utf8");
-  for (const one of ["The form lists them.", "We name them now", "overridden", "resolution"])
-    expect(text).not.toContain(one);
-  expect(text).toContain("Which ones?");
-});
+test.skipIf(!HAS_PANDOC)(
+  "an answer that is taken back leaves nothing of itself in the record",
+  async () => {
+    const { file } = asked().mark;
+    expect(await panel.answers.write(paper, asked(), { kind: "back" })).toBe(true);
+    expect(asked().raised).toMatchObject({ answered: false, answer: null });
+    const text = readFileSync(path(file), "utf8");
+    for (const one of ["The form lists them.", "We name them now", "overridden", "resolution"])
+      expect(text).not.toContain(one);
+    expect(text).toContain("Which ones?");
+  },
+);
 
-test("an answer to a record that somebody changed since is not written, and is said not to be", async () => {
-  await panel.wrote.look(paper);
-  const one = asked();
-  const theirs = `${readFileSync(path(one.mark.file), "utf8")}# looked at on Monday\n`;
-  writeFileSync(path(one.mark.file), theirs);
-  expect(await panel.answers.write(paper, one, { kind: "done", words: "Mine." })).toBe(false);
-  expect(readFileSync(path(one.mark.file), "utf8")).toBe(theirs);
-  await expect
-    .poll(() => panel.answers.state.last?.how, { timeout: 100_000 })
-    .toMatchObject({ kind: "refused", why: "changed" });
-});
+test.skipIf(!HAS_PANDOC)(
+  "an answer to a record that somebody changed since is not written, and is said not to be",
+  async () => {
+    await panel.wrote.look(paper);
+    const one = asked();
+    const theirs = `${readFileSync(path(one.mark.file), "utf8")}# looked at on Monday\n`;
+    writeFileSync(path(one.mark.file), theirs);
+    expect(await panel.answers.write(paper, one, { kind: "done", words: "Mine." })).toBe(false);
+    expect(readFileSync(path(one.mark.file), "utf8")).toBe(theirs);
+    await expect
+      .poll(() => panel.answers.state.last?.how, { timeout: 100_000 })
+      .toMatchObject({ kind: "refused", why: "changed" });
+  },
+);
