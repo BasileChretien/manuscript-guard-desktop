@@ -6,7 +6,14 @@ import { fieldsOf } from "../commands/form.ts";
 import { samePath } from "../commands/paths.ts";
 import type { Capabilities } from "../engine/capabilities.ts";
 import type { NotDone } from "../panel/models.ts";
-import { type Engine, isUnanswered, OfPaper, type Read, type Whose } from "../project/of-paper.ts";
+import {
+  type Engine,
+  type Followed,
+  isUnanswered,
+  OfPaper,
+  type Read,
+  type Whose,
+} from "../project/of-paper.ts";
 import { type Approving, approvingOf, type Signing, signingOf } from "./assented.ts";
 
 /** The arguments of `approve` and `sign` that the page gives by name. */
@@ -70,6 +77,15 @@ export class AssentsOf extends OfPaper<AssentState> {
     });
   }
 
+  /** The person comes to the page. It can be another one than before, so nobody is chosen: each says who
+   * they are. What was typed stays. */
+  override enter(project: Followed): () => void {
+    const all = Object.entries(this.state.drafts);
+    const drafts = Object.fromEntries(all.map(([of, draft]) => [of, { ...draft, as: null }]));
+    this.become({ drafts });
+    return super.enter(project);
+  }
+
   /** The person fills something in. */
   fill(of: string, draft: Draft): void {
     const shown = printOf(this.state, of);
@@ -92,8 +108,10 @@ export class AssentsOf extends OfPaper<AssentState> {
     const { now } = await this.read("run");
     const last: Last = { of, name, ...wentHow(asked, done, now) };
     this.#unsure = isNotKnown(last) ? { asked, done } : null;
-    // What was filled in since the press is no part of it, and stays.
-    const isAll = last.kind === "given" && this.state.drafts[of] === draft;
+    // What was filled in since the press is no part of it, and stays. Who left and came back filled nothing in.
+    const left = this.state.drafts[of];
+    const isLeft = left === draft || (left?.as === null && left.note === draft?.note);
+    const isAll = last.kind === "given" && isLeft;
     const { [of]: _, ...others } = this.state.drafts;
     this.become({ ...now, doing: null, last, ...(isAll && { drafts: others }) });
   }
