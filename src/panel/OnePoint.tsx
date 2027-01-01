@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import { OutsideText, PersonText } from "../quoted.tsx";
 import { type Answering, AnswerPoint } from "./AnswerPoint.tsx";
+import { AskedFor, type Worded } from "./Asked.tsx";
 import { Checked } from "./Checked.tsx";
 import {
   type Answer,
@@ -21,13 +22,20 @@ const OPEN = "open-major-finding";
 export interface PointsGiven extends Answering {
   /** Whether the engine could look for a point's words in the paper as it is printed. */
   isPrinted: boolean;
+  /** The wordings they ask for, at their place in the text. */
+  worded: Worded;
 }
 
 /** How it is marked: a major point with no answer is what stops a submission. */
 export const toneOf = ({ severity, answered }: Raised) =>
   severity === "major" && !answered ? "fail" : "info";
 
-export function OnePoint({ point, isPrinted, ...answering }: { point: Point } & PointsGiven) {
+export function OnePoint({
+  point,
+  isPrinted,
+  worded,
+  ...answering
+}: { point: Point } & PointsGiven) {
   const { t } = useTranslation();
   const { raised, who, role, others } = point;
   const { severity, finding, quote, where, missing, ask, edits, answered, answer } = raised;
@@ -71,7 +79,7 @@ export function OnePoint({ point, isPrinted, ...answering }: { point: Point } & 
         </p>
       )}
       {ask !== null && <p>{t(`wrote.asks.${ask}`)}</p>}
-      {edits.length > 0 && <Edits edits={edits} />}
+      {edits.length > 0 && <AskedFor point={point} worded={worded} {...answering} />}
       {isDue && <p>{t("wrote.due")}</p>}
       {answer && <Answered answer={answer} />}
       <AnswerPoint point={point} standing={standing} {...answering} />
@@ -100,24 +108,6 @@ function Stands({ standing, filed, today }: { standing: Standing; filed: Looked;
           <PersonText>{[...places].join("; ")}</PersonText>
         </p>
       )}
-    </>
-  );
-}
-
-function Edits({ edits }: { edits: readonly { old: string; new: string }[] }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <p>{t("wrote.edits")}</p>
-      <ul className="parts">
-        {edits.map((one) => (
-          <li key={`${one.old} ${one.new}`}>
-            {t("wrote.edit_old")} <OutsideText>{one.old}</OutsideText>
-            <br />
-            {t("wrote.edit_new")} <OutsideText>{one.new}</OutsideText>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }

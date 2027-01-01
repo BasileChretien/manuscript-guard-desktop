@@ -10,6 +10,7 @@ import type { Finding } from "../findings/findings.ts";
 import { OneFinding } from "../findings/OneFinding.tsx";
 import { Pick as Choice } from "../pick.tsx";
 import { EngineText, ModelText, PersonText } from "../quoted.tsx";
+import type { Around } from "../write/around.ts";
 import type { Led } from "../write/open-text.ts";
 import type { Paper } from "../write/paper.ts";
 import { NotGiven } from "./NotGiven.tsx";
@@ -21,6 +22,7 @@ import {
   type Offer,
   type Proposals,
   piecesOf,
+  type Taking,
   wordsOf,
 } from "./proposals.ts";
 
@@ -132,7 +134,11 @@ function One({ offer, proposals, text, write }: ProposedGiven & { offer: Offer }
         </p>
       )}
       {own === null ? (
-        <Differences offer={offer} proposals={proposals} isBusy={isBusy} />
+        <Differences
+          taking={offer}
+          tick={(part, isTaken) => proposals.tick(id, part, isTaken)}
+          isBusy={isBusy}
+        />
       ) : (
         <TextInput
           label={t("assistant.proposed.own")}
@@ -215,7 +221,7 @@ export function Shows({ lead, says, write }: ShowsGiven) {
 }
 
 /** What the engine found in the change, which stands above it. */
-function Report({ findings, folder }: { findings: readonly Finding[]; folder: string }) {
+export function Report({ findings, folder }: { findings: readonly Finding[]; folder: string }) {
   const { t } = useTranslation();
   if (findings.length === 0) return null;
   return (
@@ -237,24 +243,38 @@ function Report({ findings, folder }: { findings: readonly Finding[]; folder: st
   );
 }
 
+/** Whose words come, as they are marked: a model's, unless another wrote them. */
+type Words = typeof ModelText;
+
+interface ChangeGiven {
+  pieces: readonly Part[];
+  /** Whether the person wrote what comes. */
+  isOwn: boolean;
+  Theirs?: Words;
+  /** The rest of its paragraph, where that is known. */
+  around?: Around | null;
+}
+
 /** The passage as it is and as it would be. What goes is struck through and what comes is underlined,
  * which the page says, and a screen reader hears before each. */
-export function Change({ pieces, isOwn }: { pieces: readonly Part[]; isOwn: boolean }) {
+export function Change({ pieces, isOwn, Theirs = ModelText, around = null }: ChangeGiven) {
   const { t } = useTranslation();
   return (
     <>
       <p className="legend">{t("assistant.proposed.legend")}</p>
       <blockquote className="changed" dir="auto">
+        {around && <PersonText>{around.before}</PersonText>}
         {pieces.map((one, at) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: they are the pieces of one text, in order
-          <Piece key={at} piece={one} isOwn={isOwn} />
+          <Piece key={at} piece={one} Comes={isOwn ? PersonText : Theirs} />
         ))}
+        {around && <PersonText>{around.after}</PersonText>}
       </blockquote>
     </>
   );
 }
 
-function Piece({ piece: { was, now }, isOwn }: { piece: Part; isOwn: boolean }) {
+function Piece({ piece: { was, now }, Comes }: { piece: Part; Comes: Words }) {
   if (was === now) return <PersonText>{was}</PersonText>;
   return (
     <>
@@ -267,7 +287,7 @@ function Piece({ piece: { was, now }, isOwn }: { piece: Part; isOwn: boolean }) 
       {now !== "" && (
         <ins>
           <Said as="comes" />
-          {isOwn ? <PersonText>{visible(now)}</PersonText> : <ModelText>{visible(now)}</ModelText>}
+          <Comes>{visible(now)}</Comes>
         </ins>
       )}
     </>
@@ -283,14 +303,16 @@ function Said({ as }: { as: "goes" | "comes" }) {
 const visible = (text: string): string => (/\S/.test(text) ? text : text.replaceAll("\n", "↵\n"));
 
 /** Each difference, to be taken or not, where there are several. */
-function Differences({
-  offer: { proposal, left },
-  proposals,
+export function Differences({
+  taking: { proposal, left },
+  tick,
   isBusy,
+  Theirs = ModelText,
 }: {
-  offer: Offer;
-  proposals: Proposals;
+  taking: Taking;
+  tick: (part: number, isTaken: boolean) => void;
   isBusy: boolean;
+  Theirs?: Words;
 }) {
   const { t } = useTranslation();
   const places = differencesOf(proposal);
@@ -307,11 +329,11 @@ function Differences({
                 type="checkbox"
                 checked={!left.includes(at)}
                 aria-disabled={isBusy}
-                onChange={({ target }) => proposals.tick(proposal.id, at, target.checked)}
+                onChange={({ target }) => tick(at, target.checked)}
               />
               <span>
-                <Side as="goes" text={part.was} />
-                <Side as="comes" text={part.now} />
+                <Side as="goes" text={part.was} Of={PersonText} />
+                <Side as="comes" text={part.now} Of={Theirs} />
               </span>
             </label>
           )
@@ -321,19 +343,14 @@ function Differences({
   );
 }
 
-function Side({ as, text }: { as: "goes" | "comes"; text: string }) {
+function Side({ as, text, Of }: { as: "goes" | "comes"; text: string; Of: Words }) {
   const { t } = useTranslation();
   if (text === "") return null;
+  const Mark = as === "goes" ? "del" : "ins";
   const words: ReactNode = /\S/.test(text) ? (
-    as === "goes" ? (
-      <del>
-        <PersonText>{text}</PersonText>
-      </del>
-    ) : (
-      <ins>
-        <ModelText>{text}</ModelText>
-      </ins>
-    )
+    <Mark>
+      <Of>{text}</Of>
+    </Mark>
   ) : (
     t("assistant.proposed.blank")
   );
@@ -380,7 +397,7 @@ function For({
 }
 
 /** Why the change is not in the text, though the person accepted it. */
-function NotDone({
+export function NotDone({
   trouble,
   text,
   write,

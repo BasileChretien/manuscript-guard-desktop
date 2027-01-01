@@ -14,7 +14,7 @@ import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
 import { Panel } from "./panel/panel.ts";
 import { joinsNext } from "./project/next.ts";
-import { Project } from "./project/project.ts";
+import { Project, rootOf } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
 import { Rounds } from "./respond/rounds.ts";
@@ -64,6 +64,11 @@ const rounds = new Rounds(turns, {
 const panel = new Panel(turns, providers, {
   answers: tauriPanelAnswers,
   reading: { text: session.text, edit, store: tauriPanelReadings },
+  // The text of the project that is open is the one on the screen, whichever of its folders is named.
+  wordings: {
+    engine: session,
+    papers: (folder) => writing.of(rootOf(project.state, folder) ?? folder),
+  },
 });
 tauriClosing(async () => {
   await Promise.all([

@@ -1476,6 +1476,48 @@
       "left": "You typed this for a point that is no longer in the records, and it is not saved:"
     }
   },
+  "wording": {
+    "says": "Some points of this round ask for other words. Where the engine can put them in, the change is shown in its paragraph. If you accept it, it is saved in the file at once, and the reader’s record says that it answers the point. If you refuse it, nothing is written, and the point still needs your answer.",
+    "look": "Show where these go in the text",
+    "looking": "The engine is looking for the place of each in the text.",
+    "failed": "The engine could not say where these go in the text.",
+    "look_again": "Look again",
+    "left_out": "Of these readings, the engine gives no wording:",
+    "unread": {
+      "not-sealed": "(it was never sealed as this reader’s own words)",
+      "altered": "(it was changed since it was filed)",
+      "refused": "(the checks do not count it as a reading)"
+    },
+    "line": "line {{line, number}}",
+    "no_place": "This cannot be put in the text from here. The engine’s reason:",
+    "reads_so": "The text has these new words already.",
+    "still_open": "The point has no answer by that: say below what was done.",
+    "decided": "This point has its answer, so this is not offered. Take the answer back, and it is offered again where its words still stand.",
+    "not_offered": "The old words are in the text, and the engine offers no change to the file they are in. Change them there yourself, then answer this point.",
+    "added": "Another wording of this point was taken, and that is its answer. What you decide here is added to it.",
+    "own_help": "The engine checks your words as it does the reader’s.",
+    "unword": "Back to the words asked for",
+    "typed": "The words you typed for this change as it was shown before. They are kept nowhere else, so copy them if you want them.",
+    "accept_for": "Accept: {{words}}",
+    "save_and_accept_for": "Save and accept: {{words}}",
+    "refuse": "Refuse",
+    "refuse_for": "Refuse: {{words}}",
+    "see_and_open": "Open this paper, and see it in the text",
+    "doing": {
+      "taking": "Writing it in the text and in the reader’s record.",
+      "leaving": "Leaving it out."
+    },
+    "taken": {
+      "as proposed": "The change is in the text and saved, and the reader’s record says that it answers this point. Undo in the text gives the old words back, and leaves that answer as it is.",
+      "in part": "What you took of the change is in the text and saved, and the reader’s record says that it answers this point. Undo in the text gives the old words back, and leaves that answer as it is.",
+      "changed": "The change is in the text in your words and saved, and the reader’s record says that it answers this point. Undo in the text gives the old words back, and leaves that answer as it is."
+    },
+    "refused": "You refused this wording. Nothing was written, so the point still has no answer. It is offered again the next time the app is opened.",
+    "refused_in_answer": "You refused this wording. The text is as it was, and the answer to this point now says so.",
+    "moved": "Nothing was written. This paragraph is no longer as it was shown to you. Look at it as it is now, then answer again.",
+    "gone": "Nothing was written. The engine no longer held this change, and looks for its place again. Look at it as it is then, and answer again.",
+    "not-known": "The app cannot tell whether this was written. This page shows what the text and the reader’s record say once it has read them again."
+  },
   "models": {
     "title": "The models that read it",
     "says": "They are listed in the paper’s own settings, in paper.yaml. The engine writes a change there at once, and nothing is sent.",

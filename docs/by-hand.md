@@ -58,6 +58,13 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
 10. Close the app with those words in the form, open it again, and press **Show what they wrote**. The page
     says that what you typed is here again, and the form has it. Where you had chosen who decides, you are
     asked again.
+11. Where a point asks for other words, the change is shown in its paragraph, or the page says why it cannot
+    be put in. Press **See it in the text**: the words it changes are selected there. Go back to **Review
+    panel** and press **Accept**. The text has the new words, and the point has your answer. Press **Undo**
+    in the text and save: the old words are back, and the answer stays until you take it back.
+12. Before you accept another, change a word of its paragraph in another program. The page says that nothing
+    was written, and shows the paragraph as it is now. Press **Refuse** on one: nothing is written, and its
+    point has no answer.
 
 ## A person who reads
 

@@ -53,7 +53,7 @@ const KINDS = ["done", "leave"] as const;
 const NAMED = 80;
 
 /** The first words of a point, for the name of what is done to it. */
-function shortOf(finding: string): string {
+export function shortOf(finding: string): string {
   const line = finding.trim().split(/\s+/u).join(" ");
   const letters = [...line];
   return letters.length > NAMED ? `${letters.slice(0, NAMED).join("").trimEnd()}…` : line;

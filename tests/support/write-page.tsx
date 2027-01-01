@@ -25,6 +25,7 @@ import { StandInKeys } from "./keys.ts";
 import { noLetters } from "./letters.ts";
 import { panelParts } from "./panel-parts.ts";
 import { command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
+import { StandInOffers } from "./wordings.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
 export const CAPABLE = {
@@ -71,6 +72,8 @@ export async function opened(
   const providers = new Providers(session, new StandInKeys());
   const { edit, made } = editors();
   const writing = new Writing(session, folder.unsaved, folder.aside, live, edit);
+  const offers = new StandInOffers();
+  const wordings = { engine: offers, papers: (root: string) => writing.of(root) };
   const view = render(
     <App
       session={session}
@@ -86,7 +89,7 @@ export async function opened(
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(turns, providers, panelParts())}
+      panel={new Panel(turns, providers, panelParts({ wordings }))}
     />,
   );
   const user = userEvent.setup();
@@ -120,7 +123,7 @@ export async function opened(
   };
   return {
     ...{ view, user, button, press, runs, ends, editor, type, changes, shell, folder, made },
-    ...{ writing, assistant },
+    ...{ writing, assistant, offers },
   };
 }
 

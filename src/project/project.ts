@@ -1,7 +1,7 @@
 // The project that is open: what to do now, what the last check found, and how both follow the files.
 // The app looks at it when it is opened and each time a file in it changes.
 
-import { samePath } from "../commands/paths.ts";
+import { isWithin, samePath } from "../commands/paths.ts";
 import type { JobEvent, Outcome, RunningJob } from "../engine/client.ts";
 import { type Report, readReport } from "../findings/findings.ts";
 import { saidOf } from "../shell/audit-files.ts";
@@ -75,6 +75,12 @@ export const CLOSED: ProjectState = {
   failed: null,
   unwatched: null,
 };
+
+/** The own folder of the project that is open, where this folder is it or is in it. */
+export function rootOf({ folder, next }: ProjectState, named: string): string | null {
+  const root = next?.root ?? folder;
+  return root !== null && isWithin(named, root) ? root : null;
+}
 
 export class Project {
   /** The app's own turn with the engine, which gives way to the person's. */

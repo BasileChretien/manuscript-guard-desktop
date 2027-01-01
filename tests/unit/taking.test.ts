@@ -520,3 +520,22 @@ test.each([
   expect(changeTo(was, now)).toEqual(change);
   expect(was.slice(0, change.from) + change.text + was.slice(change.to)).toBe(now);
 });
+
+test("what a file says is read from it, and of one that is open it is what the screen has", async () => {
+  const { its, engine, shown } = await paper();
+  expect(await its.says(MAIN)).toBe(BEFORE);
+  // To ask for it opens nothing.
+  expect(its.state.open).toEqual([]);
+  engine.held.add(MORE);
+  expect(await its.says(MORE)).toBeNull();
+  await its.open(MAIN);
+  await its.enter();
+  shown().type(`${BEFORE}More.`);
+  expect(await its.says(MAIN)).toBe(`${BEFORE}More.`);
+});
+
+test("where another program has changed it since, what it says is what is there now", async () => {
+  const { its, engine } = await open();
+  engine.files.set(MAIN, AFTER);
+  expect(await its.says(MAIN)).toBe(AFTER);
+});

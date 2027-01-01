@@ -40,6 +40,16 @@ export function samePath(one: string, other: string): boolean {
   return plain(one) === plain(other);
 }
 
+/** Whether the one folder is the other, or in it. */
+export function isWithin(one: string, other: string): boolean {
+  for (let at: string | null = one; at !== null; ) {
+    if (samePath(at, other)) return true;
+    const up = folderOf(at);
+    at = up === null || samePath(up, at) ? null : up;
+  }
+  return false;
+}
+
 /** What a file or a folder is called. */
 export function calledIn(path: string): string {
   const plain = path.replace(/[\\/]+$/, "");

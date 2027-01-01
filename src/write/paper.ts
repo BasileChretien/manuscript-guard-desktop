@@ -193,6 +193,19 @@ export class Paper {
     return { kind: "not-opened", why: unopened?.file === file ? unopened.why : failed };
   }
 
+  /** What this file says: on the screen where it is open, or else as it is saved. `null` where it cannot
+   * be read. It is not opened by this. */
+  async says(file: string): Promise<string | null> {
+    const open = this.#state.open.find((one) => one.of.file === file);
+    if (open) {
+      // Nobody watches the folder of a project that is not open.
+      await this.look();
+      return open.text;
+    }
+    const got = await this.#parts.texts.read(this.root, file);
+    return got.kind === "given" ? got.value.text : null;
+  }
+
   /** Has the page show these words of a file when the person comes to it, or what they would take the place
    * of. */
   lead(file: string, words: string, passage?: string): Promise<Led> {

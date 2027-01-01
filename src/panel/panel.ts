@@ -27,6 +27,7 @@ import { Answers } from "./answers.ts";
 import { Models } from "./models.ts";
 import { type ForReading, Readings } from "./readings.ts";
 import { WhoReads } from "./who.ts";
+import { type ForWordings, Wordings } from "./wordings.ts";
 import { Wrote } from "./wrote.ts";
 
 interface Printed {
@@ -56,6 +57,7 @@ interface Given {
   /** Where what is typed for the points is kept until it is saved. */
   answers: ProjectStore;
   reading: ForReading;
+  wordings: ForWordings;
 }
 
 export interface PanelState {
@@ -73,6 +75,8 @@ export class Panel extends Store<PanelState> {
   readonly wrote: Wrote;
   /** What the authors answer to that. */
   readonly answers: Answers;
+  /** The wordings they ask for, which are taken or refused in the text. */
+  readonly wordings: Wordings;
   /** The reviewers of the round to come, and who reads as each. */
   readonly who: WhoReads;
   /** What people have read themselves and not finished. */
@@ -87,15 +91,21 @@ export class Panel extends Store<PanelState> {
     this.#providers = providers;
     this.models = new Models(engine, () => this.choose({}));
     this.wrote = new Wrote(engine, {
-      isHeld: () => this.answers.busy,
+      isHeld: () => this.answers.busy || this.wordings.busy,
       enters: (folder) => this.answers.enter(folder),
       heard: (folder, told) => {
         this.answers.heard(folder, told);
         this.readings.heard(folder, told);
+        this.wordings.heard(folder, told);
       },
     });
     const isHeld = () => this.held;
     this.answers = new Answers(engine, this.wrote, isHeld, given.answers);
+    this.wordings = new Wordings({
+      ...{ ...given.wordings, isHeld },
+      begins: () => void this.wrote.pause(),
+      ended: (folder) => void this.wrote.again(folder),
+    });
     this.readings = new Readings(engine, given.reading, {
       isHeld,
       filed: (folder) => {
@@ -119,7 +129,8 @@ export class Panel extends Store<PanelState> {
 
   /** Whether the engine does something for the page, so that nothing else can begin. */
   get held(): boolean {
-    const parts = [this.models, this.who, this.wrote, this.answers, this.readings];
+    const { models, who, wrote, answers, wordings, readings } = this;
+    const parts = [models, who, wrote, answers, wordings, readings];
     return this.busy || parts.some((one) => one.busy);
   }
 

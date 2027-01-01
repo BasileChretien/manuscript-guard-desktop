@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
-import { Project, RETRIED, type Said } from "../../src/project/project.ts";
+import { CLOSED, Project, RETRIED, rootOf, type Said } from "../../src/project/project.ts";
 
 const FRESH = { next: false, check: false };
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -713,4 +713,18 @@ describe("with an engine whose check also says what to do now", () => {
     expect(one.ran()).toEqual(["check", "check"]);
     expect(one.project.state).toMatchObject({ doing: null, old: FRESH, failed: null });
   });
+});
+
+test("a folder is of the open project where it is the one that was opened, the project's own, or in that", () => {
+  const folder = "C:/papers/one/manuscript";
+  const open = { ...CLOSED, folder };
+  expect(rootOf(CLOSED, folder)).toBeNull();
+  // What its own folder is can be unknown yet.
+  expect(rootOf(open, folder)).toBe(folder);
+  expect(rootOf(open, "C:/papers/one")).toBeNull();
+  const known = { ...open, next: { root: "C:/papers/one" } as never };
+  for (const one of [folder, "c:\\papers\\one", "C:/papers/one/review"]) {
+    expect(rootOf(known, one)).toBe("C:/papers/one");
+  }
+  expect(rootOf(known, "C:/papers/two")).toBeNull();
 });

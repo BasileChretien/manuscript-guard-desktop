@@ -127,6 +127,10 @@ folder, it stays there for as long as the app is installed. So does what the app
 you throw it away, type an answer for that paper or take one back. What you save is in the reader's file, in
 the paper's own folder.
 
+Words of your own that you type in the place of a wording that the panel asks for are kept in memory, and in
+no file of the app's. They are gone once you close the app. Once you accept the change, they are in the
+paper and in the reader's file.
+
 A paper that you read yourself for its review panel is read from its own folder, and nothing of it is sent.
 What you write as you read is copied to the app's private folder as you type: your name, the reviewer you
 read as, each point, the words of the paper it is about, your verdict, and what you say of the paper as a

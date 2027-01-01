@@ -15,6 +15,7 @@ import { analysed } from "../support/analysis.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { Lab } from "../support/lab.ts";
 import { StandInStore } from "../support/letters.ts";
+import { wordingParts } from "../support/wordings.ts";
 import { editors, type StandInEditor } from "../support/writing.ts";
 
 const WORDS = "The mean age was {{results.age.mean}} years, as others found [@smith2020].";
@@ -52,6 +53,7 @@ const pageOf = (): Panel => {
   return new Panel(turns, new Providers(turns, new StandInKeys()), {
     answers: new StandInStore(),
     reading: { text: engine.client.text, edit: stand.edit, store },
+    wordings: wordingParts().parts,
   });
 };
 const paper = (): PaperToRead => {
