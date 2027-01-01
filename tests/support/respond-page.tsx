@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 import { App } from "../../src/App.tsx";
+import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Builds, type Documents } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
@@ -19,7 +20,7 @@ import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
 import { panelParts } from "./panel-parts.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
-import { AI_USES, FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
+import { FILES, KEPT, noWriting, StandInShell } from "./shell.ts";
 
 /** What the engine says of the project at `ROOT`. */
 export const NEXT = {
@@ -58,6 +59,7 @@ export async function ready({
   };
   const project = new Project(turns, watcher);
   const providers = new Providers(session, new StandInKeys());
+  const rounds = new Rounds(turns, { text: session.text, store: letters, answers });
   const view = render(
     <App
       session={session}
@@ -65,8 +67,8 @@ export async function ready({
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
-      aiUses={AI_USES}
-      rounds={new Rounds(turns, { text: session.text, store: letters, answers })}
+      aiUses={new AiUses(turns)}
+      rounds={rounds}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
@@ -110,7 +112,8 @@ export async function ready({
   await ends("check", FOUND);
   // Only then is it watched under that name, and what was read before may have changed.
   if (root !== ROOT) await ends("next", { ...NEXT, root });
-  return { view, shell, user, press, sent, says, runs, ends, fails, prints, waits, hear, changes };
+  const asked = { sent, runs, says, ends, fails, prints, waits };
+  return { view, shell, rounds, user, press, ...asked, hear, changes };
 }
 
 /** The same, at the page where the reviewers are answered, once the rounds are read. */

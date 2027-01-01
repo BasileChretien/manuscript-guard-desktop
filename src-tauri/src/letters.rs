@@ -14,7 +14,9 @@ use engine_host::Fault;
 use tauri::{AppHandle, State};
 
 use crate::settings;
-use crate::unsaved::{Copy, Typed, Unsaved, called, keep, newest, not_kept, now, numbers, remove};
+use crate::unsaved::{
+    Copy, Typed, Unsaved, called, keep, newest, not_kept, now, numbers, remove, remove_older,
+};
 
 /// What is kept, one for each project.
 struct What {
@@ -61,6 +63,18 @@ pub fn letter_drop(
     remove(&called(&folder(&app, &LETTER)?, &project, LETTER.file)).map_err(not_kept)
 }
 
+/// What another program had when the letter there is now was kept: one that was thrown away before it, or
+/// an older state of it. The window asks again until it is gone.
+#[tauri::command(async)]
+pub fn letter_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &LETTER)?, &project, LETTER.file)).map_err(not_kept)
+}
+
 /// What was typed for the points of this project's rounds as the window gave it last, if there is any.
 #[tauri::command(async)]
 pub fn answers_held(
@@ -81,6 +95,18 @@ pub fn answers_keep(
 ) -> Result<(), Fault> {
     let _turn = unsaved.turn();
     keep(&folder(&app, &ANSWERS)?, &copy(&ANSWERS, project, answers)).map_err(not_kept)
+}
+
+/// What another program had when the answers there are now were kept, one of which may be over since. The
+/// window asks again until it is gone.
+#[tauri::command(async)]
+pub fn answers_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &ANSWERS)?, &project, ANSWERS.file)).map_err(not_kept)
 }
 
 /// All of it is in the project, or the person wants none of it.
@@ -116,6 +142,17 @@ pub fn panel_answers_keep(
     keep(&folder(&app, &PANEL)?, &copy(&PANEL, project, answers)).map_err(not_kept)
 }
 
+/// What another program had when the answers there are now were kept, as `answers_older_drop` does.
+#[tauri::command(async)]
+pub fn panel_answers_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &PANEL)?, &project, PANEL.file)).map_err(not_kept)
+}
+
 /// All of it is in the project, or the person wants none of it.
 #[tauri::command(async)]
 pub fn panel_answers_drop(
@@ -148,6 +185,17 @@ pub fn panel_readings_keep(
 ) -> Result<(), Fault> {
     let _turn = unsaved.turn();
     keep(&folder(&app, &READINGS)?, &copy(&READINGS, project, readings)).map_err(not_kept)
+}
+
+/// What another program had when the readings there are now were kept, as `answers_older_drop` does.
+#[tauri::command(async)]
+pub fn panel_readings_older_drop(
+    app: AppHandle,
+    unsaved: State<'_, Unsaved>,
+    project: String,
+) -> Result<(), Fault> {
+    let _turn = unsaved.turn();
+    remove_older(&called(&folder(&app, &READINGS)?, &project, READINGS.file)).map_err(not_kept)
 }
 
 /// Each is filed in the project, or the person wants none of them.

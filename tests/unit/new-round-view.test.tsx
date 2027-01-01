@@ -11,7 +11,10 @@ import { noWriting } from "../support/shell.ts";
 
 const SENT = "D:\\sent\\論文";
 const YES = /^Yes, neither has changed/;
-const NO = /^No, or I am not sure/;
+const NO = /^No, or I am not sure\. I have a copy of the whole project/;
+const FILE = /^No, or I am not sure\. I have the file/;
+const DOCUMENT = "The file that the journal received";
+const SUPPLEMENT = "Its supplement, if that was a file of its own";
 const WHERE = "The folder of the project as it was sent";
 
 type App = Awaited<ReturnType<typeof answering>>;
@@ -78,6 +81,41 @@ test("a project that has changed since gives the folder of what was sent", async
   expect(screen.getByLabelText(WHERE)).toHaveValue(SENT);
   await app.press("Open the round");
   expect(asked(app)?.values).toEqual({ json: true, open: true, sent: [SENT] });
+});
+
+test("where the project has changed the file that was sent stands for it", async () => {
+  const app = await answering(said([]), { file: async () => "D:\\sent\\論文.docx" });
+  await app.user.click(radio(FILE));
+  expect(screen.queryByLabelText(WHERE)).toBeNull();
+  await app.press(`Choose a file: ${DOCUMENT}`);
+  expect(screen.getByLabelText(DOCUMENT)).toHaveValue("D:\\sent\\論文.docx");
+  await app.press("Open the round");
+  const sent = ["D:\\sent\\論文.docx"];
+  expect(asked(app)?.values).toEqual({ json: true, open: true, sent });
+  const files = ["論文.docx"];
+  const copy = { folder: "revision/round-1/submitted", kept: true, document: null, files };
+  await app.ends("respond", said([round(1, { sent: copy })]));
+  expect(screen.getByText("論文.docx")).toHaveAttribute("data-from", "person");
+});
+
+test("with its supplement where that was a file of its own, which can be left empty", async () => {
+  const app = await answering(said([]));
+  const before = app.runs().length;
+  await app.user.click(radio(FILE));
+  await app.press("Open the round");
+  expect(screen.getByLabelText(DOCUMENT)).toHaveFocus();
+  expect(screen.getAllByText("This is needed.")).toHaveLength(1);
+  await app.user.type(screen.getByLabelText(DOCUMENT), "D:\\paper.tex");
+  await app.user.type(screen.getByLabelText(SUPPLEMENT), "supplement.docx");
+  await app.press("Open the round");
+  // The one that is wrong takes the focus.
+  expect(screen.getByLabelText(SUPPLEMENT)).toHaveFocus();
+  expect(app.runs()).toHaveLength(before);
+  await app.user.clear(screen.getByLabelText(SUPPLEMENT));
+  await app.user.type(screen.getByLabelText(SUPPLEMENT), '"D:\\supplement.docx"');
+  await app.press("Open the round");
+  const sent = ["D:\\paper.tex", "D:\\supplement.docx"];
+  expect(asked(app)?.values).toEqual({ json: true, open: true, sent });
 });
 
 test("a folder that was given is not used where the person then says that nothing changed", async () => {
@@ -255,7 +293,7 @@ test("another round is asked for by itself, and the page goes to it", async () =
   expect(screen.queryByRole("button", { name: "Open the round" })).toBeNull();
   await app.press("Open another round");
   expect(went()).toHaveTextContent(/^$/);
-  for (const one of [YES, NO]) expect(radio(one)).not.toBeChecked();
+  for (const one of [YES, FILE, NO]) expect(radio(one)).not.toBeChecked();
   await app.press("Open another round");
   expect(screen.queryByRole("button", { name: "Open the round" })).toBeNull();
 });

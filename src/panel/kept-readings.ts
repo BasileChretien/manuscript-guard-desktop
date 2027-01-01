@@ -1,7 +1,8 @@
 // What a person has read of the paper and not finished, kept until the reading is filed in the project.
 
 import { isObject, isText } from "../findings/findings.ts";
-import { Kept, type PaperStore } from "./kept.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
+import { Kept } from "./kept.ts";
 import type { About } from "./paper-to-read.ts";
 import { SEVERITIES, type Severity, VERDICTS, type Verdict } from "./told.ts";
 
@@ -32,8 +33,22 @@ export interface Begun {
 }
 
 /** `tell` is called where something went wrong, or no longer does. */
-export const keptReadings = (store: PaperStore, tell: () => void): Kept<Begun> =>
-  new Kept({ store, file: "reading", readOne: readBegun, tell });
+export const keptReadings = (store: ProjectStore, tell: () => void): Kept<Begun> =>
+  new Kept({ store, readOne: readBegun, wordsOf, tell });
+
+/** All that is the person's: how serious a point is says something too. */
+function wordsOf({ round, reviewer, found, verdict, summary }: Begun) {
+  const named = (what: string | number, words: string | null) =>
+    [JSON.stringify([round, reviewer, what]), words ?? ""] as const;
+  return [
+    named("verdict", verdict),
+    named("summary", summary),
+    ...found.flatMap(({ key, severity, words }) => [
+      named(`severity ${key}`, severity),
+      named(`words ${key}`, words),
+    ]),
+  ];
+}
 
 const isSaid = (one: unknown): one is string => typeof one === "string";
 const isCount = (one: unknown): one is number => Number.isSafeInteger(one);

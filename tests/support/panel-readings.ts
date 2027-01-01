@@ -3,11 +3,11 @@
 
 import type { Answer, Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import type { Finished } from "../../src/engine/finished.ts";
-import type { PaperStore } from "../../src/panel/kept.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { PaperToRead } from "../../src/panel/paper-to-read.ts";
 import type { Told } from "../../src/panel/told.ts";
 import { Turns } from "../../src/project/turns.ts";
+import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "./keys.ts";
 import { StandInStore } from "./letters.ts";
@@ -87,7 +87,7 @@ export function prompt() {
   return { run, jobs, said };
 }
 
-export function personPage(store: PaperStore = new StandInStore()) {
+export function personPage(store: ProjectStore = new StandInStore()) {
   const engine = prompt();
   const texts = new StandInPaper();
   const { edit, made } = editors();

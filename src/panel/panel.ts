@@ -20,10 +20,10 @@ import {
   sendingOf,
 } from "../engine/sending.ts";
 import type { Turns } from "../project/turns.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
 import type { Providers } from "../settings/providers.ts";
 import { Store } from "../settings/store.ts";
 import { Answers } from "./answers.ts";
-import type { PaperStore } from "./kept.ts";
 import { Models } from "./models.ts";
 import { type ForReading, Readings } from "./readings.ts";
 import { WhoReads } from "./who.ts";
@@ -54,7 +54,7 @@ export type Phase =
 
 interface Given {
   /** Where what is typed for the points is kept until it is saved. */
-  answers: PaperStore;
+  answers: ProjectStore;
   reading: ForReading;
 }
 

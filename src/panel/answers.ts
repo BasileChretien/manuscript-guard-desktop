@@ -6,8 +6,9 @@ import { samePath } from "../commands/paths.ts";
 import { type Outcome, type RunningJob, waitsAfter } from "../engine/client.ts";
 import { documentOf } from "../engine/providers.ts";
 import type { Turns } from "../project/turns.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
 import { Store } from "../settings/store.ts";
-import type { Kept, NotKept, PaperStore } from "./kept.ts";
+import type { Here, Kept } from "./kept.ts";
 import { type KeptWords, keptAnswers } from "./kept-answers.ts";
 import type { NotDone } from "./models.ts";
 import { type Answer, type Mark, type Point, pointsOf, sameMark, type Told } from "./told.ts";
@@ -135,7 +136,7 @@ export class Answers extends Store<AnswersState> {
     engine: Pick<Turns, "run" | "own">,
     wrote: Wrote,
     isHeld: () => boolean,
-    store: PaperStore,
+    store: ProjectStore,
   ) {
     super({ typed: [], writing: null, last: null, authors: null });
     this.#engine = engine;
@@ -151,17 +152,28 @@ export class Answers extends Store<AnswersState> {
   /** What was typed for this paper before the app was closed is there again. */
   async enter(folder: string): Promise<void> {
     const kept = await this.#kept.read(folder);
-    if (kept.length === 0) return;
-    const back = kept.map(({ mark, from, ...words }) => ({
-      ...{ folder, mark, from, isBack: true },
-      typed: { ...words, by: null },
-    }));
-    this.become({ typed: [...this.state.typed, ...back] });
+    // What was typed since stands before what was kept. A form with no words is none.
+    const isTyped = ({ mark }: KeptWords) =>
+      this.#withWords(folder).some((one) => sameMark(one.mark, mark));
+    const back = kept
+      .filter((one) => !isTyped(one))
+      .map(({ mark, from, ...words }) => ({
+        ...{ folder, mark, from, isBack: true },
+        typed: { ...words, by: null },
+      }));
+    if (back.length === 0) return;
+    const others = this.state.typed.filter((one) => !back.some(isAt(one.folder, one.mark)));
+    this.#becomes(folder, [...others, ...back]);
   }
 
-  /** What went wrong with keeping what is typed for this paper on this computer, if anything did. */
-  notKept(folder: string): NotKept | null {
-    return this.#kept.wrongIn(folder);
+  /** What is on this computer of what is typed for this paper, and of the others what could not go yet. */
+  onDisk(folder: string): Here {
+    return this.#kept.seenFrom(folder);
+  }
+
+  /** The person wants none of what could not be read. */
+  discard(folder: string): void {
+    this.#kept.discard(folder);
   }
 
   /** Keeps at once what is still to be kept, as the app closes. */
@@ -192,13 +204,16 @@ export class Answers extends Store<AnswersState> {
   /** What is typed is now this, here and on this computer. What changed is of this paper. */
   #becomes(folder: string, typed: AnswersState["typed"], more: Partial<AnswersState> = {}): void {
     this.become({ ...more, typed });
-    const words = this.typedIn(folder).filter((one) => hasWords(one.typed, one.from));
     this.#kept.keep(
       folder,
-      words.map(({ mark, from, typed: { kind, done, leave } }) => ({
+      this.#withWords(folder).map(({ mark, from, typed: { kind, done, leave } }) => ({
         ...{ mark, kind, done, leave, from },
       })),
     );
+  }
+
+  #withWords(folder: string): readonly Begun[] {
+    return this.typedIn(folder).filter((one) => hasWords(one.typed, one.from));
   }
 
   /** Whether the point has another answer than when the person began. Theirs would take its place. */

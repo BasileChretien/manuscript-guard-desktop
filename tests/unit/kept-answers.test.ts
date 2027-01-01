@@ -12,6 +12,9 @@ const NONE: Typed = { kind: null, done: "", leave: "", by: null };
 const COUNTED: Typed = { ...NONE, kind: "done", done: "Two of us counted. 二人" };
 const LEFT: Typed = { ...NONE, kind: "leave", leave: "It is said in the title.", by: "0000-0002" };
 const BUSY = "The process cannot access the file";
+const OTHER = "C:/papers/other";
+/** What the page knows where all is as it is to be. */
+const GOOD = { unread: null, notKept: null, notGone: null, earlier: null, elsewhere: [] };
 
 const typed = (answers: Answers, { mark }: Point) => answers.of(FOLDER, mark);
 const kept = (store: StandInStore) => JSON.parse(store.kept.get(FOLDER) ?? '{"all":[]}').all;
@@ -119,24 +122,24 @@ test("the answer it began from is kept with it", async () => {
 test("what cannot be kept is said, and is tried again", async () => {
   const store = new StandInStore();
   const { answers, point } = await page(TOLD, store);
-  expect(answers.notKept(FOLDER)).toBeNull();
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: false });
   store.says = BUSY;
   answers.type(FOLDER, point("s1").mark, COUNTED);
   // The page is told as it goes wrong, and not only as the person types.
   const told = vi.fn();
   answers.subscribe(told);
   await answers.keepNow();
-  expect(answers.notKept(FOLDER)).toEqual({ what: "keep", said: BUSY });
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: true, notKept: BUSY });
   expect(told).toHaveBeenCalled();
-  expect(answers.notKept("C:/papers/other")).toBeNull();
+  expect(answers.onDisk(OTHER)).toEqual({ ...GOOD, isThere: false });
   store.says = null;
   await answers.keepNow();
-  expect(answers.notKept(FOLDER)).toBeNull();
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: true });
   // A copy that cannot go is another matter: nothing that was typed is lost by that.
   store.says = BUSY;
   answers.drop(FOLDER, point("s1").mark);
   await answers.keepNow();
-  expect(answers.notKept(FOLDER)).toEqual({ what: "drop", said: BUSY });
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: false, notGone: BUSY });
 });
 
 /** A copy that is as the app makes it, but for this. */
@@ -151,7 +154,7 @@ test("a copy as the app makes it is read", async () => {
   const store = new StandInStore();
   store.kept.set(FOLDER, copyWith({}));
   const { answers, point } = await page(TOLD, store);
-  expect(answers.notKept(FOLDER)).toBeNull();
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: true });
   expect(typed(answers, point("s1"))).toMatchObject({ kind: "done", done: "Two." });
 });
 
@@ -166,13 +169,13 @@ test.each([
   const store = new StandInStore();
   store.kept.set(FOLDER, copy);
   const { answers, point } = await page(TOLD, store);
-  expect(answers.notKept(FOLDER)).toEqual({ what: "held", said: null });
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: false, unread: { said: null } });
   answers.type(FOLDER, point("s1").mark, { ...NONE, kind: "leave" });
   answers.drop(FOLDER, point("s1").mark);
   await answers.keepNow();
   expect(store.kept.get(FOLDER)).toBe(copy);
   answers.type(FOLDER, point("s1").mark, COUNTED);
-  expect(answers.notKept(FOLDER)).toBeNull();
+  expect(answers.onDisk(FOLDER).unread).toBeNull();
   await answers.keepNow();
   expect(kept(store)).toHaveLength(1);
 });
@@ -181,13 +184,13 @@ test("one that Windows did not let be read is read when the person looks again",
   const store = await closedWith(COUNTED);
   store.says = BUSY;
   const { answers, wrote, ends, point } = await page(TOLD, store);
-  expect(answers.notKept(FOLDER)).toEqual({ what: "held", said: BUSY });
+  expect(answers.onDisk(FOLDER).unread).toEqual({ said: BUSY });
   expect(typed(answers, point("s1"))).toBeNull();
   store.says = null;
   const looks = wrote.look(FOLDER);
   await ends(done(TOLD));
   await looks;
-  expect(answers.notKept(FOLDER)).toBeNull();
+  expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: true });
   expect(typed(answers, point("s1"))).toEqual(COUNTED);
 });
 
@@ -220,12 +223,11 @@ test("the words are there before the points are shown", async () => {
 test("the words of each paper are its own", async () => {
   const store = await closedWith(COUNTED);
   const { answers, point } = await page(TOLD, store);
-  const other = "C:/papers/other";
-  answers.type(other, point("s1").mark, LEFT);
+  answers.type(OTHER, point("s1").mark, LEFT);
   await answers.keepNow();
   expect(kept(store)[0]).toMatchObject({ mark: { file: FILE, id: "s1" }, done: COUNTED.done });
-  expect(store.kept.get(other)).toContain(LEFT.leave);
-  answers.drop(other, point("s1").mark);
+  expect(store.kept.get(OTHER)).toContain(LEFT.leave);
+  answers.drop(OTHER, point("s1").mark);
   await answers.keepNow();
   expect([...store.kept.keys()]).toEqual([FOLDER]);
 });

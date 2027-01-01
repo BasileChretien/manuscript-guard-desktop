@@ -8,12 +8,12 @@ import { Desk } from "../../src/commands/desk.ts";
 import type { Sending } from "../../src/engine/sending.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
-import type { PaperStore } from "../../src/panel/kept.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import type { Told } from "../../src/panel/told.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
@@ -39,7 +39,7 @@ export const withKeys = (...places: { variable: string; address: string }[]) => 
 export async function opened(
   keys = withKeys(MISTRAL, LAB),
   /** Where what is typed for the points is kept. */
-  store: PaperStore = new StandInStore(),
+  store: ProjectStore = new StandInStore(),
   /** What a person's own reading needs. */
   parts: Partial<Parts> = {},
 ) {
@@ -101,7 +101,7 @@ export async function opened(
     await press(words("wrote.show"));
     await answers({ result: { exit: 0, line: [], json: { ...TOLD, ...change } } });
   };
-  return { shell, keys, user, press, sent, runs, says, answers, names, shows, sends, tells };
+  return { shell, keys, user, press, sent, runs, says, answers, names, shows, sends, tells, panel };
 }
 
 export type Opened = Awaited<ReturnType<typeof opened>>;

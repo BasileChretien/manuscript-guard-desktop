@@ -471,7 +471,7 @@ test("a copy as the app makes it is read", async () => {
   store.kept.set(FOLDER, copyWith({}));
   const one = personPage(store);
   await one.who.look(FOLDER);
-  expect(one.readings.notKept(FOLDER)).toBeNull();
+  expect(one.readings.onDisk(FOLDER)).toMatchObject({ unread: null, isThere: true });
   expect(one.reading().found).toHaveLength(1);
 });
 
@@ -489,7 +489,7 @@ test.each([
   store.kept.set(FOLDER, copy);
   const one = personPage(store);
   await one.who.look(FOLDER);
-  expect(one.readings.notKept(FOLDER)).toEqual({ what: "held", said: null });
+  expect(one.readings.onDisk(FOLDER)).toMatchObject({ unread: { said: null }, isThere: false });
   expect(one.readings.state.begun).toEqual([]);
   await one.readings.keepNow();
   expect(store.kept.get(FOLDER)).toBe(copy);

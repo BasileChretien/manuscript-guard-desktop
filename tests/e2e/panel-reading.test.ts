@@ -1,6 +1,7 @@
 // A person reads the paper for its review panel, in the built app: they give a reviewer a name of their
 // own, read, and find something. That is there after the app has crashed, and once they say that they have
-// finished, it is in the project, sealed, and nothing of it is kept.
+// finished, it is in the project, sealed, and nothing of it is kept. Nor is a point that they took out while
+// another program had it.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -9,6 +10,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { analysed } from "../support/analysis.ts";
 import { RunningApp, until } from "../support/app.ts";
+import { holding } from "../support/holding.ts";
 import { Lab } from "../support/lab.ts";
 import { ownFolder } from "../support/own-folder.ts";
 import { fits, readable } from "../support/readable.ts";
@@ -158,6 +160,28 @@ describe("a person's reading for the panel", () => {
       assert.deepEqual(records(), []);
     },
   );
+
+  test("a point that is taken out while a backup has it goes once it can", LONG, async () => {
+    await until("one copy is there", () => held().length === 1 || undefined);
+    const [copy = ""] = held();
+    const letGo = await holding(join(kept, copy));
+    const said = app.page.getByText(/^Something you wrote as a reviewer, and filed or threw away/);
+    try {
+      await press("Take this point out: point 2");
+      await press("Take it out");
+      await said.waitFor(LONG);
+      await readable(app.page, "a point that could not be removed");
+      assert.equal(held().length, 2);
+    } finally {
+      await letGo();
+    }
+    // Nobody does anything.
+    await until("the one with the point is gone", () => !held().includes(copy) || undefined);
+    const [left = ""] = held();
+    const words = readFileSync(join(kept, left), "utf8");
+    assert.ok(words.includes(WHY) && !words.includes("Whose age?"));
+    await said.waitFor({ ...LONG, state: "detached" });
+  });
 
   test(
     "once they have finished it is in the project, and nothing of it is kept",

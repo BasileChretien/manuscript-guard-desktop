@@ -2,8 +2,9 @@
 // record has it.
 
 import { isObject, isText } from "../findings/findings.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
 import type { Kind } from "./answers.ts";
-import { Kept, type PaperStore } from "./kept.ts";
+import { Kept } from "./kept.ts";
 import type { Answer, Mark } from "./told.ts";
 
 /** What is kept of one point. Who decides is not: it is asked each time. */
@@ -17,8 +18,13 @@ export interface KeptWords {
 }
 
 /** `tell` is called where something went wrong, or no longer does. */
-export const keptAnswers = (store: PaperStore, tell: () => void): Kept<KeptWords> =>
-  new Kept({ store, file: "panel", readOne: readWords, tell });
+export const keptAnswers = (store: ProjectStore, tell: () => void): Kept<KeptWords> =>
+  new Kept({ store, readOne: readWords, wordsOf, tell });
+
+const wordsOf = ({ mark: { file, id, nth }, done, leave }: KeptWords) => {
+  const name = (kind: Kind) => JSON.stringify([file, id, nth, kind]);
+  return [[name("done"), done] as const, [name("leave"), leave] as const];
+};
 
 function readWords(one: unknown): KeptWords | null {
   if (!isObject(one)) return null;

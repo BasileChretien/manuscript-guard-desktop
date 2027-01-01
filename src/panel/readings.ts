@@ -6,9 +6,10 @@ import { samePath } from "../commands/paths.ts";
 import type { EngineClient, RunningJob } from "../engine/client.ts";
 import { type Filed, type Filing, type Finished, finish } from "../engine/finished.ts";
 import type { Turns } from "../project/turns.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
 import { Store } from "../settings/store.ts";
 import type { Edit } from "../write/open-text.ts";
-import type { Kept, NotKept, PaperStore } from "./kept.ts";
+import type { Here, Kept } from "./kept.ts";
 import { type Begun, type Finding, keptReadings } from "./kept-readings.ts";
 import { type About, type NotRead, PaperToRead, usableIn } from "./paper-to-read.ts";
 import type { Told } from "./told.ts";
@@ -18,7 +19,7 @@ import type { Reviewer } from "./who.ts";
 export interface ForReading {
   text: EngineClient["text"];
   edit: Edit;
-  store: PaperStore;
+  store: ProjectStore;
 }
 
 /** Which reading it is: one of each reviewer in a round. */
@@ -98,13 +99,24 @@ export class Readings extends Store<ReadingsState> {
   /** What was begun for this paper before the app was closed is there again. */
   async enter(folder: string): Promise<void> {
     const kept = await this.#kept.read(folder);
-    if (kept.length === 0) return;
-    const back = kept.map((one) => ({ ...one, folder, isBack: true }));
-    this.become({ begun: [...this.state.begun, ...back] });
+    const back = kept
+      .map((one) => ({ ...one, folder, isBack: true }))
+      // What was written since stands before what was kept. One with nothing in it was not begun.
+      .filter((one) => !this.state.begun.some((has) => isOf(one)(has) && hasWords(has)));
+    if (back.length === 0) return;
+    const others = this.state.begun.filter((one) => !back.some((its) => isOf(its)(one)));
+    this.become({ begun: [...others, ...back] });
+    this.#keeps(folder);
   }
 
-  notKept(folder: string): NotKept | null {
-    return this.#kept.wrongIn(folder);
+  /** What is on this computer of what was begun for this paper, and of the others what could not go yet. */
+  onDisk(folder: string): Here {
+    return this.#kept.seenFrom(folder);
+  }
+
+  /** The person wants none of what could not be read. */
+  discard(folder: string): void {
+    this.#kept.discard(folder);
   }
 
   keepNow(): Promise<void> {
@@ -244,9 +256,13 @@ export class Readings extends Store<ReadingsState> {
     const isIt = isOf(which);
     const others = this.state.begun.filter((one) => !isIt(one));
     this.become({ begun: begun ? [...others, begun] : others });
-    const its = this.begunIn(which.folder).filter(hasWords);
+    this.#keeps(which.folder);
+  }
+
+  #keeps(folder: string): void {
+    const its = this.begunIn(folder).filter(hasWords);
     this.#kept.keep(
-      which.folder,
+      folder,
       its.map(({ folder: _folder, isBack: _isBack, ...one }) => one),
     );
   }
