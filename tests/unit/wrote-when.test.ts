@@ -5,8 +5,10 @@ import { expect, test } from "vitest";
 import type { Job, JobEvent, Outcome } from "../../src/engine/client.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { Wrote } from "../../src/panel/wrote.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { panelParts } from "../support/panel-parts.ts";
 import { TOLD } from "../support/panel-rounds.ts";
 import { SENDING } from "../support/sending.ts";
 
@@ -31,7 +33,11 @@ async function sent(ending: Outcome, design = false, asked?: number) {
     if (values.dry_run) return done(sending);
     return values.yes ? ending : done(TOLD);
   });
-  const panel = new Panel({ run }, new Providers({ run }, new StandInKeys()));
+  const panel = new Panel(
+    new Turns({ run }),
+    new Providers({ run }, new StandInKeys()),
+    panelParts(),
+  );
   panel.choose({ design });
   await panel.look(FOLDER, asked);
   await panel.send();
@@ -72,7 +78,11 @@ test("a round is named only where the person asked about one", async () => {
 
 test("it is read once at a time, and while it is, nothing is asked for or sent", async () => {
   const { jobs, run } = engine((values) => done(values.dry_run ? { ...SENDING, to: [] } : TOLD));
-  const panel = new Panel({ run }, new Providers({ run }, new StandInKeys()));
+  const panel = new Panel(
+    new Turns({ run }),
+    new Providers({ run }, new StandInKeys()),
+    panelParts(),
+  );
   await panel.look(FOLDER);
   const first = panel.wrote.look(FOLDER);
   expect(panel.held).toBe(true);
@@ -84,7 +94,11 @@ test("it is read once at a time, and while it is, nothing is asked for or sent",
 
 test("why it could not be read is kept, in the engine's words", async () => {
   const { run } = engine(() => done(null, 2), "no paper is here\n");
-  const wrote = new Wrote({ run });
+  const wrote = new Wrote(new Turns({ run }), {
+    isHeld: () => false,
+    enters: async () => {},
+    heard: () => {},
+  });
   await wrote.look(FOLDER);
   expect(wrote.state).toMatchObject({ told: null, failed: { said: "no paper is here\n" } });
 });

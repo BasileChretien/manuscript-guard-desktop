@@ -96,7 +96,8 @@ this:
 | 7. The report        | Presses "Start my report". It opens in Word, and the person finishes it there.                                                                                                                            | `audit --report-draft`, R1                   |
 | 8. When it is back   | Drops the new version, and the authors' letter if there is one. Sees what changed, which findings are new, and where each of their own first comments stands. Whether it was answered is theirs to say.   | `compare` with `--response` and `--comments` |
 
-Steps 2 to 5 and 8 can be made on the engine of today, with files chosen each time.
+Steps 2 to 5 and 8 were made first, with files chosen each time. With the folder nothing is chosen twice:
+the engine finds the versions, the letter and the comments in it.
 
 **Its folder.** The person says where, and the app remembers it in the list of what was opened last, as it
 does a project. It holds the versions of the paper, the letter, their comments, the report, and what a model
@@ -396,6 +397,21 @@ Small choices, each made for the reason given. Any can be changed.
 
 - **The report on somebody else's paper is finished in Word**, not in the app. It ends in a journal's form,
   where it is pasted.
+- **Nothing reads somebody else's paper before it is in its folder.** The page asks for the paper, a place and
+  a name, and has one button, which copies it. A reading of the file as it lies in "Downloads" would leave
+  its report among the computer's temporary files, with no mark.
+- **The files of an audit are made in that folder**, not among the temporary ones, so they carry its mark and
+  go with it. The question before a deletion does not name them: they are the app's, and it removes them
+  first.
+- **The window keeps nothing that is typed in a form.** WebView2 does by default, as a browser does, and
+  the search for the paper's words found the name of its folder there once all else had gone. The app turns
+  that off, and removes what an earlier version kept.
+- **The app proposes a name that says nothing of the paper**, "Review" and the day, since a name is in every
+  path and in the app's list.
+- **With two versions the page begins with the comparison.** The newest one alone is the other choice.
+- **A marked folder that is opened or dropped as a project opens on "Audit a paper".**
+- **The yes to a deletion is for the list that was shown.** Where a file came or changed since, nothing goes,
+  and the person is asked again with the new list.
 - **The model on this computer writes no verdict**, and nothing to the editor alone. Those are the person's,
   and a draft that had them would be sent as it is one day.
 - **Its question asks whether the journal allows it**, and the app does not check that. It cannot.

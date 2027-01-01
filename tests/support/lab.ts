@@ -72,10 +72,19 @@ export class Lab {
     this.#settle();
   }
 
-  /** Gives the first round one reviewer, with these readers. */
+  /** Names who wrote the paper: given name, family name, and what else tells them from another. */
+  authors(...all: { given: string; family: string; orcid?: string }[]): void {
+    const one = ({ given, family, orcid }: (typeof all)[number]) =>
+      `- {given: ${given}, family: ${family}, ${orcid ? `orcid: ${orcid}, ` : ""}affiliations: [uni]}`;
+    const text = `schema: manuscript-guard/authors/1\naffiliations:\n- {id: uni, text: "A place", country: Japan}\nauthors:\n${all.map(one).join("\n")}\n`;
+    writeFileSync(join(this.folder, "authors.yaml"), text);
+  }
+
+  /** Gives the first round one reviewer, with these readers, or with none named. */
   panel(...readers: string[]): void {
     mkdirSync(join(this.folder, "review"));
-    const reviewer = `{id: statistics, role: Statistician, remit: The numbers., why: It counts., readers: [${readers}]}`;
+    const named = readers.length > 0 ? `, readers: [${readers}]` : "";
+    const reviewer = `{id: statistics, role: Statistician, remit: The numbers., why: It counts.${named}}`;
     const text = `schema: manuscript-guard/panel/1\nround: 1\nopened_on: 2026-12-24\nblinded: false\nrationale: One is enough here.\nreviewers:\n- ${reviewer}\n`;
     writeFileSync(join(this.folder, "review/panel-1.yaml"), text);
   }

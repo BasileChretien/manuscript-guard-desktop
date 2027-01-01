@@ -32,6 +32,19 @@ export const CAPABLE = {
       }),
     },
     {
+      ...command("sign", "record a named person's sign-off"),
+      ...takes({
+        as_: { type: "string", "x-argv": { option: "--as" } },
+        finding: { type: "string", "x-argv": { option: "--finding" } },
+      }),
+      effects: [
+        {
+          ...{ kind: "act", says: "Only that person can say so.", yes: null, keys: false },
+          ...{ when: [], unless: [] },
+        },
+      ],
+    },
+    {
       ...command("build", "produce the .docx"),
       ...takes({
         offline: flag("--offline"),
@@ -52,6 +65,13 @@ export const against = (code: string, message: string, context: string | null = 
   ...{ path: null, line: null, col: null, last_col: null },
   ...{ hint: `what to do about ${code}`, key: `G13|${code}|${context}|-` },
   route: { skill: "reviewer-response", command: ["respond"], who: "agent" },
+});
+
+/** That the engine cannot be sure whether the words of a change are new. */
+export const unsure = (otherwise: object = {}) => ({
+  ...{ why: "signs", filled: "We counted each case twice.", nearest: "We counted cases twice." },
+  ...{ finding: "G13/round-1/0123456789ab" },
+  ...{ signed: null, ...otherwise },
 });
 
 export const claim = (otherwise: object = {}) => ({

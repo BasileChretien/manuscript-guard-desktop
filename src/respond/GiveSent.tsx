@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { pathFrom } from "../commands/paths.ts";
-import { type Asking, FolderAsSent, How, useWork, wrongFolder } from "./asking.tsx";
+import { type Asking, FolderAsSent, How, useWork, wrongPath } from "./asking.tsx";
 import { isKeptIn } from "./sent.ts";
 import type { Round } from "./told.ts";
 
@@ -22,7 +22,7 @@ export function GiveSent({ asking, round }: { asking: Asking; round: Round }) {
   useEffect(() => {
     if (tries > 0) form.current?.querySelector("input")?.focus();
   }, [tries]);
-  const wrong = wrongFolder(typed);
+  const wrong = wrongPath(typed);
   const isWithout = !round.sent.isKept;
   if (!isWithout && !run) return null;
   const isKept = run && isKeptIn(run, round.round);
