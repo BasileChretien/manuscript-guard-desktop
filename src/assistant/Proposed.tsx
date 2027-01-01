@@ -239,18 +239,29 @@ function Report({ findings, folder }: { findings: readonly Finding[]; folder: st
 
 /** The passage as it is and as it would be. What goes is struck through and what comes is underlined,
  * which the page says, and a screen reader hears before each. */
-export function Change({ pieces, isOwn }: { pieces: readonly Part[]; isOwn: boolean }) {
-  const { t } = useTranslation();
+export function Change(given: { pieces: readonly Part[]; isOwn: boolean }) {
   return (
     <>
-      <p className="legend">{t("assistant.proposed.legend")}</p>
-      <blockquote className="changed" dir="auto">
-        {pieces.map((one, at) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: they are the pieces of one text, in order
-          <Piece key={at} piece={one} isOwn={isOwn} />
-        ))}
-      </blockquote>
+      <Legend />
+      <Pieces {...given} />
     </>
+  );
+}
+
+/** What the marks of a change say. It is said once where there are several. */
+export function Legend() {
+  const { t } = useTranslation();
+  return <p className="legend">{t("assistant.proposed.legend")}</p>;
+}
+
+export function Pieces({ pieces, isOwn }: { pieces: readonly Part[]; isOwn: boolean }) {
+  return (
+    <blockquote className="changed" dir="auto">
+      {pieces.map((one, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: they are the pieces of one text, in order
+        <Piece key={at} piece={one} isOwn={isOwn} />
+      ))}
+    </blockquote>
   );
 }
 

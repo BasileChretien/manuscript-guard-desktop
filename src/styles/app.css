@@ -1465,11 +1465,11 @@ main:has(.answers) {
   font-size: 0.9rem;
 }
 
-.change del {
+:is(.change, .changed) del {
   text-decoration: line-through 2px var(--coral);
 }
 
-.change ins {
+:is(.change, .changed) ins {
   padding: 0 0.1rem;
   background: var(--teal-soft);
   text-decoration: underline 2px var(--teal);

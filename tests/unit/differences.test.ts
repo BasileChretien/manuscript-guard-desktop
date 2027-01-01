@@ -307,6 +307,9 @@ test.each([
   ["", "One.", [">One."]],
   ["One.", "", ["One.>"]],
   ["", "", []],
+  // A number is whole with its decimals: 12.4 and 5 side by side would read as 12.45.
+  ["It was 12.4 per 100.", "It was 12.5 per 100.", ["It was ", "12.4>12.5", " per 100."]],
+  ["In 1,204 of 2.000.", "In 1,304 of 2.000.", ["In ", "1,204>1,304", " of 2.000."]],
 ])("%j beside %j is cut between words", (was, now, shown) => {
   const found = wordsBeside(was, now);
   expect(found.map((one) => (one.was === one.now ? one.was : `${one.was}>${one.now}`))).toEqual(

@@ -54,10 +54,11 @@ export function differences(was: string, now: string): Difference[] {
   return found;
 }
 
-/** What is taken whole where words are compared: a word, or a sign; and in Chinese and Japanese, which
- * put no space between words, a character. */
+/** What is taken whole where words are compared: a word, or a sign; a number with its decimals, since a
+ * part of one put beside another reads as a third; and in Chinese and Japanese, which put no space
+ * between words, a character. */
 const WHOLE =
-  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]|[[\p{L}\p{M}\p{N}]--[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]]+|\s+|[\s\S]/gv;
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]|\p{N}+(?:[.,]\p{N}+)+|[[\p{L}\p{M}\p{N}]--[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]]+|\s+|[\s\S]/gv;
 
 /** The one passage beside the other, in stretches that are cut between words. Both sides of a stretch are
  * the same where nothing differs. */

@@ -4,7 +4,7 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
-import { Change as Differs } from "../assistant/Proposed.tsx";
+import { Legend, Pieces } from "../assistant/Proposed.tsx";
 import { NotAllSaved, type Typed, useSavedFirst } from "../build/saved-first.tsx";
 import { calledIn } from "../commands/paths.ts";
 import { Not } from "../panel/NotRun.tsx";
@@ -120,6 +120,9 @@ function Brings({ file, look, isIn }: { file: string; look: WordLook; isIn: bool
   const { t } = useTranslation();
   const id = useId();
   const { part, screened, changes, left, comments, records, notes } = look;
+  const hasMarks = [...(isIn ? [] : changes), ...left.flatMap(({ items }) => items)].some(
+    ({ was, now }) => was !== null && now !== null && was !== now,
+  );
   return (
     <article className="returned" aria-labelledby={id}>
       <h4 id={id}>
@@ -133,6 +136,7 @@ function Brings({ file, look, isIn }: { file: string; look: WordLook; isIn: bool
           <Lines lines={screened.said} />
         </>
       )}
+      {hasMarks && <Legend />}
       {changes.length > 0 &&
         (isIn ? (
           <p>{t("co_authors.in_word.taken", { count: changes.length })}</p>
@@ -220,7 +224,7 @@ function OneChange({ change }: { change: Change }) {
     <>
       <Place of={change} />
       {moved && <p>{t("co_authors.in_word.moved")}</p>}
-      {was === now ? <Words>{now}</Words> : <Differs pieces={wordsBeside(was, now)} isOwn />}
+      {was === now ? <Words>{now}</Words> : <Pieces pieces={wordsBeside(was, now)} isOwn />}
       {plain.length > 0 && (
         <p>
           {t("co_authors.in_word.plain")} <PersonText>{plain.join(", ")}</PersonText>
@@ -259,7 +263,7 @@ function OneItem({ item }: { item: Item }) {
         <p>{t(`co_authors.in_word.thing.${isOf(THINGS, what) ? what : "other"}`)}</p>
       )}
       {was !== null && now !== null && was !== now ? (
-        <Differs pieces={wordsBeside(was, now)} isOwn />
+        <Pieces pieces={wordsBeside(was, now)} isOwn />
       ) : (
         (was ?? now) !== null && (
           <>
