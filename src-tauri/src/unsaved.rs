@@ -212,6 +212,8 @@ pub fn remove_older(path: &Path) -> Done<()> {
             // Nothing takes the place of the others where the app ended while it wrote this one.
             Ok(_) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => {}
+            // There is none that could be older.
+            Err(_) if older.is_empty() => break,
             Err(error) => return Err(error),
         }
     }
@@ -474,6 +476,16 @@ mod tests {
         fs::write(numbered(&its_path(&folder), 0), HALF).unwrap();
         remove_older(&its_path(&folder)).unwrap();
         assert_eq!(kept(&folder), [0, 1]);
+    }
+
+    #[test]
+    fn where_there_is_one_alone_none_is_said_to_be_older() {
+        let (_own, folder) = own();
+        one(&folder, "alone").unwrap();
+        let scanner = open_elsewhere(&numbered(&its_path(&folder), 0), REMOVE_IT);
+        remove_older(&its_path(&folder)).unwrap();
+        drop(scanner);
+        assert_eq!(texts(&folder), ["alone"]);
     }
 
     #[test]
