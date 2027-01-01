@@ -117,6 +117,7 @@ export function AnswerPoint({ point, standing, answers, folder, held }: Given) {
       <p role="status" className="status">
         {writing && <Doing says={t("wrote.answer.saving")} waitsFor={writing.waitsFor} />}
         {isDone && last.act === "back" && isForm && t("wrote.answer.taken_back")}
+        {last?.how.kind === "older" && isForm && t("wrote.answer.older")}
         {/* What is typed since is not saved, and nothing here says that it is. */}
         {isDone && last.act !== "back" && !isForm && t("wrote.answer.saved")}
       </p>
