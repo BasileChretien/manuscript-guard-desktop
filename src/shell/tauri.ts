@@ -9,7 +9,7 @@ import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
-import type { LetterStore } from "../respond/journal-letter.ts";
+import type { LetterStore, ProjectStore } from "../respond/kept-letter.ts";
 import type { KeyShell } from "../settings/providers.ts";
 import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
@@ -92,9 +92,10 @@ export const tauriLetters: LetterStore = {
   held: (project) => invoke("letter_held", { project }),
   keep: (project, letter) => invoke("letter_keep", { project, letter }),
   drop: (project) => invoke("letter_drop", { project }),
+  dropOlder: (project) => invoke("letter_older_drop", { project }),
 };
 
-export const tauriAnswers: LetterStore = {
+export const tauriAnswers: ProjectStore = {
   held: (project) => invoke("answers_held", { project }),
   keep: (project, answers) => invoke("answers_keep", { project, answers }),
   drop: (project) => invoke("answers_drop", { project }),

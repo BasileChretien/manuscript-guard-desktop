@@ -4,6 +4,7 @@ import {
   join,
   leaveOut,
   makePoint,
+  nextPoint,
   type Piece,
   readDivision,
   rename,
@@ -13,7 +14,7 @@ import {
   takeIn,
   whole,
 } from "../../src/respond/division.ts";
-import { BEFORE, divided, LETTER } from "../support/journal-letter.ts";
+import { BEFORE, divided, LETTER, NO_NUMBER } from "../support/journal-letter.ts";
 
 const DIVISION = readDivision(divided()) as Division;
 /** Each piece in one line: the name of a point, or a dash, and how its text begins. */
@@ -82,8 +83,29 @@ test("a point is joined with the next one, and with what is between them", () =>
   // The last one has none after it.
   expect(join(over, 3)).toBe(over);
   expect(whole(over)).toBe(LETTER);
-  // The person has looked at it.
-  expect(at(join(DIVISION, 2), 2).doubts).toEqual([]);
+});
+
+test("what is not sure of two points is not sure of the two as one, and is said once", () => {
+  // The one before the numbers, and then the one with no number, which the engine may doubt twice.
+  expect(at(join(DIVISION, 2), 2).doubts).toEqual([BEFORE]);
+  const all = join(join(join(DIVISION, 2), 2), 2);
+  expect(at(all, 2).doubts).toEqual([BEFORE, NO_NUMBER]);
+  const pieces = [
+    { ...ONE, doubts: [NO_NUMBER] },
+    { kind: "left-out", text: "A title\n", doubts: [BEFORE], says: "a heading" },
+    { ...ONE, id: "1.2", doubts: [NO_NUMBER] },
+  ];
+  const two = readDivision(divided({ pieces })) as Division;
+  expect(at(join(two, 0), 0).doubts).toEqual([NO_NUMBER, BEFORE]);
+  expect(at(takeIn(two, 1), 0).doubts).toEqual([NO_NUMBER, BEFORE]);
+});
+
+test("the point that would be joined is known before, since it can be another reviewer's", () => {
+  expect(nextPoint(DIVISION, 3)).toMatchObject({ reviewer: "reviewer-1", id: "1.2" });
+  expect(nextPoint(DIVISION, 4)).toMatchObject({ reviewer: "reviewer-2", id: "2.1" });
+  expect(nextPoint(DIVISION, 6)).toBeNull();
+  // What is no point is joined with nothing.
+  expect(nextPoint(DIVISION, 1)).toBeNull();
 });
 
 test("a point is split where a sentence of it begins, and the second has a name that is free", () => {
@@ -161,7 +183,10 @@ test("a letter in which the engine found no point can be given one", () => {
 
 test("a point is renamed, and the names are given as they are typed, less the blanks around them", () => {
   const named = rename(DIVISION, 6, { reviewer: " reviewer-3 ", id: " 3.1" });
-  expect(at(named, 6)).toMatchObject({ reviewer: "reviewer-3", id: "3.1", doubts: [] });
+  expect(at(named, 6)).toMatchObject({ reviewer: "reviewer-3", id: "3.1" });
+  // Its words are as they were, and so is what is not sure of them.
+  expect(at(named, 6).doubts).toEqual(at(DIVISION, 6).doubts);
+  expect(at(DIVISION, 6).doubts).toHaveLength(1);
   expect(told(DIVISION)).toEqual(FIRST);
 });
 
