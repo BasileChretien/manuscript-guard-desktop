@@ -22,6 +22,15 @@ const WHY = "It is in the protocol. 計画書にあります。";
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
 const kept = join(ownFolder(settings), "panel-answers");
 const held = () => (existsSync(kept) ? readdirSync(kept) : []);
+/** What is kept in it, once the app is not writing it. */
+const wordsOf = (copy: string) =>
+  until(`${copy} can be read`, () => {
+    try {
+      return readFileSync(join(kept, copy), "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EBUSY") throw error;
+    }
+  });
 
 describe("an answer to a point of the panel", () => {
   let app: RunningApp;
@@ -101,7 +110,7 @@ describe("an answer to a point of the panel", () => {
       // Nobody does anything.
       await until("the first is gone", () => !held().includes(copy) || undefined);
       const [left = ""] = held();
-      assert.match(readFileSync(join(kept, left), "utf8"), /Another\./);
+      assert.match(await wordsOf(left), /Another\./);
       const said = app.page.getByText(/could not be removed/);
       await said.waitFor({ ...LONG, state: "detached" });
       await throwsAway();
@@ -122,7 +131,7 @@ describe("an answer to a point of the panel", () => {
       await form().getByLabel("Why it is left as it is").fill(WHY);
       await until("what was typed is kept", () => held().length === 1 || undefined);
       const [copy = ""] = held();
-      assert.doesNotMatch(readFileSync(join(kept, copy), "utf8"), /0000-0002-1825-0097|Ada/);
+      assert.doesNotMatch(await wordsOf(copy), /0000-0002-1825-0097|Ada/);
       await app.crash();
       await begin();
       await app.page.getByText(/^What you typed for 1 point before the app was closed/).waitFor();
