@@ -70,6 +70,8 @@ export class Wrote extends Store<WroteState> {
   /** Reads it again after an answer, which nobody asked for and which holds nothing up. What was read
    * before stays meanwhile. */
   async again(folder: string): Promise<void> {
+    // The person is in another paper by now, and what was written of this one is read as they come back.
+    if (this.state.folder !== folder) return;
     this.pause();
     let done: NotDone;
     do {
@@ -87,7 +89,7 @@ export class Wrote extends Store<WroteState> {
       // It gave way to a command of the person's, and waits for that one.
     } while (done.outcome.kind === "stopped");
     this.#own = null;
-    this.#shows(folder, done);
+    if (this.state.folder === folder) this.#shows(folder, done);
   }
 
   /** Ends the reading that the app began by itself, and gives whether there was one. */

@@ -1188,6 +1188,7 @@
       "count_one": "{{count, number}} comment, {{open, number}} with no answer.",
       "count_other": "{{count, number}} comments, {{open, number}} with no answer.",
       "filed": "Put on record on:",
+      "checked_all": "What the checks say of the comments that are on record:",
       "checked": "What the checks say of this record:",
       "checked_one": "What the checks say of this comment:",
       "no_words": "This comment has no words. It can be a picture alone, which is in the file that came back.",
