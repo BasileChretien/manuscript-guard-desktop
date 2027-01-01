@@ -161,22 +161,27 @@ test("nothing that can be read is thrown away with it", async () => {
 });
 
 /** The page could not read what was kept, and reads it again as the person types this for the first point. */
-async function typesAsItIsRead(words: Typed, then: (at: Answers, point: Point) => void = () => {}) {
+async function typesAsItIsRead(
+  words: Typed,
+  then: (at: Answers, point: Point) => void = () => {},
+  ends: (read: PromiseWithResolvers<string | null>, kept: string | null) => void = (read, kept) =>
+    read.resolve(kept),
+) {
   const { store } = await twoTyped();
   store.open = null;
   store.says = OPEN;
   const at = await opened(store);
   expect(at.answers.onDisk(FOLDER).unread).toEqual({ said: OPEN });
   store.says = null;
-  const { promise, resolve } = Promise.withResolvers<string | null>();
+  const read = Promise.withResolvers<string | null>();
   const { held } = store;
-  store.held = () => promise;
+  store.held = () => read.promise;
   const looks = at.wrote.look(FOLDER);
   const ending = at.ends(done(TOLD));
   const first = at.point("s1");
   at.answers.type(FOLDER, first.mark, words);
   then(at.answers, first);
-  resolve(await held(FOLDER));
+  ends(read, await held(FOLDER));
   await vi.advanceTimersByTimeAsync(2);
   await Promise.all([looks, ending]);
   await at.answers.keepNow();
@@ -210,3 +215,20 @@ test("nor what is typed and thrown away meanwhile", async () => {
     expect(typed(one, point("s2"))).toEqual(TITLED);
   }
 });
+
+test.each<[string, (read: PromiseWithResolvers<string | null>) => void]>([
+  ["fails", (read) => read.reject({ code: "not-kept", quoted: OPEN })],
+  ["gives no answers", (read) => read.resolve("{")],
+])(
+  "what is typed while the rest is being read has taken its place where that %s",
+  async (_, ends) => {
+    const words = { ...COUNTED, done: "Three of us counted." };
+    const { answers, point, store } = await typesAsItIsRead(words, () => {}, ends);
+    expect(answers.onDisk(FOLDER)).toEqual({ ...GOOD, isThere: true });
+    // There is nothing that could not be read, and so nothing to throw away.
+    answers.discard(FOLDER);
+    await answers.keepNow();
+    expect(typed(answers, point("s1"))).toEqual(words);
+    expect(onDisk(store)).toContain(words.done);
+  },
+);

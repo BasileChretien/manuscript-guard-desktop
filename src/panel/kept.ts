@@ -55,6 +55,10 @@ export class Kept<One> {
     const paper = this.#of(folder);
     if (paper.isRead) return [];
     paper.isRead = true;
+    // What is typed before that is there has taken its place already, and nothing else is unread then.
+    const couldNot = (said: string | null) => {
+      if (paper.text === undefined) this.#isUnread(paper, { said });
+    };
     try {
       const held = await this.#texts.of(folder).read();
       const all = held === null ? [] : this.#readAll(held);
@@ -64,9 +68,9 @@ export class Kept<One> {
         this.#isUnread(paper, null);
         return all;
       }
-      this.#isUnread(paper, { said: null });
+      couldNot(null);
     } catch (error) {
-      this.#isUnread(paper, { said: saidOf(error) });
+      couldNot(saidOf(error));
     }
     return [];
   }
