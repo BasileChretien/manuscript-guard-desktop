@@ -19,6 +19,7 @@ import { StandInKeys } from "../support/keys.ts";
 import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   CO_AUTHORS,
   command,
@@ -76,6 +77,7 @@ async function drawn(name: keyof typeof STATES) {
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

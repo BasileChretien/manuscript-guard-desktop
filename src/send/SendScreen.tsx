@@ -11,6 +11,8 @@ import type { Entries } from "../commands/form.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Project } from "../project/project.ts";
 import { PersonText } from "../quoted.tsx";
+import { AssentLine } from "./AssentLine.tsx";
+import type { AssentsOf } from "./assents.ts";
 import { PackLine } from "./PackLine.tsx";
 
 export interface SendGiven {
@@ -29,7 +31,15 @@ export interface SendGiven {
   open: (command: Command, filled?: Entries) => void;
 }
 
-export function SendScreen({ back, ...given }: SendGiven & { back: () => void }) {
+interface More {
+  /** The approvals and sign-offs, or `null` where the engine cannot say them. */
+  assents: AssentsOf | null;
+  /** Leads to where the paper is built. */
+  build: () => void;
+  back: () => void;
+}
+
+export function SendScreen({ assents, build, back, ...given }: SendGiven & More) {
   const { t } = useTranslation();
   return (
     <Card title={t("send.title")} focused>
@@ -43,6 +53,14 @@ export function SendScreen({ back, ...given }: SendGiven & { back: () => void })
         </Button>
       </div>
       <ol className="lines" aria-label={t("send.lines")}>
+        {assents && (
+          <li className="send-line">
+            <AssentLine
+              {...{ assents, build, project: given.project, text: given.text }}
+              documents={given.builds.documents}
+            />
+          </li>
+        )}
         <li className="send-line">
           <PackLine {...given} />
         </li>

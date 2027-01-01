@@ -3,7 +3,7 @@
 // reading is recorded and sealed by the engine.
 
 import { once } from "node:events";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startPython } from "../../scripts/pinned-engine.ts";
 
@@ -115,12 +115,14 @@ em.write()
 
 const READER = "statistics";
 
-/** Makes such a paper in this folder. */
-export async function readyPaper(folder: string): Promise<void> {
+/** Makes such a paper in this folder. With `toAssent` it has a second author, and a journal with a rule
+ * that no check reads, which its corresponding author has to sign. */
+export async function readyPaper(folder: string, more: { toAssent?: true } = {}): Promise<void> {
   for (const [name, text] of Object.entries(FILES)) {
     mkdirSync(join(folder, name, ".."), { recursive: true });
     writeFileSync(join(folder, name), text);
   }
+  if (more.toAssent) addAssents(folder);
   await python([join(folder, "analysis", "01_main.py")]);
   // Somebody read it as it is now, and found nothing.
   const reading = ["--by", "Bo Sample", "--remit", "The numbers.", "--verdict", "pass"];
@@ -139,4 +141,34 @@ async function python(args: string[]): Promise<void> {
   }
   const [status] = await once(child, "exit");
   if (status !== 0) throw new Error(`${args.join(" ")} ended with ${status}: ${said}`);
+}
+
+const SECOND_AUTHOR = `  - given: Blaise
+    family: Sample
+    affiliations: [a1]
+    corresponding: false
+    equal_contribution: false
+    email: blaise@invalid.example
+    credit: [Investigation]
+    competing_interests: None declared.
+    funding: ["None"]
+`;
+const JOURNAL = `schema: manuscript-guard/journal/1
+name: An invented journal
+source_url: https://invalid.example/authors
+retrieved_on: 2027-01-01
+manual:
+  - {rule: the letter, quote: The letter must say why it fits this journal.}
+`;
+
+function addAssents(folder: string): void {
+  const before = (file: string, mark: string, more: string) => {
+    const path = join(folder, file);
+    writeFileSync(path, readFileSync(path, "utf8").replace(mark, `${more}${mark}`));
+  };
+  before("authors.yaml", "ai_use:", SECOND_AUTHOR);
+  before("paper.yaml", "study_type:", "target_journal: demo-journal\n");
+  before("manuscript/main.md", "Conceptualization: AE.", "Investigation: BS. ");
+  mkdirSync(join(folder, "profiles", "journals"), { recursive: true });
+  writeFileSync(join(folder, "profiles", "journals", "demo-journal.yaml"), JOURNAL);
 }

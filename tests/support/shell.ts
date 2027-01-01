@@ -12,6 +12,7 @@ import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { Assents } from "../../src/send/assents.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { noLetters } from "./letters.ts";
@@ -172,6 +173,12 @@ export const AI_USES = new AiUses({
   run: () => assert.fail("no test here declares how AI was used"),
   own: () => assert.fail("no test here looks at how AI was used"),
 });
+/** Of a test in which nobody approves or signs. */
+export const ASSENTS = new Assents({
+  run: () => assert.fail("no test here approves or signs anything"),
+  own: () => assert.fail("no test here looks at who approved"),
+});
+
 /** Of a test in which nobody looks at the co-authors. */
 export const CO_AUTHORS = new CoAuthors({
   run: () => assert.fail("no test here asks a co-author"),

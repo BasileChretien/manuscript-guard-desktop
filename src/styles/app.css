@@ -1089,7 +1089,38 @@ main:has(.answers) {
   margin-bottom: 1rem;
 }
 
-.chip:is([data-stands="old"], [data-stands="part"]) {
+.assent h4 {
+  margin: 1.25rem 0 0.5rem;
+  font: 600 1rem / 1.3 var(--sans);
+}
+
+.assent-list {
+  padding: 0;
+  list-style: none;
+}
+
+.assent-item {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.assent-item > :first-child {
+  margin-top: 0;
+}
+
+.assent-item > :last-child {
+  margin-bottom: 0;
+}
+
+.assent {
+  margin-bottom: 1.5rem;
+}
+
+.front-part {
+  margin: 0 0 1rem;
+}
+
+.chip:is([data-stands="old"], [data-stands="part"], [data-stands="earlier"]) {
   background: var(--coral);
   color: var(--on-teal);
 }

@@ -23,6 +23,7 @@ import { StandInKeys } from "../support/keys.ts";
 import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   CO_AUTHORS,
   command,
@@ -111,6 +112,7 @@ async function ready({
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={coAuthors}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

@@ -19,6 +19,7 @@ import { PROVIDERS, StandInKeys } from "../support/keys.ts";
 import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   CO_AUTHORS,
   FILES,
@@ -52,6 +53,7 @@ async function opened(keys = new StandInKeys()) {
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

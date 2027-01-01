@@ -12,6 +12,7 @@ import { Builds } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { LiveChecks } from "../../src/engine/live.ts";
 import { Session } from "../../src/engine/session.ts";
+import { Assents } from "../../src/send/assents.ts";
 import { noAssistant } from "./assistant.ts";
 import "../../src/i18n/index.ts";
 import { Panel } from "../../src/panel/panel.ts";
@@ -80,6 +81,7 @@ export async function opened(
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
       coAuthors={CO_AUTHORS}
+      assents={new Assents(turns)}
       rounds={new Rounds(turns, noLetters())}
       writing={writing}
       assistant={assistant}

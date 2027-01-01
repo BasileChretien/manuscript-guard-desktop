@@ -23,6 +23,7 @@ import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
 import {
   AI_USES,
+  ASSENTS,
   BUILDS,
   CO_AUTHORS,
   FILES,
@@ -69,6 +70,7 @@ export async function opened(
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
+      assents={ASSENTS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
