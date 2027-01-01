@@ -295,6 +295,28 @@ test("a name that was chosen is not chosen any more once what was shown has chan
   expect(askedOf(assents.state, APPROVAL)).toMatchObject({ values: { agreed: OTHER } });
 });
 
+test("who comes to the page later finds nobody chosen, and what was typed is there", async () => {
+  const { assents, leave, open, says } = await read();
+  assents.fill(APPROVAL, { as: "Ada Example", note: "as read" });
+  leave();
+  assents.enter(open);
+  await says();
+  expect(askedOf(assents.state, APPROVAL)).toBeNull();
+  expect(draftOf(assents.state, APPROVAL)).toMatchObject({ as: null, note: "as read" });
+});
+
+test("what was typed with an approval goes once it is given, also where the person left meanwhile", async () => {
+  const { assents, leave, open, ends, says } = await read();
+  presses(assents, APPROVAL, "Ada Example", "as read");
+  leave();
+  assents.enter(open);
+  await ends(done());
+  await says({ ...NOBODY, authors: [approved(ADA), BLAISE] });
+  expect(assents.state.last).toMatchObject({ kind: "given", name: "Ada Example" });
+  // It is no other author's to give.
+  expect(draftOf(assents.state, APPROVAL)).toMatchObject({ as: null, note: "" });
+});
+
 test("nobody is asked in the name of a person the engine does not list for it", async () => {
   const { assents } = await read();
   assents.fill(RULE.id, { as: BLAISE.as, note: "" });
