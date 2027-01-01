@@ -268,7 +268,8 @@ test("nothing that can be read is thrown away with it", async () => {
   expect(store.kept.size).toBe(1);
 });
 
-test("what is typed while the rest is still being read takes no place of it", async () => {
+/** Two answers were typed before, and are still being read as another is typed for the first point. */
+async function typedEarly() {
   const { store } = await twoTyped();
   store.open = null;
   const read = Promise.withResolvers<string | null>();
@@ -276,8 +277,16 @@ test("what is typed while the rest is still being read takes no place of it", as
   store.held = () => read.promise;
   const drafts = new Drafts(store);
   const coming = drafts.enter(ROOT);
+  // The shell has begun to read by then.
+  await vi.advanceTimersByTimeAsync(0);
+  const kept = await held(ROOT);
   drafts.type(FIRST, its(0), { answer: "Another." });
-  read.resolve(await held(ROOT));
+  return { drafts, store, read, coming, held, kept };
+}
+
+test("what is typed while the rest is still being read takes no place of it", async () => {
+  const { drafts, store, read, coming, held, kept } = await typedEarly();
+  read.resolve(kept);
   await coming;
   await vi.advanceTimersByTimeAsync(PAUSE);
   expect(drafts.of(FIRST)?.typed).toEqual({ answer: "Another." });
@@ -285,4 +294,55 @@ test("what is typed while the rest is still being read takes no place of it", as
   store.held = held;
   const { drafts: next } = await made(store);
   expect(next.state.all).toEqual(drafts.state.all);
+});
+
+test("nor does it where the person drops it again before the rest is there", async () => {
+  const { drafts, store, read, coming, kept } = await typedEarly();
+  drafts.drop(FIRST);
+  await drafts.keepNow();
+  read.resolve(kept);
+  await coming;
+  await drafts.keepNow();
+  expect(drafts.state.all).toHaveLength(2);
+  expect(onDisk(store)).toContain("年齢を加えた。");
+});
+
+test.each<[string, (read: PromiseWithResolvers<string | null>) => void]>([
+  ["fails", (read) => read.reject({ code: "not-kept", quoted: OPEN })],
+  ["gives no answers", (read) => read.resolve("{")],
+])(
+  "what is typed while the rest is being read has taken its place where that %s",
+  async (_, ends) => {
+    const { drafts, store, read, coming } = await typedEarly();
+    ends(read);
+    await coming;
+    expect(drafts.state).toMatchObject({ ...GOOD, all: [{ typed: { answer: "Another." } }] });
+    // There is nothing that could not be read, and so nothing to throw away.
+    drafts.discard();
+    await drafts.keepNow();
+    expect(drafts.of(FIRST)?.typed).toEqual({ answer: "Another." });
+    expect(onDisk(store)).toContain("Another.");
+    // Nor is there once the person wants none of it.
+    const other = await typedEarly();
+    other.drafts.drop(FIRST);
+    ends(other.read);
+    await other.coming;
+    await other.drafts.keepNow();
+    expect(other.drafts.state).toEqual({ ...GOOD, all: [] });
+    expect(other.store.kept.size).toBe(0);
+  },
+);
+
+test.each<[string, (read: PromiseWithResolvers<string | null>, kept: string | null) => void]>([
+  ["is there", (read, kept) => read.resolve(kept)],
+  ["could not be read", (read) => read.reject({ code: "not-kept", quoted: OPEN })],
+])("nothing is said at the next project of what %s late of the one before", async (_, ends) => {
+  const { drafts, store, read, coming, held, kept } = await typedEarly();
+  store.held = held;
+  await drafts.enter(OTHER);
+  ends(read, kept);
+  await coming;
+  await drafts.keepNow();
+  expect(drafts.state).toEqual({ ...GOOD, all: [] });
+  expect(store.kept.has(OTHER)).toBe(false);
 });
