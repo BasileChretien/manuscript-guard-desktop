@@ -30,6 +30,10 @@ const OF_WINDOWS = /^([a-z]:|[\\/]{2})/i;
 export const shown = (path: string): string =>
   OF_WINDOWS.test(path) ? path.replaceAll("/", "\\") : path;
 
+/** A path from this folder, as Windows shows it where the folder is on one of its drives. */
+export const shownIn = (folder: string, file: string): string =>
+  OF_WINDOWS.test(folder) ? file.replaceAll("/", "\\") : file;
+
 /** Whether two paths are written for the same folder. Windows takes capitals and small letters for the
  * same. */
 export function samePath(one: string, other: string): boolean {

@@ -17,6 +17,7 @@ mod ollama;
 mod openrouter;
 mod pictures;
 mod settings;
+mod theirs;
 mod unsaved;
 mod watch;
 mod window;
@@ -56,11 +57,18 @@ fn main() -> tauri::Result<()> {
             openrouter::openrouter_sign_in,
             openrouter::openrouter_stop,
             audit_files::audit_files_new,
+            audit_files::audit_files_note,
+            audit_files::audit_files_ours,
+            audit_files::audit_files_drop,
             audit_files::audit_file_save,
             watch::project_watch,
             watch::project_leave,
             settings::projects_recent,
             settings::projects_keep,
+            settings::theirs_recent,
+            settings::theirs_keep,
+            theirs::theirs_marked,
+            theirs::theirs_copied,
             letters::letter_held,
             letters::letter_keep,
             letters::letter_drop,
@@ -73,6 +81,10 @@ fn main() -> tauri::Result<()> {
             letters::panel_answers_keep,
             letters::panel_answers_older_drop,
             letters::panel_answers_drop,
+            letters::panel_readings_held,
+            letters::panel_readings_keep,
+            letters::panel_readings_older_drop,
+            letters::panel_readings_drop,
             letters::figure_readings_held,
             letters::figure_readings_keep,
             letters::figure_readings_older_drop,

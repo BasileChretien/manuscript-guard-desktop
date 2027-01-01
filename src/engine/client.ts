@@ -71,12 +71,12 @@ export type Outcome =
 export type Written = { line: string[] } | { said: string };
 
 /** The requests that give or take a text, which is on no command line. `texts.ts` reads what those about
- * the paper's give, `figure-reading.ts` the one about a person's reading of a figure, and
- * `journal-letter.ts` those about a journal's letter. */
+ * the paper's give, `finished.ts` the one about a person's reading of it, `figure-reading.ts` the one about
+ * their reading of a figure, and `journal-letter.ts` those about a journal's letter. */
 export type TextRequest =
   | ("text/files" | "text/read" | "text/reworded" | "text/save")
   | ("letter/divide" | "letter/enter")
-  | "figure/finish";
+  | ("reading/finish" | "figure/finish");
 
 /** What the engine gave, or why it did not. */
 export type Answer =

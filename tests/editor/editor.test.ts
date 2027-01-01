@@ -48,6 +48,11 @@ const shown = () =>
   box().evaluate((element) =>
     [...element.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"),
   );
+/** What is on the screen of this text, as it is opened. */
+const seenOf = async (given: string) => {
+  await page.evaluate((given) => window.trial.open(given, "markdown"), given);
+  return shown();
+};
 /** The first whole line on the screen, and how far down the text's box it is. */
 const first = () =>
   box().evaluate((element) => {
@@ -66,12 +71,13 @@ const press = async (...keys: string[]) => {
 };
 
 /** Opens this text, with the cursor where `|` stands in it. */
-async function open(marked: string, format: "markdown" | "latex" = "markdown") {
+async function open(marked: string, format: "markdown" | "latex" = "markdown", isRead = false) {
   const at = marked.indexOf("|");
   const given = marked.replace("|", "");
-  await page.evaluate(([given, format]) => window.trial.open(given, format), [
+  await page.evaluate(([given, format, isRead]) => window.trial.open(given, format, isRead), [
     given,
     format,
+    isRead,
   ] as const);
   await box().focus();
   await press("Control+Home");
@@ -1268,6 +1274,49 @@ describe("the keyboard", () => {
     expect(await text()).toBe("one\n");
     await press("Control+y");
     expect(await text()).toBe("one two\n");
+  });
+});
+
+describe("a text that is only read", () => {
+  const GIVEN = "One **two** {{results.age.mean}}.\n\n平均年齢 three\n";
+  const readOnly = (marked: string) => open(marked, "markdown", true);
+
+  test("is as it was, whatever is typed, pasted, cut or taken back in it", async () => {
+    await readOnly(GIVEN.replace("two", "t|wo"));
+    await page.keyboard.type("x{{");
+    await page.keyboard.insertText("one\nmore");
+    await press("Enter", "Backspace", "Delete", "Control+Backspace", "Control+z", "Control+y");
+    await press("Shift+ArrowRight", "Control+x");
+    await box().evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", "pasted");
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+    });
+    expect(await text()).toBe(GIVEN);
+    expect((await counted()).typed).toBe(0);
+    expect(await shown()).toBe(await seenOf(GIVEN));
+  });
+
+  test("is as it was once an input method has written in it", async () => {
+    await readOnly("平均年齢|であった。\n");
+    await compose("ｓ", "さ", "さい");
+    await accept("歳");
+    expect(await text()).toBe("平均年齢であった。\n");
+    expect(await shown()).toBe("平均年齢であった。\n");
+    expect((await counted()).typed).toBe(0);
+  });
+
+  test("is gone through and selected in with the keys, and a screen reader says that it is read", async () => {
+    await readOnly("One |two three\n");
+    await press("Control+Shift+ArrowRight");
+    const here = () => page.evaluate(() => window.trial.editor.here);
+    const { text: all, from, to } = await here();
+    expect(all.slice(from, to).trim()).toBe("two");
+    await press("Control+a");
+    expect(await here()).toMatchObject({ from: 0, to: "One two three\n".length });
+    await expect.poll(() => box().getAttribute("aria-readonly")).toBe("true");
+    await open("One |two\n");
+    expect(await box().getAttribute("aria-readonly")).toBeNull();
   });
 });
 
