@@ -224,6 +224,27 @@ test("what could not be read is said to be unread until something is typed in it
   expect(drafts.state.all).toHaveLength(2);
 });
 
+test("so are those that could be read before, and no longer once the person was back", async () => {
+  const { drafts, store } = await made();
+  drafts.type(FIRST, its(0), { answer: "Forty adults." });
+  await drafts.keepNow();
+  await drafts.enter(OTHER);
+  store.says = OPEN;
+  await drafts.enter(ROOT);
+  expect(drafts.state).toMatchObject({ all: [], unread: { said: OPEN } });
+  // They can be read again, and cannot go yet. Nobody saved or dropped them.
+  store.says = null;
+  store.opens(ROOT, OPEN);
+  drafts.type(SECOND, its(1), { answer: "Another." });
+  await drafts.keepNow();
+  expect(onDisk(store)).toContain("Forty adults.");
+  expect(drafts.state).toMatchObject({ ...GOOD, earlier: OPEN });
+  store.open = null;
+  await drafts.keepNow();
+  expect(drafts.state).toMatchObject(GOOD);
+  expect(onDisk(store)).not.toContain("Forty adults.");
+});
+
 test("what is damaged can be thrown away", async () => {
   const store = new StandInStore();
   store.kept.set(ROOT, '{"all": [{"round": "one"}]}');

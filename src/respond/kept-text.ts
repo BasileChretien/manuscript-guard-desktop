@@ -122,7 +122,12 @@ export class KeptText {
     await this.#copy.now();
     // Where it could not, the disk still has the text of before that, or one that is over.
     if (this.#copy.fault !== null) return this.#copy.unsaved;
-    const held = await this.#store.held(this.project);
+    const held = await this.#store.held(this.project).catch((error: unknown) => {
+      // What is there is not known: another can take its place while it stays.
+      this.#isKnown = false;
+      this.#kept = null;
+      throw error;
+    });
     if (held !== null) {
       this.#kept ??= held;
       this.#older.settled();
