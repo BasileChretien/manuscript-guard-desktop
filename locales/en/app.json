@@ -77,10 +77,85 @@
       "theirs": "Somebody else’s, sent to me to review",
       "unsaid": "Say whose paper it is."
     },
-    "version": {
-      "ask": "Which version of it is this?",
-      "first": "The first I read",
-      "again": "A revised version of a paper I read before"
+    "keep": {
+      "stays": "The paper stays on this computer. It is copied to a folder of its own, which is marked as somebody else’s: no AI provider, no assistant and no agent is given anything of it by this app.",
+      "paper_help": "A Word, PDF, LaTeX or Markdown file. One on each line, the paper first and what came with it after.",
+      "place": "Where to keep it",
+      "place_help": "The paper gets a folder of its own there. Choose a place that no cloud drive copies to the internet. The app can tell this of OneDrive alone, and not of any other program.",
+      "name": "What to call its folder",
+      "name_help": "The name stands in every path to the paper, and is not protected. Choose one that says nothing of the paper.",
+      "proposed": "Review {{day}}",
+      "run": "Keep the paper there",
+      "doing": "The paper is being copied to its folder…",
+      "failed": "The paper was not kept there.",
+      "open": "Open the folder of a paper you keep…",
+      "opening": "The folder is being opened…",
+      "not_opened": "The folder was not opened.",
+      "cloud": {
+        "ask": "Keep the paper where OneDrive copies it?",
+        "says": "OneDrive copies what is in this place to the internet. The paper would then not be on this computer alone, and deleting it here may leave a copy there.",
+        "yes": "Keep it there",
+        "no": "Choose another place"
+      }
+    },
+    "held": {
+      "title": "A paper you were sent",
+      "since": "Kept since {{day}}.",
+      "no_model": "This app gives nothing of this folder to an AI provider, an assistant or an agent.",
+      "unread": "Which files are the paper cannot be read from the folder, so name them below. The folder is marked all the same. This is what the engine said:",
+      "versions": "The versions of the paper",
+      "letter": "The authors’ letter:",
+      "comments": "Your comments on it:",
+      "gone": "No longer there:",
+      "other": "Also in the folder:",
+      "copied": "What you chose is still where it was too, with no mark. Delete it there yourself, or keep it from any AI tool:",
+      "repository": "The folder is inside a git repository. A commit there would carry the paper, and deleting the folder would not take it out again:",
+      "claude_code": "If you use Claude Code",
+      "claude_code_says": "A session of Claude Code that starts in this folder is kept from its files. For one that starts elsewhere, add these to “permissions.deny” in your own settings of Claude Code:",
+      "sent": "My review is sent",
+      "leave": "Go to another paper"
+    },
+    "add": {
+      "title": "Add the revised version, the authors’ letter or your comments",
+      "version": "The revised version of the paper",
+      "version_help": "A Word, PDF, LaTeX or Markdown file. Two Word files are compared best: of a PDF the app can tell less.",
+      "letter": "The authors’ letter",
+      "letter_help": "Where there is one: a Word, Markdown or text file. What it quotes is looked for in both versions.",
+      "comments": "Your own comments",
+      "comments_help": "Where you have them: a Word, Markdown or text file, numbered or a paragraph each. Named with a revised version, they go with the version before it. The app then shows what became of what each one quotes or names.",
+      "run": "Add to the folder",
+      "doing": "It is being copied to the folder…",
+      "failed": "Nothing was added."
+    },
+    "delete": {
+      "ask": "Delete this paper from your computer?",
+      "says": "Journals expect a reviewer to delete their copies once the review is sent. All that is in the folder goes, with what you put there yourself. It is deleted for good, and does not go to the bin.",
+      "files_one": "{{count, number}} file, {{size}}:",
+      "files_other": "{{count, number}} files, {{size}}:",
+      "size": "({{size}})",
+      "link": "(a link: what it leads to stays)",
+      "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, and a backup.",
+      "repository": "Nor does it reach the git repository the folder is in, where a commit may hold the paper:",
+      "changed": "Nothing was deleted: something in the folder is not as it was when you were asked. This is what is there now.",
+      "stopped": "The engine stopped before it had deleted all of it, and some of what you were shown is gone. This is what is left.",
+      "yes": "Delete it for good",
+      "no": "Keep it for the next round",
+      "listing": "The app is looking at what is in the folder…",
+      "deleting": "The paper is being deleted…",
+      "gone_one": "The paper is deleted, with its folder: {{count, number}} file.",
+      "gone_other": "The paper is deleted, with its folder: {{count, number}} files.",
+      "emptied_one": "The paper is deleted: {{count, number}} file.",
+      "emptied_other": "The paper is deleted: {{count, number}} files.",
+      "empty": "Its folder is empty and stays, since a program is in it:",
+      "left": "Not all of it could be deleted, and what is left is still marked. Close each of these in the program that has it open, then delete it again:",
+      "again": "Delete it again…",
+      "failed": "Nothing was deleted.",
+      "half": "The engine stopped as it deleted the paper, and the app cannot tell what is left."
+    },
+    "way": {
+      "ask": "What is to be read?",
+      "again": "The revised version, set beside the one before it",
+      "alone": "The newest version by itself"
     },
     "stays": "The paper stays on this computer. Looking its references up is all that sends anything from this page, and only once you have seen what would be sent and said yes.",
     "kind": {
@@ -95,8 +170,8 @@
     "cited_help": "In a file with an empty column for your own judgement: does the work say what the sentence says it does? The engine does not judge it.",
     "cited_is": "The file of citations opens in a browser. To write in its last column, open it in Word. What it could not list is said at its top.",
     "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a text file, which Word or any text editor opens.",
-    "quote_it": "What you save here quotes the paper. Keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep.",
-    "files_went": "The files of this one are gone: another paper was read after it. To have them again, run it again.",
+    "quote_it": "What you save here quotes the paper. Saved in the paper’s folder, it goes when you delete the paper. Saved elsewhere, it has no mark and stays: keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep. One that you wrote in stays in the paper’s folder.",
+    "files_went": "The app’s own copies of the files of this one are gone: something was read after it, or you were asked whether to delete the paper. To have them again, run it again.",
     "waits": "Another paper is being read. This can start once that has ended.",
     "would_send": "Nothing was sent. What a lookup would send is among the findings below, under “To know”: each says what would be asked, and of whom. Where none of them says so, a lookup has nothing to ask.",
     "about": "The paper this is about:",
@@ -107,14 +182,6 @@
     "run": "Audit the paper",
     "again": {
       "stays": "The papers stay on this computer. A comparison sends nothing.",
-      "new": "The revised version",
-      "new_help": "A Word, PDF, LaTeX or Markdown file. Compare a supplement by itself, with its own version before.",
-      "old": "The version you read before",
-      "old_help": "A file of the same kinds. Two Word files are compared best: of a PDF the app can tell less.",
-      "response": "The authors’ letter",
-      "response_help": "Where there is one: a Word, Markdown or text file. What it quotes is looked for in both versions.",
-      "comments": "Your own comments on that version",
-      "comments_help": "Where you have them: a Word, Markdown or text file, numbered or a paragraph each. The app then shows what became of what each one quotes or names.",
       "more_help": "The engine’s other options for a comparison, in its own words.",
       "run": "Compare the two versions",
       "found": "What the comparison found",
@@ -267,14 +334,20 @@
     "forget_one": "Take off the list: {{folder}}",
     "faults": {
       "not-kept": "The app could not read or keep the list of the projects you opened. What was said:"
+    },
+    "theirs": {
+      "title": "Papers you were sent to review",
+      "not_kept": "The app could not read or keep the list of the papers you were sent. What was said:"
     }
   },
   "drop": {
     "says": "Drop a paper to audit it, or the folder of a project to open it.",
     "audit_says": "Drop the paper here, and the files or the folder its numbers come from.",
-    "again_says": "Drop the revised version of the paper here.",
+    "held_says": "Drop the revised version of the paper here, to add it to its folder, or the files and folders its numbers come from.",
+    "again_says": "Drop the revised version of the paper here, to add it to its folder.",
     "nothing": "The app cannot tell what to do with that. Drop one paper (a Word, PDF, LaTeX or Markdown file) to audit it, or the folder of one project to open it.",
     "audit_nothing": "The app cannot tell what to do with that. Drop one paper (a Word, PDF, LaTeX or Markdown file), and the files or the folder its numbers come from.",
+    "held_nothing": "The app cannot tell what to do with that. Drop the revised version of the paper by itself, or the files and folders its numbers come from.",
     "again_nothing": "The app cannot tell what to do with that. Drop one file here, the revised version of the paper, and choose the others with their buttons.",
     "returned_says": "Drop the file that a co-author sent back here.",
     "returned_nothing": "The app cannot tell what to do with that. Drop the files of answers that co-authors sent back (.json), or one Word file."

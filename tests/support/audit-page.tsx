@@ -7,6 +7,8 @@ import userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import { App } from "../../src/App.tsx";
 import { Audit } from "../../src/audit/audit.ts";
+import type { Deletion, Held } from "../../src/audit/held.ts";
+import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import { Session } from "../../src/engine/session.ts";
@@ -75,13 +77,26 @@ export const COMPARE = {
       report_draft: place({ option: "--report-draft" }),
     },
     additionalProperties: false,
-    required: ["old", "new"],
+    required: ["old"],
+  },
+} as unknown as Command;
+/** Keeps a paper somebody else wrote in a folder of its own, and deletes it. */
+export const CONFIDENTIAL = {
+  ...command("confidential", "keep somebody else's paper"),
+  arguments: {
+    type: "object",
+    properties: {
+      verb: { type: "string", "x-argv": { position: 0 } },
+      folder: place({ position: 1 }),
+    },
+    additionalProperties: true,
+    required: ["verb", "folder"],
   },
 } as unknown as Command;
 export const CHECK = DOCUMENT.commands[0] as Command;
 export const WITH_AUDIT = {
   ...DOCUMENT,
-  commands: [CHECK, AUDIT, COMPARE],
+  commands: [CHECK, AUDIT, COMPARE, CONFIDENTIAL],
   codes: [{ code: "sum-off", route: { skill: "paper-audit", command: ["check"], who: "agent" } }],
 };
 export const FOUND = {
@@ -101,8 +116,38 @@ export const FOUND = {
   ],
 };
 
+/** The folder of a paper that a journal sent, and what the engine says of it. */
+export const FOLDER = "C:/reviews/Review A";
+export const kept = (more: Partial<Held> = {}): Held => ({
+  ...({ schema: "manuscript-guard/confidential-told/1" } as object),
+  ...{ folder: FOLDER, since: "2026-12-30", unread: null, gone: [], other: [] },
+  versions: [{ files: ["version-1/theirs.pdf"] }],
+  ...more,
+});
+export const MADE = {
+  started: {
+    ...{ copied_from: ["C:/papers/theirs.pdf"], repository: null },
+    claude_code_rules: ["Read(//c/reviews/Review A/**)"],
+  },
+};
+const FIRST = { files: ["version-1/theirs.docx"], comments: "version-1/mine.md" };
+const SECOND = { files: ["version-2/v2.docx"], letter: "version-2/letter.docx" };
+/** The same once the revised version came. */
+export const REVISED = kept({ versions: [FIRST, SECOND] });
+/** What would go with it, or went. */
+export const going = (more: Partial<Deletion> = {}): Deletion => ({
+  ...({ schema: "manuscript-guard/confidential-deletion/1" } as object),
+  ...{ folder: FOLDER, folders: ["version-1"], bytes: 2_500_300, repository: null },
+  ...{ fingerprint: "one", deleted: false, left: [] },
+  files: [
+    { path: "confidential-paper.yaml", size: 300, link: false },
+    { path: "version-1/theirs.pdf", size: 2_500_000, link: false },
+  ],
+  ...more,
+});
+
 /** The app with its engine ready, and what the tests ask of it. */
-export async function ready(document: unknown = WITH_AUDIT) {
+export async function ready(document: unknown = WITH_AUDIT, papers: readonly string[] = []) {
   const shell = new StandInShell();
   shell.document = document;
   const session = new Session(shell);
@@ -111,8 +156,21 @@ export async function ready(document: unknown = WITH_AUDIT) {
     folder: vi.fn(async (): Promise<string | null> => "C:/papers/results"),
     newFile: vi.fn(async (): Promise<string | null> => null),
   };
-  const files = { make: vi.fn(FILES.make), save: vi.fn(FILES.save) };
-  const audit = new Audit(new Desk(session), files);
+  const files = {
+    ...{ make: vi.fn(FILES.make), save: vi.fn(FILES.save) },
+    ...{ note: vi.fn(FILES.note), drop: vi.fn(FILES.drop) },
+  };
+  const their = {
+    marked: vi.fn(async (_: string): Promise<string | null> => null),
+    copied: vi.fn(async (_: string) => false),
+    ours: vi.fn(async (_: string): Promise<string[]> => []),
+  };
+  const list = {
+    read: async () => [...papers],
+    write: vi.fn(async (_: readonly string[]) => {}),
+  };
+  const theirs = new TheirFolder(session, their, new Recent(list));
+  const audit = new Audit(new Desk(session), files, theirs);
   const providers = new Providers(session, new StandInKeys());
   const view = render(
     <App
@@ -136,20 +194,37 @@ export async function ready(document: unknown = WITH_AUDIT) {
   const user = userEvent.setup();
   const press = async (name: string | RegExp) =>
     user.click(await screen.findByRole("button", { name }));
-  const runs = () =>
+  const all = () =>
     shell.latest.sent.map((one) => JSON.parse(one)).filter(({ method }) => method === "run");
+  const isOfFolder = (one: { params: { command: string } }) =>
+    one.params.command === "confidential";
+  const runs = () => all().filter((one) => !isOfFolder(one));
+  /** What the engine was asked of the folder of somebody else's paper. */
+  const folders = () => all().filter(isOfFolder);
   const says = (message: object) =>
     act(async () => {
       shell.latest.say({ kind: "message", text: JSON.stringify({ jsonrpc: "2.0", ...message }) });
     });
   const ends = (result: object) =>
-    says({ id: runs().at(-1)?.id, result: { exit: 0, line: ["audit"], json: null, ...result } });
-  return { view, user, press, runs, says, ends, files, choose, shell, audit };
+    says({ id: all().at(-1)?.id, result: { exit: 0, line: ["audit"], json: null, ...result } });
+  /** Says so many things of the folder were asked for, and answers the last. */
+  const tells = async (count: number, json: object, exit = 0) => {
+    await waitFor(() => expect(folders()).toHaveLength(count));
+    await ends({ json, exit });
+  };
+  return {
+    ...{ view, user, press, runs, folders, says, ends, tells, files, choose, shell, audit },
+    ...{ their, list },
+  };
 }
 
 export type Ready = Awaited<ReturnType<typeof ready>>;
 export const words = (key: string, given = {}) => i18n.t(key as "name", given);
-export const label = (key: string) => screen.getByLabelText(new RegExp(`^${words(key)}`));
+/** A field, and none of the answers of a question that begin with the same words. */
+export const label = (key: string) =>
+  screen.getByLabelText(new RegExp(`^${words(key)}`), {
+    selector: "input:not([type=radio]), textarea, select",
+  });
 
 /** The audit's page, as the menu leads to it. */
 export async function opened(document?: unknown) {
@@ -168,10 +243,27 @@ export async function auditing(document?: unknown, whose = "mine") {
   return app;
 }
 
-/** The page for a paper that a journal sent, with this one named. */
-export async function reviewing(paper = "C:/papers/theirs.pdf") {
+/** Puts this in a field, in the place of what it holds. */
+export async function put({ user }: Pick<Ready, "user">, key: string, text: string) {
+  await user.tripleClick(label(key));
+  await user.paste(text);
+}
+
+/** The form that keeps a paper a journal sent, filled in. */
+export async function sent(paper = "C:/papers/theirs.pdf") {
   const app = await auditing(undefined, "theirs");
-  await app.user.type(label("audit.paper"), paper);
+  await put(app, "audit.paper", paper);
+  await put(app, "audit.keep.place", "C:/reviews");
+  await put(app, "audit.keep.name", "Review A");
+  return app;
+}
+
+/** The page for a paper that a journal sent, once it is kept, with what the engine says of its folder. */
+export async function reviewing(told: Held = kept(MADE)) {
+  const app = await sent();
+  await app.press(words("audit.keep.run"));
+  await app.tells(1, told);
+  await screen.findByRole("heading", { level: 2, name: words("audit.held.title") });
   return app;
 }
 export const run = async (app: Ready, count = 1) => {

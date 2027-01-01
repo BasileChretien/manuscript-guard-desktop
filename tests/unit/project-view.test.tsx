@@ -31,6 +31,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
 } from "../support/shell.ts";
 
 const ROOT = "C:/papers/論文";
@@ -114,7 +115,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
     <App
       session={session}
       desk={desk}
-      audit={new Audit(new Desk(turns), FILES)}
+      audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
       aiUses={new AiUses(turns)}

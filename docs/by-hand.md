@@ -91,6 +91,18 @@ account with the provider.
 10. Ask for another change, press **Change the words**, take the result's code out and press **Accept**.
     The page says why it is not taken, and the file is as it was. Press **Leave it out**.
 
+## OneDrive
+
+On a computer where OneDrive is set up, with an account of your own or of your employer. The app learns from
+Windows which folders it copies, and the tests can only make that up.
+
+1. Open **Audit a paper** and choose **Somebody else's**. Name any file that is no real paper, and choose a
+   place inside the OneDrive folder. Press **Keep the paper there**: the app asks before it copies anything.
+   Answer **Choose another place**: OneDrive has no new folder.
+2. If OneDrive backs up your Documents or your Desktop, choose a place there. The app asks as well.
+3. Choose a place outside OneDrive. It does not ask.
+4. With a second OneDrive account, or a library of SharePoint that is synchronised, try its folder too.
+
 ## Ollama
 
 With Ollama running, **Settings** has its version and its models. A model that runs on Ollama's own

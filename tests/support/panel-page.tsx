@@ -29,6 +29,7 @@ import {
   noWriting,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "./shell.ts";
 
@@ -60,7 +61,7 @@ export async function opened(
     <App
       session={session}
       desk={desk}
-      audit={new Audit(new Desk(session), FILES)}
+      audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
