@@ -6,8 +6,8 @@ import { OutsideText, PersonText } from "../quoted.tsx";
 import type { OnDisk as State } from "./kept-text.ts";
 
 interface Given {
-  /** Whose words say it: the journal's letter, or what is typed for the points. */
-  of: "letter" | "write";
+  /** Whose words say it: the journal's letter, or what is typed for its points, or for the panel's. */
+  of: "respond.letter" | "respond.write" | "wrote.answer.on_disk";
   state: State;
   /** Whether there is something to keep, beside which what is over may still be there. */
   isThere: boolean;
@@ -52,7 +52,7 @@ function Said({ of, says, folder, quoted }: OneGiven) {
   const { t } = useTranslation();
   return (
     <p className="wrong">
-      {t(`respond.${of}.${says}`)} {folder && <PersonText>{folder} </PersonText>}
+      {t(`${of}.${says}`)} {folder && <PersonText>{folder} </PersonText>}
       <OutsideText>{quoted}</OutsideText>
     </p>
   );

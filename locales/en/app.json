@@ -784,6 +784,8 @@
       "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you come back to this page. If you type an answer now, that takes its place.",
       "discard": "Drop what could not be read",
       "discard_says": "What you typed the last time and did not save goes, for every point of this project. This cannot be undone.",
+      "discard_yes": "Yes, drop it",
+      "discard_no": "No, keep it",
       "discarded": "What could not be read is dropped.",
       "homeless": "You typed this for point {{point}} of {{reviewer}} in round {{round, number}}, which is no longer there. Copy what you need of it.",
       "homeless_drop": "I do not need it"
@@ -1519,17 +1521,26 @@
       "is_back_other": "What you typed for {{count, number}} points before the app was closed is here again. It is not saved yet.",
       "is_back_comment_one": "What you typed for {{count, number}} comment before the app was closed is here again. It is not saved yet.",
       "is_back_comment_other": "What you typed for {{count, number}} comments before the app was closed is here again. It is not saved yet.",
-      "not_kept": {
-        "keep": "What you typed could not be kept on this computer, and is lost if you close the app before you save it. The app tries again.",
-        "held": "What you typed the last time and did not save is kept on this computer, and could not be read. If you type an answer now, that takes its place.",
-        "drop": "A copy of an answer that you have saved or thrown away could not be removed from this computer. The app tries again."
+      "on_disk": {
+        "not_kept": "What you typed could not be kept on this computer, and is lost if you close the app before you save it. The app tries again.",
+        "not_removed": "What you typed for these points is saved or thrown away, and could not be removed from this computer yet. The app tries again. If you close it before that is done, what you threw away may be here again the next time.",
+        "older_not_removed": "Words you typed for a point, and saved or threw away since, could not be removed from this computer yet. The app tries again.",
+        "elsewhere_not_removed": "Words you typed for the panel of another paper, and saved or threw away since, could not be removed from this computer yet. The app tries again. The paper is in this folder:",
+        "earlier_not_removed": "An earlier copy of what you typed for these points could not be removed from this computer yet. It may have words you saved or threw away. The app tries again.",
+        "elsewhere_earlier_not_removed": "An earlier copy of what you typed for the panel of another paper could not be removed from this computer yet. It may have words you saved or threw away. The app tries again. The paper is in this folder:",
+        "not_read": "What you typed the last time and did not save is kept on this computer, and could not be read. The app tries again when you ask it again what the panel wrote. If you type an answer now, or take one back, that takes its place.",
+        "discard": "Throw away what could not be read",
+        "discard_says": "What you typed the last time and did not save goes, for every point of this paper. This cannot be undone.",
+        "discard_yes": "Yes, throw it away",
+        "discard_no": "No, keep it",
+        "discarded": "What could not be read is thrown away."
       },
       "kinds": {
         "done": "I changed the text",
         "leave": "I leave it as it is"
       },
-      "stands": "The words that this point is about still stand in the paper as they were. The engine does not judge whether your change is enough.",
-      "stands_comment": "The paragraph that this comment was made on is as it was. The engine does not judge whether your change is enough.",
+      "stands": "When this page last read the paper, the words that this point is about still stood in it as they were. The engine does not judge whether your change is enough.",
+      "stands_comment": "When this page last read the paper, the paragraph that this comment was made on was still as it was. The engine does not judge whether your change is enough.",
       "words": {
         "done": "What was done",
         "leave": "Why it is left as it is"
@@ -1560,6 +1571,8 @@
       "saving_comment": "The engine is writing this in the record of these comments.",
       "saved": "Your answer is in the reader’s record.",
       "saved_comment": "Your answer is in the record of these comments.",
+      "older": "The answer was not taken back. What you typed for this point before the app was closed could be read only now, and is in the form. Save it, or throw it away first if you want to take the answer back.",
+      "older_comment": "The answer was not taken back. What you typed for this comment before the app was closed could be read only now, and is in the form. Save it, or throw it away first if you want to take the answer back.",
       "taken_back": "This point has no answer again. The words it had are in the form, for the next one.",
       "taken_back_comment": "This comment has no answer again. The words it had are in the form, for the next one.",
       "refused": {
