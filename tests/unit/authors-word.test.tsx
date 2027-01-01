@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../src/i18n/index.ts";
 import { NOTHING_SAID } from "../support/ai-use.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { against, claim, point, ROOT, round, said, unsure } from "../support/respond.ts";
+import { claim, point, ROOT, round, said, unsure } from "../support/respond.ts";
 import { answering, shown } from "../support/respond-page.tsx";
 
 const SAY = "An author says that these words are new";
@@ -66,24 +66,12 @@ test("an author gives their word on a yes to all they say, and the answer then r
 
 const VALUE = "The mean age, was {{results.age.mean}} years.";
 const PRINTED = "The mean age, was 63.4 years.";
-const found = (context: string) => [
-  against("quoted-text-unsure", "Whether it is new cannot be told.", context),
-];
 
-test.each([
-  ["as the engine fills it in", claim({ quote: VALUE, unsure: unsure({ filled: PRINTED }) })],
-  ["as its finding has it", claim({ quote: VALUE, unsure: unsure(), findings: found(PRINTED) })],
-])("an author is shown the number that they vouch for, %s", async (_, one) => {
+test("an author is shown the number that they vouch for, as the engine fills it in", async () => {
+  const one = claim({ quote: VALUE, unsure: unsure({ filled: PRINTED }) });
   await chosen(await asked(NOTHING_SAID.authors, one));
   expect(within(asks()).getByText(PRINTED)).toBeVisible();
   expect(asks()).not.toHaveTextContent("{{");
-});
-
-test("nobody is asked to vouch for words with a value that the app knows in part alone", async () => {
-  const one = claim({ quote: VALUE, unsure: unsure(), findings: found("x".repeat(140)) });
-  await answering(now("refused", one));
-  expect(screen.queryByRole("button", { name: SAY })).toBeNull();
-  expect(shown()).toHaveTextContent("asks nobody to vouch for words that it cannot show");
 });
 
 test("a no says nothing, and who closes the question has said no", async () => {

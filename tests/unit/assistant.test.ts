@@ -255,6 +255,7 @@ test("a turn with nothing that waits is not gone on with", async () => {
 test.each([
   ["it says no", { kind: "given", value: ended("refused", { kind: "not-agreed", why: "no" }) }],
   ["it cannot read it", { kind: "refused", code: -32602, said: "no", data: null }],
+  ["the paper is somebody else's", { kind: "refused", code: -32006, said: "no", data: null }],
   ["a key is missing", { kind: "unsent", fault: { code: "no-key", quoted: "X" } }],
 ] as const)("where nothing was sent, since %s, the words go back to be sent", async (_, answer) => {
   const { says, assistant, engine, state } = await talking();
