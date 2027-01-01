@@ -40,7 +40,10 @@ type Engine = Pick<Turns, "run" | "own">;
 export type Followed = Pick<Project, "state" | "subscribe">;
 
 /** What reads the comments, and writes what is answered to them. */
-export type Reviews = Pick<Panel, "wrote" | "answers" | "models" | "held" | "busy" | "subscribe">;
+export type Reviews = Pick<
+  Panel,
+  "wrote" | "answers" | "models" | "who" | "readings" | "held" | "busy" | "subscribe"
+>;
 
 /** Files that came back, and what is known of them. */
 export interface Came {

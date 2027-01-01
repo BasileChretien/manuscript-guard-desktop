@@ -22,8 +22,9 @@ import { Rounds } from "../../src/respond/rounds.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
-import { noLetters, StandInStore } from "./letters.ts";
-import { CO_AUTHORS, command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
+import { noLetters } from "./letters.ts";
+import { panelParts } from "./panel-parts.ts";
+import { CO_AUTHORS, command, DOCUMENT, FILES, KEPT, StandInShell, THEIR_FOLDER } from "./shell.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
 export const CAPABLE = {
@@ -74,7 +75,7 @@ export async function opened(
     <App
       session={session}
       desk={new Desk(turns)}
-      audit={new Audit(new Desk(turns), FILES)}
+      audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
@@ -86,7 +87,7 @@ export async function opened(
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(turns, providers, new StandInStore())}
+      panel={new Panel(turns, providers, panelParts())}
     />,
   );
   const user = userEvent.setup();

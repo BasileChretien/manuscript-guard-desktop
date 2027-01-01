@@ -7,6 +7,7 @@ import { App } from "./App.tsx";
 import { AiUses } from "./ai-use/ai-use.ts";
 import { Assistant } from "./assistant/assistant.ts";
 import { Audit } from "./audit/audit.ts";
+import { TheirFolder } from "./audit/their-folder.ts";
 import { Builds } from "./build/build.ts";
 import { CoAuthors } from "./co-authors/co-authors.ts";
 import { Desk } from "./commands/desk.ts";
@@ -33,11 +34,14 @@ import {
   tauriLetters,
   tauriLive,
   tauriPanelAnswers,
+  tauriPanelReadings,
   tauriRecent,
   tauriShell,
+  tauriTheirRecent,
+  tauriTheirs,
   tauriWatcher,
 } from "./shell/tauri.ts";
-import { Editor } from "./write/editor.ts";
+import { Editor, type Given } from "./write/editor.ts";
 import { Writing } from "./write/writing.ts";
 
 document.documentElement.lang = i18n.language;
@@ -48,25 +52,31 @@ const session = new Session(tauriShell);
 const turns = new Turns(session);
 const providers = new Providers(turns, tauriKeys);
 // The audit has a desk of its own: what is filled in there is not what a tool is given.
-const audit = new Audit(new Desk(turns), tauriAuditFiles);
+const theirs = new TheirFolder(turns, tauriTheirs, new Recent(tauriTheirRecent));
+const audit = new Audit(new Desk(turns), tauriAuditFiles, theirs);
 const joins = () => session.state.kind === "ready" && joinsNext(session.state.capabilities);
 const project = new Project(turns, tauriWatcher, joins);
 const builds = new Builds(new Desk(turns), tauriDocuments, project);
 const recent = new Recent(tauriRecent);
 const live = new LiveChecks(tauriLive);
-const writing = new Writing(session, tauriCopies, tauriAside, live, (given) => new Editor(given));
+const edit = (given: Given) => new Editor(given);
+const writing = new Writing(session, tauriCopies, tauriAside, live, edit);
 const rounds = new Rounds(turns, {
   text: session.text,
   store: tauriLetters,
   answers: tauriAnswers,
 });
-const panel = new Panel(turns, providers, tauriPanelAnswers);
+const panel = new Panel(turns, providers, {
+  answers: tauriPanelAnswers,
+  reading: { text: session.text, edit, store: tauriPanelReadings },
+});
 tauriClosing(async () => {
   await Promise.all([
     writing.keepNow(),
     rounds.letter.keepNow(),
     rounds.drafts.keepNow(),
     panel.answers.keepNow(),
+    panel.readings.keepNow(),
   ]);
 });
 const assistant = new Assistant(session, turns, providers);

@@ -205,6 +205,7 @@ export const SECOND: Round = {
 
 export const TOLD: Told & { schema: string } = {
   schema: "manuscript-guard/review-rounds/1",
+  manuscript_sha256: digest("d"),
   rounds_required: 2,
   rounds_complete: 0,
   not_printed: null,

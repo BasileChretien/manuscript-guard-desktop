@@ -11,7 +11,8 @@ import type { Commented } from "./comments.ts";
 /** How serious a point is to its reader. The first is the most. */
 export const SEVERITIES = ["major", "minor", "comment"] as const;
 export type Severity = (typeof SEVERITIES)[number];
-export type Verdict = "pass" | "minor-revision" | "major-revision" | "reject";
+export const VERDICTS = ["pass", "minor-revision", "major-revision", "reject"] as const;
+export type Verdict = (typeof VERDICTS)[number];
 
 /** A sentence of the paper, or a heading. */
 export interface Place {
@@ -109,6 +110,8 @@ export interface Round {
 }
 
 export interface Told {
+  /** By which the engine knows the text of the paper again. */
+  manuscript_sha256: string;
   rounds_required: number;
   /** Those that count: complete, and of the whole paper as it is, or before one that is. */
   rounds_complete: number;
@@ -181,7 +184,7 @@ export function withAnswer(told: Told, { file, place, digest, answer }: Change):
 }
 
 /** What a reviewer is called. */
-export const roleOf = ({ role, id }: Reviewer): string => role ?? id;
+export const roleOf = ({ role, id }: Pick<Reviewer, "role" | "id">): string => role ?? id;
 
 /** A reader, and as which reviewer. */
 export const namedOf = (role: string, who: string): string => `${role}: ${who}`;

@@ -80,10 +80,11 @@ export class Lab {
     writeFileSync(join(this.folder, "authors.yaml"), text);
   }
 
-  /** Gives the first round one reviewer, with these readers. */
+  /** Gives the first round one reviewer, with these readers, or with none named. */
   panel(...readers: string[]): void {
     mkdirSync(join(this.folder, "review"));
-    const reviewer = `{id: statistics, role: Statistician, remit: The numbers., why: It counts., readers: [${readers}]}`;
+    const named = readers.length > 0 ? `, readers: [${readers}]` : "";
+    const reviewer = `{id: statistics, role: Statistician, remit: The numbers., why: It counts.${named}}`;
     const text = `schema: manuscript-guard/panel/1\nround: 1\nopened_on: 2026-12-24\nblinded: false\nrationale: One is enough here.\nreviewers:\n- ${reviewer}\n`;
     writeFileSync(join(this.folder, "review/panel-1.yaml"), text);
   }

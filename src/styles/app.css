@@ -202,7 +202,7 @@ main > .quiet-button {
 }
 
 /* What a button asks has a line of its own, and leaves the buttons beside it as high as they are. */
-.buttons > .note {
+.buttons > :is(.note, form) {
   flex-basis: 100%;
   margin: 0;
 }
@@ -576,6 +576,36 @@ dd {
 
 .modal .buttons {
   justify-content: flex-end;
+}
+
+/* Every file that would be deleted. The question and its answers stay in sight above and below. */
+.going {
+  max-height: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.going:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+
+/* The folder of a paper somebody else wrote. */
+.held {
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.held > .buttons {
+  margin-top: 1rem;
+}
+
+.kept-before {
+  margin-top: 1rem;
+}
+
+.what-went > :last-child {
+  margin-bottom: 1.25rem;
 }
 
 .progress {
@@ -1242,6 +1272,37 @@ main:has(.answers) {
   overflow-wrap: anywhere;
 }
 
+/* What a person finds as they read, beside the text. */
+.write-beside > .asked {
+  flex: 2 1 20rem;
+  max-height: var(--sheet);
+  min-width: 0;
+}
+
+.asked :is(h3, h4) {
+  margin: 0 0 0.6rem;
+}
+
+.write + .field {
+  margin-top: 1.5rem;
+}
+
+.who h4 {
+  margin: 0 0 0.4rem;
+}
+
+.who li > ul {
+  margin: 0 0 0.75rem;
+}
+
+.filed {
+  margin-bottom: 1.25rem;
+}
+
+:is(.asks, .filed):focus {
+  outline: none;
+}
+
 .write-side > .found {
   flex: 2 1 0;
   min-height: 0;
@@ -1554,6 +1615,11 @@ main:has(.answers) {
 .counted {
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* What came with a version of a paper somebody else wrote, under its name. */
+.came-with {
+  margin: 0.2rem 0 0;
 }
 
 /* What a co-author sent back. */

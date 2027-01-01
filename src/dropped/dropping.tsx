@@ -29,7 +29,8 @@ export function useDrops(drops: Drops, take: ((things: readonly Thing[]) => bool
 /** What the page takes, by the names of the catalogue. */
 function wordsFor(place: Place) {
   if (place === "co-authors") return "returned";
-  return place.again ? "again" : "audit";
+  if (place.compares) return "again";
+  return place.held ? "held" : "audit";
 }
 
 /** What can be dropped, said over the window while files are held there. */
