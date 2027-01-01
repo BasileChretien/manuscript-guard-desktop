@@ -1,6 +1,7 @@
 // What the engine says of the co-authors of a paper, in the shape of its schemas `checker-status`,
 // `checker-build`, `checker-import` and `approve`.
 
+import type { InText } from "../../src/co-authors/FromWord.tsx";
 import type {
   Approval,
   Given,
@@ -11,6 +12,7 @@ import type {
   Returned,
   Standing,
 } from "../../src/co-authors/told.ts";
+import type { Change, Noted, WordLook } from "../../src/co-authors/word-file.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Outcome } from "../../src/engine/client.ts";
 import type { Comment, Commented } from "../../src/panel/comments.ts";
@@ -201,3 +203,53 @@ export const reviews = (comments: readonly Commented[], exit = 0): Outcome =>
     },
     exit,
   );
+
+/** The paper's text with nothing typed in it that is not saved. */
+export const SAVED: InText = {
+  text: { subscribe: () => () => {}, unsaved: [], save: async () => true, toUnsaved: () => {} },
+  write: () => {},
+};
+
+/** The engine's `import`, which can be held to what was shown. */
+export const IMPORTS: Command = {
+  ...command("import", "take a Word file back"),
+  arguments: {
+    type: "object",
+    properties: {
+      document: { type: "string", "x-argv": { position: 0 } },
+      agreed: { type: "string", "x-argv": { option: "--agreed" } },
+    },
+    additionalProperties: false,
+    required: ["document"],
+  },
+};
+
+export const change = (more: Partial<Change> = {}): Change => ({
+  ...{ paragraph: "mg-p-main-2", file: "manuscript/main.md", line: 12, moved: false, plain: [] },
+  was: "We followed {{results.n}} patients for a year.",
+  now: "We followed {{results.n}} patients for two years.",
+  ...more,
+});
+
+export const noted = (more: Partial<Noted> = {}): Noted => ({
+  ...{ key: "c1", by: BLAISE, date: "2026-12-30T09:00:00Z", text: "Is this the whole cohort?" },
+  ...{ words: "patients", file: "manuscript/main.md", line: 12, round: null, replies: [] },
+  ...more,
+});
+
+/** What a Word file brings: a change by the one, and a comment by the other. */
+export const brings = (more: Partial<WordLook> = {}): WordLook => ({
+  ...{ applied: false, agreed: null, fingerprint: PRINT, part: "main", refused: null },
+  ...{ screened: { said: [] }, changed_by: [ADA], changes: [change()], left: [] },
+  ...{ comments: [noted()], suggestions: [], answers: [], reference_replies: [], notes: [] },
+  records: [
+    {
+      ...{ file: "review/comments/manuscript-1/blaise-sample.yaml", new: ["c1"], extended: [] },
+      ...{ kept: 0, reworded: [], refused: null },
+    },
+  ],
+  ...more,
+});
+export const wrote = (more: Partial<WordLook> = {}): WordLook =>
+  brings({ applied: true, agreed: true, fingerprint: null, ...more });
+export const inWord: (told: WordLook, exit?: number) => Outcome = of("import");

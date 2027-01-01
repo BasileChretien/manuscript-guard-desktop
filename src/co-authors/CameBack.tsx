@@ -12,11 +12,12 @@ import { Not } from "../panel/NotRun.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import type { Came, CoAuthorsOf, State } from "./co-authors.ts";
+import { FromWord, type InText } from "./FromWord.tsx";
 import { OneFile } from "./OneFile.tsx";
 import { Lines } from "./shared.tsx";
 import { hasNew, type Look } from "./told.ts";
 
-interface Given {
+interface Given extends InText {
   people: CoAuthorsOf;
   state: State;
   choose: Choose;
@@ -24,15 +25,25 @@ interface Given {
   open: (command: Command, filled: Record<string, string>) => void;
 }
 
-export function CameBack({ people, state, choose, importing, open }: Given) {
+export function CameBack({ people, state, choose, importing, open, ...inText }: Given) {
   const { t } = useTranslation();
-  const { came, word, doing } = state;
+  const { came, inWord, word, doing } = state;
   const here = useRef<HTMLElement>(null);
   const files = came?.files;
+  const wordFile = inWord?.file ?? word;
   // What is dropped on the window comes here from wherever the person is on the page.
   useEffect(() => {
-    if (files || word) here.current?.scrollIntoView({ block: "nearest" });
-  }, [files, word]);
+    if (files || wordFile) here.current?.scrollIntoView({ block: "nearest" });
+  }, [files, wordFile]);
+  const toTool = (document: string) =>
+    importing && (
+      <Button
+        className="main-button"
+        onPress={() => open(importing, { [IMPORT.document]: document })}
+      >
+        {t("findings.tool", { command: importing.name })}
+      </Button>
+    );
   return (
     <section ref={here} aria-labelledby="came-back">
       <h2 id="came-back">{t("co_authors.back_from.title")}</h2>
@@ -44,15 +55,17 @@ export function CameBack({ people, state, choose, importing, open }: Given) {
             <PersonText>{word}</PersonText>
           </p>
           <p>{t("co_authors.back_from.word")}</p>
-          {importing && (
-            <Button
-              className="main-button"
-              onPress={() => open(importing, { [IMPORT.document]: word })}
-            >
-              {t("findings.tool", { command: importing.name })}
-            </Button>
-          )}
+          {toTool(word)}
         </div>
+      )}
+      {inWord && (
+        <FromWord
+          came={inWord}
+          people={people}
+          isAtWork={isAtWork(doing)}
+          tool={toTool(inWord.file)}
+          {...inText}
+        />
       )}
       {came && <Shown came={came} people={people} isAtWork={isAtWork(doing)} />}
     </section>

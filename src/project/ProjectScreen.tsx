@@ -209,6 +209,8 @@ export function ProjectScreen({
         choose={choose}
         importing={capabilities.commands.find((one) => one.name === IMPORT.name) ?? null}
         open={(tool, filled) => open(tool, root, filled)}
+        text={writing.of(root)}
+        write={() => toText()}
         back={toProject}
       />
     );

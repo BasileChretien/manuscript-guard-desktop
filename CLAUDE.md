@@ -57,7 +57,7 @@ which installs the pinned engine in `engine/.venv`.
 - `src/build/`: "Build the paper", a page of the project that is open.
 - `src/co-authors/`: "Co-authors", a page of the project that is open: the pages the engine makes for them,
   what they sent back, and where each stands. A file is shown first, and only `record` in `co-authors.ts`
-  has one recorded, on the person's own yes to what was shown.
+  has one recorded, and `putIn` a Word file written in the text, on the person's own yes to what was shown.
 - `src/dropped/`: what is dropped on the window, and where it goes.
 - `src/project/`: the project that is open, and those opened before. `turns.ts` lets what the person runs go before what the
   app runs by itself, so every desk is given the turns, never the session.
