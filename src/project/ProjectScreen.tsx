@@ -25,6 +25,7 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import { commandsFor, type DataAndCode } from "../send/data-code.ts";
 import { SendScreen } from "../send/SendScreen.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
@@ -45,6 +46,7 @@ interface Given {
   recent: Recent;
   capabilities: Capabilities;
   builds: Builds;
+  dataCode: DataAndCode;
   aiUses: AiUses;
   writing: Writing;
   assistant: Assistant;
@@ -74,6 +76,7 @@ export function ProjectScreen({
   recent,
   capabilities,
   builds,
+  dataCode,
   aiUses,
   writing,
   assistant,
@@ -195,6 +198,7 @@ export function ProjectScreen({
     );
   }
   if (beside === "send" && submit) {
+    const deposits = commandsFor(capabilities);
     return (
       <SendScreen
         submit={submit}
@@ -206,6 +210,7 @@ export function ProjectScreen({
         back={toProject}
         write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
+        dataCode={deposits && { ...deposits, files: dataCode.of(root) }}
       />
     );
   }

@@ -19,6 +19,7 @@ import { PROVIDERS, StandInKeys } from "../support/keys.ts";
 import {
   AI_USES,
   BUILDS,
+  DATA_CODE,
   FILES,
   KEPT,
   noWriting,
@@ -47,6 +48,7 @@ async function opened(keys = new StandInKeys()) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

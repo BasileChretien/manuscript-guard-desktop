@@ -22,6 +22,7 @@ import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import type { Rounds } from "./respond/rounds.ts";
+import type { DataAndCode } from "./send/data-code.ts";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
@@ -36,6 +37,7 @@ interface Given {
   audit: Audit;
   project: Project;
   builds: Builds;
+  dataCode: DataAndCode;
   aiUses: AiUses;
   writing: Writing;
   assistant: Assistant;
@@ -53,6 +55,7 @@ export function App({
   audit,
   project,
   builds,
+  dataCode,
   aiUses,
   writing,
   assistant,
@@ -172,6 +175,7 @@ export function App({
               recent={recent}
               capabilities={state.capabilities}
               builds={builds}
+              dataCode={dataCode}
               aiUses={aiUses}
               writing={writing}
               assistant={assistant}

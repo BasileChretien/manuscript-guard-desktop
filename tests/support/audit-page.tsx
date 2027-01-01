@@ -22,6 +22,7 @@ import {
   AI_USES,
   BUILDS,
   command,
+  DATA_CODE,
   DOCUMENT,
   FILES,
   KEPT,
@@ -119,6 +120,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
       audit={audit}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

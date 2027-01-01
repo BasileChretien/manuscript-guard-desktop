@@ -22,6 +22,7 @@ import {
   AI_USES,
   BUILDS,
   command,
+  DATA_CODE,
   DOCUMENT,
   FILES,
   noWriting,
@@ -89,6 +90,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

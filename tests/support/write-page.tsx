@@ -19,6 +19,7 @@ import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { DataAndCode } from "../../src/send/data-code.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
@@ -77,6 +78,7 @@ export async function opened(
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
+      dataCode={new DataAndCode(turns)}
       aiUses={new AiUses(turns)}
       rounds={new Rounds(turns, noLetters())}
       writing={writing}

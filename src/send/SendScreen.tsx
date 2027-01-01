@@ -11,6 +11,7 @@ import type { Entries } from "../commands/form.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Project } from "../project/project.ts";
 import { PersonText } from "../quoted.tsx";
+import { type DataCodeGiven, DataCodeLine } from "./DataCodeLine.tsx";
 import { PackLine } from "./PackLine.tsx";
 
 export interface SendGiven {
@@ -27,6 +28,8 @@ export interface SendGiven {
   write: () => void;
   /** Opens a tool, with this filled in where something is. */
   open: (command: Command, filled?: Entries) => void;
+  /** The data and the code, or `null` where the engine cannot say what a deposit of them would hold. */
+  dataCode: Pick<DataCodeGiven, "files" | "make" | "set"> | null;
 }
 
 export function SendScreen({ back, ...given }: SendGiven & { back: () => void }) {
@@ -46,6 +49,11 @@ export function SendScreen({ back, ...given }: SendGiven & { back: () => void })
         <li className="send-line">
           <PackLine {...given} />
         </li>
+        {given.dataCode && (
+          <li className="send-line">
+            <DataCodeLine {...given} {...given.dataCode} />
+          </li>
+        )}
       </ol>
     </Card>
   );

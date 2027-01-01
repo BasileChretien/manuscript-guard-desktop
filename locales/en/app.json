@@ -949,6 +949,113 @@
       },
       "show": "Show the folder",
       "absent": "What is not in it, and why"
+    },
+    "data": {
+      "title": "Data and code",
+      "says": "Many journals ask that others can get the data and the code of a paper. The engine makes one file of them for a repository, from what the analysis recorded: the scripts, the results, and the data that may go. The app sends it nowhere. You put it on the repository’s site yourself.",
+      "is": {
+        "reading": "Being read",
+        "unknown": "Not known",
+        "stopped": "Not ready",
+        "left": "Not ready",
+        "ready": "Not made",
+        "making": "Being made",
+        "made": "Made",
+        "old": "Changed since",
+        "unsure": "Not known",
+        "held": "Not to deposit",
+        "part": "Not finished",
+        "unread": "Not known"
+      },
+      "stands": {
+        "reading": "The engine is looking at what the file would hold. It takes about as long as a check.",
+        "unknown": "The engine could not say what the file would hold. Why is said below.",
+        "stopped": "The engine cannot make the file yet. Why is said below.",
+        "left_one": "{{count, number}} thing keeps the file from being made.",
+        "left_other": "{{count, number}} things keep the file from being made.",
+        "ready": "Nothing keeps the file from being made. The app has made none since it was opened.",
+        "making": "The engine is making the file.",
+        "made": "The file is made, and the project has not changed since. The app cannot tell whether you have deposited it.",
+        "old": "The project has changed since the file was made. If you have deposited that file, leave it as it is. If not, make it again.",
+        "unsure": "The file was made. The app cannot tell whether the project has changed since.",
+        "held": "A file was made, and it is not one to deposit. Why is said below.",
+        "part": "The file was not finished. What is in its folder can be a part of one, or the one before. Deposit neither until a file is made again.",
+        "unread": "The app cannot read what the engine says of the file. What it printed, below, says how it went."
+      },
+      "failed": "The engine could not say what the file would hold.",
+      "look": "Look at it again",
+      "waiting": "Waiting until the project’s files are still.",
+      "writing": "The engine is writing it in paper.yaml.",
+      "stops": "What keeps it from being made",
+      "look_at": "What to look at before you deposit it",
+      "holds_one": "What goes in the file: {{count, number}} file, {{size, number}} kB",
+      "holds_other": "What goes in the file: {{count, number}} files, {{size, number}} kB",
+      "goes_in": "The files that go in, and why",
+      "withheld_one": "What stays out of it: {{count, number}} thing",
+      "withheld_other": "What stays out of it: {{count, number}} things",
+      "stays_out": "What stays out, and why",
+      "size": "{{size, number}} kB.",
+      "now": "In paper.yaml now:",
+      "now_nothing": "Nothing is written in paper.yaml yet.",
+      "typed": "What you filled in here is not written in paper.yaml yet.",
+      "written": "It is written in paper.yaml.",
+      "not": "It was not written.",
+      "no_answer": "The engine gave no answer. What is shown here is what the project says since.",
+      "not_known": "The engine gave no answer, and the project could not be read after that. The app does not know whether it was written.",
+      "unread": "What the project says now could not be read, so nothing was written. Why is said above.",
+      "share": {
+        "title": "Which data go in",
+        "says": "An input that the analysis declares restricted stays out, whatever is chosen here. When you write your choice, it takes the place of the whole list of shared inputs in paper.yaml.",
+        "none": "There is no input for you to decide on.",
+        "others": "Inputs that are not for you to decide on here",
+        "in": "It goes in:",
+        "out": "It stays out:",
+        "to_go": "It is in the list of shared inputs all the same. It leaves that list when you write your choice.",
+        "write": "Write which data go in"
+      },
+      "request": {
+        "title": "How to ask for the rest",
+        "says": "Where data stay out, the file tells its readers how they can ask for them.",
+        "label": "Who to ask, and on what terms",
+        "help": "It is kept as one line.",
+        "write": "Write how to ask"
+      },
+      "licence": {
+        "title": "The licence",
+        "says": "It says what others may do with what is in the file.",
+        "label": "Licence",
+        "help": "Its short name in the SPDX list, such as MIT or CC-BY-4.0. The engine knows the list.",
+        "another": "Licence {{number, number}}",
+        "more": "Add a licence",
+        "write": "Write the licence"
+      },
+      "file": {
+        "title": "The file to deposit",
+        "says": "The engine first checks that the results are still those the analysis wrote. Then it puts everything in one .zip file, in place of the one before.",
+        "goes": "How making the file goes",
+        "run": "Make the file",
+        "save_and_run": "Save and make the file",
+        "unsaved": "There is text you typed and have not saved. The file is made from what is saved, so the text is saved first.",
+        "not_saved": "Not all of the text could be saved, so no file was made. The page for writing says why.",
+        "where_one": "It holds the {{count, number}} file listed above, with a list of it and its checksum. It is here:",
+        "where_other": "It holds the {{count, number}} files listed above, with a list of them and their checksums. It is here:",
+        "next": "Look at what is in it before you deposit it: a DOI cannot be taken back.",
+        "found": "What there is to look at is in the lists above."
+      },
+      "went": {
+        "made": "The file is made.",
+        "old": "A file was made, and the project has changed since.",
+        "held": "A file was made, and the engine says that it is not one to deposit as it is.",
+        "not": "No file was made.",
+        "unread": "It ended, and the app cannot read what the engine says of it. What it printed, below, says how it went."
+      },
+      "doi": {
+        "title": "The DOI of the deposit",
+        "says": "When you have deposited the file, the repository gives it a DOI. The engine writes it in paper.yaml, and then checks that the paper’s statement on its data names it.",
+        "label": "DOI",
+        "help": "Alone, or as the link that the repository shows.",
+        "write": "Write the DOI"
+      }
     }
   },
   "ai_use": {
