@@ -18,6 +18,7 @@ import { noAssistant } from "../support/assistant.ts";
 import { COMPARE } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   AI_USES,
   BUILDS,
@@ -101,7 +102,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       }}
       choose={{ file: nothing, folder: nothing, newFile: nothing }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, new StandInStore())}
     />,
   );
   await screen.findByRole("heading", { name: words("ready.title") });

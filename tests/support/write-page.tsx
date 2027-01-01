@@ -23,7 +23,7 @@ import { CoveringLetters } from "../../src/send/covering.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
-import { noLetters } from "./letters.ts";
+import { noLetters, StandInStore } from "./letters.ts";
 import { command, DOCUMENT, FILES, KEPT, StandInShell } from "./shell.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
@@ -87,7 +87,7 @@ export async function opened(
       drops={() => {}}
       choose={{ file: async () => null, folder: async () => ROOT, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, new StandInStore())}
     />,
   );
   const user = userEvent.setup();

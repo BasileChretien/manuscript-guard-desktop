@@ -201,6 +201,12 @@ main > .quiet-button {
   gap: 0.5rem;
 }
 
+/* What a button asks has a line of its own, and leaves the buttons beside it as high as they are. */
+.buttons > .note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .card > .buttons {
   margin-bottom: 1rem;
 }
@@ -427,6 +433,19 @@ blockquote {
   margin: 0.4rem 0;
 }
 
+/* Where a point is answered: apart from the words of its reader. */
+.answer {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.answer > :last-child {
+  margin-bottom: 0;
+}
+
+/* On a line of its own, below the buttons it is about. */
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1059,6 +1078,13 @@ main:has(.answers) {
   margin: 0.4rem 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* Two passages to be compared. In a narrow window the second is under the first. */
+.beside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0 1.5rem;
 }
 
 .claims > li + li {

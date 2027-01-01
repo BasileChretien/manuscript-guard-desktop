@@ -72,6 +72,7 @@ reports, such as how many people installed it and how it crashed.
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | What you typed for a reviewer's point, or to add one, unsaved  | the app's private folder       | Windows removes it      |
+| What you typed for a point of the review panel, unsaved        | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
@@ -92,15 +93,38 @@ program that runs as you can read it.
 
 A letter from a journal that you divide into the reviewers' points is kept in the app's private folder too,
 with the changes you make, from the moment it is divided. It goes when its points are in the round of
-review, or when you throw it away on the page. Where Windows does not let it be removed at once, the page
-says so, and the app tries again. If you do neither, or rename or move the paper's folder, it stays there for
-as long as the app is installed. So does one that the app cannot read any more, until you divide another
-letter for that paper. Reviewers write in confidence, and any program that runs as you can read it.
+review, or when you throw it away on the page. Another program, such as a backup, can have its file open at
+that moment, and then Windows does not let it be removed. The page says so, and the app tries again every ten
+seconds until it is gone, also when you divide another letter meanwhile. If you close the app before that, it
+tries again only when you are back on that page of that paper, where the letter may be shown once more: then
+throw it away again. Where you had divided another letter before you closed the app, the page shows that one,
+and tells you while an earlier copy is still there. If you do neither, or rename or move the paper's folder, it
+stays there for as long as the app is installed. So does one that the app cannot read any more, until you throw
+it away or divide another letter for that paper. Reviewers write in confidence, and any program that runs as
+you can read it.
 
 What you type for a reviewer's point, or to add one, is copied there as you type, with the comment it is
 for, the words it is to replace and the name of the point. The copy goes when you save the point or drop
-what you typed. If you do neither, or rename or move the paper's folder, it stays there for as long as
-the app is installed. What you save is in the file of the round, in the paper's own folder.
+what you typed. Where another program has its file open at that moment, the page says so, and the app tries
+again every ten seconds until it is gone, also when you type for another point meanwhile. If you close the app
+before that, it tries again only when you are back on that page of that paper, where what you dropped may be
+shown once more: then drop it again. If you neither save nor drop what you typed, or rename or move the
+paper's folder, it stays there for as long as the app is installed. So does what the app cannot read any more,
+until you drop it or type an answer for that paper. What you save is in the file of the round, in the paper's
+own folder.
+
+What you type for a point of the review panel is copied there too, with the name of the reader's file, the
+name of the point in it, and the answer the point had when you began, which can name the author who decided
+it. Whom you choose as the one who decides is not in the copy. It goes when you save the answer or throw it
+away. An answer that you take back is copied there too, before it leaves the reader's file, and its words are
+in the form for the next one: save that or throw it away, and the copy goes. Where another program has its
+file open at that moment, the page says so, and the app tries again every ten seconds until it is gone, also
+when you type for another point meanwhile. If you close the app before that, it tries again only when the
+page shows once more what the panel of that paper wrote, where what you threw away may be shown again: then
+throw it away once more. If you neither save nor throw away what you typed, or rename or move the paper's
+folder, it stays there for as long as the app is installed. So does what the app cannot read any more, until
+you throw it away, type an answer for that paper or take one back. What you save is in the reader's file, in
+the paper's own folder.
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

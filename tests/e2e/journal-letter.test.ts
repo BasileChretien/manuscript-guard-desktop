@@ -1,5 +1,6 @@
 // The letter of a journal, in the built app: it is pasted, divided and put right, it is there after the
-// app was closed, and once its points are in the round nothing of it is kept.
+// app was closed, and once its points are in the round nothing of it is kept. Nor is one that was thrown
+// away while another program had it.
 
 import assert from "node:assert/strict";
 import {
@@ -15,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { RunningApp, until } from "../support/app.ts";
+import { holding } from "../support/holding.ts";
 import { LETTER } from "../support/journal-letter.ts";
 import { ownFolder } from "../support/own-folder.ts";
 import { readable } from "../support/readable.ts";
@@ -121,6 +123,48 @@ describe("the letter of the journal", () => {
     assert.doesNotMatch(written, /Say how the ages were taken/);
     await until("the letter is gone", () => held().length === 0 || undefined);
   });
+
+  test(
+    "one that is thrown away while a backup has it goes once it can, though another is there",
+    LONGER,
+    async () => {
+      const divide = async () => {
+        await press("Put the journal’s letter in round 1");
+        await app.page.getByLabel("The text of the letter").fill(LETTER);
+        await press("Divide this text");
+        await says(/^4 points\./);
+      };
+      await divide();
+      const first = await until("the letter is kept", () => held()[0]);
+      const letGo = await holding(join(kept, first));
+      try {
+        await press("Throw the letter away");
+        await press("Yes, throw it away");
+        await says(/^The letter could not be removed from this computer yet\./);
+        await readable(app.page, "a letter that could not be removed");
+        await divide();
+        await until("the next one is kept", () => held().length === 2 || undefined);
+        await says(/^The letter that was here before could not be removed/);
+        await readable(app.page, "a letter beside one that could not be removed");
+        // The app knows no more which of the two it was, and says that one is there all the same.
+        const close = await app.readyToClose();
+        await close();
+        await begin();
+        await says(/^An earlier copy could not be removed from this computer yet\./);
+        await readable(app.page, "a letter beside an earlier copy");
+        assert.equal(held().length, 2);
+      } finally {
+        await letGo();
+      }
+      // Nobody does anything.
+      await until("the first one is gone", () => !held().includes(first) || undefined);
+      assert.equal(held().length, 1);
+      await app.page.getByText(/could not be removed/).waitFor({ ...LONG, state: "detached" });
+      await press("Throw the letter away");
+      await press("Yes, throw it away");
+      await until("nothing is kept", () => held().length === 0 || undefined);
+    },
+  );
 
   test("the content policy refused nothing", () => {
     assert.deepEqual(faults, []);
