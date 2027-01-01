@@ -33,9 +33,10 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { design, oneEach, phase } = useSyncExternalStore(panel.subscribe, () => panel.state);
-  const { models, wrote } = panel;
+  const { models, wrote, answers } = panel;
   useSyncExternalStore(models.subscribe, () => models.state);
   useSyncExternalStore(wrote.subscribe, () => wrote.state);
+  useSyncExternalStore(answers.subscribe, () => answers.busy);
   const [tried, setTried] = useState(false);
   const at = folder.trim();
   const { held } = panel;
@@ -95,6 +96,7 @@ export function ReviewPanel({ panel, providers, desk, choose }: Given) {
       <Now phase={other ? { kind: "none" } : phase} panel={panel} providers={providers} />
       <Wrote
         wrote={wrote}
+        answers={answers}
         folder={at}
         held={held}
         show={() => inPaper(() => wrote.look(at))}

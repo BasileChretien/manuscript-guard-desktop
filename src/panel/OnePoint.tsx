@@ -3,6 +3,7 @@
 
 import { useTranslation } from "react-i18next";
 import { OutsideText, PersonText } from "../quoted.tsx";
+import { type Answering, AnswerPoint } from "./AnswerPoint.tsx";
 import { Checked } from "./Checked.tsx";
 import {
   type Answer,
@@ -17,25 +18,22 @@ import {
 /** What the engine says of a serious point with no answer, which the page says in words of its own. */
 const OPEN = "open-major-finding";
 
-export interface PointsGiven {
+export interface PointsGiven extends Answering {
   /** Whether the engine could look for a point's words in the paper as it is printed. */
   isPrinted: boolean;
-  folder: string;
 }
 
 /** How it is marked: a major point with no answer is what stops a submission. */
 export const toneOf = ({ severity, answered }: Raised) =>
   severity === "major" && !answered ? "fail" : "info";
 
-export function OnePoint({
-  point: { raised, who, role, others },
-  isPrinted,
-  folder,
-}: { point: Point } & PointsGiven) {
+export function OnePoint({ point, isPrinted, ...answering }: { point: Point } & PointsGiven) {
   const { t } = useTranslation();
+  const { raised, who, role, others } = point;
   const { severity, finding, quote, where, missing, ask, edits, answered, answer } = raised;
   const standing = standingOf(raised, isPrinted);
-  const isDue = raised.findings.some(({ code }) => code === OPEN);
+  // Once it has an answer, what the checks said before that waits to be read again.
+  const isDue = !answered && raised.findings.some(({ code }) => code === OPEN);
   return (
     <>
       <p className="chips">
@@ -76,9 +74,10 @@ export function OnePoint({
       {edits.length > 0 && <Edits edits={edits} />}
       {isDue && <p>{t("wrote.due")}</p>}
       {answer && <Answered answer={answer} />}
+      <AnswerPoint point={point} standing={standing} {...answering} />
       <Checked
         findings={raised.findings.filter(({ code }) => code !== OPEN)}
-        folder={folder}
+        folder={answering.folder}
         label={t("wrote.checked_point")}
       />
     </>

@@ -21,6 +21,7 @@ import { ASSISTANT, ended, SENDING } from "../support/assistant.ts";
 import { ADA, APPROVALS, CHECKS, CHECKS_BLINDLY, NOBODY_YET } from "../support/co-authors.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   BUILDS,
   command,
@@ -125,7 +126,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       drops={() => {}}
       choose={choose}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, new StandInStore())}
     />,
   );
   const user = userEvent.setup();

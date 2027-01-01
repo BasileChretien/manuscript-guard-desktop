@@ -16,6 +16,7 @@ import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { PROVIDERS, StandInKeys } from "../support/keys.ts";
+import { StandInStore } from "../support/letters.ts";
 import {
   AI_USES,
   BUILDS,
@@ -57,7 +58,7 @@ async function opened(keys = new StandInKeys()) {
       drops={() => {}}
       choose={NO_CHOICE}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(new Turns(session), providers, new StandInStore())}
     />,
   );
   const user = userEvent.setup();

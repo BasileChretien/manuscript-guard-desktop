@@ -75,7 +75,7 @@ export async function ready({
       drops={() => {}}
       choose={{ file, folder, newFile: async () => null }}
       providers={providers}
-      panel={new Panel(session, providers)}
+      panel={new Panel(turns, providers, new StandInStore())}
     />,
   );
   const user = userEvent.setup();
