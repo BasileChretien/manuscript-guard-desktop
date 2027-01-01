@@ -1116,7 +1116,7 @@
       "plain": "These words lose their bold, their italics or other marks:",
       "left": "These came back and are not taken. Where you agree with one, do it in the text yourself:",
       "kind": {
-        "reworded": "New words that would change a number, a citation or a mark of the text",
+        "reworded": "A paragraph that was written in other words",
         "deleted": "A paragraph that was deleted",
         "moved-and-reworded": "A paragraph that was moved and written in other words",
         "joined": "Paragraphs that were made one",
@@ -1128,6 +1128,7 @@
         "other-text": "Text outside the paragraphs that the engine follows",
         "not-compared": "A paragraph that the engine cannot place",
         "not-returned": "A paragraph that did not come back",
+        "formatting": "Words that were put in bold, italics or the like, or that are so no longer",
         "other": "Something else that came back"
       },
       "thing": {

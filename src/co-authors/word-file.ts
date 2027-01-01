@@ -31,6 +31,7 @@ export const LEFT = [
   ...(["reworded", "deleted", "moved-and-reworded", "joined"] as const),
   ...(["moved-to-another-section", "moved-beside-new-text", "moved-where-lost"] as const),
   ...(["moved-other", "not-found", "other-text", "not-compared", "not-returned"] as const),
+  "formatting",
 ] as const;
 export const THINGS = ["paragraph", "text", "table", "figure", "equation"] as const;
 
