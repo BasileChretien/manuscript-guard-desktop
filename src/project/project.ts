@@ -40,6 +40,9 @@ export interface ProjectState {
   changing: boolean;
   /** Counts what was said of the folder, for who follows its files. */
   changes: number;
+  /** Counts what the app itself wrote there: a text it saved, and a build. The folder says nothing of a
+   * build, and nothing at all where it cannot be watched. */
+  own: number;
   next: Next | null;
   /** Whether the folder is a project, by what the engine said last. A check says so too, where `next`
    * could not say anew what the folder is. */
@@ -67,6 +70,7 @@ export const CLOSED: ProjectState = {
   waiting: false,
   changing: false,
   changes: 0,
+  own: 0,
   next: null,
   isProject: false,
   report: null,
@@ -143,8 +147,7 @@ export class Project {
   built(folder: string): void {
     const root = this.#state.next?.root;
     if (!root || !samePath(root, folder)) return;
-    this.#changes += 1;
-    this.#become({ old: { next: true, check: true } });
+    this.#wrote();
     this.look();
   }
 
@@ -156,12 +159,17 @@ export class Project {
     return () => {
       const root = this.#state.next?.root;
       if (!root || !samePath(root, folder)) return;
-      this.#changes += 1;
-      this.#become({ old: { next: true, check: true } });
+      this.#wrote();
       // Nothing is heard of a folder that is not watched, or it was all heard before this was known.
       const isHeard = changes !== this.#state.changes && !this.#state.changing;
       if (this.#watching === null || isHeard) this.look();
     };
+  }
+
+  /** The app itself wrote in the project, and what was found in it is old. */
+  #wrote(): void {
+    this.#changes += 1;
+    this.#become({ own: this.#state.own + 1, old: { next: true, check: true } });
   }
 
   async #go(visit: number): Promise<void> {

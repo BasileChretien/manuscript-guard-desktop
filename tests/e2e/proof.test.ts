@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { RunningApp } from "../support/app.ts";
+import { APP_HAS_PANDOC } from "../support/pandoc.ts";
 import { fits, readable } from "../support/readable.ts";
 import { sentPaper } from "../support/sent-paper.ts";
 
@@ -104,6 +105,26 @@ describe("the page where the publisher's proof is compared", () => {
       );
     },
   );
+
+  test("one that is compared with the pack says so once the pack is made again", {
+    ...LONGER,
+    skip: !APP_HAS_PANDOC,
+  }, async () => {
+    const pack = app.page.getByRole("region", { name: "The pack", exact: true });
+    const old = line().getByText(/^The project or its pack has changed since this was compared/);
+    await press("Make the pack");
+    await pack.getByText(/^The pack is made\. Read what is in it/).waitFor(LONG);
+    await line()
+      .getByText("Compare it with another file than the one in the pack", { exact: true })
+      .click();
+    await press("Compare the proof");
+    await says(/build.submission/);
+    await line().getByRole("list", { name: "What was not compared" }).waitFor(LONG);
+    assert.equal(await old.count(), 0);
+    // The folder says nothing of what is built in it.
+    await press("Make the pack");
+    await old.waitFor(LONG);
+  });
 
   test("the content policy refused nothing", () => {
     assert.deepEqual(faults, []);

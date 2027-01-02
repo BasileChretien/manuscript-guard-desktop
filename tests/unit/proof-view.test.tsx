@@ -21,7 +21,7 @@ import {
   WORDS,
 } from "../support/proof.ts";
 import { ready } from "../support/respond-page.tsx";
-import { CAPABLE, PACK } from "../support/send.ts";
+import { CAPABLE, PACK, said } from "../support/send.ts";
 
 type Said = ReturnType<typeof report> | ReturnType<typeof refused>;
 type Given = Parameters<typeof ready>[0];
@@ -322,6 +322,18 @@ test("a comparison from before a change says so, until it is made again", async 
   expect(list("To ask of the production office")).toBeVisible();
   await user.click(button("Compare the proof"));
   await waitFor(() => expect(screen.queryByText(old)).toBeNull());
+});
+
+test("a comparison from before the pack was made again says so, though the folder says nothing of it", async () => {
+  const { press, drops, tells, runs, says, ends } = await sending();
+  await drops(FILE);
+  await tells(report());
+  await press("Make the pack");
+  await waitFor(() => expect(runs().at(-1)?.params.command).toBe("submit"));
+  const { id } = runs().at(-1) as { id: number };
+  await says({ method: "job/step", params: { id, step: "pack", done: 0, total: 0 } });
+  await ends("submit", said());
+  expect(line()).toHaveTextContent(/The project or its pack has changed since this was compared/);
 });
 
 test("where the project is not watched, the page does not say that it is as things are now", async () => {

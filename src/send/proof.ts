@@ -98,7 +98,8 @@ export class ProofOf {
     // Another was asked for meanwhile.
     if (asked !== this.#asked) return;
     this.#leaves();
-    this.#leaves = followed(project, (since) => this.#become({ since }));
+    // The pack is built.
+    this.#leaves = followed(project, (since) => this.#become({ since }), { withBuilds: true });
     const ends = this.desk.run(command, {
       ...{ folder: this.root, values: {} },
       more: { ...valuesOf(filled), [KNOWN.json]: true },

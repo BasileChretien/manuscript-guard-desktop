@@ -278,8 +278,9 @@ Where something else is filled in after a comparison, the page says that what it
 does not say of a paper that its proof was never compared: the app keeps no comparison once it is closed.
 
 A comparison is of the day it was made. Once the project or its pack has changed, the page says so and keeps
-what was found, since the person is at work on it. The app does not hear of a second file that is saved under
-the first one's name, nor of a pack that another program makes again.
+what was found, since the person is at work on it. A pack that the app itself makes again is such a change,
+though the folder says nothing of what is built in it. The app does not hear of a second file that is saved
+under the first one's name, nor of a pack that another program makes again.
 
 ### Approvals and sign-offs
 

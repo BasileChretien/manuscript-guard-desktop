@@ -45,6 +45,16 @@ test("a change that is told only once it is over is one", () => {
   expect(said).toEqual(["same", "changed"]);
 });
 
+test("what the app builds is a change for what is of a build, and for nothing else", () => {
+  const one = project();
+  const said: Since[] = [];
+  const { said: others } = follow(one);
+  followed(one.heard, (since) => said.push(since), { withBuilds: true });
+  one.becomes({ own: 1 });
+  expect(said).toEqual(["same", "changed"]);
+  expect(others).toEqual(["same"]);
+});
+
 test("one that changes as it is begun has changed since", () => {
   expect(follow(project({ changing: true })).said).toEqual(["changed"]);
 });
