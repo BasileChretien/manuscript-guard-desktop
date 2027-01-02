@@ -416,21 +416,46 @@ test("one that is no picture after all is said to be that", async () => {
   expect(screen.queryByLabelText("Who looks")).toBeNull();
 });
 
-test("one that is not in the paper's folder is not shown, and what to do is said", async () => {
-  const { disk, changes } = await page([figure("ages", { file: "ages.png", files: ["ages.png"] })]);
+test("one that cannot be read is said to be that, with what Windows said", async () => {
+  await page([figure("ages", { file: "ages.png", files: ["ages.png"] })]);
   await act(settled);
   expect(screen.getByText("The file is not there.")).toBeInTheDocument();
-  expect(
-    screen.getByText(/^The app reads only pictures in the paper’s own folder/),
-  ).toBeInTheDocument();
   expect(screen.queryByLabelText("Who looks")).toBeNull();
-  // One of its name in the folder can be another picture, which the engine does not say.
-  expect(screen.queryByText(/^The engine names this picture without a folder/)).toBeNull();
-  disk.set("ages.png", "another");
-  await changes(figure("ages", { file: "ages.png", files: ["ages.png"] }));
+});
+
+const BESIDE = { file: "ages.png", files: ["ages.png"] };
+const OUTSIDE = /^The text takes this picture from outside the paper’s folder/;
+
+test("one that lies beside the paper is looked at as any other", async () => {
+  const { disk, changes, draws } = await page([figure("ages", BESIDE)]);
+  disk.set("ages.png", "a picture");
+  await changes(figure("ages", { ...BESIDE, content_sha256: SECOND }));
+  await draws();
+  expect(screen.queryByText(OUTSIDE)).toBeNull();
+  expect(screen.getByLabelText("Who looks")).toBeInTheDocument();
+});
+
+test("one that is outside the paper's folder is not looked at, and what to do is said", async () => {
+  const { picture } = await page([figure("ages", { ...BESIDE, outside: true })], { isAt: false });
+  expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Look at it/ })).toBeNull();
+  expect(picture).not.toHaveBeenCalled();
+});
+
+test("nor is it where the page is open as it comes to be that", async () => {
+  const { disk, picture, changes, draws } = await page();
+  await draws();
+  expect(screen.getByLabelText("Who looks")).toBeInTheDocument();
+  // Another picture of that name is in the folder.
+  disk.set("figures/ages.svg", "another");
+  picture.mockClear();
+  await changes(figure("ages", { outside: true, content_sha256: SECOND }));
   await act(settled);
-  expect(screen.getByRole("img")).toBeInTheDocument();
-  expect(screen.getByText(/^The engine names this picture without a folder/)).toBeInTheDocument();
+  expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+  expect(picture).not.toHaveBeenCalled();
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.queryByLabelText("Who looks")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Open|Show)/ })).toBeNull();
 });
 
 test.each([

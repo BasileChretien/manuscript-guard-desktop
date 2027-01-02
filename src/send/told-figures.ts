@@ -33,6 +33,8 @@ interface Printed {
   name: string;
   /** One file of it, from the project's folder. Of a picture outside it, the file's name alone. */
   file: string;
+  /** Whether it is outside: a file of its name in the project's folder is another picture then. */
+  outside: boolean;
   /** All of them, one to a format. */
   files: string[];
   supplementary: boolean | null;
@@ -72,7 +74,8 @@ export function figuresOf(outcome: Outcome): Figures | null {
 
 function figureOf(printed: Printed): Figure | null {
   const findings = printed.findings.map(readFinding);
-  if (!findings.every((one) => one !== null)) return null;
+  // An engine that does not say where it is would have the person look at another.
+  if (!findings.every((one) => one !== null) || typeof printed.outside !== "boolean") return null;
   return { ...printed, findings, state: STATES.find((one) => one === printed.state) ?? "other" };
 }
 

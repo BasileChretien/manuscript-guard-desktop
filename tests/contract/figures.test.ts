@@ -4,6 +4,7 @@
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -16,7 +17,13 @@ import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engin
 import type { Capabilities } from "../../src/engine/capabilities.ts";
 import { type Finished, finish } from "../../src/engine/figure-reading.ts";
 import { Turns } from "../../src/project/turns.ts";
-import { canLook, type FiguresOf, FiguresOfPapers, standingOf } from "../../src/send/figures.ts";
+import {
+  canLook,
+  type FiguresOf,
+  FiguresOfPapers,
+  hiddenBy,
+  standingOf,
+} from "../../src/send/figures.ts";
 import type { Figure } from "../../src/send/told-figures.ts";
 import { figure, looked, told } from "../support/figures.ts";
 import { StandInStore } from "../support/letters.ts";
@@ -169,18 +176,44 @@ test("the engine itself refuses one of another picture, and one with a question 
   expect(readFileSync(join(root, RECORD), "utf8")).toBe(before);
 });
 
-test("a picture that is not in the paper's folder is said by its name alone", async () => {
+test("a picture outside the paper's folder is told from one of its name inside, and nothing is filed for it", async () => {
   const away = mkdtempSync(join(root, "..", "manuscript-guard-test-away-"));
-  try {
-    writeFileSync(join(away, "away.svg"), PICTURED.SVG);
-    const main = join(root, "manuscript", "main.md");
-    const before = readFileSync(main, "utf8");
-    const image = `![Another.](../${basename(away)}/away.svg)`;
+  const main = join(root, "manuscript", "main.md");
+  const before = readFileSync(main, "utf8");
+  const takes = async (path: string) => {
+    const image = `![Another.](${path})`;
     writeFileSync(main, before.replace("# Discussion", `${image}\n\n# Discussion`));
     await figures.look();
-    expect(figures.state.told?.figures.map((one) => one.file)).toEqual([FILE, "away.svg"]);
-    writeFileSync(main, before);
+    const { told: all } = figures.state;
+    const one = all?.figures.find(({ file }) => file === "away.svg");
+    if (!all || !one) throw new Error(JSON.stringify(figures.state.failed));
+    return { one, why: hiddenBy(all, one) };
+  };
+  const wholly = (one: Figure) => {
+    const said = asked().map(({ id }) => [id, { ok: true, note: `I saw ${id}.` }]);
+    figures.type(one, { who: "Cy Case", answers: Object.fromEntries(said), verdict: "pass" });
+  };
+  try {
+    writeFileSync(join(away, "away.svg"), PICTURED.SVG);
+    // What the page would draw, by the name that the engine gives.
+    writeFileSync(join(root, "away.svg"), REDRAWN);
+    const outside = await takes(`../${basename(away)}/away.svg`);
+    expect(outside).toMatchObject({ one: { file: "away.svg", outside: true }, why: "outside" });
+    wholly(outside.one);
+    await figures.propose("away.svg");
+    expect(figures.state.last).toBeNull();
+    await figures.give("away.svg");
+    const inside = await takes("away.svg");
+    expect(inside).toMatchObject({ one: { file: "away.svg", outside: false }, why: null });
+    expect(inside.one.content_sha256).not.toBe(outside.one.content_sha256);
+    wholly(inside.one);
+    await figures.propose("away.svg");
+    expect(figures.state.last?.said).toMatchObject({ kind: "given" });
+    for (const folder of [root, away]) {
+      expect(readdirSync(folder).filter((name) => name.includes(".review."))).toEqual([]);
+    }
   } finally {
+    writeFileSync(main, before);
     rmSync(away, { recursive: true, force: true });
   }
 });

@@ -28,7 +28,7 @@ export const reading = (otherwise: object = {}) => ({
 
 /** A figure at which nobody has looked, but for what a test says otherwise. */
 export const figure = (name: string, otherwise: object = {}) => ({
-  ...{ name: `${name}.svg`, file: `figures/${name}.svg` },
+  ...{ name: `${name}.svg`, file: `figures/${name}.svg`, outside: false },
   ...{
     files: [`figures/${name}.pdf`, `figures/${name}.svg`],
     placed: "bound",
@@ -56,7 +56,7 @@ export const AGES = figure("ages");
 export const FLOW = looked("flow");
 
 export const told = (...figures: object[]) => ({
-  ...{ schema: "manuscript-guard/figures/1", tool_version: "0.2.584" },
+  ...{ schema: "manuscript-guard/figures/1", tool_version: "0.2.585" },
   ...{ project: "C:/papers/論文", stage: "drafting", questions: QUESTIONS, figures },
 });
 export const says = (...figures: object[]) => done(told(...figures));

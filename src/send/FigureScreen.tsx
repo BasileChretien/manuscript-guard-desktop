@@ -14,7 +14,7 @@ import type { Followed } from "../project/of-paper.ts";
 import { PersonText } from "../quoted.tsx";
 import { FigureNotKept } from "./FigureNotKept.tsx";
 import { FigurePicture } from "./FigurePicture.tsx";
-import { type FiguresOf, figureAt, hasWords } from "./figures.ts";
+import { type FiguresOf, figureAt, hasWords, hiddenBy } from "./figures.ts";
 import { LookedAt } from "./LookedAt.tsx";
 import { LookForm } from "./LookForm.tsx";
 import { drawnOf } from "./pictures.ts";
@@ -39,6 +39,8 @@ export function FigureScreen(given: Given) {
   const { told, failed, old } = useSyncExternalStore(figures.subscribe, () => figures.state);
   useEffect(() => figures.enter(project), [figures, project]);
   const figure = figureAt(told, file);
+  // It can have come to that while the page is open.
+  const hidden = told && figure && hiddenBy(told, figure);
   return (
     <Card title={t("send.figure.title")} focused>
       <p>
@@ -54,7 +56,10 @@ export function FigureScreen(given: Given) {
       {old && told && !failed && <p className="note">{t("send.figures.old")}</p>}
       <FigureNotKept figures={figures} />
       {told && !figure && <p className="wrong">{t("send.figure.gone")}</p>}
-      {told && figure && <Shown {...given} figure={figure} questions={told.questions} />}
+      {hidden !== null && <p className="wrong">{t(`send.figure.${hidden}`)}</p>}
+      {told && figure && hidden === null && (
+        <Shown {...given} figure={figure} questions={told.questions} />
+      )}
     </Card>
   );
 }
