@@ -43,7 +43,12 @@ export const raised = (id: string, given: Partial<Raised> = {}): Raised => ({
   ...given,
 });
 
+/** What stands for the digest of a record. */
+export const digest = (letter: string): string => letter.repeat(64);
+
 export const reading = (who: string, points: Raised[], given: Partial<Reading> = {}): Reading => ({
+  file: "review/round-2/statistics.yaml",
+  digest: digest("a"),
   who,
   reviewed_on: "2026-12-28",
   verdict: "minor-revision",
@@ -89,7 +94,10 @@ export const FIRST: Round = {
               },
             }),
           ],
-          { verdict: "major-revision", reviewed_on: "2026-12-21", outdated: true },
+          {
+            ...{ file: "review/round-1/statistics.yaml", digest: digest("1") },
+            ...{ verdict: "major-revision", reviewed_on: "2026-12-21", outdated: true },
+          },
         ),
       ],
     },
@@ -171,6 +179,7 @@ export const SECOND: Round = {
             }),
           ],
           {
+            ...{ file: "review/round-2/adversarial.yaml", digest: digest("b") },
             verdict: "reject",
             findings: [found("finding-unanchored", "round 2: words not found", "info")],
           },
@@ -196,6 +205,7 @@ export const SECOND: Round = {
 
 export const TOLD: Told & { schema: string } = {
   schema: "manuscript-guard/review-rounds/1",
+  manuscript_sha256: digest("d"),
   rounds_required: 2,
   rounds_complete: 0,
   not_printed: null,

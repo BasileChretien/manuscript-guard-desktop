@@ -16,6 +16,15 @@ const PYTHON = [".venv/Scripts/python.exe", ".venv/bin/python", "runtime/python/
   .map((program) => join(ENGINE, program))
   .find(existsSync);
 
+/** What an AI agent sets for the programs it starts, by which the engine knows one and gives it nothing
+ * of a paper somebody else wrote. A test does what a person does, with papers invented for it, whoever
+ * runs it: the engine's own tests take these off as well. */
+export const OF_AGENTS: readonly string[] = [
+  "CLAUDECODE",
+  "AI_AGENT",
+  "CODEX_SANDBOX_NETWORK_DISABLED",
+];
+
 export interface PinnedEngine {
   client: EngineClient;
   stop: () => Promise<void>;
@@ -57,7 +66,7 @@ export function startPython(args: readonly string[]) {
   }
   // Windows takes the names of variables in any case.
   const kept = Object.entries(process.env).filter(
-    ([name]) => !launch.remove.includes(name.toUpperCase()),
+    ([name]) => ![...launch.remove, ...OF_AGENTS].includes(name.toUpperCase()),
   );
   // No test depends on the Ollama of the computer it runs on: the engine takes it for one that is off.
   const env = { ...Object.fromEntries(kept), ...launch.set, MANUSCRIPT_GUARD_NO_OLLAMA: "1" };
