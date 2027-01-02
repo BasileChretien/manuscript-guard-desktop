@@ -151,7 +151,7 @@ export function useStep(): (id: string) => string | null {
 }
 
 /** What a build may do on the web, as the engine says it. */
-function Web({ says, all }: { says: string; all: readonly string[] }) {
+export function Web({ says, all }: { says: string; all: readonly string[] }) {
   if (all.length === 0) return null;
   return (
     <>

@@ -91,7 +91,7 @@ export function readTold(json: unknown): Told | null {
   };
 }
 
-type Read<Item> = (one: Record<string, unknown>) => Item | null;
+export type Read<Item> = (one: Record<string, unknown>) => Item | null;
 
 /** All of a list, or `null` where one of it cannot be read. */
 export function every<Item>(list: unknown, read: Read<Item>): Item[] | null {
@@ -100,9 +100,9 @@ export function every<Item>(list: unknown, read: Read<Item>): Item[] | null {
   return all.every((one) => one !== null) ? all : null;
 }
 
-const readSaid: Read<string> = ({ says }) => (isText(says) ? says : null);
+export const readSaid: Read<string> = ({ says }) => (isText(says) ? says : null);
 
-const readInstead: Read<Instead> = ({ says, values }) =>
+export const readInstead: Read<Instead> = ({ says, values }) =>
   isText(says) && isObject(values) ? { says, values } : null;
 
 const readMade: Read<Made> = ({ path, kind, format, checked }) =>

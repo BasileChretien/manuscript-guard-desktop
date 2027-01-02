@@ -1072,6 +1072,28 @@ main:has(.answers) {
   outline-color: var(--coral);
 }
 
+/* The page "Send it": one line for each thing there is to do. */
+.lines {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+
+.send-line {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.lines .note {
+  margin-bottom: 1rem;
+}
+
+.chip:is([data-stands="old"], [data-stands="part"]) {
+  background: var(--coral);
+  color: var(--on-teal);
+}
+
 .point {
   flex: 1 1 0;
   min-width: 0;
