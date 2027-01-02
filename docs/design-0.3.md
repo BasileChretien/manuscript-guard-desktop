@@ -249,12 +249,11 @@ more: where the picture, its caption, its text for blind readers or its record i
 the page shows how it is now, and each question is open again with the person's words kept.
 
 The page says what the engine cannot yet be asked for: nothing in the app writes the text for blind readers,
-which the page names the file of, or an author's answer to what was raised about a figure. A picture that is
-not in the paper's folder is not shown. The engine gives it by its name alone, so two of one name cannot be
-told apart, and neither is looked at from the app. Where the paper's folder has a file of that name too, the
-page says that it can be another picture. Anybody who looks at one again at the same picture takes
-the place of who looked before, whose reading is kept beside it. Where that one had something against the
-figure, the page says so.
+which the page names the file of, or an author's answer to what was raised about a figure. A picture that the
+text takes from outside the paper's folder is not shown, and nothing is filed for it: the page says where to
+put it. The engine gives such a one by its name alone, so where two pictures have one name, neither is looked
+at from the app. Anybody who looks at one again at the same picture takes the place of who looked before,
+whose reading is kept beside it. Where that one had something against the figure, the page says so.
 
 **3. The covering letter.** A text of the project, begun by the engine with what is on record: the title,
 the journal, the authors, the statements the journal wants there. The person writes it in the

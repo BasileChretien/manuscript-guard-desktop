@@ -23,8 +23,6 @@ export function FigurePicture({ figure, root, seen, documents }: Given) {
   const { url, fault, isBroken, drawn, opened } = seen;
   const file = drawnOf(figure);
   const isDrawn = file !== null;
-  // The engine names one outside the paper's folder so, and does not say that it is there.
-  const isBare = !figure.file.includes("/");
   // It is as sharp at any size.
   const scales = file !== null && typeOf(file) === "image/svg+xml";
   const opens = (how: "open" | "show", file: string) =>
@@ -48,17 +46,13 @@ export function FigurePicture({ figure, root, seen, documents }: Given) {
           onError={() => drawn(url, false)}
         />
       )}
-      {isBare && fault === null && <p className="note">{t("send.figure.bare")}</p>}
       {!isDrawn && <p className="note">{t("send.figure.not_drawn")}</p>}
       {isDrawn && url === null && fault === null && <p>{t("send.figure.reading_picture")}</p>}
       {isBroken && <p className="wrong">{t("send.figure.broken")}</p>}
       {fault !== null && (
-        <>
-          <p className="wrong">
-            {t("send.figure.not_read")} <OutsideText>{fault}</OutsideText>
-          </p>
-          <p>{t("send.figure.outside")}</p>
-        </>
+        <p className="wrong">
+          {t("send.figure.not_read")} <OutsideText>{fault}</OutsideText>
+        </p>
       )}
       <ul className="built" aria-label={t("send.figure.files")}>
         {figure.files.map((file) => {

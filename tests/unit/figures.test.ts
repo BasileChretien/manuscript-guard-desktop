@@ -7,7 +7,7 @@ import {
   type FiguresOf,
   FiguresOfPapers,
   figureAt,
-  isAlone,
+  hiddenBy,
   isWhole,
   missingOf,
   standingOf,
@@ -243,6 +243,7 @@ test.each([
   ["its caption is another", { legend: null }],
   ["its text for blind readers is another", { alt: "Ages." }],
   ["somebody else has looked", { state: "passed", reading: reading() }],
+  ["it is taken from outside the paper's folder", { outside: true }],
 ])("where %s since, nothing is filed and it is shown as it is now", async (_, now) => {
   const { its, files, tells } = await proposed();
   void its.give(FILE);
@@ -250,6 +251,25 @@ test.each([
   expect(files.asked).toHaveLength(1);
   expect(its.state).toMatchObject({ doing: null, last: { said: { kind: "changed" } } });
   expect(at(its)).toMatchObject(now);
+});
+
+test("where another picture has its name since, nothing is filed", async () => {
+  const { its, files, tells } = await proposed();
+  void its.give(FILE);
+  await tells(AGES, figure("b", { file: FILE }));
+  expect(files.asked).toHaveLength(1);
+  expect(its.state.last).toMatchObject({ said: { kind: "changed" } });
+});
+
+test("nothing is asked of a picture that the person cannot be shown", async () => {
+  const { its, files, open, tells } = await read();
+  its.type(at(its), WHOLE);
+  await open.becomes({ changes: 1 });
+  await tells(figure("ages", { outside: true }));
+  await its.propose(FILE);
+  expect(files.asked).toEqual([]);
+  // What they wrote is still theirs.
+  expect(its.state.begun).toHaveLength(1);
 });
 
 test("the same is found while the question is open", async () => {
@@ -408,10 +428,24 @@ test("what is kept and cannot be read is said, and goes as the person says so", 
   expect(store.kept.size).toBe(0);
 });
 
-test("two pictures of one name are told from one", () => {
+test("a picture that its name does not lead to is told from one that it does", () => {
   const away = { file: "away.png" };
-  const figures = figuresOf(says(figure("a", away), figure("b", away), FLOW));
-  expect(figures?.figures.map((one) => isAlone(figures, one))).toEqual([false, false, true]);
+  const why = (...all: object[]) => {
+    const figures = figuresOf(says(...all));
+    return figures?.figures.map((one) => hiddenBy(figures, one));
+  };
+  // Beside the paper, where the name of a picture has no folder either.
+  expect(why(figure("a", away), FLOW)).toEqual([null, null]);
+  expect(why(figure("a", { ...away, outside: true }), FLOW)).toEqual(["outside", null]);
+  expect(why(figure("a", away), figure("b", away), FLOW)).toEqual(["same_name", "same_name", null]);
+  expect(why(figure("a", { ...away, outside: true }), figure("b", away))).toEqual([
+    ...["outside", "same_name"],
+  ]);
+});
+
+test("an engine that does not say where a picture is, is not understood", () => {
+  const { outside: _outside, ...unsaid } = AGES;
+  expect(figuresOf(says(unsaid))).toBeNull();
 });
 
 test("there is a line for them where the engine can say which there are", () => {

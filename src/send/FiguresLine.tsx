@@ -14,7 +14,7 @@ import {
   type FiguresOf,
   figureAt,
   hasWords,
-  isAlone,
+  hiddenBy,
   type Looking,
   standingOf,
 } from "./figures.ts";
@@ -99,6 +99,7 @@ function OneFigure({
   const { t } = useTranslation();
   const { file, name, state, reading, supplementary } = figure;
   const isLeft = !isDone(figure);
+  const hidden = hiddenBy(told, figure);
   // A reading that passes the figure can have one thing against it all the same.
   const says = state === "passed" && isLeft ? "concerns" : state;
   return (
@@ -121,7 +122,7 @@ function OneFigure({
         </p>
       )}
       {isBegun && <p className="note">{t("send.figures.begun")}</p>}
-      {isAlone(told, figure) ? (
+      {hidden === null ? (
         <Button
           className={isLeft ? "main-button" : "quiet-button"}
           aria-label={t("send.figures.to_look_for", { name })}
@@ -130,7 +131,7 @@ function OneFigure({
           {t("send.figures.to_look")}
         </Button>
       ) : (
-        <p>{t("send.figures.same_name")}</p>
+        <p>{t(`send.figure.${hidden}`)}</p>
       )}
     </>
   );

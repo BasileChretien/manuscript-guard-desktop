@@ -94,9 +94,15 @@ export const isWhole = ({ who, verdict, ok, note, severity, words }: Missing): b
 export const figureAt = (told: Figures | null, file: string): Figure | null =>
   told?.figures.find((one) => one.file === file) ?? null;
 
-/** Whether its name says which picture it is. Two that are outside the paper's folder can have the same. */
-export const isAlone = ({ figures }: Figures, { file }: Figure): boolean =>
-  figures.filter((one) => one.file === file).length === 1;
+const named = (told: Figures | null, file: string): readonly Figure[] =>
+  told?.figures.filter((one) => one.file === file) ?? [];
+
+/** Why its name does not lead to its picture: it is outside the paper's folder, or another has its name.
+ * Nobody looks at one from the app then, and nothing is filed for it. */
+export function hiddenBy(told: Figures, { file, outside }: Figure): "outside" | "same_name" | null {
+  if (outside) return "outside";
+  return named(told, file).length === 1 ? null : "same_name";
+}
 
 /** What is in the picture of this name in a project's folder (src-tauri/src/pictures.rs). */
 export type ReadPicture = (project: string, file: string) => Promise<ArrayBuffer>;
@@ -252,7 +258,9 @@ export class FiguresOf extends OfPaperNow<FiguresState> {
 
   #finished(one: Looking | null): Finished | null {
     const { told } = this.state;
-    return one && told && finishedOf(one, told.questions);
+    const figure = one && figureAt(told, one.file);
+    if (!told || !figure || hiddenBy(told, figure) !== null) return null;
+    return finishedOf(one, told.questions);
   }
 
   protected override shows(now: Partial<FiguresState>, whose: Whose): void {
@@ -312,8 +320,8 @@ function askedAgain(one: Looking, figure: Figure | null): Looking {
 
 /** Whether all that the page shows of this figure is as it was. */
 const isSame = (before: Figures | null, now: Figures, file: string): boolean =>
-  JSON.stringify([before?.questions, figureAt(before, file)]) ===
-  JSON.stringify([now.questions, figureAt(now, file)]);
+  JSON.stringify([before?.questions, named(before, file)]) ===
+  JSON.stringify([now.questions, named(now, file)]);
 
 /** Whether anything of it is the person's: who looks is asked again. */
 export const hasWords = ({ answers, found, verdict }: Begun): boolean =>
