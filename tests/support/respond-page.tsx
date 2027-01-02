@@ -70,7 +70,7 @@ export async function ready({
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
       coAuthors={CO_AUTHORS}
-      journals={new Journals(turns)}
+      journals={new Journals(turns, providers)}
       rounds={rounds}
       writing={writing}
       assistant={noAssistant()}

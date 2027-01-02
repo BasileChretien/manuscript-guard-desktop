@@ -7,6 +7,8 @@ import { readyPaper } from "./ready-paper.ts";
 
 /** Where the rules are kept. */
 export const PROFILE = "profiles/journals/a-journal.yaml";
+/** The journal's page, as it was saved. */
+export const SAVED = "profiles/journals/sources/a-journal.txt";
 export const ABSTRACT = "Abstracts should not exceed 300 words.";
 const PAGE = `For authors
 
@@ -32,11 +34,16 @@ quotes:
   english_variant: Write in British English throughout.
 `;
 
-/** Makes such a paper in this folder. */
-export async function journalPaper(folder: string): Promise<void> {
+/** Makes such a paper in this folder, with these lines more on the journal's page. */
+export async function journalPaper(folder: string, page = ""): Promise<void> {
   await readyPaper(folder);
   appendFileSync(join(folder, "paper.yaml"), "target_journal: a-journal\n");
+  journalRules(folder, { page });
+}
+
+/** Puts that journal's page and its rules in a paper, with these lines more in each. */
+export function journalRules(folder: string, { page = "", rules = "" } = {}): void {
   mkdirSync(join(folder, "profiles/journals/sources"), { recursive: true });
-  writeFileSync(join(folder, "profiles/journals/sources/a-journal.txt"), PAGE);
-  writeFileSync(join(folder, PROFILE), RULES);
+  writeFileSync(join(folder, SAVED), PAGE + page);
+  writeFileSync(join(folder, PROFILE), RULES + rules);
 }

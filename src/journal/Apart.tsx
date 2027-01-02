@@ -2,17 +2,25 @@
 // the engine asks nobody about.
 
 import { useTranslation } from "react-i18next";
-import { EngineText } from "../quoted.tsx";
+import { EngineText, ModelText } from "../quoted.tsx";
+import type { Acting } from "./Forms.tsx";
+import { BY_HAND } from "./journal.ts";
+import { Went } from "./OneRule.tsx";
+import { Proposals } from "./Proposals.tsx";
 import type { Journal } from "./told.ts";
 import { Value } from "./Value.tsx";
 import { Where } from "./Where.tsx";
 
-export function ByHand({ told: { byHand, proposedByHand } }: { told: Journal }) {
+export function ByHand({ told, ...acting }: Acting & { told: Journal }) {
   const { t } = useTranslation();
-  if (byHand.length === 0 && proposedByHand === 0) return null;
+  const { byHand, proposedByHand } = told;
+  if (byHand.length === 0 && proposedByHand.length === 0) return null;
+  const title = t("journal.by_hand.title");
   return (
-    <section>
-      <h2>{t("journal.by_hand.title")}</h2>
+    <section data-of={BY_HAND}>
+      <h2 className="rule-title" tabIndex={-1}>
+        {title}
+      </h2>
       <p>{t("journal.by_hand.says")}</p>
       <ul className="rules">
         {byHand.map((one) => (
@@ -24,7 +32,20 @@ export function ByHand({ told: { byHand, proposedByHand } }: { told: Journal }) 
           </li>
         ))}
       </ul>
-      {proposedByHand > 0 && <p className="note">{t("journal.by_hand.proposed")}</p>}
+      {proposedByHand.length > 0 && <p>{t("journal.by_hand.proposed")}</p>}
+      <Proposals
+        {...{ ...acting, told }}
+        of={BY_HAND}
+        called={title}
+        proposals={proposedByHand}
+        shown={({ value }) => (
+          <p>
+            <ModelText>{String(value)}</ModelText>
+          </p>
+        )}
+        says={t("journal.by_hand.take")}
+      />
+      <Went state={acting.state} of={BY_HAND} />
     </section>
   );
 }

@@ -73,8 +73,9 @@ which installs the pinned engine in `engine/.venv`.
   is asked to write in one.
 - `src/journal/`: the rules of the journal, a page of "Send it": each with the words of the journal's page
   that it was read from. `rules.ts` lists those the engine asks about and how each is filled in, which the
-  contract test holds to the engine. Only `say` in `journal.ts` writes, on a person's own press and of what
-  the page showed.
+  contract test holds to the engine. Only `say` and `take` in `journal.ts` write, on a person's own press
+  and of what the page showed. `asking.ts` has a model read the journal's page and propose its rules: on a
+  person's yes to what was shown, and with nothing of the paper.
 - `src/send/`: "Send it", a page of the project that is open: what there is to do before a journal has the
   paper, a line for each once it is built. `pack.ts` is the submission pack and where its line stands. No
   part of it sends, mails or deposits.

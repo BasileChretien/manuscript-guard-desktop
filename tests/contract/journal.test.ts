@@ -16,11 +16,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import type { Capabilities } from "../../src/engine/capabilities.ts";
-import { canSay, JOURNAL, type Of, RulesOf, standingOf } from "../../src/journal/journal.ts";
+import { canSay, JOURNAL } from "../../src/journal/command.ts";
+import { type Of, RulesOf, standingOf } from "../../src/journal/journal.ts";
 import { RULES, type RuleName, type Typed, valuesOf } from "../../src/journal/rules.ts";
 import { journalOf } from "../../src/journal/told.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { project, settled } from "../support/ai-use.ts";
+import { providersWith } from "../support/journal-proposals.ts";
 
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
 const kept = join(home, "kept");
@@ -150,7 +152,7 @@ beforeEach(async () => {
   leave();
   rmSync(paper, { recursive: true, force: true });
   cpSync(kept, paper, { recursive: true });
-  rules = new RulesOf(new Turns(engine.client), paper);
+  rules = new RulesOf(new Turns(engine.client), paper, providersWith().providers);
   leave = rules.enter(project());
   await read();
 });

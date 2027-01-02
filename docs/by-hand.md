@@ -156,6 +156,12 @@ It needs no account. The worked example has an invented journal, whose rules nob
 5. Go back to **Send it** and press **See its rules** again. The name is empty, for whoever comes next.
 6. With a journal you know, save its page for authors as text. Under **All tools**, `journal` begins its rules
    from that page. Give two or three of them here, with words you copy from the page.
+7. On the same page press **Choose a model**, and take one of Ollama's or one you have a key for. Give the
+   type of article in the words of the page, and press **See what would be sent**. Nothing has gone: open the
+   file it names, and look for a word of your paper. Then send it. Compare what it proposes with the page, one
+   rule at a time, and look above all for a right sentence of another type of article.
+8. Press **See what would be sent** once more: the page says that this model answered already, and sends nothing.
+   Choose another model, send, and press **Stop** at once. The page says that the pages may have gone.
 
 ## A pack for a journal
 

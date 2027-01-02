@@ -241,7 +241,21 @@ leads to, since there are 57 of them:
 - **The journal's rules are begun with the engine's tool `journal`**, to which the page leads, and the
   journal is named in `paper.yaml`. A page that is dropped here, and a sentence selected on it, come later.
 
-The second part is the run that has a model propose the rules.
+The second has a model propose the rules, on the same page:
+
+- **The model is chosen for one run**, among those that the paper's panel has or any other, and no setting is
+  written. The type of article is the one the rules are for, until the person types another.
+- **What would be sent is shown before anything is, and a question is asked each time**, with the pages, the
+  type, the provider and its terms. The engine knows no prices, so the page gives the size in tokens. An
+  answer that is there already is not asked for again.
+- **What is known of what has gone is said as it is.** The engine stopped before it asked; the model was asked,
+  and its answer could not be kept; or nobody knows, as when the person stops it.
+- **A proposal stands apart from the rules that the paper is held to**, with the words of the page, the model,
+  the day and the type of article. It is confirmed as it stands, changed first, or turned down, one at a time
+  and in a person's name. What a yes would take out of a rule that is there is said before it.
+- **What the engine refused is counted**, by why, and its words are not shown as a rule.
+- **Nothing else is written of the journal while the model reads.** It goes on when the page is left, and its
+  answer is there when the person comes back.
 
 **2. What is left.** What the engine says for the last stage, in three groups: what stops the pack, what
 only a person can settle, and what to look at. It took about 30 to 45 seconds on the example, so the page

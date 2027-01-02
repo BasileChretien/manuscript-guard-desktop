@@ -13,8 +13,10 @@ import { Journals } from "../../src/journal/journal.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { Providers } from "../../src/settings/providers.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
+import { StandInKeys } from "./keys.ts";
 import { noLetters } from "./letters.ts";
 import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
 
@@ -180,10 +182,11 @@ export const CO_AUTHORS = new CoAuthors({
 });
 
 /** The rules of journals, in an app whose test is not about them. */
-export const JOURNALS = new Journals({
-  run: () => assert.fail("no test here asks a co-author"),
-  own: () => assert.fail("no test here looks at where a co-author stands"),
-});
+const NO_JOB = {
+  run: () => assert.fail("no test here asks for a journal's rules"),
+  own: () => assert.fail("no test here looks at a journal's rules"),
+};
+export const JOURNALS = new Journals(NO_JOB, new Providers(NO_JOB, new StandInKeys()));
 /** Of a test in which no reviewer is answered. */
 export const ROUNDS = new Rounds(
   {

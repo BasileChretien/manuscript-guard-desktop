@@ -5,15 +5,17 @@
 import { useTranslation } from "react-i18next";
 import { type Acting, SayNone } from "./Forms.tsx";
 import { draftOf } from "./journal.ts";
-import { OneRule, Press, Said, Went } from "./OneRule.tsx";
-import { type Block, isRule, PARTS, type Part, partOf } from "./rules.ts";
-import { Unnamed } from "./Stated.tsx";
+import { Said, Went } from "./OneRule.tsx";
+import { Press } from "./Press.tsx";
+import { type Block, PARTS, type Part, partOf } from "./rules.ts";
+import { Rules } from "./Stated.tsx";
 import type { Journal, Rule } from "./told.ts";
 
-export function Silent({ told: { rules }, ...acting }: Acting & { told: Journal }) {
+export function Silent({ told, ...acting }: Acting & { told: Journal }) {
   const { t } = useTranslation();
+  const { rules } = told;
   const asked = rules.filter(({ state }) => state !== null);
-  if (asked.every(({ value }) => value !== null)) return null;
+  if (asked.every(({ value, state }) => value !== null || state === "proposed")) return null;
   return (
     <section>
       <h2>{t("journal.silent.title")}</h2>
@@ -21,8 +23,7 @@ export function Silent({ told: { rules }, ...acting }: Acting & { told: Journal 
       {PARTS.map((part) => (
         <OnePart
           key={part}
-          {...acting}
-          part={part}
+          {...{ ...acting, told, part }}
           all={asked.filter(({ rule }) => partOf(rule) === part)}
         />
       ))}
@@ -30,9 +31,15 @@ export function Silent({ told: { rules }, ...acting }: Acting & { told: Journal 
   );
 }
 
-function OnePart({ part, all, ...acting }: Acting & { part: Part; all: readonly Rule[] }) {
+interface InPart extends Acting {
+  told: Journal;
+  /** The rules of the part, those that the project has among them. */
+  all: readonly Rule[];
+}
+
+function OnePart({ part, all, ...acting }: InPart & { part: Part }) {
   const { t } = useTranslation();
-  const silent = all.filter(({ value }) => value === null);
+  const silent = all.filter(({ value, state }) => value === null && state !== "proposed");
   if (silent.length === 0) return null;
   const left = silent.filter(({ state }) => state !== "none").length;
   return (
@@ -42,23 +49,15 @@ function OnePart({ part, all, ...acting }: Acting & { part: Part; all: readonly 
         <span className="chip">{t("journal.silent.left", { count: left })}</span>
       </summary>
       {part !== "text" && <OfAll {...acting} part={part} all={all} />}
-      <ul className="rules">
-        {silent.map((one) =>
-          isRule(one.rule) ? (
-            <OneRule key={one.rule} {...acting} rule={one} of={one.rule} />
-          ) : (
-            <Unnamed key={one.rule} rule={one} />
-          ),
-        )}
-      </ul>
+      <Rules {...acting} all={silent} />
     </details>
   );
 }
 
 /** That the pages have none of a whole part. */
-function OfAll({ part, all, ...acting }: Acting & { part: Block; all: readonly Rule[] }) {
+function OfAll({ part, all, told: _, ...acting }: InPart & { part: Block }) {
   const { t } = useTranslation();
-  const { rules, state, say } = acting;
+  const { rules, state, say, isHeld } = acting;
   const called = t(`journal.parts.${part}`);
   const word = all.find(({ person }) => person?.of === part)?.person ?? null;
   const draft = draftOf(state, part);
@@ -71,12 +70,12 @@ function OfAll({ part, all, ...acting }: Acting & { part: Block; all: readonly R
       ) : (
         <div className="buttons">
           {word ? (
-            <Press {...{ state, called }} press={() => say(part, "open", false)}>
+            <Press {...{ isHeld, called }} press={() => say(part, "open", false)}>
               {t("journal.out.again")}
             </Press>
           ) : (
             isSilent && (
-              <Press {...{ state, called }} press={() => rules.fill(part, { act: "none" })}>
+              <Press {...{ isHeld, called }} press={() => rules.fill(part, { act: "none" })}>
                 {t("journal.none.open_block")}
               </Press>
             )

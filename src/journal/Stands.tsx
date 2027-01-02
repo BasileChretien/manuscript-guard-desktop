@@ -44,6 +44,9 @@ export function Stands({ state }: { state: RulesState }) {
           t(`journal.stands.${stands.kind}`)
         )}{" "}
         {stands.kind === "unread" && <EngineText>{state.told?.profile?.whyUnread}</EngineText>}
+        {"proposed" in stands &&
+          stands.proposed > 0 &&
+          `${t("journal.count.proposed", { count: stands.proposed })} `}
         {"open" in stands && stands.open > 0 && t("journal.count.open", { count: stands.open })}
       </p>
     </div>

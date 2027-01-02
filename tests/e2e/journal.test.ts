@@ -1,5 +1,6 @@
 // The rules of the journal in the built app: a person says who they are and confirms one, gives one that
-// the project lacks, and nothing is written of a rule that another program changed.
+// the project lacks, and nothing is written of a rule that another program changed. A model reads the page on
+// their yes, with the key they typed, and what it proposes is theirs to confirm.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,11 +9,15 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { RunningApp } from "../support/app.ts";
 import { journalPaper, PROFILE } from "../support/journal-paper.ts";
+import { forgetKey, forgetLeftKeys } from "../support/kept-key.ts";
+import { Lab, VARIABLE } from "../support/lab.ts";
 import { fits, readable } from "../support/readable.ts";
 
 const LONG = { timeout: 180_000 };
 const LONGER = { timeout: 420_000 };
 const LONGEST = "The most words in the abstract";
+const REFERENCES = "The most references";
+const CITE = "Cite no more than 50 references.";
 
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
 const folder = mkdtempSync(join(tmpdir(), "manuscript_guard_a_paper_that_has_a_long_name_論文-"));
@@ -43,7 +48,8 @@ describe("the page of the journal's rules", () => {
 
   before(async () => {
     process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
-    await journalPaper(folder);
+    await forgetLeftKeys();
+    await journalPaper(folder, `\n${CITE}\n`);
     app = await RunningApp.start();
     app.page.on("console", (one) => {
       if (one.type() === "error") faults.push(one.text());
@@ -109,6 +115,52 @@ describe("the page of the journal's rules", () => {
     writeFileSync(profile, changed);
     await says(LONGEST, "250");
     await says(LONGEST, /their word no longer counts/);
+  });
+
+  test("a model proposes a rule on a yes, and a person confirms it", LONGER, async () => {
+    const lab = await Lab.open();
+    const key = "invented-key-of-nobody";
+    try {
+      const entry = { rule: "limits.references", values: ["50"], quote: CITE };
+      lab.replies.push({ role: "assistant", content: JSON.stringify({ rules: [entry] }) });
+      const paper = join(folder, "paper.yaml");
+      const service = `lab: {base_url: "${lab.address}", key_env: ${VARIABLE}}`;
+      const named = `rounds_required: 1, models: [lab/a-model], providers: {${service}}`;
+      writeFileSync(paper, readFileSync(paper, "utf8").replace("rounds_required: 1", named));
+
+      await press("Choose a model");
+      await press("Choose lab/a-model");
+      await press("See what would be sent");
+      await press("Add a key for lab");
+      await app.page.getByLabel("Your key for lab").fill(key);
+      await press("Keep this key");
+      await app.page.getByText("Windows keeps your key.").waitFor(LONG);
+      await looksRight("what a model would be sent of the journal's page");
+      await press("Send the pages to be read");
+      await app.page.getByRole("alertdialog").waitFor();
+      await looksRight("the question before the pages are sent");
+      await press("Not now");
+      assert.equal(lab.calls.length, 0);
+      await press("Send the pages to be read");
+      await app.page.getByRole("button", { name: "Send it", exact: true }).click();
+      await app.page.getByText(/^The model has answered\./).waitFor(LONG);
+      assert.deepEqual(
+        lab.calls.map((call) => call.key),
+        [`Bearer ${key}`],
+      );
+      assert.doesNotMatch(await app.page.content(), /invented-key/);
+
+      await says(REFERENCES, "Proposed by a model");
+      await looksRight("what a model proposes");
+      assert.doesNotMatch(readFileSync(profile, "utf8"), /references: 50/);
+      await press(`Confirm the proposal, as Ada Example: ${REFERENCES}`);
+      await says(REFERENCES, /^Ada Example confirmed it on/);
+      assert.match(readFileSync(profile, "utf8"), /references: 50/);
+    } finally {
+      lab.close();
+      // The key is of this test alone, and does not stay in Windows.
+      forgetKey(lab.address);
+    }
   });
 
   test("the content policy refused nothing", () => {

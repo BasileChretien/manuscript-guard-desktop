@@ -121,7 +121,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       builds={BUILDS}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
-      journals={new Journals(turns)}
+      journals={new Journals(turns, providers)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}

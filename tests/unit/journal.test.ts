@@ -2,9 +2,9 @@
 // and that a word is written once, of what the page showed, and never of something else.
 
 import { describe, expect, test } from "vitest";
+import { canSay } from "../../src/journal/command.ts";
 import {
   type Act,
-  canSay,
   draftOf,
   Journals,
   type Of,
@@ -34,15 +34,22 @@ import {
   UNREAD,
   word,
 } from "../support/journal.ts";
+import { providersWith } from "../support/journal-proposals.ts";
 
 describe("what the engine says", () => {
   test("is read, each rule with its words, where they are, and who said what of it", () => {
     const read = readJournal(told());
-    expect(read).toMatchObject({ target: "a-journal", proposedByHand: 0, error: null });
+    expect(read).toMatchObject({
+      target: "a-journal",
+      proposedByHand: [],
+      readings: [],
+      kept: null,
+      error: null,
+    });
     expect(read?.pages[0]).toMatchObject({ url: SAVED.source_url, isAsRecorded: true });
     expect(read?.rules[0]).toMatchObject({
       ...{ rule: "limits.abstract_words", state: "unconfirmed", value: 300, times: 1 },
-      ...{ person: null, proposals: 0 },
+      ...{ person: null, proposals: [] },
     });
     expect(read?.rules[2]?.person).toMatchObject({ by: "Blaise Sample", stands: true });
     expect(read?.byHand[0]?.rule).toBe("cover letter");
@@ -78,12 +85,16 @@ describe("where the line stands", () => {
     ["no journal is named", NO_JOURNAL, { kind: "no-journal" }],
     ["there are no rules of the one that is", NO_PROFILE, { kind: "no-profile" }],
     ["its file cannot be read", UNREAD, { kind: "unread" }],
-    ["it holds no rule", told(FIGURES), { kind: "empty", open: 2 }],
-    ["one is not confirmed", told(), { kind: "left", confirmed: 1, unconfirmed: 1, open: 3 }],
+    ["it holds no rule", told(FIGURES), { kind: "empty", proposed: 0, open: 2 }],
+    [
+      "one is not confirmed",
+      told(),
+      { kind: "left", confirmed: 1, unconfirmed: 1, proposed: 0, open: 3 },
+    ],
     [
       "each is",
       told([CONFIRMED, ENGLISH]),
-      { kind: "done", confirmed: 2, unconfirmed: 0, open: 0 },
+      { kind: "done", confirmed: 2, unconfirmed: 0, proposed: 0, open: 0 },
     ],
   ])("%s", async (_what, json, stand) => {
     expect(await stands(json)).toEqual(stand);
@@ -173,7 +184,7 @@ describe("what is filled in", () => {
 async function opened(json: object | null = told()) {
   const one = engine();
   const open = project();
-  const rules = new Journals(one.turns).of(ROOT);
+  const rules = new Journals(one.turns, providersWith().providers).of(ROOT);
   const leave = rules.enter(open);
   await settled();
   if (json) await one.ends(says(json));
@@ -403,7 +414,7 @@ describe("the page of a paper", () => {
   });
 
   test("each paper has its own, by its folder however it is written", () => {
-    const all = new Journals(engine().turns);
+    const all = new Journals(engine().turns, providersWith().providers);
     expect(all.of("C:\\papers\\one")).toBe(all.of("c:/papers/one/"));
     expect(all.of("C:\\papers\\two")).not.toBe(all.of("C:\\papers\\one"));
   });
