@@ -155,3 +155,21 @@ servers is marked.
    `ollama cp gpt-oss:120b-cloud mine`. Press **Read the list again**, so that the form offers the
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
+
+## A model that reads somebody else's paper
+
+With Ollama running, a model of yours that writes text, and a paper you invent or may show to anybody.
+
+1. Open **Audit a paper**, choose **Somebody else's**, and have the paper kept in a folder of its own. Below
+   the checks is **A model on this computer**. Quit Ollama and press **See which models can read it**: the
+   page says that Ollama did not answer.
+2. Start Ollama and press **Look for the models again**. None is chosen for you. A model of Ollama's own
+   servers, or a copy of one, is in the list of those that cannot be used, with why.
+3. Choose one and press **See what it would read**. The question names the files and asks whether the journal
+   allows it. Press Enter at once: that is a no, and nothing was read.
+4. Ask again and say yes. The page says since when the model reads. Go to another page of the app and come
+   back: it still does. Press **Stop the model**: the page says that nothing was kept, and the Task
+   Manager shows Ollama at rest.
+5. Say yes again and let it end. What it said is under its name, by section. Look for two of the words it
+   quotes: they are in the paper. What is not for use is closed, at the end.
+6. Press **My review is sent**. The question names `readings\1.json` and what Ollama can keep. Say yes.

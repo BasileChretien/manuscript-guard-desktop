@@ -28,6 +28,8 @@ export interface Held {
   /** Files that are there and in no list, such as a report. In the app those of an audit that are its own
    * are left out. */
   other: string[];
+  /** What a model on this computer said of the paper, a file for each time. */
+  readings: string[];
   /** What making the folder left to the person. */
   started?: {
     copied_from: string[];
@@ -50,6 +52,8 @@ export interface Deletion {
   fingerprint: string;
   /** Whether the folder is gone. */
   deleted: boolean;
+  /** What a model said of it, among the files. Where there is any, Ollama can still keep the text. */
+  readings: string[];
   left: { path: string; why: string }[];
 }
 

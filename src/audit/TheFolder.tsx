@@ -85,6 +85,7 @@ export function TheFolder({ command, audit, held, choose }: Given) {
         {(doing === "listing" || doing === "deleting") && (
           <Doing says={t(`audit.delete.${doing}`)} waitsFor={waitsFor} />
         )}
+        {audit.theirs.isWithModel && t("audit.model.at_work")}
       </p>
     </section>
   );
@@ -128,7 +129,7 @@ function OneVersion({
   );
 }
 
-function Files({ says, files }: { says: string; files: readonly string[] }) {
+export function Files({ says, files }: { says: string; files: readonly string[] }) {
   if (files.length === 0) return null;
   return (
     <>

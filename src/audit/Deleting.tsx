@@ -28,6 +28,7 @@ export function Deleting({ command, audit }: { command: Command; audit: Audit })
           </p>
           <AllOfIt list={asks} />
           <p>{t("audit.delete.beyond")}</p>
+          {asks.readings.length > 0 && <p>{t("audit.delete.ollama")}</p>}
           {asks.repository !== null && (
             <p className="wrong">
               {t("audit.delete.repository")} <PersonText>{shown(asks.repository)}</PersonText>

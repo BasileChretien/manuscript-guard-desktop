@@ -163,6 +163,7 @@ export function AuditForm({ command, comparing, revised, audit, said, choose, as
         </p>
       )}
       {waits && <p className="note">{t("audit.waits")}</p>}
+      {theirs.isWithModel && <p className="note">{t("audit.model.form_waits")}</p>}
       <Button className="main-button" type="submit" aria-disabled={isBusy}>
         {t(keeps ? "audit.keep.run" : revised ? "audit.again.run" : "audit.run")}
       </Button>
