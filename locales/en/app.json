@@ -520,7 +520,7 @@
     "kept": {
       "title_one": "{{count, number}} version kept for you",
       "title_other": "{{count, number}} versions kept for you",
-      "says": "The app keeps each version you did not take for 30 days, in its own folder on this computer. It is in no file of the paper.",
+      "says": "The app keeps each version you did not take for 30 days, in its own folder on this computer. It may be in no file of the paper.",
       "mine": "What you had typed, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
       "file": "What the file said, kept on {{kept, datetime(dateStyle: long; timeStyle: short)}}",
       "lost": "What you typed on {{kept, datetime(dateStyle: long; timeStyle: short)}} and did not save. The file is no longer there, or no longer one of the paper’s text.",
