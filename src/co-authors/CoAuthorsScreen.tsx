@@ -14,10 +14,12 @@ import type { Choose } from "../shell/choose.ts";
 import { CameBack } from "./CameBack.tsx";
 import { Comments } from "./Comments.tsx";
 import type { CoAuthors, Followed } from "./co-authors.ts";
+import type { InText } from "./FromWord.tsx";
 import { MakePages } from "./MakePages.tsx";
 import { Stands } from "./Stands.tsx";
+import { showsWord } from "./word-file.ts";
 
-interface Given {
+interface Given extends InText {
   coAuthors: CoAuthors;
   /** The project's own folder. */
   root: string;
@@ -36,14 +38,15 @@ export function CoAuthorsScreen({ coAuthors, root, project, back, ...given }: Gi
   const { t } = useTranslation();
   const people = coAuthors.of(root);
   const state = useSyncExternalStore(people.subscribe, () => people.state);
+  const canShow = showsWord(given.importing);
   useEffect(() => {
     coAuthors.here = people;
-    const leave = people.enter(project);
+    const leave = people.enter(project, { showsWord: canShow });
     return () => {
       coAuthors.here = null;
       leave();
     };
-  }, [coAuthors, people, project]);
+  }, [coAuthors, people, project, canShow]);
   const { standing, failed, doing, waitsFor } = state;
   const refused = standing?.refused ?? null;
   return (
@@ -88,7 +91,7 @@ export function CoAuthorsScreen({ coAuthors, root, project, back, ...given }: Gi
       <Comments
         reviews={people.reviews}
         folder={root}
-        isRecording={doing === "recording" || doing === "answered"}
+        isRecording={doing === "recording" || doing === "putting-in" || doing === "answered"}
       />
     </Card>
   );

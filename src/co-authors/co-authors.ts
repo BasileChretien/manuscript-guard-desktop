@@ -24,6 +24,7 @@ import {
   type Standing,
   standingOf,
 } from "./told.ts";
+import { afterYes, askedOf, type CameInWord, IMPORTS, wordLookOf } from "./word-file.ts";
 
 /** The engine's command that makes the pages and takes the answers. */
 export const CHECKER = "checker";
@@ -59,7 +60,8 @@ export interface Came {
 /** How the last making of pages went. */
 export type Made = { pages: Pages } | { failed: NotDone };
 
-export type Doing = "reading" | "making" | "looking" | "recording" | "answered";
+export type Doing =
+  "reading" | "making" | "looking" | "looking-in-word" | "recording" | "putting-in" | "answered";
 
 export interface State {
   /** The last the engine said. It stays on the page until it says another. */
@@ -77,16 +79,23 @@ export interface State {
   ticked: readonly string[];
   made: Made | null;
   came: Came | null;
-  /** A Word file that came back, which the engine has another command for. */
+  /** A Word file that came back, and what it brings. */
+  inWord: CameInWord | null;
+  /** One that the engine cannot show first, and has a tool for. */
   word: string | null;
+  /** What came while another was being written. It is looked at once the person asks. */
+  waiting: readonly string[] | null;
 }
 
 const NONE: State = {
   ...{ standing: null, approvals: null, failed: null, doing: null, waitsFor: null },
-  ...{ ticked: [], made: null, came: null, word: null },
+  ...{ ticked: [], made: null, came: null, inWord: null, word: null, waiting: null },
 };
 
 type Read = Partial<Pick<State, "standing" | "approvals" | "failed">>;
+
+/** What a yes is at, until how it went is on the page. */
+const WRITING: readonly (Doing | null)[] = ["recording", "putting-in", "answered"];
 
 /** What can have begun to write before it ended with no answer. */
 const UNANSWERED: readonly Outcome["kind"][] = ["late", "lost", "stopped"];
@@ -99,6 +108,7 @@ export class CoAuthorsOf extends Store<State> {
   readonly #changes = { heard: 0, read: 0 };
   #isFollowing = false;
   #isOn = false;
+  #showsWord = false;
   /** Whether there can be other comments than those that were last read. */
   #isDue = false;
   /** Ends once all that the person asked for is done. One thing goes after another. */
@@ -111,9 +121,11 @@ export class CoAuthorsOf extends Store<State> {
     this.root = root;
   }
 
-  /** The person comes to the page. It follows the project's files until what this gives is called. */
-  enter(project: Followed): () => void {
+  /** The person comes to the page. It follows the project's files until what this gives is called.
+   * `showsWord`: the engine can say what a Word file brings before any of it is written. */
+  enter(project: Followed, { showsWord = false } = {}): () => void {
     let heard = project.state.changes;
+    this.#showsWord = showsWord;
     this.#isOn = true;
     this.#isDue = true;
     const unfollow = project.subscribe(() => {
@@ -176,8 +188,14 @@ export class CoAuthorsOf extends Store<State> {
   /** Takes what a co-author sent back: a Word file, or files of answers. */
   take(files: readonly string[]): void {
     const [first] = files;
-    if (first !== undefined && isWord(first)) this.become({ word: first });
-    else void this.bring(files);
+    if (first === undefined) return;
+    // How the yes went, and what is left to do by hand, would not be seen where this took its place.
+    const waits = WRITING.includes(this.state.doing);
+    this.become({ waiting: waits ? files : null });
+    if (waits) return;
+    if (!isWord(first)) void this.bring(files);
+    else if (this.#showsWord) void this.bringWord(first);
+    else this.become({ word: first });
   }
 
   /** Looks at files that came back. It writes nothing. */
@@ -194,9 +212,45 @@ export class CoAuthorsOf extends Store<State> {
     });
   }
 
+  /** Asks what a Word file brings. It writes nothing. `isForced`: its changes are read although the paper
+   * has changed since it was made. */
+  async bringWord(file: string, isForced = false): Promise<void> {
+    const came: CameInWord = { file, isForced, look: null, failed: null, went: null };
+    this.become({ inWord: came });
+    await this.#next("looking-in-word", async () => {
+      if (this.state.inWord !== came) return;
+      const done = await this.#run("run", IMPORTS, askedOf(came));
+      if (this.state.inWord !== came) return;
+      const look = wordLookOf(done.outcome);
+      this.become({ inWord: { ...came, look, failed: look ? null : done } });
+    });
+  }
+
+  /** Writes what was shown of the Word file. To be called on the person's own yes, and by nothing else. */
+  async putIn(): Promise<void> {
+    const { inWord } = this.state;
+    const agreed = inWord?.look?.fingerprint ?? null;
+    if (!inWord || agreed === null || !this.#isFree()) return;
+    await this.#next("putting-in", async () => {
+      const values = { ...askedOf(inWord), apply: true, agreed };
+      const done = await this.#run("run", IMPORTS, values);
+      this.become({ doing: "answered" });
+      this.#isDue = true;
+      const isUnanswered = UNANSWERED.includes(done.outcome.kind);
+      // How it went is told whatever came meanwhile.
+      this.become({ inWord: afterYes(inWord, done, isUnanswered) });
+      this.become(await this.#read("run"));
+    });
+  }
+
   /** Leaves the files that came back as they are, unless they are being recorded. */
   leave(): void {
     if (this.#isFree()) this.become({ came: null });
+  }
+
+  /** The same of the Word file. */
+  leaveWord(): void {
+    if (this.#isFree()) this.become({ inWord: null });
   }
 
   /** Records what was shown. To be called on the person's own yes to it, and by nothing else. */
@@ -209,8 +263,7 @@ export class CoAuthorsOf extends Store<State> {
       const done = await this.#run("run", CHECKER, { ...importOf(files), agreed });
       this.become({ doing: "answered" });
       this.#isDue = true;
-      const then = cameOf(came, done);
-      if (this.state.came?.files === files) this.become({ came: then });
+      this.become({ came: cameOf(came, done) });
       this.become(await this.#read("run"));
     });
   }

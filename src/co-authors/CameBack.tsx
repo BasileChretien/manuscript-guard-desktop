@@ -12,11 +12,12 @@ import { Not } from "../panel/NotRun.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import type { Came, CoAuthorsOf, State } from "./co-authors.ts";
+import { FromWord, type InText } from "./FromWord.tsx";
 import { OneFile } from "./OneFile.tsx";
 import { Lines } from "./shared.tsx";
 import { hasNew, type Look } from "./told.ts";
 
-interface Given {
+interface Given extends InText {
   people: CoAuthorsOf;
   state: State;
   choose: Choose;
@@ -24,35 +25,48 @@ interface Given {
   open: (command: Command, filled: Record<string, string>) => void;
 }
 
-export function CameBack({ people, state, choose, importing, open }: Given) {
+export function CameBack({ people, state, choose, importing, open, ...inText }: Given) {
   const { t } = useTranslation();
-  const { came, word, doing } = state;
+  const { came, inWord, word, waiting, doing } = state;
   const here = useRef<HTMLElement>(null);
   const files = came?.files;
+  const wordFile = inWord?.file ?? word;
   // What is dropped on the window comes here from wherever the person is on the page.
   useEffect(() => {
-    if (files || word) here.current?.scrollIntoView({ block: "nearest" });
-  }, [files, word]);
+    if (files || wordFile || waiting) here.current?.scrollIntoView({ block: "nearest" });
+  }, [files, wordFile, waiting]);
+  const toTool = (document: string) =>
+    importing && (
+      <Button
+        className="main-button"
+        onPress={() => open(importing, { [IMPORT.document]: document })}
+      >
+        {t("findings.tool", { command: importing.name })}
+      </Button>
+    );
   return (
     <section ref={here} aria-labelledby="came-back">
       <h2 id="came-back">{t("co_authors.back_from.title")}</h2>
       <p>{t("co_authors.back_from.says")}</p>
       <Ask people={people} choose={choose} />
+      {waiting && <Waiting files={waiting} people={people} isAtWork={isAtWork(doing)} />}
       {word !== null && (
         <div className="note">
           <p>
             <PersonText>{word}</PersonText>
           </p>
           <p>{t("co_authors.back_from.word")}</p>
-          {importing && (
-            <Button
-              className="main-button"
-              onPress={() => open(importing, { [IMPORT.document]: word })}
-            >
-              {t("findings.tool", { command: importing.name })}
-            </Button>
-          )}
+          {toTool(word)}
         </div>
+      )}
+      {inWord && (
+        <FromWord
+          came={inWord}
+          people={people}
+          isAtWork={isAtWork(doing)}
+          tool={toTool(inWord.file)}
+          {...inText}
+        />
       )}
       {came && <Shown came={came} people={people} isAtWork={isAtWork(doing)} />}
     </section>
@@ -60,6 +74,29 @@ export function CameBack({ people, state, choose, importing, open }: Given) {
 }
 
 const isAtWork = (doing: State["doing"]) => doing !== null && doing !== "reading";
+
+/** What came while the app was writing another. */
+function Waiting(given: { files: readonly string[]; people: CoAuthorsOf; isAtWork: boolean }) {
+  const { files, people, isAtWork } = given;
+  const { t } = useTranslation();
+  return (
+    <div className="note">
+      <p>{t("co_authors.back_from.waiting")}</p>
+      {files.map((file) => (
+        <p key={file}>
+          <PersonText>{file}</PersonText>
+        </p>
+      ))}
+      <Button
+        className="main-button"
+        aria-disabled={isAtWork}
+        onPress={() => !isAtWork && people.take(files)}
+      >
+        {t("co_authors.back_from.look_now")}
+      </Button>
+    </div>
+  );
+}
 
 /** Names a file. */
 function Ask({ people, choose }: Pick<Given, "people" | "choose">) {

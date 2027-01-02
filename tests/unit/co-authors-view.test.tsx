@@ -29,6 +29,7 @@ import {
   recorded,
   returned,
   reviews,
+  SAVED,
   SOME_ANSWERED,
   stands,
 } from "../support/co-authors.ts";
@@ -56,6 +57,7 @@ async function page(told: Standing | null = NOBODY_YET, { importing = true } = {
       choose={{ file: async () => BACK, folder: async () => null, newFile: async () => null }}
       importing={importing ? IMPORTS : null}
       open={leads}
+      {...SAVED}
       back={() => {}}
     />,
   );
@@ -543,6 +545,7 @@ test("what is dropped goes to this page while it is shown, and not after", async
       choose={{ file: async () => null, folder: async () => null, newFile: async () => null }}
       importing={null}
       open={() => {}}
+      {...SAVED}
       back={() => {}}
     />,
   );
