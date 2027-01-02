@@ -39,7 +39,9 @@ export function ModelSaid({ reading, notKept, held }: Given) {
     <div className="model-said">
       <h3>{t("audit.model.said", { model: model.name })}</h3>
       {isOld && <p className="wrong">{t("audit.model.old")}</p>}
-      <p className="note">{t("audit.model.often_wrong")}</p>
+      <p className="note">
+        {t(apart.length > 0 ? "audit.model.often_wrong_apart" : "audit.model.often_wrong")}
+      </p>
       {count > 0 && <p className="wrong">{t("audit.model.doubt", { count })}</p>}
       <Files says={says} files={files.map(({ path }) => shownIn(folder, path))} />
       <NotRead {...reading} says={t("audit.model.did_not_read")} folder={folder} />

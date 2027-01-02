@@ -10,6 +10,7 @@ import { Audit } from "../../src/audit/audit.ts";
 import type { Deletion, Held } from "../../src/audit/held.ts";
 import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Desk } from "../../src/commands/desk.ts";
+import type { Drag } from "../../src/dropped/landing.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
@@ -181,6 +182,12 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
   const theirs = new TheirFolder(turns, their, new Recent(list));
   const audit = new Audit(new Desk(session), files, theirs);
   const providers = new Providers(session, new StandInKeys());
+  let tell: (drag: Drag) => void = () => {};
+  /** What is dropped on the window. */
+  const drops = (...paths: string[]) => {
+    const things = paths.map((path) => ({ path, folder: false }));
+    return act(async () => tell({ kind: "dropped", things }));
+  };
   const view = render(
     <App
       session={session}
@@ -194,7 +201,9 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
-      drops={() => {}}
+      drops={(each) => {
+        tell = each;
+      }}
       choose={choose}
       providers={providers}
       panel={new Panel(new Turns(session), providers, panelParts())}
@@ -223,7 +232,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
   };
   return {
     ...{ view, user, press, runs, folders, says, ends, tells, files, choose, shell, audit },
-    ...{ their, list },
+    ...{ their, list, drops },
   };
 }
 

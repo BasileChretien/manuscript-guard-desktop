@@ -346,7 +346,7 @@ export class Audit {
       this.leave(command);
       // It stays open while something is done with it, and takes no other paper.
       if (this.theirs.state.held) {
-        this.theirs.putOff(paper);
+        this.theirs.putOff([paper, ...outputs]);
         return;
       }
     }

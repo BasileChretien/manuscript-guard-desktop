@@ -204,19 +204,30 @@ function keptAs(isKept: boolean | null) {
 /** Why there is nothing that a model said. */
 function NoReading({ failed }: { failed: Failed }) {
   const { t } = useTranslation();
-  const { what, outcome, isKept } = failed;
-  // The engine ends with 2 where it began nothing.
-  const isRead = what === "reading" && !(outcome.kind === "done" && outcome.exit === 2);
+  const { what, isKept } = failed;
   return (
     <>
-      <Not title={t(isRead ? "audit.model.none" : "audit.model.nothing_read")} done={failed} />
-      {isRead && isKept !== false && <p>{t(keptAs(isKept))}</p>}
+      <Not title={t(`audit.model.${titleOf(failed)}`)} done={failed} />
+      {what === "reading" && isKept !== false && <p>{t(keptAs(isKept))}</p>}
     </>
   );
 }
 
+/** What can be said of it. The engine ends with 1 where a model gave nothing. It ends with 2 where it began
+ * nothing, and where something went wrong that nobody thought of, which can be after the model read: the
+ * engine's own words say which. */
+function titleOf({ what, outcome }: Failed) {
+  const isNotBegun = outcome.kind === "busy" || outcome.kind === "unsent";
+  if (what !== "reading" || isNotBegun) return "nothing_read";
+  return outcome.kind === "done" && outcome.exit === 1 ? "none" : "no_reading";
+}
+
 /** The start of the person's own report, from what a model said. It is theirs to finish in Word. */
-function TheReport({ audit, held, state: { read, draft, failed } }: Given & { state: HereState }) {
+function TheReport({
+  audit,
+  held,
+  state: { draft, failed, notBegun },
+}: Given & { state: HereState }) {
   const { t } = useTranslation();
   const { model: here, theirs } = audit;
   const isBusy = !theirs.isFree || audit.isReading;
@@ -226,7 +237,7 @@ function TheReport({ audit, held, state: { read, draft, failed } }: Given & { st
     <>
       <h3>{t("audit.model.report.title")}</h3>
       <p>{t("audit.model.report.says")}</p>
-      {!read && <p>{t("audit.model.report.newest")}</p>}
+      <p>{t("audit.model.report.newest")}</p>
       <p>{t("audit.model.report.place")}</p>
       <div className="buttons">
         <Button className="quiet-button" aria-disabled={isBusy} onPress={make}>
@@ -251,6 +262,17 @@ function TheReport({ audit, held, state: { read, draft, failed } }: Given & { st
       {draft?.notOpened && (
         <p>
           <OutsideText>{draft.notOpened}</OutsideText>
+        </p>
+      )}
+      {notBegun && (
+        <p role="alert" className="wrong">
+          {notBegun.said === null ? (
+            t("audit.model.report.meanwhile")
+          ) : (
+            <>
+              {t("audit.model.report.no_window")} <OutsideText>{notBegun.said}</OutsideText>
+            </>
+          )}
         </p>
       )}
       {failed?.what === "drafting" && <Not title={t("audit.model.report.failed")} done={failed} />}

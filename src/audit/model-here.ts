@@ -55,13 +55,16 @@ export interface HereState {
   /** Where the draft of a report was written last, and why it was not opened then, or `null` where it
    * was. */
   draft: { path: string; notOpened: string | null } | null;
+  /** Why none was begun although the person asked for it: what the shell said where its window did not
+   * open, or `null` where the app was at work on the paper by then. */
+  notBegun: { said: string | null } | null;
 }
 
 /** What is known of a paper that no model was asked about. */
 const BLANK: HereState = {
   ...{ models: null, model: null, alone: false, minutes: String(MINUTES) },
   ...{ asks: null, reads: null, isStopping: false, failed: null, read: null },
-  draft: null,
+  ...{ draft: null, notBegun: null },
 };
 
 export class ModelHere extends Store<HereState> {
@@ -106,7 +109,7 @@ export class ModelHere extends Store<HereState> {
     if (!done) return;
     const models = toldOf(done.outcome);
     if (models) this.become({ models, model: null });
-    else this.become({ failed: { what: "looking", isKept: false, ...done } });
+    else this.become({ failed: { what: "looking", ...done } });
   }
 
   /** Asks what the model that is chosen would read, and then the person. */
@@ -123,7 +126,7 @@ export class ModelHere extends Store<HereState> {
     if (told?.model && told.fingerprint !== null) {
       this.become({ asks: { told, model: told.model.name, values, minutes } });
     } else {
-      this.become({ failed: { what: "asking", isKept: false, ...done } });
+      this.become({ failed: { what: "asking", ...done } });
     }
   }
 
@@ -134,7 +137,6 @@ export class ModelHere extends Store<HereState> {
     if (!yes || !asks) return;
     const { model, minutes, values, told } = asks;
     this.become({ models: null, model: null, alone: false });
-    const before = this.#theirs.state.held?.readings ?? [];
     const begins = () => this.become({ reads: { model, minutes, since: new Date() } });
     const agreed = { ...values, agreed: told.fingerprint, minutes };
     const done = await this.#do("reading", agreed, begins);
@@ -146,10 +148,7 @@ export class ModelHere extends Store<HereState> {
       this.become({ read: { reading: now.reading, notKept } });
       return;
     }
-    const { outcome, readings } = done;
-    const isKept = readings?.some((one) => !before.includes(one)) ?? null;
-    const said = now?.failed?.said ?? done.said;
-    this.become({ failed: { what: "reading", outcome, said, isKept } });
+    this.become({ failed: { ...done, what: "reading", said: now?.failed?.said ?? done.said } });
   }
 
   /** Whether a draft can be made of what a model said: the engine makes it from the newest reading that is
@@ -164,11 +163,21 @@ export class ModelHere extends Store<HereState> {
   async draftReport(name: string): Promise<void> {
     const { held } = this.#theirs.state;
     if (!held || !this.canDraft || !this.#isReady) return;
-    const path = await this.#files.place(name, held.folder);
-    // Another paper can have been dropped on the window meanwhile.
+    this.become({ notBegun: null });
+    const path = await this.#files
+      .place(name, held.folder)
+      .catch((error: unknown) => ({ said: saidOf(error) }));
+    // Another paper can have been dropped on the window meanwhile, and the checks can have begun.
     if (path === null || this.#folder !== held.folder) return;
-    const done = await this.#do("drafting", { report_draft: path });
-    if (!done) return;
+    if (typeof path !== "string") {
+      this.become({ notBegun: path });
+      return;
+    }
+    const done = this.canDraft ? await this.#do("drafting", { report_draft: path }) : null;
+    if (!done) {
+      this.become({ notBegun: { said: null } });
+      return;
+    }
     const now = toldOf(done.outcome);
     if (now?.reading) this.become({ read: { reading: now.reading, notKept: null } });
     if (!now?.draft) {
@@ -198,7 +207,7 @@ export class ModelHere extends Store<HereState> {
     if (!this.#isReady) return null;
     const stopping = new AbortController();
     this.#stopping = stopping;
-    this.become({ failed: null, draft: null });
+    this.become({ failed: null, draft: null, notBegun: null });
     const how = { signal: stopping.signal, begins };
     const done = await this.#theirs.withModel(what, { verb: "read", ...values }, how);
     this.#stopping = null;

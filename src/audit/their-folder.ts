@@ -58,8 +58,8 @@ export interface TheirState {
   again: "changed" | "stopped" | null;
   /** How the last deletion went, until something else is done. */
   went: Deletion | null;
-  /** A paper the person meant to open while this one was in use, until something else is done. */
-  putOff: string | null;
+  /** What the person meant to open, or dropped, while this one was in use, until something else is done. */
+  putOff: readonly string[] | null;
 }
 
 /** What is known of no paper. */
@@ -70,7 +70,7 @@ const CLOSED = {
 
 /** How a job is stopped, and who is told once it begins: again where it waited for an agent first. */
 interface How {
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** Whether it can take an hour. What the app does by itself in another paper does not wait for it. */
   isLong?: boolean;
   begins?: () => void;
@@ -133,13 +133,19 @@ export class TheirFolder extends Store<TheirState> {
   /** Opens a folder in which a paper is kept. */
   async open(folder: string): Promise<boolean> {
     const { held, doing } = this.state;
-    if (held && doing && !samePath(held.folder, folder)) this.putOff(folder);
+    if (held && doing && !samePath(held.folder, folder)) this.putOff([folder]);
     return this.#shows("opening", folder, { verb: "show" }, CLOSED);
   }
 
-  /** Says that a paper was not opened, since this one is in use. */
-  putOff(path: string): void {
-    this.become({ putOff: path });
+  /** Says that these were not taken, since this one is in use. */
+  putOff(paths: readonly string[]): void {
+    this.become({ putOff: paths });
+  }
+
+  /** Puts a version that was dropped on the window in the form that adds one. */
+  takeVersion(version: string): void {
+    if (this.state.doing) this.putOff([version]);
+    else this.fillAdding({ version });
   }
 
   /** Has a paper kept in this folder, which is made for it, and opens that. */
@@ -174,24 +180,28 @@ export class TheirFolder extends Store<TheirState> {
   }
 
   /** Has the engine ask a model, or about one, or draft a report from what one said, while nothing else is
-   * done with the folder. Where it can have written something there the folder is looked at again, to tell
-   * what is kept there whatever the engine answered: `readings`, or `null` where the app cannot tell. */
+   * done with the folder. Where it can have written something there the folder is looked at again. A
+   * reading has it looked at before too: `isKept` is whether there is one more since, whatever the engine
+   * answered, or `null` where the app cannot tell. */
   async withModel(
     doing: OfModel,
     values: Readonly<Record<string, unknown>>,
     how: How,
-  ): Promise<(NotDone & { readings: readonly string[] | null }) | null> {
+  ): Promise<(NotDone & { isKept: boolean | null }) | null> {
     const { held } = this.state;
     if (!held || !this.isFree) return null;
     this.become({ doing, failed: null, went: null, putOff: null });
-    const done = await this.#run(held.folder, values, { ...how, isLong: doing === "reading" });
+    const isReading = doing === "reading";
+    const { signal } = how;
+    const seen = isReading ? await this.#run(held.folder, { verb: "show" }, { signal }) : null;
+    const done = await this.#run(held.folder, values, { ...how, isLong: isReading });
     if (doing === "looking" || doing === "asking") {
       this.become({ doing: null });
-      return { ...done, readings: held.readings };
+      return { ...done, isKept: false };
     }
     const now = await this.#heldIn((await this.#run(held.folder, { verb: "show" })).outcome);
     this.become({ doing: null, ...(now && { held: withStarted(now, held) }) });
-    return { ...done, readings: now?.readings ?? null };
+    return { ...done, isKept: hasMore(seen && heldOf(seen.outcome), now) };
   }
 
   /** Leaves the folder as it is. */
@@ -321,6 +331,13 @@ export class TheirFolder extends Store<TheirState> {
 /** Whether a deletion that gave no list may have deleted some all the same. Where the folder is not as the
  * person was shown, the engine says so and ends before it deletes any. */
 const mayHaveBegun = ({ kind }: Outcome): boolean => ["lost", "late", "refused"].includes(kind);
+
+/** Whether there is a reading now that was not there, or `null` where the app cannot tell. */
+function hasMore(seen: Held | null, now: Held | null): boolean | null {
+  if (!now) return null;
+  if (now.readings.length === 0) return false;
+  return seen && now.readings.some((one) => !seen.readings.includes(one));
+}
 
 /** What making the folder left to the person is said for as long as that is open. */
 const withStarted = (now: Held, before: Held | null): Held => {

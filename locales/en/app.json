@@ -97,7 +97,10 @@
         "yes": "Keep it there",
         "no": "Choose another place"
       },
-      "put_off": "Another paper was not opened, since the app is at work on this one. Open it again once that has ended:"
+      "put_off_one": "This was not taken, since the app is at work on the paper that is open here. Open or drop it again once that has ended:",
+      "put_off_other": "These were not taken, since the app is at work on the paper that is open here. Open or drop them again once that has ended:",
+      "put_off_then_one": "This was not taken, since the app was at work on the paper that is open here. That has ended, so you can open or drop it again:",
+      "put_off_then_other": "These were not taken, since the app was at work on the paper that is open here. That has ended, so you can open or drop them again:"
     },
     "held": {
       "title": "A paper you were sent",
@@ -198,6 +201,7 @@
       "stopped": "You stopped it.",
       "nothing_read": "Nothing was read.",
       "none": "The model gave nothing that can be used.",
+      "no_reading": "There is no reading to show.",
       "none_kept": "Nothing was kept.",
       "was_kept": "The model had finished by then, and what it said is kept in the folder.",
       "not_known": "The app cannot tell whether anything the model said is kept in the folder.",
@@ -207,6 +211,7 @@
       "did_not_read": "It did not read:",
       "old": "A newer version of the paper has come since. This is not about that one.",
       "often_wrong": "A model is often wrong. The words it quotes below are in the paper, and what it says of them is its own. Look at each in the paper.",
+      "often_wrong_apart": "A model is often wrong. The words it quotes below are in the paper, but for those of the points set apart at the end, and what it says of them is its own. Look at each in the paper.",
       "doubt_one": "There is {{count, number}} place in the paper that tells a model what to do. Doubt all that this one said.",
       "doubt_other": "There are {{count, number}} places in the paper that tell a model what to do. Doubt all that this one said.",
       "claims": "What the paper claims, as the model says it",
@@ -233,7 +238,9 @@
         "doing": "The start of your report is being written…",
         "made": "It is written, and opened:",
         "not_opened": "It is written, but it was not opened:",
-        "failed": "The start of your report was not written."
+        "failed": "The start of your report was not written.",
+        "meanwhile": "The start of your report was not written, since the app had begun something else with this paper by then. Ask for it again once that has ended.",
+        "no_window": "The start of your report was not written. The window in which you say where to save it did not open:"
       }
     },
     "way": {

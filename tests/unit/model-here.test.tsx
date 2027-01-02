@@ -32,7 +32,7 @@ import {
   told,
 } from "../support/model-here.ts";
 
-const NEITHER = { json: null, exit: 2 };
+const NEITHER = { json: null, exit: 2, line: ["confidential"] };
 const button = (key: string) => screen.getByRole("button", { name: words(key) });
 const title = words("audit.model.title");
 const section = () => within(screen.getByRole("region", { name: title }));
@@ -73,15 +73,17 @@ async function asked(shown = shownTo(), folder = kept(MADE), document?: unknown)
 async function begun(folder = kept(MADE), document?: unknown) {
   const app = await asked(shownTo(), folder, document);
   await app.press(words("audit.model.ask.yes"));
-  await waitFor(() => expect(app.folders()).toHaveLength(4));
+  // The folder is looked at first, for what is kept there.
+  await app.tells(4, folder);
+  await waitFor(() => expect(app.folders()).toHaveLength(5));
   return app;
 }
 
 /** The page once it has ended so, with the readings that the folder then has. */
 async function ended(json = came(), exit = 0, readings = ["readings/1.json"]) {
   const app = await begun();
-  await app.tells(4, json, exit);
-  await app.tells(5, kept({ readings }));
+  await app.tells(5, json, exit);
+  await app.tells(6, kept({ readings }));
   return app;
 }
 
@@ -154,7 +156,7 @@ const SCREENS: Record<string, () => Promise<unknown>> = {
     const app = await begun();
     await app.press(words("audit.model.stop"));
     await stopped(app);
-    await app.tells(5, kept());
+    await app.tells(6, kept());
   },
   "a paper that was not read": async () => {
     const app = await looked();
@@ -180,6 +182,20 @@ const SCREENS: Record<string, () => Promise<unknown>> = {
     await app.press(words("audit.held.sent"));
     await app.tells(2, going());
     await screen.findByRole("alertdialog");
+  },
+  "a report whose place could not be asked for": async () => {
+    const app = await reviewing(ONE);
+    app.files.place.mockRejectedValue("no window");
+    await app.press(words("audit.model.report.make"));
+    await screen.findByText("no window");
+  },
+  "a report that came too late": async () => {
+    const app = await reviewing(ONE);
+    const place = Promise.withResolvers<string | null>();
+    app.files.place.mockReturnValue(place.promise);
+    await app.press(words("audit.model.report.make"));
+    await run(app);
+    await act(async () => place.resolve(REPORT));
   },
   "another paper that was not opened": async () => {
     const app = await begun();
@@ -294,7 +310,7 @@ describe("before it reads", () => {
 
   test("a yes is to what was shown, and has it read once", async () => {
     const app = await begun();
-    expect(values(app, 3)).toEqual({
+    expect(values(app, 4)).toEqual({
       ...{ verb: "read", folder: FOLDER, model: READS, minutes: 60, json: true },
       agreed: "0123456789abcdef",
     });
@@ -313,8 +329,9 @@ describe("before it reads", () => {
     await app.tells(3, shownTo());
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("90");
     await app.press(words("audit.model.ask.yes"));
-    await waitFor(() => expect(app.folders()).toHaveLength(4));
-    expect(values(app, 3)).toMatchObject({ minutes: 90 });
+    await app.tells(4, kept(MADE));
+    await waitFor(() => expect(app.folders()).toHaveLength(5));
+    expect(values(app, 4)).toMatchObject({ minutes: 90 });
   });
 
   test("the paper's own file can be read without what came with it", async () => {
@@ -327,8 +344,9 @@ describe("before it reads", () => {
     const file = ["C:\\reviews\\Review A\\version-1\\theirs.docx"];
     expect(values(app, 2)).toEqual({ ...LOOKS, model: READS, file });
     await app.press(words("audit.model.ask.yes"));
-    await waitFor(() => expect(app.folders()).toHaveLength(4));
-    expect(values(app, 3)).toMatchObject({ file, agreed: "0123456789abcdef" });
+    await app.tells(4, kept({ versions: [{ files }] }));
+    await waitFor(() => expect(app.folders()).toHaveLength(5));
+    expect(values(app, 4)).toMatchObject({ file, agreed: "0123456789abcdef" });
   });
 
   test("a paper that came alone has no such choice", async () => {
@@ -360,7 +378,7 @@ describe("while it reads", () => {
         );
         await app.user.click(screen.getByText(words(key), { selector: "button" }));
       }
-      expect(app.folders()).toHaveLength(4);
+      expect(app.folders()).toHaveLength(5);
       expect(app.runs()).toEqual([]);
       expect(screen.getByText(words("audit.model.at_work"))).toBeInTheDocument();
     } finally {
@@ -381,22 +399,42 @@ describe("while it reads", () => {
     expect(button("audit.model.stop")).toBeInTheDocument();
   });
 
+  const putOff = (count: number, when = "put_off") =>
+    screen.getByRole("list", { name: words(`audit.keep.${when}`, { count }) });
+
   test("another paper is not opened, and the page says so until something else is done", async () => {
     await SCREENS["another paper that was not opened"]?.();
-    const note = screen.getByText(new RegExp(words("audit.keep.put_off")));
-    expect(note).toHaveTextContent("C:\\reviews\\Review B");
+    expect(putOff(1)).toHaveTextContent("C:\\reviews\\Review B");
     expect(screen.getByText("C:\\reviews\\Review A")).toBeInTheDocument();
   });
 
-  test("a paper dropped on the window is not taken for a file of this one", async () => {
+  test("and once it has ended the page says that it can be opened now", async () => {
     const app = await begun();
-    const audit = app.audit;
-    const command = { name: "audit" } as Parameters<typeof audit.take>[0];
-    act(() => audit.take(command, { paper: "C:/papers/mine.docx", outputs: [] }));
-    expect(screen.getByText(new RegExp(words("audit.keep.put_off")))).toHaveTextContent(
-      "C:\\papers\\mine.docx",
-    );
-    expect(audit.desk.of(command).entries.paper ?? []).toEqual([]);
+    await act(async () => void (await app.audit.theirs.open("C:/reviews/Review B")));
+    await app.tells(5, came());
+    await app.tells(6, ONE);
+    expect(putOff(1, "put_off_then")).toHaveTextContent("C:\\reviews\\Review B");
+  });
+
+  test("a paper dropped on another page is named, with all that was dropped with it", async () => {
+    const app = await begun();
+    await app.press(words("menu.start"));
+    await app.drops("C:/papers/mine.docx", "C:/papers/results.csv");
+    expect(putOff(2)).toHaveTextContent("C:\\papers\\mine.docxC:\\papers\\results.csv");
+    const command = { name: "audit" } as Parameters<typeof app.audit.take>[0];
+    const { entries } = app.audit.desk.of(command);
+    expect([entries.paper ?? [], entries.against ?? []]).toEqual([[], []]);
+  });
+
+  test("a paper dropped on its page is no revised version yet, and is named", async () => {
+    const app = await begun();
+    await app.drops("C:/downloads/v2.docx");
+    expect(putOff(1)).toHaveTextContent("C:\\downloads\\v2.docx");
+    expect(label("audit.add.version")).toHaveValue("");
+    await app.tells(5, came());
+    await app.tells(6, ONE);
+    await app.drops("C:/downloads/v2.docx");
+    expect(label("audit.add.version")).toHaveValue("C:/downloads/v2.docx");
   });
 
   test("it is stopped at once, and the page says that nothing was kept", async () => {
@@ -405,7 +443,7 @@ describe("while it reads", () => {
     const last = JSON.parse(app.shell.latest.sent.at(-1) as string);
     expect(last).toMatchObject({ method: "$/cancelRequest", params: { id: lastId(app) } });
     await stopped(app);
-    await app.tells(5, kept());
+    await app.tells(6, kept());
     expect(section().getByRole("status")).toHaveTextContent(words("audit.model.stopped"));
     expect(section().getByRole("status")).toHaveTextContent(words("audit.model.none_kept"));
     expect(screen.getByRole("region", { name: title })).toHaveFocus();
@@ -416,16 +454,86 @@ describe("while it reads", () => {
     const app = await begun();
     await app.press(words("audit.model.stop"));
     await stopped(app);
-    await app.tells(5, kept({ readings: ["readings/1.json"] }));
+    await app.tells(6, kept({ readings: ["readings/1.json"] }));
     const [status] = section().getAllByRole("status");
     expect(status).toHaveTextContent(words("audit.model.was_kept"));
     expect(status).not.toHaveTextContent(words("audit.model.none_kept"));
   });
 
+  test("one that was kept before is not taken for what this one said", async () => {
+    const app = await begun(ONE);
+    await app.press(words("audit.model.stop"));
+    await stopped(app);
+    await app.tells(6, ONE);
+    const [status] = section().getAllByRole("status");
+    expect(status).toHaveTextContent(words("audit.model.none_kept"));
+  });
+
+  // The next reading then has the name of the one that went.
+  test.each([
+    ["one that the person took away meanwhile is not either", kept(), "was_kept"],
+    ["what cannot be told from one before is said to be so", null, "not_known"],
+  ] as const)("%s", async (_, before, says) => {
+    const app = await asked(shownTo(), ONE);
+    await app.press(words("audit.model.ask.yes"));
+    await waitFor(() => expect(app.folders()).toHaveLength(4));
+    await (before ? app.tells(4, before) : app.ends(NEITHER));
+    await waitFor(() => expect(app.folders()).toHaveLength(5));
+    await app.press(words("audit.model.stop"));
+    await stopped(app);
+    await app.tells(6, ONE);
+    const [status] = section().getAllByRole("status");
+    expect(status).toHaveTextContent(words(`audit.model.${says}`));
+  });
+
+  test("it can be stopped before the model is given anything", async () => {
+    const app = await asked();
+    await app.press(words("audit.model.ask.yes"));
+    await waitFor(() => expect(app.folders()).toHaveLength(4));
+    await app.press(words("audit.model.stop"));
+    // The look at the folder is stopped too, and is not waited for.
+    const last = JSON.parse(app.shell.latest.sent.at(-1) as string);
+    expect(last).toMatchObject({ method: "$/cancelRequest", params: { id: lastId(app) } });
+    await stopped(app);
+    await app.tells(5, kept());
+    for (const one of app.folders()) expect(one.params.values).not.toHaveProperty("agreed");
+    expect(section().getByRole("status")).toHaveTextContent(words("audit.model.nothing_read"));
+  });
+
+  const BUSY = { code: -32001, message: "busy", data: { id: null, command: "audit" } };
+  test.each([
+    ["that the paper was in use", { error: BUSY }, [], "nothing_read", null],
+    ["that it began nothing", { result: NEITHER }, [], "no_reading", null],
+    [
+      "that it failed once the model had read",
+      { result: NEITHER },
+      EARLIER,
+      "no_reading",
+      "was_kept",
+    ],
+    [
+      "nothing that can be read",
+      { error: { code: -32603, message: "no" } },
+      [],
+      "no_reading",
+      null,
+    ],
+  ])("where the engine says %s, the page says no more than is so", async (...given) => {
+    const [, answer, readings, title, more] = given;
+    const app = await begun();
+    await app.says({ id: lastId(app), ...answer });
+    await app.tells(6, kept({ readings }));
+    const alert = section().getByRole("alert");
+    expect(alert).toHaveTextContent(words(`audit.model.${title}`));
+    expect(alert).not.toHaveTextContent(words("audit.model.none"));
+    const says = section().queryByText(words("audit.model.was_kept"));
+    expect(says === null).toBe(more === null);
+  });
+
   test("where the folder cannot be looked at then, the page says that it cannot tell", async () => {
     const app = await begun();
     await app.says({ id: lastId(app), error: { code: -32603, message: "no memory" } });
-    await waitFor(() => expect(app.folders()).toHaveLength(5));
+    await waitFor(() => expect(app.folders()).toHaveLength(6));
     await app.ends(NEITHER);
     expect(screen.getByText(words("audit.model.not_known"))).toBeInTheDocument();
   });
@@ -434,8 +542,8 @@ describe("while it reads", () => {
     const app = await begun();
     await writes(app, "this is not what was shown\n");
     await app.ends(NEITHER);
-    await app.tells(5, kept());
-    expect(screen.getByRole("alert")).toHaveTextContent(words("audit.model.nothing_read"));
+    await app.tells(6, kept());
+    expect(screen.getByRole("alert")).toHaveTextContent(words("audit.model.no_reading"));
     expect(section().getByText(/not what was shown/)).toBeInTheDocument();
     // The model is chosen anew, and the journal asked about anew.
     expect(section().queryAllByRole("radio")).toEqual([]);
@@ -450,7 +558,7 @@ describe("what it said", () => {
     await ended();
     const named = words("audit.model.said", { model: READS });
     expect(section().getByRole("heading", { level: 3, name: named })).toBeInTheDocument();
-    expect(says(words("audit.model.often_wrong"))).toBeInTheDocument();
+    expect(says(words("audit.model.often_wrong_apart"))).toBeInTheDocument();
     const headings = section()
       .getAllByRole("heading", { level: 4 })
       .map((one) => one.textContent);
@@ -480,6 +588,11 @@ describe("what it said", () => {
     expect(apart).toHaveTextContent(words("audit.model.apart.not-in-paper"));
   });
 
+  test("quotes the paper, and the page says so of all where none is set apart", async () => {
+    await ended(came({ apart: [] }));
+    expect(says(words("audit.model.often_wrong"))).toBeInTheDocument();
+  });
+
   test("of what should become of the paper is not shown as what the paper claims", async () => {
     await ended(came({ summary: "It should be refused.", summary_apart: "verdict" }));
     expect(section().queryByText("It should be refused.")).toBeNull();
@@ -499,7 +612,7 @@ describe("what it said", () => {
     await put(app, "audit.add.version", "C:/downloads/v2.docx");
     await app.press(words("audit.add.run"));
     const added = { version: 2, copied_from: ["C:/downloads/v2.docx"] };
-    await app.tells(6, { ...REVISED, added });
+    await app.tells(7, { ...REVISED, added });
     expect(says(old)).toBeInTheDocument();
   });
 
@@ -530,7 +643,7 @@ describe("what it said", () => {
     const app = await ended();
     await app.press(words("audit.held.leave"));
     await act(async () => void app.audit.theirs.open("C:/reviews/Review B"));
-    await app.tells(6, kept({ folder: "C:/reviews/Review B" }));
+    await app.tells(7, kept({ folder: "C:/reviews/Review B" }));
     expect(screen.queryByText("No group got nothing.")).toBeNull();
     expect(button("audit.model.look")).toBeInTheDocument();
   });
@@ -538,7 +651,7 @@ describe("what it said", () => {
   test("is no reason to choose the same model again by itself", async () => {
     const app = await ended();
     await app.press(words("audit.model.look"));
-    await app.tells(6, MODELS);
+    await app.tells(7, MODELS);
     for (const one of section().getAllByRole("radio")) expect(one).not.toBeChecked();
     // What the last one said stays in sight until another has been.
     expect(says("No group got nothing.")).toBeInTheDocument();
@@ -560,9 +673,9 @@ describe("a paper that a model read", () => {
     const app = await begun();
     await app.press(words("audit.model.stop"));
     await stopped(app);
-    await app.tells(5, kept());
+    await app.tells(6, kept());
     await app.press(words("audit.held.sent"));
-    await app.tells(6, going());
+    await app.tells(7, going());
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(words("audit.delete.ollama"));
   });
 
@@ -594,18 +707,34 @@ describe("the start of the person's report", () => {
     // No model is asked, so there is no yes to give.
     expect(last(app)).toEqual({ verb: "read", folder: FOLDER, json: true, report_draft: REPORT });
     expect(app.files.open).not.toHaveBeenCalled();
-    await app.tells(6, drafted());
-    await app.tells(7, ONE);
+    await app.tells(7, drafted());
+    await app.tells(8, ONE);
     await waitFor(() => expect(app.files.open).toHaveBeenCalledWith(REPORT));
     const says = await section().findByText(new RegExp(words("audit.model.report.made")));
     expect(says).toHaveTextContent("C:\\reviews\\Review A\\theirs - from a model.docx");
+  });
+
+  test("is of the newest that is kept, which is said also where the page shows one", async () => {
+    await ended();
+    expect(section().getByText(words("audit.model.report.newest"))).toBeInTheDocument();
+  });
+
+  test("is not begun where the checks began as the person chose the place, which is said", async () => {
+    await SCREENS["a report that came too late"]?.();
+    expect(section().getByRole("alert")).toHaveTextContent(words("audit.model.report.meanwhile"));
+  });
+
+  test("is not begun where no window asks for the place, and the page says why", async () => {
+    await SCREENS["a report whose place could not be asked for"]?.();
+    expect(section().getByRole("alert")).toHaveTextContent(words("audit.model.report.no_window"));
+    expect(section().getByText("no window")).toHaveAttribute("data-from", "outside");
   });
 
   test("is not begun where they choose no place", async () => {
     const app = await ended();
     await app.press(make);
     await waitFor(() => expect(app.files.place).toHaveBeenCalled());
-    expect(app.folders()).toHaveLength(5);
+    expect(app.folders()).toHaveLength(6);
     expect(begins()).toHaveAttribute("aria-disabled", "false");
   });
 
@@ -649,9 +778,9 @@ describe("the start of the person's report", () => {
       app.audit.theirs.leave();
       void app.audit.theirs.open("C:/reviews/Review B");
     });
-    await app.tells(6, kept({ folder: "C:/reviews/Review B", readings: ["readings/1.json"] }));
+    await app.tells(7, kept({ folder: "C:/reviews/Review B", readings: ["readings/1.json"] }));
     await act(async () => place.resolve(REPORT));
-    expect(app.folders()).toHaveLength(6);
+    expect(app.folders()).toHaveLength(7);
   });
 
   test("waits until the checks have read the paper", async () => {

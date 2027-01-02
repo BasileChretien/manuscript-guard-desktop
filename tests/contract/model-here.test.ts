@@ -210,13 +210,29 @@ test("a model that is stopped leaves nothing, and the folder is free again", asy
   expect(await ended).toMatchObject({ kind: "done" });
   // Nothing else is done with this paper meanwhile, and another one is not opened.
   expect(await theirs.open(join(home, "another"))).toBe(false);
-  expect(theirs.state.putOff).toBe(join(home, "another"));
+  expect(theirs.state.putOff).toEqual([join(home, "another")]);
   theirs.leave();
   expect(theirs.state.held).not.toBeNull();
   here.stop();
   await ends;
   expect(here.state.failed).toMatchObject({ outcome: { kind: "stopped" }, isKept: false });
   expect(theirs.state).toMatchObject({ doing: null, held: { readings: [] } });
+});
+
+test("one that is stopped is not said to be kept for the sake of one before it", async () => {
+  await keeping();
+  await asked();
+  await here.answer(true);
+  expect(theirs.state.held?.readings).toEqual(["readings/1.json"]);
+  await asked();
+  ollama.says = null;
+  const given = ollama.asked();
+  const ends = here.answer(true);
+  await given;
+  here.stop();
+  await ends;
+  expect(here.state.failed).toMatchObject({ outcome: { kind: "stopped" }, isKept: false });
+  expect(theirs.state.held?.readings).toEqual(["readings/1.json"]);
 });
 
 test("a model that gives nothing of use is said in the engine's words", async () => {

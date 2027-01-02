@@ -25,11 +25,7 @@ export function WhatWent({ audit }: { audit: Audit }) {
     <div ref={box} role="status" className="what-went">
       {doing === "opening" && <Doing says={t("audit.keep.opening")} waitsFor={waitsFor} />}
       {failed?.what === "opening" && <Not title={t("audit.keep.not_opened")} done={failed} />}
-      {putOff !== null && (
-        <p className="wrong">
-          {t("audit.keep.put_off")} <PersonText>{shown(putOff)}</PersonText>
-        </p>
-      )}
+      {putOff !== null && <PutOff paths={putOff} isOver={doing === null} />}
       {went && isGone(went) && (
         <div className="note">
           <p>
@@ -50,6 +46,25 @@ export function WhatWent({ audit }: { audit: Audit }) {
       {(failed?.what === "listing" || failed?.what === "deleting") && (
         <Not title={t(failed.isHalf ? "audit.delete.half" : "audit.delete.failed")} done={failed} />
       )}
+    </div>
+  );
+}
+
+/** What was not taken while the app was at work on this paper, so that nothing is lost without a word. */
+function PutOff({ paths, isOver }: { paths: readonly string[]; isOver: boolean }) {
+  const { t } = useTranslation();
+  const on = { count: paths.length };
+  const says = isOver ? t("audit.keep.put_off_then", on) : t("audit.keep.put_off", on);
+  return (
+    <div className="wrong">
+      <p>{says}</p>
+      <ul aria-label={says}>
+        {paths.map((one) => (
+          <li key={one}>
+            <PersonText>{shown(one)}</PersonText>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
