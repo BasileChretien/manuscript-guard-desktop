@@ -8,7 +8,9 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -20,8 +22,10 @@ import { alive, RunningApp, until } from "../support/app.ts";
 import { inUse } from "../support/in-use.ts";
 import { forgetKey, forgetLeftKeys, isKept } from "../support/kept-key.ts";
 import { Lab } from "../support/lab.ts";
+import { ownFolder } from "../support/own-folder.ts";
 import { APP_HAS_PANDOC } from "../support/pandoc.ts";
 import { readable as isReadable } from "../support/readable.ts";
+import { traces } from "../support/traces.ts";
 
 const LONG = { timeout: 120_000 };
 /** For a test that waits for the engine to read a project four times. */
@@ -39,8 +43,28 @@ interface Aside {
   unread: number;
 }
 
+/** Where the temporary files of this test, of the app and of its engine are, so that all that they write
+ * can be searched. The app that is installed is tried on a machine of its own, and has the computer's. */
+const temporary = process.env.APP_PROGRAM ? realpathSync.native(tmpdir()) : ownTemporary();
+
+function ownTemporary(): string {
+  const own = mkdtempSync(join(realpathSync.native(tmpdir()), "manuscript-guard-app-"));
+  for (const name of ["TEMP", "TMP"]) process.env[name] = own;
+  // Where the engine keeps which paper is in use.
+  process.env.MANUSCRIPT_GUARD_HOLDS = join(own, "holds");
+  after(() => {
+    // After a crash the web view's crash reporter holds a file for minutes. That stays.
+    for (const one of readdirSync(own)) {
+      try {
+        rmSync(join(own, one), { recursive: true, force: true });
+      } catch {}
+    }
+  });
+  return own;
+}
+
 /** What the app remembers goes here, and not among what the app of whoever runs the tests does. */
-const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
+const settings = mkdtempSync(join(temporary, "manuscript-guard-settings-"));
 process.env.MANUSCRIPT_GUARD_SETTINGS = settings;
 after(() => rmSync(settings, { recursive: true, force: true }));
 
@@ -261,7 +285,112 @@ describe("the app", () => {
   /** The folders that audits have among the computer's temporary files. */
   const auditFolders = () =>
     readdirSync(tmpdir()).filter((one) => one.startsWith("manuscript-guard-audit-"));
-  /** That of the audit below, and of the comparison after it. */
+  test(
+    "a paper that a journal sent is kept, read and compared in its folder, and then deleted",
+    LONGER,
+    async () => {
+      const place = mkdtempSync(join(temporary, "manuscript-guard-desktop-論文-"));
+      const sent = mkdtempSync(join(temporary, "manuscript-guard-desktop-sent-"));
+      const at = (name: string) => join(sent, name);
+      // Words that are nowhere else: one in the paper, one in the name of its folder.
+      const [drug, called] = ["Zylquorbane", "Review Quorvex"];
+      const folder = join(place, called);
+      const version = (others: number) =>
+        `# Results\n\nOf 120 patients on ${drug}, 45 fell (Table 1).\n\nTable 1. Falls by arm.\n\n| Arm | Falls |\n|---|---|\n| ${drug} | 20 |\n| Others | ${others} |\n`;
+      writeFileSync(at("v1.md"), version(24));
+      writeFileSync(at("v2.md"), version(25));
+      // The engine numbers them where there are two or more.
+      writeFileSync(
+        at("mine.txt"),
+        "1. Table 1: the rows do not add up to the total.\n2. Say who counted the falls.\n",
+      );
+      const say = (words: string) => app.page.getByText(words, { exact: true }).click();
+      const press = (name: string | RegExp) =>
+        app.page.getByRole("button", { name, exact: true }).click();
+      const searched = [temporary, ownFolder(settings), app.webViewFolder()];
+      const beyond = () =>
+        traces([drug, called], searched).filter(
+          (one) => !one.startsWith(sent) && !one.startsWith(folder),
+        );
+
+      const elsewhere = auditFolders();
+      const menu = app.page.getByRole("navigation", { name: "Menu" });
+      await menu.getByRole("button", { name: "Audit a paper" }).click();
+      await say("Somebody else’s, sent to me to review");
+      await app.page.getByLabel(/^The paper/).fill(at("v1.md"));
+      await app.page.getByLabel(/^Where to keep it/).fill(place);
+      await app.page.getByLabel(/^What to call its folder/).fill(called);
+      await press("Keep the paper there");
+      await app.page.getByRole("heading", { name: "A paper you were sent" }).waitFor(LONG);
+      await readable("the folder of somebody else's paper");
+      await press("Audit the paper");
+      await app.page.getByRole("list", { name: "What it found" }).waitFor(LONG);
+      // The files of the audit are in the paper's folder, and none is among the temporary ones.
+      assert.deepEqual(auditFolders(), elsewhere);
+      const own = readdirSync(folder).filter((one) => one.startsWith("manuscript-guard-audit-"));
+      assert.equal(own.length, 1);
+      assert.deepEqual(readdirSync(join(folder, own[0] ?? "")).sort(), [
+        ...["audit.pdf", "draft.md", "in-use"],
+      ]);
+
+      await say("Add the revised version, the authors’ letter or your comments");
+      await app.page.getByLabel(/^The revised version of/).fill(at("v2.md"));
+      await app.page.getByLabel(/^Your own comments/).fill(at("mine.txt"));
+      await press("Add to the folder");
+      await press("Compare the two versions");
+      await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
+      assert.match(await app.page.getByRole("main").innerText(), /comment 1: it names Table 1/);
+      await readable("what a comparison found");
+      await press("Start my report");
+      await saveAs(join(folder, "報告.md"));
+      assert.match(readFileSync(join(folder, "報告.md"), "utf-8"), /'24' in v1, '25' in v2/);
+      await app.page.getByText("報告.md", { exact: true }).waitFor(LONG);
+
+      // The list of the papers that were sent names its folder, and nothing else has a word of it.
+      assert.deepEqual(beyond(), [join(ownFolder(settings), "settings.json")]);
+      await press("My review is sent");
+      const question = app.page.getByRole("alertdialog");
+      await question.getByText(/報告\.md/).waitFor(LONG);
+      await readable("the question whether the paper is deleted");
+      await press("Keep it for the next round");
+      assert.ok(existsSync(join(folder, "version-2", "v2.md")));
+      // Nobody wrote in the app's own files, so they went.
+      const audits = () =>
+        readdirSync(folder).filter((one) => one.startsWith("manuscript-guard-audit-"));
+      assert.deepEqual(audits(), []);
+      // The start of a report that the person goes on with, in the folder of the audit, stays.
+      await press("Compare the two versions");
+      const draft = await until("the start of a report is there", () => {
+        const at = join(folder, audits()[0] ?? "", "draft.md");
+        return existsSync(at) ? at : undefined;
+      });
+      await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
+      await until("the app has noted what the engine wrote", () =>
+        statSync(join(draft, "..", "in-use")).size > 0 ? true : undefined,
+      );
+      writeFileSync(draft, "My own judgement.");
+      await press("My review is sent");
+      await question.getByText(/draft\.md/).waitFor(LONG);
+      assert.doesNotMatch(await question.innerText(), /in-use/);
+      await press("Keep it for the next round");
+      assert.equal(readFileSync(draft, "utf-8"), "My own judgement.");
+      await app.page
+        .getByRole("listitem")
+        .filter({ hasText: /draft\.md/ })
+        .waitFor(LONG);
+      await press("My review is sent");
+      await press("Delete it for good");
+      await app.page.getByText(/^The paper is deleted, with its folder/).waitFor(LONG);
+      await readable("a paper that is deleted");
+      assert.deepEqual(readdirSync(place), []);
+      await until("no list names it any more", () => (beyond().length === 0 ? true : undefined));
+      // What was chosen is the person's own to delete, as the page says.
+      assert.ok(existsSync(at("v1.md")));
+      for (const one of [place, sent]) rmSync(one, { recursive: true, force: true });
+    },
+  );
+
+  /** That of the audit below. */
   let kept: string | undefined;
 
   test("a paper is audited from its own screen, and its report is saved", LONG, async () => {
@@ -272,7 +401,7 @@ describe("the app", () => {
     await heading(/^Audit a paper$/).waitFor();
     await readable("the page that asks whose paper it is");
     await app.page.getByText("Somebody else’s, sent to me to review", { exact: true }).click();
-    await readable("the form of an audit for a reviewer");
+    await readable("the form that keeps a paper for a reviewer");
     await app.page.getByText("Mine", { exact: true }).click();
     await readable("the form of an audit");
     // As Windows copies a path.
@@ -297,40 +426,6 @@ describe("the app", () => {
     await saveAs(report);
     assert.equal(readFileSync(report).subarray(0, 5).toString(), "%PDF-");
     await readable("an audit that has ended");
-    rmSync(folder, { recursive: true, force: true });
-  });
-
-  test("a revised version is set beside the one before, and a report is begun", LONG, async () => {
-    const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-論文-"));
-    const at = (name: string) => join(folder, name);
-    const version = (others: number) =>
-      `# Results\n\nOf 120 patients, 45 fell (Table 1).\n\nTable 1. Falls by arm.\n\n| Arm | Falls |\n|---|---|\n| Treated | 20 |\n| Others | ${others} |\n`;
-    writeFileSync(at("v1.md"), version(24));
-    writeFileSync(at("v2.md"), version(25));
-    // The engine numbers them where there are two or more.
-    writeFileSync(
-      at("mine.txt"),
-      "1. Table 1: the rows do not add up to the total.\n2. Say who counted the falls.\n",
-    );
-    const say = (words: string) => app.page.getByText(words, { exact: true }).click();
-    await say("Somebody else’s, sent to me to review");
-    await say("A revised version of a paper I read before");
-    await readable("the form for a revised version");
-    await app.page.getByLabel(/^The revised version/).fill(at("v2.md"));
-    await app.page.getByLabel(/^The version you read before/).fill(at("v1.md"));
-    await app.page.getByLabel(/^Your own comments on that version/).fill(at("mine.txt"));
-    await press("Compare the two versions");
-    await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
-    const said = await app.page.getByRole("main").innerText();
-    assert.match(said, /comment 1: it names Table 1/);
-    await readable("what a comparison found");
-    // The files of the audit before went, and the folder has its name again.
-    assert.deepEqual(readdirSync(join(tmpdir(), kept ?? "")).sort(), ["draft.md", "in-use"]);
-    await press("Start my report");
-    await saveAs(at("報告.md"));
-    assert.match(readFileSync(at("報告.md"), "utf-8"), /'24' in v1, '25' in v2/);
-    // What follows is about a paper of one's own.
-    await say("Mine");
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -473,8 +568,45 @@ describe("the app", () => {
     },
   );
 
-  test("a paper is sent to its panel on a yes, with the key its author typed", LONG, async () => {
+  /** An author answers the first point of the panel, takes that back, and leaves it as it is. */
+  const answered = async (lab: Lab) => {
+    const answers = () => {
+      const records = join(lab.folder, "review", "round-1");
+      const all = readdirSync(records).map((one) => readFileSync(join(records, one), "utf-8"));
+      return all.join("\n").match(/^ +(resolution|overridden(_by)?): .*/gm) ?? [];
+    };
+    await press(/^Answer this point/);
+    const form = app.page.getByRole("form", { name: /^Your answer to/ });
+    await form.getByText("I changed the text").click();
+    await form.getByLabel("What was done").fill("We say it in the Methods.");
+    await readable("the form of an answer");
+    await form.getByRole("button", { name: "Save the answer" }).click();
+    await app.page.getByText("Your answer is in the reader’s record.").waitFor(LONG);
+    assert.deepEqual(answers(), ["  resolution: We say it in the Methods."]);
+    await press(/^Take the answer back/);
+    await form.getByText("I leave it as it is").click(LONG);
+    assert.deepEqual(answers(), []);
+    await form.getByLabel("Why it is left as it is").fill("It is in the protocol.");
+    await form.getByRole("button", { name: /Who decides this/ }).click(LONG);
+    await app.page.getByRole("option", { name: "Ada Example" }).click();
+    await readable("who leaves a point as it is");
+    await form.getByRole("button", { name: "Save the answer" }).click();
+    await app.page.getByText("Your answer is in the reader’s record.").waitFor(LONG);
+    assert.deepEqual(answers(), [
+      "  overridden: It is in the protocol.",
+      "  overridden_by: Ada Example",
+    ]);
+    await readable("a point with its answer");
+    // The app reads the rest again by itself, in the paper's folder. Once this is read, that has ended.
+    await press("Read it again");
+    const reading = app.page.getByText("The engine is reading what they wrote.");
+    await reading.waitFor();
+    await reading.waitFor({ state: "detached", ...LONG });
+  };
+
+  test("a paper is sent to its panel on a yes, with the key its author typed", LONGER, async () => {
     const lab = await Lab.open();
+    lab.authors({ given: "Ada", family: "Example", orcid: "0000-0002-1825-0097" });
     try {
       await press("Review panel");
       await app.page.getByLabel(/^Folder of the paper/).fill(lab.folder);
@@ -518,6 +650,7 @@ describe("the app", () => {
       await app.page.getByText(/^1 round was read/).waitFor(LONG);
       await app.page.getByText("Say what was counted.").first().waitFor();
       await readable("a panel that has read, with what it wrote");
+      await answered(lab);
       await press("Audit a paper");
     } finally {
       lab.close();

@@ -38,7 +38,7 @@ export interface Trial {
   /** What the content policy refused. */
   refused: string[];
   /** Puts another text in the editor's place, as a page that opens another file does. */
-  open: (text: string, format?: Format) => void;
+  open: (text: string, format?: Format, isRead?: boolean) => void;
 }
 
 const MARKDOWN = `# 結果 (Results)
@@ -67,9 +67,10 @@ document.addEventListener("securitypolicyviolation", (event) =>
   refused.push(`${event.violatedDirective} ${event.sourceFile}:${event.lineNumber}`),
 );
 
-const begin = (text: string, format: Format): Editor => {
+const begin = (text: string, format: Format, isRead = false): Editor => {
   const editor = new Editor({
     text,
+    isRead,
     format,
     label: "The text of the paper",
     typed: () => {
@@ -149,9 +150,9 @@ const trial: Trial = {
     trial.editor.mark(text, marks);
   },
   refused,
-  open: (text, format = "markdown") => {
+  open: (text, format = "markdown", isRead = false) => {
     trial.editor.end();
-    trial.editor = begin(text, format);
+    trial.editor = begin(text, format, isRead);
     show();
   },
 };

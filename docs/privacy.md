@@ -67,19 +67,29 @@ reports, such as how many people installed it and how it crashed.
 | What                                                           | Where                          | When the app is removed |
 | -------------------------------------------------------------- | ------------------------------ | ----------------------- |
 | Your papers, and the records the checks keep beside them       | the paper's own folder         | they stay               |
+| A paper a journal sent you, and what you keep with it          | the folder you said            | it stays                |
 | The app's settings, the engine's cache and its crash reports   | the app's private folder       | Windows removes them    |
 | Reports of a crash of the part that draws the window           | the app's private folder       | Windows removes them    |
 | Text you typed and did not save, and versions you did not take | the app's private folder       | Windows removes them    |
 | A journal's letter while you divide it into points             | the app's private folder       | Windows removes it      |
 | What you typed for a reviewer's point, or to add one, unsaved  | the app's private folder       | Windows removes it      |
+| What you typed for a point of the review panel, unsaved        | the app's private folder       | Windows removes it      |
+| A reading for the review panel that you have not finished      | the app's private folder       | Windows removes it      |
+| What you saw in a figure, and have not filed                   | the app's private folder       | Windows removes it      |
 | The keys you gave for AI providers                             | the Windows Credential Manager | **they stay**           |
 | What a script of a paper wrote, or a program you installed     | where it put it                | it stays                |
 
 What you and the assistant say is kept in memory, and in no file of the app's. It is gone once you close
 the project or the app.
 
-The app's settings hold the folders of the last ten projects you opened, and nothing else about them. You
-can take each off the list in the app.
+The app's settings hold the folders of the last ten projects you opened, and nothing else about them. The
+folders of the last ten papers you were sent to review are in a list of their own. You can take each off
+either list in the app. That deletes nothing in the folder.
+
+A browser keeps what is typed in the fields of a page, to offer it again. The part of Windows that draws the
+window does so too, and the app turns that off. **The testers' version of 31 December 2026 does not turn it
+off yet**: a word typed there, or the path of a paper, can be in the app's private folder. A later version
+removes it as it starts.
 
 Text you type and have not saved is copied to the app's private folder within ten seconds, and as you
 close the window, so that a crash does not lose it. The copy goes when you save the text or drop it. Where
@@ -92,15 +102,91 @@ program that runs as you can read it.
 
 A letter from a journal that you divide into the reviewers' points is kept in the app's private folder too,
 with the changes you make, from the moment it is divided. It goes when its points are in the round of
-review, or when you throw it away on the page. Where Windows does not let it be removed at once, the page
-says so, and the app tries again. If you do neither, or rename or move the paper's folder, it stays there for
-as long as the app is installed. So does one that the app cannot read any more, until you divide another
-letter for that paper. Reviewers write in confidence, and any program that runs as you can read it.
+review, or when you throw it away on the page. Another program, such as a backup, can have its file open at
+that moment, and then Windows does not let it be removed. The page says so, and the app tries again every ten
+seconds until it is gone, also when you divide another letter meanwhile. If you close the app before that, it
+tries again only when you are back on that page of that paper, where the letter may be shown once more: then
+throw it away again. Where you had divided another letter before you closed the app, the page shows that one,
+and tells you while an earlier copy is still there. If you do neither, or rename or move the paper's folder, it
+stays there for as long as the app is installed. So does one that the app cannot read any more, until you throw
+it away or divide another letter for that paper. Reviewers write in confidence, and any program that runs as
+you can read it.
 
 What you type for a reviewer's point, or to add one, is copied there as you type, with the comment it is
 for, the words it is to replace and the name of the point. The copy goes when you save the point or drop
-what you typed. If you do neither, or rename or move the paper's folder, it stays there for as long as
-the app is installed. What you save is in the file of the round, in the paper's own folder.
+what you typed. Where another program has its file open at that moment, the page says so, and the app tries
+again every ten seconds until it is gone, also when you type for another point meanwhile. If you close the app
+before that, it tries again only when you are back on that page of that paper, where what you dropped may be
+shown once more: then drop it again. If you neither save nor drop what you typed, or rename or move the
+paper's folder, it stays there for as long as the app is installed. So does what the app cannot read any more,
+until you drop it or type an answer for that paper. What you save is in the file of the round, in the paper's
+own folder.
+
+What you type for a point of the review panel is copied there too, with the name of the reader's file, the
+name of the point in it, and the answer the point had when you began, which can name the author who decided
+it. Whom you choose as the one who decides is not in the copy. It goes when you save the answer or throw it
+away. An answer that you take back is copied there too, before it leaves the reader's file, and its words are
+in the form for the next one: save that or throw it away, and the copy goes. Where another program has its
+file open at that moment, the page says so, and the app tries again every ten seconds until it is gone, also
+when you type for another point meanwhile. If you close the app before that, it tries again only when the
+page shows once more what the panel of that paper wrote, where what you threw away may be shown again: then
+throw it away once more. If you neither save nor throw away what you typed, or rename or move the paper's
+folder, it stays there for as long as the app is installed. So does what the app cannot read any more, until
+you throw it away, type an answer for that paper or take one back. What you save is in the reader's file, in
+the paper's own folder.
+
+A paper that you read yourself for its review panel is read from its own folder, and nothing of it is sent.
+What you write as you read is copied to the app's private folder as you type: your name, the reviewer you
+read as, each point, the words of the paper it is about, your verdict, and what you say of the paper as a
+whole. The copy goes when the reading is filed or you throw it away. Where another program has its file open
+at that moment, the page says so, and the app tries again every ten seconds until it is gone, also when you
+go on with another reading meanwhile. If you close the app before that, it tries again only when the page
+shows once more who reads that paper, where what you threw away may be shown again: then throw it away once
+more. If you neither file nor throw away what you wrote, or rename or move the paper's folder, it stays there
+for as long as the app is installed, and any program that runs as you can read it. So does what the app
+cannot read any more, until you throw it away or write something as a reviewer of that paper. A reading that
+is filed is in the paper's own folder, with your name, and stays there.
+
+A figure that you look at is read from the paper's own folder and drawn in the window, and nothing of it is
+sent. What you write about it is copied to the app's private folder as you type: your name, your answer to
+each question, what you raise and your verdict, with the figure's caption and its text for blind readers as
+they were. The copy goes when what you saw is filed or you throw it away. Where another program has its file
+open at that moment, the page says so, and the app tries again every ten seconds until it is gone. If you
+close the app before that, it tries again only when you are back on the page "Send it" of that paper, where
+what you threw away may be shown again: then throw it away once more. If you neither file nor throw away what
+you wrote, or rename or move the paper's folder, it stays there for as long as the app is installed, and any
+program that runs as you can read it. So does what the app cannot read any more, until you throw it away or
+write about a figure of that paper. What is filed is in the paper's own folder, beside the figure, with your
+name, and stays there.
+
+### A paper a journal sent you
+
+You have such a paper in confidence, so the app does more for it than for your own.
+
+- **It is copied to a folder of its own**, in the place you say, and the folder is marked as somebody else's
+  paper. This app gives nothing of a marked folder to an AI provider, to the assistant or to an agent,
+  whatever a setting says. The file you chose at first stays where it was, with no mark: the page names it,
+  so that you can delete it there yourself.
+- **What the app writes about it goes into that folder too**: its report, the copy with comments, the
+  citations and the start of your own report. They are nowhere else unless you save one elsewhere. Those you
+  do not save go when the next one is read, and when the app closes. One that you wrote in stays, and
+  so does a file you put beside it. Where the app closes before an audit has ended, its files stay too. What
+  stays there goes when you delete the paper.
+- **Nothing of it is sent, but for a lookup you say yes to.** First the page lists what a lookup would send,
+  and it sends that only after another yes. A request can point to the paper, a trial's number most of all.
+- **Where OneDrive copies the place you chose to the internet**, the app asks before it puts the paper there.
+  It can tell this of OneDrive alone, and of no other program that copies files.
+- **Once your review is sent, the app deletes the paper when you say so.** It first names every file that
+  would go, those you put there too. They are deleted for good, and do not go to the bin. The folder leaves
+  the app's list as well. This does not reach a copy you saved or made elsewhere, one that a cloud drive has
+  on the internet, a backup, or a git repository that the folder is in. A file that is open in another
+  program stays until you close it there and delete the paper again. The page names it.
+
+The name of the folder is not protected: it stands in the list of the app and in every path. Choose one that
+says nothing of the paper. Only this app and manuscript-guard go by the mark. Any other program that runs as
+you can read the folder.
+
+### Keys
 
 To remove a key, open Settings in the app. After the app is removed, open "Credential Manager" in
 Windows, then "Windows Credentials". Another program that runs as you can ask Windows for such a key, as

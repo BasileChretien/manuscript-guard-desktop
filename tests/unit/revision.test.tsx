@@ -6,8 +6,12 @@ import {
   AUDIT,
   auditing,
   CHECK,
+  CONFIDENTIAL,
+  FOLDER,
   FOUND,
   label,
+  put,
+  REVISED,
   type Ready,
   radio,
   reviewing,
@@ -17,6 +21,8 @@ import {
 } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 
+/** The folder of the paper, as Windows shows it. */
+const IN = "C:\\reviews\\Review A";
 /** One line of a comparison, as the engine gives it. */
 const line = (section: string | null, code: string, message: string, more = {}) => ({
   ...{ gate: "compare", section, code, message, severity: "info", mark: null, route: null },
@@ -49,20 +55,14 @@ const COMPARED = {
   ],
 };
 
-/** The form for the revised version of a paper that a journal sent. */
-async function revising(paper = "C:/reviews/v2.docx") {
-  const app = await auditing(undefined, "theirs");
-  await app.user.click(radio("audit.version.again"));
-  if (paper) await app.user.type(label("audit.again.new"), paper);
-  return app;
-}
+/** The page of a paper that a journal sent, once its revised version is in its folder. */
+const revising = () => reviewing(REVISED);
 const compare = async (app: Ready, count = 1) => {
   await app.press(words("audit.again.run"));
   await waitFor(() => expect(app.runs()).toHaveLength(count));
 };
 async function compared(json: object = COMPARED, exit = 0) {
   const app = await revising();
-  await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
   await compare(app);
   await app.ends({ json, exit });
   return app;
@@ -77,15 +77,9 @@ const under = (part: string) => {
 };
 
 const SCREENS: Record<string, () => Promise<Ready>> = {
-  "the form for a revised version": () => revising(),
-  "the form for a revised version with something missing": async () => {
-    const app = await revising("");
-    await app.press(words("audit.again.run"));
-    return app;
-  },
+  "the form for a revised version": revising,
   "a comparison": async () => {
     const app = await revising();
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
     await compare(app);
     const params = { id: app.runs()[0]?.id, step: "differences", done: 0, total: 0 };
     await app.says({ method: "job/step", params });
@@ -93,22 +87,21 @@ const SCREENS: Record<string, () => Promise<Ready>> = {
     return app;
   },
   "what a comparison found": () => compared(),
-  "the form for a paper while its revision is read": async () => {
+  "the form for the newest version while the two are read": async () => {
     const app = await revising();
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
     await compare(app);
-    await app.user.click(radio("audit.version.first"));
+    await app.user.click(radio("audit.way.alone"));
     return app;
   },
   "an audit whose files went with the comparison after it": async () => {
-    const app = await reviewing();
+    const app = await revising();
+    await app.user.click(radio("audit.way.alone"));
     await run(app);
     await app.ends({ json: FOUND });
-    await app.user.click(radio("audit.version.again"));
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
+    await app.user.click(radio("audit.way.again"));
     await compare(app, 2);
     await app.ends({ json: COMPARED });
-    await app.user.click(radio("audit.version.first"));
+    await app.user.click(radio("audit.way.alone"));
     return app;
   },
 };
@@ -133,59 +126,40 @@ describe.each(Object.entries(SCREENS))("%s", (_, reach) => {
 });
 
 describe("the form", () => {
-  test("asks which version somebody else's paper is, and nothing of one's own", async () => {
+  test("asks nothing of a version where there is one, and compares by itself from two on", async () => {
     const app = await reviewing();
-    expect(radio("audit.version.first")).toBeChecked();
+    expect(screen.queryByRole("radiogroup", { name: words("audit.way.ask") })).toBeNull();
     expect(label("audit.lookup")).toBeInTheDocument();
-    await app.user.click(radio("audit.version.again"));
-    // A comparison has none.
+    app.view.unmount();
+    await revising();
+    expect(radio("audit.way.again")).toBeChecked();
+    // A comparison has no lookup.
     expect(screen.queryByLabelText(new RegExp(`^${words("audit.lookup")}`))).toBeNull();
-    expect(screen.getByText(/^The papers stay on this computer\./)).toBeInTheDocument();
-    await app.user.click(radio("audit.whose.mine"));
-    expect(screen.queryByRole("radiogroup", { name: words("audit.version.ask") })).toBeNull();
-    expect(screen.getByRole("button", { name: words("audit.run") })).toBeInTheDocument();
-    // Said of one's own by mistake, it is the first again.
-    await app.user.click(radio("audit.whose.theirs"));
-    expect(radio("audit.version.first")).toBeChecked();
+    expect(screen.getByText(words("audit.again.stays"))).toBeInTheDocument();
   });
 
-  test("has the two versions compared where the revised one is, and sends nothing", async () => {
+  test("has the two compared in their folder, where the engine finds them, and sends nothing", async () => {
     const app = await revising();
-    await app.user.type(label("audit.again.old"), '"C:\\old papers\\v1.docx"');
-    await app.user.type(label("audit.again.response"), "C:/reviews/letter.docx");
-    app.choose.file.mockResolvedValueOnce("C:/reviews/mine.md");
-    await app.press(`Choose a file: ${words("audit.again.comments")}`);
     await compare(app);
     expect(app.runs()[0].params).toEqual({
       command: "compare",
-      folder: "C:/reviews",
-      values: {
-        old: "C:\\old papers\\v1.docx",
-        new: "C:/reviews/v2.docx",
-        response: "C:/reviews/letter.docx",
-        comments: "C:/reviews/mine.md",
-        json: true,
-        report_draft: "C:/temp/draft.md",
-      },
+      folder: FOLDER,
+      values: { old: FOLDER, json: true, report_draft: "C:/temp/draft.md" },
     });
+    expect(app.files.make).toHaveBeenLastCalledWith(FOLDER);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  test("needs neither a letter nor comments, and both versions", async () => {
-    const app = await revising("v2.docx");
-    await app.press(words("audit.again.run"));
-    expect(screen.getByText(/^This needs the whole path/)).toBeInTheDocument();
-    expect(label("audit.again.new")).toHaveFocus();
-    await app.user.clear(label("audit.again.new"));
-    await app.user.type(label("audit.again.new"), "C:/reviews/v2.docx");
-    await app.press(words("audit.again.run"));
-    expect(screen.getByText("This is needed.")).toBeInTheDocument();
-    expect(label("audit.again.old")).toHaveFocus();
-    expect(app.runs()).toEqual([]);
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
-    await compare(app);
-    const { values } = app.runs()[0].params;
-    expect(Object.keys(values).sort()).toEqual(["json", "new", "old", "report_draft"]);
+  test("has the newest read by itself where the person says so", async () => {
+    const app = await revising();
+    await app.user.click(radio("audit.way.alone"));
+    await run(app);
+    expect(app.runs()[0].params).toMatchObject({ command: "audit", values: { paper: [FOLDER] } });
+    // Its name is that of the newest version, and a Word file can have comments.
+    await app.ends({ json: FOUND });
+    await app.press("Start my report");
+    expect(app.files.save).toHaveBeenLastCalledWith("draft", "v2 - my report", FOLDER);
+    expect(app.runs()[0].params.values).toHaveProperty("commented");
   });
 
   test("offers no option that would take the report from the app", async () => {
@@ -197,28 +171,14 @@ describe("the form", () => {
     expect(screen.queryByText(words("audit.more"))).toBeNull();
   });
 
-  test("takes the paper that was named for the revised version, and gives it back", async () => {
-    const app = await reviewing("C:/reviews/v2.pdf");
-    await app.user.click(radio("audit.version.again"));
-    expect(label("audit.again.new")).toHaveValue("C:/reviews/v2.pdf");
-    expect(label("audit.again.old")).toHaveValue("");
-    await app.user.clear(label("audit.again.new"));
-    await app.user.type(label("audit.again.new"), "C:/reviews/v3.pdf");
-    // It is another file, and still the paper that was sent to them.
-    expect(radio("audit.whose.theirs")).toBeChecked();
-    expect(radio("audit.version.again")).toBeChecked();
-    await app.user.click(radio("audit.version.first"));
-    expect(label("audit.paper")).toHaveValue("C:/reviews/v3.pdf");
-    expect(radio("audit.whose.theirs")).toBeChecked();
-    // From here on another file is another paper.
-    await app.user.clear(label("audit.paper"));
-    await app.user.type(label("audit.paper"), "C:/papers/mine.pdf");
-    expect(radio("audit.whose.theirs")).not.toBeChecked();
-  });
-
   test("is not there where the engine compares nothing", async () => {
-    await auditing({ ...WITH_AUDIT, commands: [CHECK, AUDIT] }, "theirs");
-    expect(screen.queryByRole("radiogroup", { name: words("audit.version.ask") })).toBeNull();
+    const document = { ...WITH_AUDIT, commands: [CHECK, AUDIT, CONFIDENTIAL] };
+    const app = await auditing(document, "theirs");
+    await put(app, "audit.paper", "C:/papers/theirs.pdf");
+    await put(app, "audit.keep.place", "C:/reviews");
+    await app.press(words("audit.keep.run"));
+    await app.tells(1, REVISED);
+    expect(screen.queryByRole("radiogroup", { name: words("audit.way.ask") })).toBeNull();
     expect(screen.getByRole("button", { name: words("audit.run") })).toBeInTheDocument();
   });
 });
@@ -306,14 +266,12 @@ describe("what a comparison found", () => {
     for (const part of parts) expect(words(`audit.again.parts.${part}`)).not.toMatch(/chang/i);
   });
 
-  test("says which two files it is about, whatever the form names since", async () => {
-    const app = await compared();
-    await app.user.clear(label("audit.again.old"));
-    await app.user.type(label("audit.again.old"), "C:/reviews/other.docx");
+  test("says which two files it is about", async () => {
+    await compared();
     const files = screen.getByRole("list", { name: words("audit.again.v1_v2") });
     const [old, revised] = within(files).getAllByRole("listitem");
-    expect(old).toHaveTextContent(`${words("audit.again.v1")} C:/reviews/v1.docx`);
-    expect(revised).toHaveTextContent(`${words("audit.again.v2")} C:/reviews/v2.docx`);
+    expect(old).toHaveTextContent(`${words("audit.again.v1")} ${IN}\\version-1\\theirs.docx`);
+    expect(revised).toHaveTextContent(`${words("audit.again.v2")} ${IN}\\version-2\\v2.docx`);
   });
 
   test("sets apart that in which nothing it compared has changed", async () => {
@@ -359,7 +317,7 @@ describe("what a comparison found", () => {
     const app = await compared();
     expect(screen.getByText(words("audit.quote_it"))).toBeInTheDocument();
     await app.press("Start my report");
-    expect(app.files.save).toHaveBeenCalledWith("draft", "v2 - my report");
+    expect(app.files.save).toHaveBeenCalledWith("draft", "v2 - my report", FOLDER);
     // The engine makes no other file of a comparison.
     expect(screen.queryByRole("button", { name: words("audit.save_report") })).toBeNull();
   });
@@ -375,7 +333,6 @@ describe("what a comparison found", () => {
   test("is there without a folder for the draft, and says that there is none to save", async () => {
     const app = await revising();
     app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
     await compare(app);
     expect(app.runs()[0].params.values).not.toHaveProperty("report_draft");
     await app.ends({ json: COMPARED });
@@ -387,7 +344,6 @@ describe("what a comparison found", () => {
 
 test("a comparison audits each version, and says those steps in the app's words too", async () => {
   const app = await revising();
-  await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
   await compare(app);
   const { id } = app.runs()[0];
   for (const [step, says] of [
@@ -402,9 +358,8 @@ test("a comparison audits each version, and says those steps in the app's words 
 describe("a comparison and an audit", () => {
   test("do not run at once, and the page says which it waits for", async () => {
     const app = await revising();
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
     await compare(app);
-    await app.user.click(radio("audit.version.first"));
+    await app.user.click(radio("audit.way.alone"));
     expect(screen.getByText(words("audit.waits"))).toBeInTheDocument();
     await app.press(words("audit.run"));
     expect(app.files.make).toHaveBeenCalledTimes(1);
@@ -415,7 +370,7 @@ describe("a comparison and an audit", () => {
   });
 
   test("asked for twice at one moment, run once: the second would empty the folder of the first", async () => {
-    const app = await reviewing("C:/reviews/v2.docx");
+    const app = await reviewing();
     await run(app);
     await app.ends({ json: FOUND });
     const last = app.audit.last(AUDIT);
@@ -428,44 +383,36 @@ describe("a comparison and an audit", () => {
   });
 
   test("have the lookup of the one wait while the other reads", async () => {
-    const app = await reviewing("C:/reviews/v2.docx");
+    const app = await revising();
+    await app.user.click(radio("audit.way.alone"));
     await app.user.click(label("audit.lookup"));
     await run(app);
     await app.ends({ json: FOUND });
     const lookUp = () => screen.getByRole("button", { name: words("audit.look_up") });
     expect(lookUp()).not.toHaveAttribute("aria-disabled", "true");
-    await app.user.click(radio("audit.version.again"));
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
+    await app.user.click(radio("audit.way.again"));
     await compare(app, 2);
-    await app.user.click(radio("audit.version.first"));
+    await app.user.click(radio("audit.way.alone"));
     expect(lookUp()).toHaveAttribute("aria-disabled", "true");
     await app.user.click(lookUp());
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  test("have what is wrong in one form said in that form alone", async () => {
-    const app = await revising("");
-    await app.press(words("audit.again.run"));
-    expect(screen.getByRole("alert")).toHaveTextContent(words("form.wrong", { count: 2 }));
-    await app.user.click(radio("audit.version.first"));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
   test("keep what each found, and offer the files of the last alone", async () => {
-    const app = await reviewing("C:/reviews/v2.docx");
+    const app = await revising();
+    await app.user.click(radio("audit.way.alone"));
     await run(app);
     await app.ends({ json: FOUND });
-    await app.user.click(radio("audit.version.again"));
+    await app.user.click(radio("audit.way.again"));
     expect(screen.queryByText("the rows add up to 119")).toBeNull();
-    await app.user.type(label("audit.again.old"), "C:/reviews/v1.docx");
     await compare(app, 2);
     await app.ends({ json: COMPARED });
-    await app.user.click(radio("audit.version.first"));
+    await app.user.click(radio("audit.way.alone"));
     // One would be saved under the name of the other: both have the start of a report.
     expect(screen.getByText("the rows add up to 119")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start my report" })).toBeNull();
     expect(screen.getByText(words("audit.files_went"))).toBeInTheDocument();
-    await app.user.click(radio("audit.version.again"));
+    await app.user.click(radio("audit.way.again"));
     expect(under("comments").says).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Start my report" })).toBeInTheDocument();
   });

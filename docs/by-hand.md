@@ -46,6 +46,38 @@ the address bar shows up to the first `?` and nothing after it: what follows is 
 6. Look at **What they wrote**, further down: the readings that came back are there, though nobody asked
    for them. Take the words that one point is about out of the paper in another program, and press **Read
    it again**. That point says that its words are no longer in the paper, and it still has no answer.
+7. Press **Answer this point** under one of them, choose **I changed the text**, write what was done and
+   press **Save the answer**. The point has your answer. Open the file of that reader in another program:
+   it has the answer, and what the reader wrote is as it was. The checks do not say that the reading was
+   changed.
+8. Answer another with **I leave it as it is**. The list has the authors of `authors.yaml`, and none is
+   chosen for you. Press **Take the answer back**: its words are in the form again.
+9. Type an answer to a third, and do not save it. Add an answer to the same point in that reader's file,
+   in another program, then press **Save the answer**. The page says that nothing was saved, and has both
+   the answer in the file and what you typed.
+10. Close the app with those words in the form, open it again, and press **Show what they wrote**. The page
+    says that what you typed is here again, and the form has it. Where you had chosen who decides, you are
+    asked again.
+
+## A person who reads
+
+Nothing of this is sent, and no account is needed. Use the copy of the example.
+
+1. Open **Review panel**, choose the paper's folder and press **Show who reads**. The four reviewers are
+   the engine's own. Press **Add a reviewer**, call them what you like in your own language, say what they
+   look at, and press **Add this reviewer**. The file `review/panel-1.yaml` has all five.
+2. Under your reviewer, press **Name who reads** and give your own name. It says that you have not read yet.
+3. Press **Read the paper as this reviewer**. The text has the numbers of the analysis, not their names, and
+   cannot be changed. Select a sentence with a number in it, press **Add a point about the selected words**,
+   say how serious it is and what you found. Do it once with the mouse and once with the keys alone.
+4. Close the app, open it again and press **Show who reads**. Your reviewer has a reading that is begun.
+   Press **Go on with this reading**: all of it is there.
+5. Say how the paper stands. Change a word of the paper in another program, then press **I have finished**.
+   It says that the paper has changed, and shows it as it is now once you ask. Say that you have read it.
+6. Press **I have finished** again. It says whether the words of each point were found
+   in the paper, and that nothing can be put right after. Press **Go on reading**, then finish again and press
+   **File it and seal it**. What you wrote is under **What they wrote**, and the checks do not say that the
+   reading was changed.
 
 ## The assistant
 
@@ -79,6 +111,18 @@ account with the provider.
 10. Ask for another change, press **Change the words**, take the result's code out and press **Accept**.
     The page says why it is not taken, and the file is as it was. Press **Leave it out**.
 
+## OneDrive
+
+On a computer where OneDrive is set up, with an account of your own or of your employer. The app learns from
+Windows which folders it copies, and the tests can only make that up.
+
+1. Open **Audit a paper** and choose **Somebody else's**. Name any file that is no real paper, and choose a
+   place inside the OneDrive folder. Press **Keep the paper there**: the app asks before it copies anything.
+   Answer **Choose another place**: OneDrive has no new folder.
+2. If OneDrive backs up your Documents or your Desktop, choose a place there. The app asks as well.
+3. Choose a place outside OneDrive. It does not ask.
+4. With a second OneDrive account, or a library of SharePoint that is synchronised, try its folder too.
+
 ## Ollama
 
 With Ollama running, **Settings** has its version and its models. A model that runs on Ollama's own
@@ -95,6 +139,21 @@ servers is marked.
    `ollama cp gpt-oss:120b-cloud mine`. Press **Read the list again**, so that the form offers the
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
+
+## The figures
+
+The questions are for a person who looks at a picture, so one has to judge whether the page lets them. The
+worked example will do.
+
+1. Open the copy of the example and press **Send it**. "The figures" has the forest plot, with who looked at
+   it last. Press **Look at it**. The picture is beside its caption, its text for blind readers and what they
+   answered.
+2. Press **Look at it myself**. Answer the questions while you look at the picture: on a wide window it stays
+   in view. Press **Open** under it, and look at it in its own program.
+3. Draw the figure again with another colour, in the program that made it. The page shows the new one, and
+   asks each question again. What you wrote is still there.
+4. Press **I have finished**, read what would be filed, and say yes. The record beside the figure has your
+   name, and **Send it** says so.
 
 ## A covering letter
 

@@ -9,11 +9,13 @@ import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
-import type { LetterStore } from "../respond/journal-letter.ts";
+import type { ProjectStore } from "../respond/kept-text.ts";
+import type { ReadPicture } from "../send/figures.ts";
 import type { KeyShell } from "../settings/providers.ts";
 import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
 import type { Choose } from "./choose.ts";
+import type { TheirShell } from "./theirs.ts";
 
 export const tauriShell: Shell = {
   start: (on) => {
@@ -59,8 +61,16 @@ export const tauriChoose: Choose = {
 };
 
 export const tauriAuditFiles: AuditFiles = {
-  make: () => invoke("audit_files_new"),
-  save: (which, name) => invoke("audit_file_save", { which, name }),
+  make: (theirs) => invoke("audit_files_new", { theirs }),
+  save: (which, name, theirs) => invoke("audit_file_save", { which, name, theirs }),
+  note: () => invoke("audit_files_note"),
+  drop: (theirs) => invoke("audit_files_drop", { theirs }),
+};
+
+export const tauriTheirs: TheirShell = {
+  marked: (folder) => invoke("theirs_marked", { folder }),
+  copied: (place) => invoke("theirs_copied", { place }),
+  ours: (folder) => invoke("audit_files_ours", { theirs: folder }),
 };
 
 export const tauriDocuments: Documents = {
@@ -82,23 +92,55 @@ export const tauriRecent: Kept = {
   write: (projects) => invoke("projects_keep", { projects }),
 };
 
+/** The papers somebody else wrote that were opened last. */
+export const tauriTheirRecent: Kept = {
+  read: () => invoke("theirs_recent"),
+  write: (folders) => invoke("theirs_keep", { folders }),
+};
+
 export const tauriCopies: HeldCopies = {
   held: () => invoke("unsaved_held"),
   keep: (typed) => invoke("unsaved_keep", { typed }),
   drop: (project, file) => invoke("unsaved_drop", { project, file }),
 };
 
-export const tauriLetters: LetterStore = {
+export const tauriLetters: ProjectStore = {
   held: (project) => invoke("letter_held", { project }),
   keep: (project, letter) => invoke("letter_keep", { project, letter }),
   drop: (project) => invoke("letter_drop", { project }),
+  dropOlder: (project) => invoke("letter_older_drop", { project }),
 };
 
-export const tauriAnswers: LetterStore = {
+export const tauriAnswers: ProjectStore = {
   held: (project) => invoke("answers_held", { project }),
   keep: (project, answers) => invoke("answers_keep", { project, answers }),
   drop: (project) => invoke("answers_drop", { project }),
+  dropOlder: (project) => invoke("answers_older_drop", { project }),
 };
+
+export const tauriPanelAnswers: ProjectStore = {
+  held: (project) => invoke("panel_answers_held", { project }),
+  keep: (project, answers) => invoke("panel_answers_keep", { project, answers }),
+  drop: (project) => invoke("panel_answers_drop", { project }),
+  dropOlder: (project) => invoke("panel_answers_older_drop", { project }),
+};
+
+export const tauriPanelReadings: ProjectStore = {
+  held: (project) => invoke("panel_readings_held", { project }),
+  keep: (project, readings) => invoke("panel_readings_keep", { project, readings }),
+  drop: (project) => invoke("panel_readings_drop", { project }),
+  dropOlder: (project) => invoke("panel_readings_older_drop", { project }),
+};
+
+export const tauriFigureReadings: ProjectStore = {
+  held: (project) => invoke("figure_readings_held", { project }),
+  keep: (project, readings) => invoke("figure_readings_keep", { project, readings }),
+  drop: (project) => invoke("figure_readings_drop", { project }),
+  dropOlder: (project) => invoke("figure_readings_older_drop", { project }),
+};
+
+export const tauriPicture: ReadPicture = (project, file) =>
+  invoke("picture_read", { project, file });
 
 export const tauriAside: Aside = {
   held: () => invoke("aside_held"),

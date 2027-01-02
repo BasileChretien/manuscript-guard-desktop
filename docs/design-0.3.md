@@ -96,7 +96,8 @@ this:
 | 7. The report        | Presses "Start my report". It opens in Word, and the person finishes it there.                                                                                                                            | `audit --report-draft`, R1                   |
 | 8. When it is back   | Drops the new version, and the authors' letter if there is one. Sees what changed, which findings are new, and where each of their own first comments stands. Whether it was answered is theirs to say.   | `compare` with `--response` and `--comments` |
 
-Steps 2 to 5 and 8 can be made on the engine of today, with files chosen each time.
+Steps 2 to 5 and 8 were made first, with files chosen each time. With the folder nothing is chosen twice:
+the engine finds the versions, the letter and the comments in it.
 
 **Its folder.** The person says where, and the app remembers it in the list of what was opened last, as it
 does a project. It holds the versions of the paper, the letter, their comments, the report, and what a model
@@ -237,6 +238,22 @@ answered: the text, how AI was used, the panel, the co-authors, and these two:
   has looked, and it is written who. A figure drawn again is asked again. (`review --record-figure`, R12)
 
 (`check --stage submission --json --next`)
+
+As built (2027-01-02), the figures: the line lists each with where it stands, who looked last and when, and
+leads to a page of its own, with the picture beside its words. The engine's questions come once the picture
+was drawn in the window, or opened in its own program where the window draws none of its kind. Nothing is
+filled in for the person. What they write is kept on this computer alone until they say that they have
+finished. The engine then says where it would be filed, the page asks, and a yes files it whole with the
+digest of the picture that they were shown. Before the yes is given to the engine the figure is read once
+more: where the picture, its caption, its text for blind readers or its record is another, nothing is filed,
+the page shows how it is now, and each question is open again with the person's words kept.
+
+The page says what the engine cannot yet be asked for: nothing in the app writes the text for blind readers,
+which the page names the file of, or an author's answer to what was raised about a figure. A picture that the
+text takes from outside the paper's folder is not shown, and nothing is filed for it: the page says where to
+put it. The engine gives such a one by its name alone, so where two pictures have one name, neither is looked
+at from the app. Anybody who looks at one again at the same picture takes the place of who looked before,
+whose reading is kept beside it. Where that one had something against the figure, the page says so.
 
 **3. The covering letter.** A text of the project, begun by the engine with what is on record: the title,
 the journal, the authors, the statements the journal wants there. The person writes it in the
@@ -416,6 +433,21 @@ Small choices, each made for the reason given. Any can be changed.
 
 - **The report on somebody else's paper is finished in Word**, not in the app. It ends in a journal's form,
   where it is pasted.
+- **Nothing reads somebody else's paper before it is in its folder.** The page asks for the paper, a place and
+  a name, and has one button, which copies it. A reading of the file as it lies in "Downloads" would leave
+  its report among the computer's temporary files, with no mark.
+- **The files of an audit are made in that folder**, not among the temporary ones, so they carry its mark and
+  go with it. The question before a deletion does not name them: they are the app's, and it removes them
+  first.
+- **The window keeps nothing that is typed in a form.** WebView2 does by default, as a browser does, and
+  the search for the paper's words found the name of its folder there once all else had gone. The app turns
+  that off, and removes what an earlier version kept.
+- **The app proposes a name that says nothing of the paper**, "Review" and the day, since a name is in every
+  path and in the app's list.
+- **With two versions the page begins with the comparison.** The newest one alone is the other choice.
+- **A marked folder that is opened or dropped as a project opens on "Audit a paper".**
+- **The yes to a deletion is for the list that was shown.** Where a file came or changed since, nothing goes,
+  and the person is asked again with the new list.
 - **The model on this computer writes no verdict**, and nothing to the editor alone. Those are the person's,
   and a draft that had them would be sent as it is one day.
 - **Its question asks whether the journal allows it**, and the app does not check that. It cannot.

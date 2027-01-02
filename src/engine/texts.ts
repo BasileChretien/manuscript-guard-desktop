@@ -116,7 +116,8 @@ export class Texts {
   }
 }
 
-function got<Value>(answer: Answer, read: (value: unknown) => Value | null): Got<Value> {
+/** What the engine gave, where the app can read it. */
+export function got<Value>(answer: Answer, read: (value: unknown) => Value | null): Got<Value> {
   if (answer.kind === "lost") return answer;
   if (answer.kind === "refused") return { kind: "refused", said: answer.said };
   const value = read(answer.value);
