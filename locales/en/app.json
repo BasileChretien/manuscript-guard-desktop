@@ -350,6 +350,8 @@
     "held_nothing": "The app cannot tell what to do with that. Drop the revised version of the paper by itself, or the files and folders its numbers come from.",
     "again_nothing": "The app cannot tell what to do with that. Drop one file here, the revised version of the paper, and choose the others with their buttons.",
     "returned_says": "Drop the file that a co-author sent back here.",
+    "proof_says": "Drop the publisher’s proof here. It stays on this computer.",
+    "proof_nothing": "The app cannot tell what to do with that. On this page, drop the publisher’s proof by itself: one PDF, XML, HTML or text file. A paper to audit is dropped on another page.",
     "returned_nothing": "The app cannot tell what to do with that. Drop the files of answers that co-authors sent back (.json), or one Word file."
   },
   "project": {
@@ -1067,6 +1069,81 @@
       },
       "show": "Show the folder",
       "absent": "What is not in it, and why"
+    },
+    "proof": {
+      "title": "The proof",
+      "is": {
+        "none": "Not known",
+        "comparing": "Being compared",
+        "asks": "To ask for",
+        "words": "To read",
+        "clean": "Nothing found",
+        "not": "Not compared",
+        "unread": "Not known"
+      },
+      "stands": {
+        "none": "When the publisher sends the paper set in type, compare it here with what you sent. The app keeps no comparison once it is closed.",
+        "comparing": "The engine is comparing the proof with what was sent.",
+        "asks_one": "The comparison found {{count, number}} thing to ask the production office for.",
+        "asks_other": "The comparison found {{count, number}} things to ask the production office for.",
+        "words_one": "The comparison found nothing to ask for, and {{count, number}} place where words were changed.",
+        "words_other": "The comparison found nothing to ask for, and {{count, number}} places where words were changed.",
+        "clean": "The comparison found nothing to ask for. It does not read everything: what was not compared is listed below.",
+        "not": "There is no comparison. Why is said below.",
+        "unread": "The app cannot read what the engine said of the proof."
+      },
+      "says": "The engine reads the proof on this computer and lists where it differs from the document in the pack: a digit, a sign, a name, a line that is left out. The app sends nothing. What to ask for is yours to send to the production office.",
+      "file": "The publisher’s proof",
+      "file_help": "A PDF, XML, HTML or text file. You can also drop it anywhere on this page.",
+      "supplement": "It is the proof of the supplement",
+      "supplement_help": "For a supplement that the publisher set in type as a document of its own.",
+      "other": "Compare it with another file than the one in the pack",
+      "other_help": "For a paper that was sent from elsewhere, or a pack that was made again since.",
+      "against": "The document that was sent",
+      "against_help": "The Word file the journal received.",
+      "run": "Compare the proof",
+      "of": "The proof:",
+      "other_filled": "This is not what is filled in above. Press “Compare the proof” to have that compared.",
+      "goes": "How comparing goes",
+      "since": {
+        "changed": "The project or its pack has changed since this was compared. Compare the proof again to have it as things are now.",
+        "unsure": "The app does not hear of every change to this project, so this may be from before one. Compare the proof again to be sure."
+      },
+      "went": {
+        "compared": "The proof is compared. What was found is below.",
+        "unread": "The engine ended, and the app cannot read what it said of the proof. Nothing of it is shown, since a correction could be missing."
+      },
+      "not_sent": "If you sent a Word file that is not in the pack, turn on “Compare it with another file than the one in the pack”, and name it.",
+      "with": "Compared with:",
+      "found": "Of the {{total, number}} words and numbers of that document, the proof prints {{found, number}} in their place.",
+      "pages_one": "The proof has {{count, number}} page.",
+      "pages_other": "The proof has {{count, number}} pages.",
+      "reader": "It was read with",
+      "asks": "To ask of the production office",
+      "asks_says": "Read each beside the proof before you send it. Pages are counted from the first page of the file.",
+      "asks_none": "The comparison found no number, unit, citation, reference or name that is printed otherwise than it was sent.",
+      "copy": "Copy this list",
+      "copied": "Copied.",
+      "not_copied": "It could not be copied. Select the list and copy it yourself.",
+      "words": "Words that were changed",
+      "words_says": "A copy-editor changes words. Accept each, or ask about it.",
+      "not_compared": "What was not compared",
+      "not_compared_says": "Read these in the proof yourself.",
+      "only": {
+        "typography_one": "{{count, number}} place where the same value is set in another way",
+        "typography_other": "{{count, number}} places where the same value is set in another way",
+        "moved_one": "{{count, number}} part that is printed elsewhere",
+        "moved_other": "{{count, number}} parts that are printed elsewhere",
+        "added_one": "{{count, number}} text that is not in your document",
+        "added_other": "{{count, number}} texts that are not in your document"
+      },
+      "taken_out_one": "{{count, number}} line left out of the comparison, as what every page repeats",
+      "taken_out_other": "{{count, number}} lines left out of the comparison, as what every page repeats",
+      "page": "Page {{page, number}}",
+      "line": "Line {{line, number}}",
+      "sent": "You sent:",
+      "printed": "The proof prints:",
+      "source": "In your project, it comes from"
     }
   },
   "ai_use": {

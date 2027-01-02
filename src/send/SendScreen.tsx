@@ -12,6 +12,7 @@ import type { Capabilities, Command } from "../engine/capabilities.ts";
 import type { Project } from "../project/project.ts";
 import { PersonText } from "../quoted.tsx";
 import { PackLine } from "./PackLine.tsx";
+import { type ProofGiven, ProofLine } from "./ProofLine.tsx";
 
 export interface SendGiven {
   /** The engine's `submit`. */
@@ -27,6 +28,8 @@ export interface SendGiven {
   write: () => void;
   /** Opens a tool, with this filled in where something is. */
   open: (command: Command, filled?: Entries) => void;
+  /** The publisher's proof, or `null` where the engine cannot compare one for the app. */
+  proof: Pick<ProofGiven, "command" | "proofs" | "choose"> | null;
 }
 
 export function SendScreen({ back, ...given }: SendGiven & { back: () => void }) {
@@ -46,6 +49,11 @@ export function SendScreen({ back, ...given }: SendGiven & { back: () => void })
         <li className="send-line">
           <PackLine {...given} />
         </li>
+        {given.proof && (
+          <li className="send-line">
+            <ProofLine {...given} {...given.proof} />
+          </li>
+        )}
       </ol>
     </Card>
   );

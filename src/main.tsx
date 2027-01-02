@@ -20,6 +20,7 @@ import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
 import { Rounds } from "./respond/rounds.ts";
+import { Proofs } from "./send/proof.ts";
 import { Providers } from "./settings/providers.ts";
 import {
   tauriAnswers,
@@ -90,6 +91,7 @@ createRoot(root).render(
       audit={audit}
       project={project}
       builds={builds}
+      proofs={new Proofs(turns)}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
       writing={writing}

@@ -8,12 +8,14 @@ import { AiUses } from "../../src/ai-use/ai-use.ts";
 import { Audit } from "../../src/audit/audit.ts";
 import { Builds, type Documents } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
+import type { Drops } from "../../src/dropped/landing.ts";
 import { Session } from "../../src/engine/session.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said, type Watcher } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { Proofs } from "../../src/send/proof.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
@@ -38,6 +40,8 @@ export async function ready({
   folder = async (): Promise<string | null> => ROOT,
   file = async (): Promise<string | null> => null,
   letters = new StandInStore(),
+  /** Hears what the window tells of what is dropped on it. */
+  drops = (() => {}) as Drops,
   /** What is typed for the points and not saved. */
   answers = new StandInStore(),
   /** What opens a file that was built. */
@@ -67,13 +71,14 @@ export async function ready({
       audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
+      proofs={new Proofs(turns)}
       aiUses={new AiUses(turns)}
       coAuthors={CO_AUTHORS}
       rounds={rounds}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
-      drops={() => {}}
+      drops={drops}
       choose={{ file, folder, newFile: async () => null }}
       providers={providers}
       panel={new Panel(turns, providers, panelParts())}

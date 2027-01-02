@@ -1,5 +1,5 @@
 // Where what is dropped on the window goes: a paper to its audit, the folder of a project to its
-// screen.
+// screen, and the publisher's proof to its line, where that is shown.
 
 import { folderOf } from "../commands/paths.ts";
 
@@ -21,7 +21,9 @@ export type Landing =
   /** The revised version of a paper that somebody else wrote, whose folder is open. */
   | { to: "again"; paper: string }
   /** What a co-author sent back, for their page. */
-  | { to: "co-authors"; files: string[] };
+  | { to: "co-authors"; files: string[] }
+  /** The publisher's proof of the paper that is open. */
+  | { to: "proof"; proof: string };
 
 /** The form of the audit's page, where that is shown. */
 export interface Form {
@@ -35,8 +37,9 @@ export interface Form {
   compares: boolean;
 }
 
-/** What the page that is shown takes: the audit's, by its form, and the co-authors' what they sent back. */
-export type Place = Form | "co-authors";
+/** What the page that is shown takes: the audit's, by its form, the co-authors' what they sent back, and
+ * the one with the line of the proof what the publisher sent. */
+export type Place = Form | "co-authors" | "proof";
 
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
 /** What the engine reads both as a paper and as the output of an analysis. */
@@ -44,6 +47,8 @@ const EITHER = /\.md$/i;
 /** What a co-author sends back: files of answers, or a Word file. */
 const ANSWERS = /\.json$/i;
 const WORD = /\.docx$/i;
+/** What the engine reads a proof from. */
+const A_PROOF = /\.(pdf|xml|nxml|html|htm|xhtml|txt)$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
 /** `null` where the app cannot tell what is meant. */
@@ -60,6 +65,11 @@ export function landing(things: readonly Thing[], place: Place | null): Landing 
     const isTaken = ({ path, folder }: Thing) =>
       !folder && (ANSWERS.test(path) || (alone && WORD.test(path)));
     return things.every(isTaken) ? { to: place, files: things.map((one) => one.path) } : null;
+  }
+  if (place === "proof") {
+    if (!alone) return null;
+    if (first.folder) return { to: "project", folder: first.path };
+    return A_PROOF.test(first.path) ? { to: place, proof: first.path } : null;
   }
   const form = place;
   const papers = things.filter((one) => !one.folder && PAPER.test(one.path));

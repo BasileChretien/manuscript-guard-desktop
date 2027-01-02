@@ -28,6 +28,7 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import { commandFor, type Proofs } from "../send/proof.ts";
 import { SendScreen } from "../send/SendScreen.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
@@ -48,6 +49,7 @@ interface Given {
   recent: Recent;
   capabilities: Capabilities;
   builds: Builds;
+  proofs: Proofs;
   aiUses: AiUses;
   coAuthors: CoAuthors;
   writing: Writing;
@@ -78,6 +80,7 @@ export function ProjectScreen({
   recent,
   capabilities,
   builds,
+  proofs,
   aiUses,
   coAuthors,
   writing,
@@ -216,6 +219,7 @@ export function ProjectScreen({
     );
   }
   if (beside === "send" && submit) {
+    const proof = commandFor(capabilities);
     return (
       <SendScreen
         submit={submit}
@@ -227,6 +231,7 @@ export function ProjectScreen({
         back={toProject}
         write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
+        proof={proof && { command: proof, proofs, choose }}
       />
     );
   }

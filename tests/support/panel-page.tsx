@@ -28,6 +28,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
   THEIR_FOLDER,
@@ -67,6 +68,7 @@ export async function opened(
       audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}

@@ -28,6 +28,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
   THEIR_FOLDER,
@@ -101,6 +102,7 @@ async function ready(document: unknown = WITH_SERVE) {
       audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}

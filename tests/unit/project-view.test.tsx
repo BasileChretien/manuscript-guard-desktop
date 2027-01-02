@@ -29,6 +29,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
   THEIR_FOLDER,
@@ -118,6 +119,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
       rounds={ROUNDS}

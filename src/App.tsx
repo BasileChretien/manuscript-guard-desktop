@@ -23,6 +23,7 @@ import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import type { Rounds } from "./respond/rounds.ts";
+import type { Proofs } from "./send/proof.ts";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
@@ -37,6 +38,7 @@ interface Given {
   audit: Audit;
   project: Project;
   builds: Builds;
+  proofs: Proofs;
   aiUses: AiUses;
   coAuthors: CoAuthors;
   writing: Writing;
@@ -55,6 +57,7 @@ export function App({
   audit,
   project,
   builds,
+  proofs,
   aiUses,
   coAuthors,
   writing,
@@ -116,6 +119,7 @@ export function App({
   // What is said there changes with no word to this one, so it is asked as it is needed.
   const place = () => {
     if (coAuthors.here) return "co-authors";
+    if (proofs.isHere) return "proof";
     if (at !== "audit" || !auditing) return null;
     const { state, compares } = audit.theirs;
     const held = state.held !== null;
@@ -125,6 +129,10 @@ export function App({
     const where = landing(things, place());
     if (where?.to === "co-authors") {
       coAuthors.here?.take(where.files);
+      return true;
+    }
+    if (where?.to === "proof") {
+      proofs.take(where.proof);
       return true;
     }
     if (where === null || (where.to !== "again" && !pages.includes(where.to))) return false;
@@ -193,6 +201,7 @@ export function App({
               recent={recent}
               capabilities={state.capabilities}
               builds={builds}
+              proofs={proofs}
               aiUses={aiUses}
               coAuthors={coAuthors}
               writing={writing}

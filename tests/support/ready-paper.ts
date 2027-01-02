@@ -129,7 +129,8 @@ export async function readyPaper(folder: string): Promise<void> {
   await python([...engine, "--seal", READER, folder]);
 }
 
-async function python(args: string[]): Promise<void> {
+/** Runs the Python of the pinned engine with these. */
+export async function python(args: string[]): Promise<void> {
   const child = startPython(args);
   let said = "";
   for (const stream of [child.stdout, child.stderr]) {
