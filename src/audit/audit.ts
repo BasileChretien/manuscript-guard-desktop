@@ -15,7 +15,13 @@ import {
 import { folderOf, pathFrom, samePath } from "../commands/paths.ts";
 import type { Command } from "../engine/capabilities.ts";
 import { isObject, isText } from "../findings/findings.ts";
-import { AUDIT_FILES, type AuditFile, type AuditFiles, saidOf } from "../shell/audit-files.ts";
+import {
+  AUDIT_FILES,
+  type AuditFile,
+  type AuditFiles,
+  isOnlyNotOpened,
+  saidOf,
+} from "../shell/audit-files.ts";
 import { filesIn, type Held } from "./held.ts";
 import type { TheirFolder } from "./their-folder.ts";
 
@@ -367,11 +373,19 @@ export class Audit {
     this.#noting = ended.then(() => (isMade ? this.files.note() : undefined)).catch(() => {});
   }
 
-  /** Has the person save one of the files of this run. */
+  /** Has the person save one of the files of this run. What they saved can be in the folder of the paper,
+   * also where it was not opened then. */
   async save({ theirs }: Asked, which: AuditFile, name: string): Promise<boolean> {
-    const isSaved = await this.files.save(which, name, theirs);
-    if (isSaved && theirs !== null) void this.theirs.look();
-    return isSaved;
+    let isSaved = false;
+    try {
+      isSaved = await this.files.save(which, name, theirs);
+      return isSaved;
+    } catch (error) {
+      isSaved = isOnlyNotOpened(error);
+      throw error;
+    } finally {
+      if (isSaved && theirs !== null) void this.theirs.look();
+    }
   }
 
   /** Where the engine is to write each file. Without a folder for them the paper is audited all the

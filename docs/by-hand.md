@@ -111,6 +111,22 @@ account with the provider.
 10. Ask for another change, press **Change the words**, take the result's code out and press **Accept**.
     The page says why it is not taken, and the file is as it was. Press **Leave it out**.
 
+## The start of a report
+
+On a computer with Word. The tests never start it: they save the report under a name that is no Word file's.
+
+1. Open **Audit a paper**, choose **Somebody else's** and keep a paper that you may use for this. Press
+   **Audit the paper**, then **Start my report**, and save it in the folder that the window shows. Word opens
+   it, with its headings and its list, and no message about the file.
+2. Write a sentence in it, save it and close Word. In the properties that Windows shows for the file, nobody is
+   named as its author or as who saved it last.
+3. Open it again in Word, then press **Start my report** in the app and save it under the same name. The page
+   says that Windows could not save it, and your sentence is still in the file.
+4. With it open in Word, press **My review is sent** and delete the paper. The page names the report as a file
+   that is open, and keeps it. Close Word and delete the paper again.
+5. On a computer where no program opens Word files, press **Start my report**. The page says that it is saved
+   and was not opened, or Windows asks which program is to open it.
+
 ## OneDrive
 
 On a computer where OneDrive is set up, with an account of your own or of your employer. The app learns from
