@@ -26,6 +26,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -119,6 +120,7 @@ export async function ready(document: unknown = WITH_AUDIT) {
       audit={audit}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

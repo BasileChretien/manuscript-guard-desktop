@@ -1,5 +1,5 @@
 // Where what is dropped on the window goes: a paper to its audit, the folder of a project to its
-// screen.
+// screen, and the publisher's proof to its line, where that is shown.
 
 import { folderOf } from "../commands/paths.ts";
 
@@ -19,7 +19,9 @@ export type Landing =
   /** A paper, or none, and what its numbers come from. */
   | { to: "audit"; paper: string | null; outputs: string[] }
   /** The revised version of a paper, for the form that asks for one. */
-  | { to: "again"; paper: string };
+  | { to: "again"; paper: string }
+  /** The publisher's proof of the paper that is open. */
+  | { to: "proof"; proof: string };
 
 /** The form of the audit's page, where that is shown. */
 export interface Form {
@@ -30,19 +32,29 @@ export interface Form {
   again: boolean;
 }
 
+/** What is shown that takes what is dropped: the audit's form, or the line of the proof. */
+export type Shown = Form | "proof" | null;
+
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
 /** What the engine reads both as a paper and as the output of an analysis. */
 const EITHER = /\.md$/i;
+/** What the engine reads a proof from. */
+const A_PROOF = /\.(pdf|xml|nxml|html|htm|xhtml|txt)$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
 /** `null` where the app cannot tell what is meant. */
-export function landing(things: readonly Thing[], form: Form | null): Landing | null {
+export function landing(things: readonly Thing[], form: Shown): Landing | null {
   const [first] = things;
   if (first === undefined) return null;
   const alone = things.length === 1;
   if (alone && !first.folder && OF_A_PROJECT.test(first.path)) {
     const folder = folderOf(first.path);
     return folder === null ? null : { to: "project", folder };
+  }
+  if (form === "proof") {
+    if (!alone) return null;
+    if (first.folder) return { to: "project", folder: first.path };
+    return A_PROOF.test(first.path) ? { to: "proof", proof: first.path } : null;
   }
   const papers = things.filter((one) => !one.folder && PAPER.test(one.path));
   // Of two, one can be the letter of the authors, and which it is is the person's to say.

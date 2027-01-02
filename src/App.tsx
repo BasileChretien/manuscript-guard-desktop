@@ -12,7 +12,7 @@ import { Card } from "./card.tsx";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
 import { DropHere, Unknown, useDrops } from "./dropped/dropping.tsx";
-import { type Drops, landing, type Thing } from "./dropped/landing.ts";
+import { type Drops, landing, type Shown as On, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Session, SessionState } from "./engine/session.ts";
 import type { Panel } from "./panel/panel.ts";
@@ -22,6 +22,7 @@ import type { Project } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import type { Rounds } from "./respond/rounds.ts";
+import type { Proofs } from "./send/proof.ts";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
@@ -36,6 +37,7 @@ interface Given {
   audit: Audit;
   project: Project;
   builds: Builds;
+  proofs: Proofs;
   aiUses: AiUses;
   writing: Writing;
   assistant: Assistant;
@@ -53,6 +55,7 @@ export function App({
   audit,
   project,
   builds,
+  proofs,
   aiUses,
   writing,
   assistant,
@@ -101,16 +104,22 @@ export function App({
     go("project", { tool: null });
   };
   // What is said there changes with no word to this one, so it is asked as it is needed.
-  const form = () =>
-    at === "audit" && auditing
-      ? {
-          named: audit.isNamed(auditing),
-          again: comparing !== undefined && audit.said(auditing).again,
-        }
-      : null;
+  const form = (): On => {
+    if (proofs.isHere) return "proof";
+    if (at !== "audit" || !auditing) return null;
+    return {
+      named: audit.isNamed(auditing),
+      again: comparing !== undefined && audit.said(auditing).again,
+    };
+  };
   const take = (things: readonly Thing[]): boolean => {
     const where = landing(things, form());
-    if (where === null || (where.to !== "again" && !pages.includes(where.to))) return false;
+    if (where === null) return false;
+    if (where.to === "proof") {
+      proofs.take(where.proof);
+      return true;
+    }
+    if (where.to !== "again" && !pages.includes(where.to)) return false;
     if (where.to === "project") openProject(where.folder);
     else if (where.to === "again") {
       if (auditing) audit.revise(auditing, where.paper);
@@ -172,6 +181,7 @@ export function App({
               recent={recent}
               capabilities={state.capabilities}
               builds={builds}
+              proofs={proofs}
               aiUses={aiUses}
               writing={writing}
               assistant={assistant}

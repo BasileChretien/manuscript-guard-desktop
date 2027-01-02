@@ -259,6 +259,27 @@ here the DOI it gives. (`package`, R16)
 **7. The proof.** Later, when the publisher sends the paper set in type, the person drops it here. The app
 lists where it differs from what was sent: a digit, a sign, a name, a line left out. (`proof`)
 
+As built (2027-01-02): a PDF, XML, HTML or text file that is dropped anywhere on "Send it" is the proof, and
+is compared at once. On every other page a PDF is still a paper to audit. A file can be named with a button
+too. One that is dropped while another is read takes its place. Nothing is written, and the file is read
+where it is.
+
+It is compared with the paper in the pack. A switch names another Word file, for a paper that was sent from
+elsewhere or a pack that was made again since. Another switch says that it is the proof of the supplement.
+
+What to ask of the production office comes first, in the engine's words, with a button that copies the list.
+The words a copy-editor changed come next, for the person to accept or ask about. What was not compared is
+always shown with them, since "nothing found" says nothing of a figure. The rest is folded away with how many
+there are. An answer of which the app cannot read a part is not shown at all: a correction that is left out
+would be printed.
+
+Where something else is filled in after a comparison, the page says that what it shows is not of that. And it
+does not say of a paper that its proof was never compared: the app keeps no comparison once it is closed.
+
+A comparison is of the day it was made. Once the project or its pack has changed, the page says so and keeps
+what was found, since the person is at work on it. The app does not hear of a second file that is saved under
+the first one's name, nor of a pack that another program makes again.
+
 ### Approvals and sign-offs
 
 **An approval.** The app shows the paper as it was last built, with its day and a button to open it. The

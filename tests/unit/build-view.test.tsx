@@ -14,6 +14,7 @@ import { Panel } from "../../src/panel/panel.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import { Proofs } from "../../src/send/proof.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import {
@@ -108,6 +109,7 @@ async function ready(document: unknown = CAPABLE) {
       audit={new Audit(new Desk(turns), FILES)}
       project={project}
       builds={new Builds(new Desk(turns), documents, project)}
+      proofs={new Proofs(turns)}
       aiUses={new AiUses(turns)}
       rounds={ROUNDS}
       writing={noWriting()}

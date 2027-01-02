@@ -18,7 +18,17 @@ import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
 import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
-import { AI_USES, BUILDS, FILES, KEPT, noWriting, ROUNDS, StandInShell, WATCHER } from "./shell.ts";
+import {
+  AI_USES,
+  BUILDS,
+  FILES,
+  KEPT,
+  noWriting,
+  PROOFS,
+  ROUNDS,
+  StandInShell,
+  WATCHER,
+} from "./shell.ts";
 
 const nothing = async () => null;
 const NO_CHOICE = { file: nothing, folder: nothing, newFile: nothing };
@@ -46,6 +56,7 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

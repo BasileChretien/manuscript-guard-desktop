@@ -25,6 +25,7 @@ import {
   DOCUMENT,
   FILES,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -89,6 +90,7 @@ async function ready({ projects = [] as string[], document = CAPABLE as unknown 
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

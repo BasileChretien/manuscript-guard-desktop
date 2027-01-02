@@ -72,3 +72,23 @@ test.each([
 ] as const)("%s, dropped where the form names a paper already", (_, things, where) => {
   expect(landing([...things], { named: true, again: false })).toEqual(where);
 });
+
+test.each([
+  ["a PDF", [file("C:\\校正.PDF")], { to: "proof", proof: "C:\\校正.PDF" }],
+  ["an XML file", [file("C:\\p.nxml")], { to: "proof", proof: "C:\\p.nxml" }],
+  ["a web page", [file("C:\\p.html")], { to: "proof", proof: "C:\\p.html" }],
+  ["a text", [file("C:\\p.txt")], { to: "proof", proof: "C:\\p.txt" }],
+  ["two of them", [file("C:\\a.pdf"), file("C:\\b.pdf")], null],
+  ["a proof and a folder", [file("C:\\a.pdf"), folder("C:\\b")], null],
+  ["a Word file", [PAPER], null],
+  ["a folder", [folder("C:\\papers\\one")], { to: "project", folder: "C:\\papers\\one" }],
+  [
+    "a folder that is called like a proof",
+    [folder("C:\\a.pdf")],
+    { to: "project", folder: "C:\\a.pdf" },
+  ],
+  ["the file of a project", [file("C:\\one\\paper.yaml")], { to: "project", folder: "C:\\one" }],
+  ["nothing with a name", [], null],
+] as const)("%s, dropped where the line of the proof is", (_, things, where) => {
+  expect(landing([...things], "proof")).toEqual(where);
+});

@@ -96,6 +96,21 @@ servers is marked.
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
 
+## A publisher's proof
+
+It needs a PDF set in type, which only a publisher makes, so the steps use one of your own papers that is in
+print, with the Word file that the journal had. The app reads both on this computer and sends neither.
+
+1. Open the copy of the example and press **Send it**. Drop the PDF anywhere on the page. The page leads you
+   to "The proof" and says that it is being compared. The example's own pack is another paper, or there is
+   none, so it says why there is no comparison.
+2. Turn on **Compare it with another file than the one in the pack**, choose the Word file, and press
+   **Compare the proof**. Read what to ask for beside the PDF: each should be on the page that is named, and
+   should be something you would ask for.
+3. Press **Copy this list** and paste it into an e-mail you do not send. It reads as a list to a person who
+   has only the PDF.
+4. Go to another page and drop the same PDF there. It is a paper to audit.
+
 ## A pack for a journal
 
 It needs no account, but a person has to look at what a journal would receive. The worked example will do,

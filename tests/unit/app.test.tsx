@@ -24,6 +24,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -71,6 +72,7 @@ async function drawn(name: keyof typeof STATES) {
       audit={new Audit(new Desk(session), FILES)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={AI_USES}
       rounds={ROUNDS}
       writing={noWriting()}

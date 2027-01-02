@@ -1040,6 +1040,10 @@ main:has(.answers) {
   margin-bottom: 1rem;
 }
 
+.saying {
+  margin-top: 1.25rem;
+}
+
 .chip:is([data-stands="old"], [data-stands="part"]) {
   background: var(--coral);
   color: var(--on-teal);

@@ -26,6 +26,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PROOFS,
   ROUNDS,
   StandInShell,
 } from "../support/shell.ts";
@@ -114,6 +115,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       audit={new Audit(new Desk(turns), FILES)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
+      proofs={PROOFS}
       aiUses={new AiUses(turns)}
       rounds={ROUNDS}
       writing={noWriting()}

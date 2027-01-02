@@ -10,6 +10,7 @@ import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import type { Kept } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { Proofs } from "../../src/send/proof.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { noLetters } from "./letters.ts";
@@ -154,6 +155,9 @@ export const BUILDS = new Builds(
   { open: async () => {}, show: async () => {} },
   { built: () => {} },
 );
+
+/** Of a test in which no proof is compared. */
+export const PROOFS = new Proofs({ run: () => assert.fail("no test here compares a proof") });
 
 /** Of a test in which nobody looks at how AI was used. */
 export const AI_USES = new AiUses({
