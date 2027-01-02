@@ -237,6 +237,11 @@ describe("where the line of the pack stands", () => {
     expect(standing(null, now)).toEqual({ kind: "held" });
   });
 
+  test("one that another program made, after the one not to send was gone, can be done", () => {
+    const error = { code: "unexpected", says: "the engine failed", instead: [] };
+    expect(standing(done(said({ ok: false, error }), 1), found(there()))).toEqual({ kind: "done" });
+  });
+
   test("the one that the journal has is not one to send, changed or not", () => {
     for (const version of ["current", "earlier"]) {
       const sent = there({ this_submission: false, version, changed: [TEXT] });

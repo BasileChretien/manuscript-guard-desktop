@@ -237,6 +237,8 @@ export type Standing =
   | { kind: "reading" }
   /** The engine could not say all of it. */
   | { kind: "unknown" }
+  /** An AI agent's tool is at work in the paper, and can change what was approved. */
+  | { kind: "waiting"; waitsFor: string }
   | ({ kind: "done" | "left" } & Counted);
 export interface Counted {
   authors: number;
@@ -245,7 +247,9 @@ export interface Counted {
   signed: number;
 }
 
-export function standingOf({ approvals, signOffs, doing }: AssentState): Standing {
+export function standingOf({ approvals, signOffs, doing, waitsFor }: AssentState): Standing {
+  // What the person gives is said to wait beside its button.
+  if (waitsFor !== null && doing !== "writing") return { kind: "waiting", waitsFor };
   if (approvals.failed || signOffs.failed) return { kind: "unknown" };
   if (!approvals.told || !signOffs.told) return { kind: doing ? "reading" : "unknown" };
   const { authors } = approvals.told;

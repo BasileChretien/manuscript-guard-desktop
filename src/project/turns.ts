@@ -4,7 +4,8 @@
 // one of its own that is still being stopped. What a page reads as the person comes to it is short, and
 // a page can read several things: they go one after the other, and what the person then starts in the same
 // paper goes after them, where the engine would refuse it. A reading can itself wait for an agent's tool,
-// with no limit: what the person starts behind it is told so, and in another paper it does not wait.
+// with no limit: what comes behind it in the same paper is told so, the app's own too, and what the person
+// starts in another paper does not wait.
 
 import { isWithin } from "../commands/paths.ts";
 import type { EngineClient, Job, JobEvent, Outcome, RunningJob } from "../engine/client.ts";
@@ -12,22 +13,21 @@ import type { EngineClient, Job, JobEvent, Outcome, RunningJob } from "../engine
 type Engine = Pick<EngineClient, "run">;
 type On = (event: JobEvent) => void;
 
-/** Something that is read for a page. */
-interface Look {
+/** A job that others can wait for. */
+interface Before extends RunningJob {
   job: Job;
-  ended: Promise<Outcome>;
-  /** Tells this whenever the reading waits for an agent's tool, and when it no longer does. */
+  /** Tells this whenever the job waits for an agent's tool, and when it no longer does. */
   tells: (on: On) => void;
 }
 
 export class Turns {
   readonly #engine: Engine;
   /** The app's own job, once it runs. */
-  #own: RunningJob | null = null;
+  #own: Before | null = null;
   /** What the person started, running or waiting for its turn. */
-  readonly #theirs = new Set<Promise<Outcome>>();
-  /** What is read for a page, in order. */
-  readonly #looks = new Set<Look>();
+  readonly #theirs = new Set<Before>();
+  /** What of it is read for a page, in order. */
+  readonly #looks = new Set<Before>();
 
   constructor(engine: Engine) {
     this.#engine = engine;
@@ -40,72 +40,83 @@ export class Turns {
   /** Reads what a page shows, since the person came to it or asked. */
   readonly look = (job: Job, on: On): RunningJob => {
     const before = this.#looksIn(job);
-    const told = new Waits();
-    const running = this.#first(
-      job,
-      (event) => {
-        told.hear(event);
-        on(event);
-      },
-      () => before.findLast((one) => this.#looks.has(one)),
-    );
-    const look: Look = { job, ended: running.ended, tells: told.tells };
+    const look = this.#first(job, on, () => before.findLast((one) => this.#looks.has(one)));
     this.#looks.add(look);
-    void running.ended.then(() => {
-      this.#looks.delete(look);
-      told.end();
-    });
-    return running;
+    void look.ended.then(() => this.#looks.delete(look));
+    return look;
   };
 
-  /** What is read of the paper this is of. A folder in a paper's own is of that paper to the engine. */
-  #looksIn({ folder }: Job): Look[] {
-    return [...this.#looks].filter(
-      ({ job }) => folder !== undefined && job.folder !== undefined && isWithin(folder, job.folder),
-    );
+  /** What is read of the paper this is of. */
+  #looksIn(job: Job): Before[] {
+    return [...this.#looks].filter((one) => isOfPaper(job, one.job));
   }
 
   /** Runs it in the place of the app's own, once there is nothing else it waits for. `last` is the last
    * reading it goes after, which itself goes after those before. */
-  #first(job: Job, on: On, last: () => Look | undefined): RunningJob {
+  #first(job: Job, on: On, last: () => Before | undefined): Before {
     this.#own?.stop();
+    const told = new Waits();
+    const hears = (event: JobEvent) => {
+      told.hear(event);
+      on(event);
+    };
     const running = inTurn(
       (isWaiting) =>
         this.#own?.ended ??
-        after(last(), (event) => {
-          if (isWaiting()) on(event);
+        after([last()], (event) => {
+          if (isWaiting()) hears(event);
         }),
-      () => this.#engine.run(job, on),
+      () => this.#engine.run(job, hears),
     );
-    this.#theirs.add(running.ended);
-    void running.ended.then(() => this.#theirs.delete(running.ended));
-    return running;
+    const one: Before = { ...running, job, tells: told.tells };
+    this.#theirs.add(one);
+    void running.ended.then(() => {
+      this.#theirs.delete(one);
+      told.end();
+    });
+    return one;
   }
 
   /** Runs what the app starts by itself, one at a time, and tells when it begins: once more where it
-   * then waited for an agent's tool. It can end as stopped with nobody having asked for that. */
+   * then waited for an agent's tool. Where what it goes after in the same paper waits for one, it is told
+   * so before it begins. It can end as stopped with nobody having asked for that. */
   readonly own = (job: Job, on: On, begun: () => void): RunningJob =>
     inTurn(
-      () => (this.#theirs.size > 0 ? Promise.all(this.#theirs) : (this.#own?.ended ?? null)),
+      (isWaiting) =>
+        after(this.#theirs.size > 0 ? [...this.#theirs] : [this.#own ?? undefined], (event, of) => {
+          if (isWaiting() && isOfPaper(job, of)) on(event);
+        }),
       () => {
         begun();
+        const told = new Waits();
         const running = this.#engine.run(job, (event) => {
           if (event.kind === "begun") begun();
+          told.hear(event);
           on(event);
         });
-        this.#own = running;
+        this.#own = { ...running, job, tells: told.tells };
         void running.ended.then(() => {
           this.#own = null;
+          told.end();
         });
         return running;
       },
     );
 }
 
-/** Waits for what is read, and is told which tool of an agent that waits for. */
-function after(look: Look | undefined, on: On): Promise<unknown> | null {
-  look?.tells(on);
-  return look?.ended ?? null;
+/** Whether a job is of the paper that the other is of. A folder in a paper's own is of that paper to the
+ * engine. */
+const isOfPaper = ({ folder }: Job, other: Job): boolean =>
+  folder !== undefined && other.folder !== undefined && isWithin(folder, other.folder);
+
+/** Waits for all of these, and is told which tool of an agent each waits for. */
+function after(
+  all: readonly (Before | undefined)[],
+  on: (event: JobEvent, of: Job) => void,
+): Promise<unknown> | null {
+  const before = all.filter((one) => one !== undefined);
+  for (const { job, tells } of before) tells((event) => on(event, job));
+  return before.length > 0 ? Promise.all(before.map(({ ended }) => ended)) : null;
 }
 
 /** Whether a job waits for an agent's tool, as others are told who wait for the job. */

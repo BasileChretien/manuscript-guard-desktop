@@ -20,7 +20,7 @@ import {
 } from "../support/assents.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { FOUND, NEXT, ready } from "../support/respond-page.tsx";
-import { CAPABLE, ROOT, without } from "../support/send.ts";
+import { CAPABLE, ROOT, there, without } from "../support/send.ts";
 import { command, noWriting } from "../support/shell.ts";
 
 const BUILD = command("build", "make the paper");
@@ -33,13 +33,14 @@ async function assenting(
   approvals: Approving = NOBODY,
   signOffs: Signing = WITH_RULE,
   given: Parameters<typeof ready>[0] = {},
+  pack: object = without("none"),
 ) {
   const app = await ready({ document: CAN_SAY, ...given });
   const says = (first = approvals, second = signOffs) =>
     app.settles({
       approve: { schema: "manuscript-guard/approve/1", ...first },
       sign: { schema: "manuscript-guard/sign/1", ...second },
-      ...{ submit: without("none"), check: FOUND, next: NEXT },
+      ...{ submit: pack, check: FOUND, next: NEXT },
     });
   await app.press("Send it");
   await says();
@@ -76,6 +77,33 @@ test("the line comes before the pack, and says how much of it is done", async ()
   expect(stands()).toHaveTextContent(/0 of 1 thing that needs a signature is signed\.$/);
   expect(authors()).toEqual(["Approved Ada Example on 2027-01-01as read", "Not yet Blaise Sample"]);
   expect(within(line()).getByText(/^Press only for yourself\. The app cannot know/)).toBeVisible();
+});
+
+test("while an agent's tool is at work in the paper, neither line says that it is done", async () => {
+  const all = { ...NOBODY, authors: [approved(ADA), approved(BLAISE)] };
+  const app = await assenting(all, NONE_TO_SIGN, {}, there());
+  const pack = () =>
+    within(screen.getByRole("region", { name: "The pack" })).getAllByRole("status")[0];
+  const waiting = /^Waiting .*runs bind in the same paper/;
+  expect(stands()).toHaveTextContent(/^Done/);
+  expect(pack()).toHaveTextContent(/^Done/);
+  // The person comes back from the agent's window: both are looked at, one after the other.
+  await act(async () => void window.dispatchEvent(new Event("focus")));
+  expect(app.asked().map(({ params }) => params.command)).toEqual(["approve"]);
+  await app.waits();
+  expect(stands()).toHaveTextContent(waiting);
+  expect(pack()).toHaveTextContent(waiting);
+  await app.says();
+  expect(stands()).toHaveTextContent(/^Done/);
+  expect(pack()).toHaveTextContent(/^Done/);
+  // So it is where the person asks for one of the two.
+  await app.press("Look again");
+  await app.waits();
+  await act(async () => void window.dispatchEvent(new Event("focus")));
+  expect(stands()).toHaveTextContent(waiting);
+  expect(pack()).toHaveTextContent(waiting);
+  // It is said once.
+  expect(line().textContent?.match(/in the same paper/g)).toHaveLength(1);
 });
 
 test("it is done once every author approved and all is signed", async () => {

@@ -184,6 +184,42 @@ test("what waited for a reading that never began no longer says that it waits", 
   expect(one.started()).toEqual(["approve", "build"]);
 });
 
+test("the app's own is told which tool of an agent holds up what it waits for in the same paper", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  const heard: string[] = [];
+  const tells = (who: string) => (event: JobEvent) =>
+    heard.push(`${who}: ${event.kind === "waiting" ? event.command : event.kind}`);
+  turns.look(job("approve"), nothing);
+  turns.own(job("submit"), tells("own"), nothing);
+  turns.own(job("audit", "C:/papers/two"), tells("another"), nothing);
+  await one.say("approve", { kind: "waiting", command: "bind" });
+  await settled();
+  expect(heard).toEqual(["own: bind"]);
+  await one.end("approve");
+  expect(heard).toEqual(["own: bind", "own: begun"]);
+  // So it is behind another of the app's own.
+  turns.own(job("check"), tells("last"), nothing);
+  await one.say("submit", { kind: "waiting", command: "bind" });
+  await settled();
+  expect(heard.slice(2)).toEqual(expect.arrayContaining(["own: bind", "last: bind"]));
+});
+
+test("one of the app's own hears no more once it is stopped, and one behind it hears that the wait is over", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  const heard: string[] = [];
+  turns.own(job("submit"), nothing, nothing);
+  turns.own(job("next"), (event) => heard.push(`next: ${event.kind}`), nothing).stop();
+  turns.own(job("check"), (event) => heard.push(`check: ${event.kind}`), nothing);
+  await one.say("submit", { kind: "waiting", command: "bind" });
+  expect(heard).toEqual(["check: waiting"]);
+  // What it waited for never began.
+  await one.end("submit", { kind: "stopped", isUnbegun: true });
+  expect(heard).toEqual(["check: waiting", "check: begun"]);
+  expect(one.started()).toEqual(["submit", "check"]);
+});
+
 test("the app's own waits for what a page reads", async () => {
   const one = engine();
   const turns = new Turns(one);

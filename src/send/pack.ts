@@ -161,7 +161,8 @@ export function standing(run: Run | null, there: ThereState): Standing {
   if (!told) return { kind: "looking" };
   if (told.state !== "made") return { kind: told.state };
   if (!told.pack) return { kind: "unread" };
-  const isSaid = (run !== null && wentHow(run) === "held") || foundOf(told).some(isFailing);
+  const isWhy = isHeld && run !== null && wentHow(run) === "held";
+  const isSaid = isWhy || foundOf(told).some(isFailing);
   return ofPack(told.pack, isHeld || isSaid ? (isSaid ? "held" : "held-before") : null);
 }
 

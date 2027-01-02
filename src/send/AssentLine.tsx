@@ -80,9 +80,11 @@ function Stands({ stands }: { stands: Standing }) {
     <div role="status">
       <p>
         <span className="chip" data-stands={stands.kind}>
-          {t(`send.assent.is.${stands.kind}`)}
+          {t(stands.kind === "waiting" ? "tools.waiting" : `send.assent.is.${stands.kind}`)}
         </span>{" "}
-        {"authors" in stands ? (
+        {stands.kind === "waiting" ? (
+          <Doing says={t("send.assent.stands.reading")} waitsFor={stands.waitsFor} />
+        ) : "authors" in stands ? (
           <>
             {t("send.assent.approved", { count: stands.authors, given: stands.approved })}{" "}
             {stands.toSign === 0
@@ -100,6 +102,8 @@ function Stands({ stands }: { stands: Standing }) {
 /** What runs that a person asked for, or that what they gave is written. */
 function Now({ state: { doing, waitsFor, last } }: { state: AssentState }) {
   const { t } = useTranslation();
+  // The line itself says so where a look waits.
+  if (doing === "reading" && waitsFor !== null) return null;
   if (doing) {
     const says = t(doing === "reading" ? "send.assent.stands.reading" : "send.assent.writing");
     return <Doing says={says} waitsFor={waitsFor} isAnswered={doing === "answered"} />;
