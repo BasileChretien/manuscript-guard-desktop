@@ -19,7 +19,7 @@ export function HasSaid({ said }: { said: Said }) {
       )}
       {where !== null && (
         <p>
-          {t("send.item.under")} <PersonText>{where}</PersonText>
+          {t(`send.item.${quote === null ? "names" : "under"}`)} <PersonText>{where}</PersonText>
         </p>
       )}
       {reason !== null && (

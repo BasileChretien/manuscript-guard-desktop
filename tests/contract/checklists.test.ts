@@ -106,7 +106,7 @@ test("the tests of the page say what the engine's schema does", () => {
 
 test("a guideline is fetched and made a list of, and its publisher is asked once", async () => {
   await lists.look();
-  expect(standingOf(lists.state)).toEqual({ kind: "left", items: 0, away: 1 });
+  expect(standingOf(lists.state)).toEqual({ kind: "left", items: 0, away: 1, unread: 0 });
   expect(listAt(lists.state.told, NAME)).toMatchObject({ state: "not-retrieved", can_fetch: true });
   expect(site.asked).toEqual([]);
   site.isGone = true;
@@ -123,7 +123,7 @@ test("a guideline is fetched and made a list of, and its publisher is asked once
   const here = listAt(lists.state.told, NAME);
   expect(here).toMatchObject({ long_name: GUIDED.IN_FULL, licence: GUIDED.LICENCE });
   expect(here?.items.map(({ topic, id, text }) => [topic, id, text])).toEqual(GUIDED.ITEMS);
-  expect(standingOf(lists.state)).toEqual({ kind: "left", items: 4, away: 0 });
+  expect(standingOf(lists.state)).toEqual({ kind: "left", items: 4, away: 0, unread: 0 });
   expect(existsSync(join(root, GUIDED.ANSWERS))).toBe(false);
 });
 

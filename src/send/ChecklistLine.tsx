@@ -93,12 +93,13 @@ export function ChecklistLine({ lists, project, capabilities, toList, open }: Gi
 function Stands({ stands }: { stands: Standing }) {
   const { t } = useTranslation();
   if (stands.kind !== "left") return t(`send.checklists.stands.${stands.kind}`);
-  const { items, away } = stands;
+  const { items, away, unread } = stands;
   return (
     <>
       {items > 0 && t("send.checklists.stands.left", { count: items })}{" "}
       {away > 0 && t("send.checklists.stands.away", { count: away })}{" "}
-      {items === 0 && away === 0 && t("send.checklists.stands.other")}
+      {unread > 0 && t("send.checklists.stands.unread", { count: unread })}{" "}
+      {items + away + unread === 0 && t("send.checklists.stands.other")}
     </>
   );
 }

@@ -132,6 +132,7 @@ const at = () => screen.getByRole("region", { name: /^\w+ the / });
 const question = () => screen.queryByRole("group");
 const field = (name: RegExp) => screen.getByLabelText(name);
 const WORDS = /^The words that do what it asks/;
+const REASON = /^Why it does not apply/;
 const COUNTED = "We counted people who do not exist.";
 
 describe("the line", () => {
@@ -162,7 +163,7 @@ describe("the line", () => {
         state: "complete",
       }),
     );
-    expect(standingOf(app.lists.state)).toEqual({ kind: "left", items: 1, away: 0 });
+    expect(standingOf(app.lists.state)).toEqual({ kind: "left", items: 1, away: 0, unread: 0 });
   });
 
   test("where the paper names no guideline, leads to where one is named", async () => {
@@ -189,6 +190,13 @@ describe("the line", () => {
 });
 
 describe("a guideline that is not here", () => {
+  test("that cannot be read is not said to be away", async () => {
+    await line(list([], { state: "unreadable", findings: [finding("other", "it is no YAML")] }));
+    expect(screen.getByText(/^The items of 1 guideline, or the paper’s answers/)).toBeVisible();
+    expect(screen.queryByText(/not on this computer yet/)).toBeNull();
+    expect(screen.getByText("it is no YAML")).toBeVisible();
+  });
+
   test("is fetched on the yes alone, and made a list of", async () => {
     const app = await line(AWAY);
     expect(screen.getByText(/^The items of 1 guideline are not on this computer/)).toBeVisible();
@@ -456,6 +464,85 @@ describe("an answer", () => {
     expect(field(WORDS)).toHaveValue("");
     await app.press("1 the title");
     expect(field(WORDS)).toHaveValue("An invented");
+  });
+
+  test("once written takes away what it was made of, and nothing else that was typed", async () => {
+    const app = await page([answered("1", "the title", "An invented paper")]);
+    await app.user.type(field(WORDS), "A better title");
+    await app.press("Take the answer back");
+    await app.press("Yes, take it back");
+    await act(settled);
+    await app.ends("checklist", wrote(item("1", "the title")));
+    expect(screen.getByText("The answer is taken back.")).toBeVisible();
+    expect(field(WORDS)).toHaveValue("A better title");
+    await app.user.type(field(REASON), "nobody took part");
+    await app.press("It does not apply");
+    await app.yes();
+    await act(settled);
+    const excluded = { state: "excluded", not_applicable: "nobody took part" };
+    await app.ends("checklist", wrote(item("1", "the title", excluded)));
+    expect(field(REASON)).toHaveValue("");
+    expect(field(WORDS)).toHaveValue("A better title");
+  });
+
+  test("keeps what is typed for the item while all are read again after it", async () => {
+    const app = await page(ITEMS, { state: "not-started" });
+    await app.proposes();
+    await app.yes();
+    await act(settled);
+    await app.ends("checklist", wrote(answered("1", "the title", COUNTED)));
+    await app.user.type(field(REASON), "typed meanwhile");
+    await app.tells(list([answered("1", "the title", COUNTED), ...ITEMS.slice(1)]));
+    expect(screen.getByText("The answer is written.")).toBeVisible();
+    expect(field(REASON)).toHaveValue("typed meanwhile");
+  });
+
+  test("keeps the words that are others by the time it is written", async () => {
+    const app = await page(ITEMS, { state: "not-started" });
+    await app.proposes();
+    await app.yes();
+    await act(settled);
+    await app.ends("checklist", wrote(answered("1", "the title", COUNTED)));
+    await app.user.type(field(WORDS), " And more.");
+    await app.tells(list([answered("1", "the title", COUNTED), ...ITEMS.slice(1)]));
+    expect(screen.getByText("The answer is written.")).toBeVisible();
+    expect(field(WORDS)).toHaveValue(`${COUNTED} And more.`);
+  });
+
+  test("keeps the reason that is another by the time it is written", async () => {
+    const app = await page(ITEMS, { state: "not-started" });
+    await app.user.type(field(REASON), "nobody took part");
+    await app.press("It does not apply");
+    await app.yes();
+    await act(settled);
+    const excluded = { state: "excluded", not_applicable: "nobody took part" };
+    await app.ends("checklist", wrote(item("1", "the title", excluded)));
+    await app.user.type(field(REASON), " in it");
+    await app.tells(list([item("1", "the title", excluded), ...ITEMS.slice(1)]));
+    expect(field(REASON)).toHaveValue("nobody took part in it");
+  });
+
+  test("for another item is typed while one is written, and takes nothing from that one", async () => {
+    const app = await page();
+    await app.proposes();
+    await app.yes();
+    await app.press("2a the setting");
+    await app.user.type(field(WORDS), "Typed while it is written");
+    await act(settled);
+    await app.ends("checklist", wrote(answered("1", "the title", COUNTED)));
+    expect(app.answers()).toHaveLength(1);
+    expect(field(WORDS)).toHaveValue("Typed while it is written");
+    await app.press("1 the title Answered");
+    expect(field(WORDS)).toHaveValue("");
+  });
+
+  test("that names a heading and quotes nothing is said, and is not replaced in silence", async () => {
+    const app = await page([item("1", "the title", { state: "unquoted", where: "Methods" })]);
+    expect(at()).toHaveTextContent(/It names a place in the paper, .*: Methods/);
+    expect(at()).not.toHaveTextContent("Nothing yet.");
+    expect(screen.getByRole("button", { name: "Take the answer back" })).toBeVisible();
+    await app.proposes();
+    expect(question()).toHaveTextContent("It takes the place of the answer above.");
   });
 
   test("said yes to is written though the person leaves the page", async () => {

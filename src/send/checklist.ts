@@ -19,12 +19,12 @@ import {
   type Whose,
 } from "../project/of-paper.ts";
 import {
+  type Checklist,
   type Checklists,
   checklistsOf,
   hasSaid,
   type Item,
   isDone,
-  isHere,
   itemAt,
   leftOf,
   listAt,
@@ -217,9 +217,10 @@ export class ChecklistsOf extends OfPaperNow<ChecklistState> {
   }
 
   type(which: Which, change: Partial<Omit<Typed, keyof Which>>): void {
-    // What is being written is what the engine was given.
-    if (this.state.doing === "writing") return;
-    this.become({ asked: null, last: null });
+    const { doing, asked } = this.state;
+    if (doing !== "writing") this.become({ asked: null, last: null });
+    // What is being written is what the engine was given. What is typed for another item is kept.
+    else if (asked && isOf(asked)(which)) return;
     this.#keeps({ ...this.typedFor(which), ...change });
   }
 
@@ -300,8 +301,9 @@ export class ChecklistsOf extends OfPaperNow<ChecklistState> {
 
   #isWritten(asked: Asked): void {
     const which = whichOf(asked);
+    const left = without(this.typedFor(which), asked.answer);
     this.become({
-      typed: this.#but(asked),
+      typed: [...this.#but(which), ...(left.words || left.reason ? [left] : [])],
       last: { ...which, how: "written", kind: asked.answer.kind },
     });
   }
@@ -356,6 +358,19 @@ const isAs = (one: ChecklistState["paper"], other: PaperText | NotGiven): boolea
 
 const whichOf = ({ list, item }: Which): Which => ({ list, item });
 
+/** What they typed, as the engine is given it. */
+export const plain = (words: string): string => words.trim().toWellFormed();
+
+/** What they typed for an item that this was not: what is in the other field, or was typed since. */
+function without(typed: Typed, answer: Answer): Typed {
+  if (answer.kind === "quote" && plain(typed.words) === answer.quote) {
+    return { ...typed, words: "", where: "", isPlaced: false };
+  }
+  return answer.kind === "reason" && plain(typed.reason) === answer.reason
+    ? { ...typed, reason: "" }
+    : typed;
+}
+
 function valuesOf({ list, item, fingerprint, answer }: Asked): Record<string, unknown> {
   const at = { [KNOWN.json]: true, [KNOWN.guideline]: list, [KNOWN.item]: item };
   const values = { ...at, [KNOWN.agreed]: fingerprint };
@@ -390,8 +405,9 @@ const folded = (words: string): string => words.trim().split(/\s+/u).join(" ");
 export type Standing =
   /** `none`: the paper names no guideline. */
   | { kind: "reading" | "unknown" | "none" | "done" }
-  /** The items that have no answer that the checks take, and the guidelines whose items are not here. */
-  | { kind: "left"; items: number; away: number };
+  /** The items that have no answer that the checks take, the guidelines whose items are not here, and those
+   * that cannot be read. */
+  | { kind: "left"; items: number; away: number; unread: number };
 
 export function standingOf({ told, failed }: ChecklistState): Standing {
   if (failed) return { kind: "unknown" };
@@ -400,7 +416,8 @@ export function standingOf({ told, failed }: ChecklistState): Standing {
   if (told.all.length === 0) return { kind: "none" };
   if (told.all.every(isDone)) return { kind: "done" };
   const items = told.all.flatMap((one) => leftOf(one)).length;
-  return { kind: "left", items, away: told.all.filter((one) => !isHere(one)).length };
+  const those = (state: Checklist["state"]) => told.all.filter((one) => one.state === state).length;
+  return { kind: "left", items, away: those("not-retrieved"), unread: those("unreadable") };
 }
 
 /** Whether the engine can say what each guideline asks, and write one answer. */

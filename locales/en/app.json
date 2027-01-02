@@ -1184,6 +1184,8 @@
         "left_other": "{{count, number}} items have no answer yet, or one to put right.",
         "away_one": "The items of {{count, number}} guideline are not on this computer yet.",
         "away_other": "The items of {{count, number}} guidelines are not on this computer yet.",
+        "unread_one": "The items of {{count, number}} guideline, or the paper’s answers to them, cannot be read. Why is below.",
+        "unread_other": "The items of {{count, number}} guidelines, or the paper’s answers to them, cannot be read. Why is below.",
         "other": "The checks found something in the answers. It is listed below.",
         "done": "Each item is answered with words of the paper, or says why it does not apply. That does not say that the words do what it asks."
       },
@@ -1207,7 +1209,7 @@
       "failed": "The app could not read where the checklist stands.",
       "doing": {
         "reading": "The app is reading where the checklist stands.",
-        "fetching": "The engine is fetching the guideline from its publisher.",
+        "fetching": "The engine is fetching the guideline.",
         "building": "The engine is making the list of its items out of that document.",
         "writing": "The engine is writing the answer.",
         "answered": "The app is reading the checklist again."
@@ -1216,8 +1218,8 @@
       "fetch": "Fetch it",
       "fetch_for": "Fetch it: {{name}}",
       "ask": {
-        "title": "Fetch {{name}} from its publisher?",
-        "says": "The engine asks the publisher’s site for the guideline’s own document and keeps it in your project, with the list of its items. The site sees that somebody at your address asked for it. Nothing of your paper is sent.",
+        "title": "Fetch {{name}}?",
+        "says": "The engine asks the site it knows for the guideline’s own document: its publisher’s, or an open archive that has it, such as Europe PMC. It keeps the document in your project, with the list of its items. That site sees that somebody at your address asked for it. Nothing of your paper is sent.",
         "no_licence": "What the document may be used for is known once it is here. The app shows it above the items.",
         "yes": "Yes, fetch it",
         "no": "No, not now"
@@ -1249,6 +1251,7 @@
       "none": "Nothing yet.",
       "words_are": "These words of the paper:",
       "under": "They stand under:",
+      "names": "It names a place in the paper, and quotes no words there:",
       "excluded": "It does not apply, since:",
       "note": "Noted beside it:",
       "designs": "The guideline asks it of these studies alone:",

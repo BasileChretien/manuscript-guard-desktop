@@ -36,7 +36,7 @@ nothing goes before your yes. It asks each time, and for the assistant once for 
   browser. If you say yes there, the app asks OpenRouter for a key. Nothing of a paper goes with it.
 - **Deposits and sources.** Tools that deposit files, or fetch a source, a checklist or a pandoc filter,
   reach the service each one names. So does the page of the reporting checklist, which fetches a guideline
-  from its publisher: nothing of the paper goes with it.
+  from its publisher, or from an open archive that has it: nothing of the paper goes with it.
 - **Programs you agree to install** are fetched from where the plan you agreed to says.
 
 A service you reach sees your internet address, as any website does, and has its own privacy policy.

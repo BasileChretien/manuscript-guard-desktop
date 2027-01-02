@@ -12,7 +12,7 @@ import { PaperText } from "../panel/paper-to-read.ts";
 import { OutsideText, PersonText } from "../quoted.tsx";
 import { AskToAnswer } from "./AskToAnswer.tsx";
 import { ChecksSay } from "./ChecksSay.tsx";
-import type { ChecklistsOf, Last } from "./checklist.ts";
+import { type ChecklistsOf, type Last, plain } from "./checklist.ts";
 import { HasSaid } from "./HasSaid.tsx";
 import { besides, type Checklist, hasSaid, type Item } from "./told-checklist.ts";
 
@@ -218,8 +218,6 @@ function ByReason({ lists, which, isHeld }: FormGiven) {
     </>
   );
 }
-
-const plain = (words: string): string => words.trim().toWellFormed();
 
 /** Why nothing was written, or that it is not known. */
 function NotWritten({ last }: { last: Last }) {

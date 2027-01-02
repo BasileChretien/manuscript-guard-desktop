@@ -147,5 +147,6 @@ export function besides({
   return findings.filter(({ code }) => !isSeen(code));
 }
 
-export const hasSaid = ({ quote, not_applicable }: Said): boolean =>
-  quote !== null || not_applicable !== null;
+/** Whether there is an answer to lose. One can name a heading and quote nothing under it. */
+export const hasSaid = ({ where, quote, not_applicable: reason }: Said): boolean =>
+  [where, quote, reason].some((one) => one !== null);
