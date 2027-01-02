@@ -31,6 +31,10 @@ export class Turns {
     return running;
   };
 
+  /** Runs what the person started and can take an hour, as a model's reading does. Nothing waits for it, and
+   * nothing is stopped for it: the engine runs it beside what is done in another paper. */
+  readonly beside = (job: Job, on: On): RunningJob => this.#engine.run(job, on);
+
   /** Runs what the app starts by itself, one at a time, and tells when it begins: once more where it
    * then waited for an agent's tool. It can end as stopped with nobody having asked for that. */
   readonly own = (job: Job, on: On, begun: () => void): RunningJob =>

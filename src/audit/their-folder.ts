@@ -3,7 +3,7 @@
 // of its own. Only the person's own yes to the list of all that would go has anything deleted.
 
 import { folderOf, pathFrom, samePath } from "../commands/paths.ts";
-import { type Outcome, waitsAfter } from "../engine/client.ts";
+import { type JobEvent, type Outcome, waitsAfter } from "../engine/client.ts";
 import type { NotDone } from "../panel/models.ts";
 import type { Recent } from "../project/recent.ts";
 import type { Turns } from "../project/turns.ts";
@@ -69,10 +69,12 @@ const CLOSED = {
 /** How a job is stopped, and who is told once it begins: again where it waited for an agent first. */
 interface How {
   signal?: AbortSignal;
+  /** Whether it can take an hour. What the app does by itself in another paper does not wait for it. */
+  isLong?: boolean;
   begins?: () => void;
 }
 
-type Engine = Pick<Turns, "run">;
+type Engine = Pick<Turns, "run" | "beside">;
 
 export class TheirFolder extends Store<TheirState> {
   readonly #engine: Engine;
@@ -180,7 +182,7 @@ export class TheirFolder extends Store<TheirState> {
     const { held } = this.state;
     if (!held || !this.isFree) return null;
     this.become({ doing, failed: null, went: null, putOff: null });
-    const done = await this.#run(held.folder, values, how);
+    const done = await this.#run(held.folder, values, { ...how, isLong: doing === "reading" });
     if (doing !== "reading") {
       this.become({ doing: null });
       return { ...done, readings: held.readings };
@@ -290,23 +292,23 @@ export class TheirFolder extends Store<TheirState> {
   async #runNow(
     folder: string,
     values: Readonly<Record<string, unknown>>,
-    { signal, begins }: How,
+    { signal, begins, isLong }: How,
   ): Promise<NotDone> {
     if (signal?.aborted) return { outcome: { kind: "stopped", isUnbegun: true }, said: "" };
     let said = "";
     begins?.();
-    const { ended, stop } = this.#engine.run(
-      {
-        command: "confidential",
-        values: { ...values, folder, json: true },
-        folder: folderOf(folder) ?? folder,
-      },
-      (event) => {
-        if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
-        else this.become({ waitsFor: waitsAfter(event) });
-        if (event.kind === "begun") begins?.();
-      },
-    );
+    const job = {
+      command: "confidential",
+      values: { ...values, folder, json: true },
+      folder: folderOf(folder) ?? folder,
+    };
+    const hears = (event: JobEvent) => {
+      if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
+      else this.become({ waitsFor: waitsAfter(event) });
+      if (event.kind === "begun") begins?.();
+    };
+    const start = isLong ? this.#engine.beside : this.#engine.run;
+    const { ended, stop } = start(job, hears);
     signal?.addEventListener("abort", stop, { once: true });
     const outcome = await ended;
     this.become({ waitsFor: null });

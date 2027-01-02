@@ -17,6 +17,7 @@ import {
   type Ready,
   reviewing,
   run,
+  WITH_PROJECTS,
   words,
 } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
@@ -40,8 +41,8 @@ const stopped = (app: Ready) =>
   app.says({ id: lastId(app), error: { code: -32800, message: "cancelled" } });
 
 /** The page once the models of this computer are known. */
-async function looked(models = MODELS, folder = kept(MADE)) {
-  const app = await reviewing(folder);
+async function looked(models = MODELS, folder = kept(MADE), document?: unknown) {
+  const app = await reviewing(folder, document);
   await app.press(words("audit.model.look"));
   await app.tells(2, models);
   return app;
@@ -50,8 +51,8 @@ const choose = (app: Ready, name = READS) =>
   app.user.click(screen.getByRole("radio", { name: new RegExp(name) }));
 
 /** The question whether the journal allows it. */
-async function asked(shown = shownTo(), folder = kept(MADE)) {
-  const app = await looked(MODELS, folder);
+async function asked(shown = shownTo(), folder = kept(MADE), document?: unknown) {
+  const app = await looked(MODELS, folder, document);
   await choose(app);
   await app.press(words("audit.model.go_on"));
   await app.tells(3, shown);
@@ -60,8 +61,8 @@ async function asked(shown = shownTo(), folder = kept(MADE)) {
 }
 
 /** The page while the model reads. */
-async function begun(folder = kept(MADE)) {
-  const app = await asked(shownTo(), folder);
+async function begun(folder = kept(MADE), document?: unknown) {
+  const app = await asked(shownTo(), folder, document);
   await app.press(words("audit.model.ask.yes"));
   await waitFor(() => expect(app.folders()).toHaveLength(4));
   return app;
@@ -132,7 +133,7 @@ const SCREENS: Record<string, () => Promise<unknown>> = {
   "the question whether a paper goes that a model read": async () => {
     const app = await reviewing(kept({ readings: ["readings/1.json"] }));
     await app.press(words("audit.held.sent"));
-    await app.tells(2, going({ readings: ["readings/1.json"] }));
+    await app.tells(2, going());
     await screen.findByRole("alertdialog");
   },
   "another paper that was not opened": async () => {
@@ -322,6 +323,19 @@ describe("while it reads", () => {
     }
   });
 
+  test("a paper of the person's own is opened and checked, and the model reads on", async () => {
+    const app = await begun(undefined, WITH_PROJECTS);
+    await app.press(words("project.title"));
+    await app.press(/^Choose a folder/);
+    await app.press(words("project.open"));
+    await waitFor(() => expect(app.runs()).toHaveLength(1));
+    expect(app.runs()[0].params).toMatchObject({ command: "next", folder: "C:/papers/results" });
+    const sent = app.shell.latest.sent.map((one) => JSON.parse(one).method);
+    expect(sent).not.toContain("$/cancelRequest");
+    await app.press(words("audit.title"));
+    expect(button("audit.model.stop")).toBeInTheDocument();
+  });
+
   test("another paper is not opened, and the page says so until something else is done", async () => {
     await SCREENS["another paper that was not opened"]?.();
     const note = screen.getByText(new RegExp(words("audit.keep.put_off")));
@@ -490,26 +504,29 @@ describe("a paper that a model read", () => {
     expect(section().getByText(words("audit.model.before", { count: 2 }))).toBeInTheDocument();
   });
 
-  test("is deleted with what Ollama can keep of it said before and after", async () => {
+  test("is deleted with what Ollama can keep of it said first", async () => {
     await SCREENS["the question whether a paper goes that a model read"]?.();
     expect(dialog()).toHaveTextContent(words("audit.delete.ollama"));
   });
 
-  test("and one that none read says nothing of it", async () => {
+  test("until it was stopped is deleted with that said too", async () => {
+    const app = await begun();
+    await app.press(words("audit.model.stop"));
+    await stopped(app);
+    await app.tells(5, kept());
+    await app.press(words("audit.held.sent"));
+    await app.tells(6, going());
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(words("audit.delete.ollama"));
+  });
+
+  // One can have been given the paper on another day, and have left nothing that says so.
+  test("as far as the app can tell is deleted with that said before and after", async () => {
     const app = await reviewing();
     await app.press(words("audit.held.sent"));
     await app.tells(2, going());
-    expect(await screen.findByRole("alertdialog")).not.toHaveTextContent(
-      words("audit.delete.ollama"),
-    );
-  });
-
-  test("once deleted leaves what Ollama can keep said", async () => {
-    const app = await reviewing(kept({ readings: ["readings/1.json"] }));
-    await app.press(words("audit.held.sent"));
-    await app.tells(2, going({ readings: ["readings/1.json"] }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(words("audit.delete.ollama"));
     await app.press(words("audit.delete.yes"));
-    await app.tells(3, going({ readings: ["readings/1.json"], deleted: true }));
+    await app.tells(3, going({ deleted: true }));
     expect(screen.getByText(words("audit.delete.ollama"))).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: title })).toBeNull();
   });
