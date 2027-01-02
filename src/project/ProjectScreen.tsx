@@ -23,8 +23,9 @@ import { folderOf, pathFrom } from "../commands/paths.ts";
 import { toolsOf } from "../engine/assistant.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Findings } from "../findings/Findings.tsx";
+import { canSay, JOURNAL } from "../journal/command.ts";
 import { JournalScreen } from "../journal/JournalScreen.tsx";
-import { canSay, JOURNAL, type Journals } from "../journal/journal.ts";
+import type { Journals } from "../journal/journal.ts";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
@@ -226,7 +227,7 @@ export function ProjectScreen({
     return (
       <JournalScreen
         rules={journals.of(root)}
-        project={project}
+        {...{ project, providers }}
         tool={capabilities.commands.find((one) => one.name === JOURNAL) ?? null}
         open={(tool) => open(tool, root)}
         back={() => setBeside("send")}

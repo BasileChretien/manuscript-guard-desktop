@@ -3,7 +3,7 @@
 
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Outcome } from "../../src/engine/client.ts";
-import { KNOWN } from "../../src/journal/journal.ts";
+import { KNOWN } from "../../src/journal/command.ts";
 import { done } from "./ai-use.ts";
 import { command } from "./shell.ts";
 

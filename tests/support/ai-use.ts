@@ -117,6 +117,8 @@ export function engine() {
   const jobs: {
     job: Job;
     own: boolean;
+    /** Whether it was asked to stop, which it does when the test ends it so. */
+    isStopped: boolean;
     say: (event: JobEvent) => void;
     end: (how: Outcome, said?: string) => void;
   }[] = [];
@@ -126,8 +128,14 @@ export function engine() {
       if (said) on({ kind: "output", stream: "stderr", text: said });
       resolve(how);
     };
-    jobs.push({ job, own, say: on, end });
-    return { ended: promise, stop: () => {} };
+    const begun = { job, own, isStopped: false, say: on, end };
+    jobs.push(begun);
+    return {
+      ended: promise,
+      stop: () => {
+        begun.isStopped = true;
+      },
+    };
   };
   /** Ends the last one begun. */
   const ends = (how: Outcome, said?: string) => {

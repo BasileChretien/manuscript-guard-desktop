@@ -9,13 +9,17 @@ import { Pick } from "../pick.tsx";
 import { EngineText } from "../quoted.tsx";
 import type { Act, Draft, Of, RulesOf, RulesState } from "./journal.ts";
 import { emptiedIn, type Field, fieldsOf, isWorded, type RuleName, valuesOf } from "./rules.ts";
-import type { Rule } from "./told.ts";
+import type { Proposal, Rule } from "./told.ts";
 
 export interface Acting {
   rules: RulesOf;
   state: RulesState;
   /** Has it written, once the person has said who they are. */
   say: (of: Of, act: Act, isFilledIn: boolean) => void;
+  /** Has it write what a model proposes, once they have. */
+  take: (of: Of, proposal: Proposal) => void;
+  /** Whether the engine does something for the page, so that nothing else can begin. */
+  isHeld: boolean;
 }
 
 interface Given extends Acting {
@@ -28,6 +32,7 @@ export function GiveRule({
   rules,
   state,
   say,
+  isHeld,
   called,
   draft,
   of,
@@ -81,7 +86,7 @@ export function GiveRule({
         wrong={isTried && words.trim() === "" ? t("wrong.missing") : null}
         long
       />
-      <Buttons {...{ rules, state, of, called }} says="journal.give.yes" press={give} />
+      <Buttons {...{ rules, state, isHeld, of, called }} says="journal.give.yes" press={give} />
     </form>
   );
 }
@@ -126,6 +131,7 @@ export function SayNone({
   rules,
   state,
   say,
+  isHeld,
   called,
   draft,
   of,
@@ -150,7 +156,7 @@ export function SayNone({
         long
       />
       <Buttons
-        {...{ rules, state, of, called }}
+        {...{ rules, state, isHeld, of, called }}
         says="journal.none.yes"
         press={() => say(of, "none", true)}
       />
@@ -161,12 +167,13 @@ export function SayNone({
 /** The press that writes it, which says in whose name, and the way out. Enter in a field writes nothing. */
 function Buttons({
   rules,
-  state: { who, doing },
+  state: { who },
+  isHeld,
   of,
   called,
   says,
   press,
-}: Pick<Given, "rules" | "state" | "called"> & {
+}: Pick<Given, "rules" | "state" | "isHeld" | "called"> & {
   of: Of;
   says: "journal.give.yes" | "journal.none.yes";
   press: () => void;
@@ -178,9 +185,9 @@ function Buttons({
     <div className="buttons">
       <Button
         className="main-button"
-        aria-disabled={doing !== null}
+        aria-disabled={isHeld}
         aria-label={`${yes}: ${called}`}
-        onPress={() => doing === null && press()}
+        onPress={() => !isHeld && press()}
       >
         {yes}
       </Button>

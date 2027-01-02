@@ -22,6 +22,11 @@ nothing goes before your yes. It asks each time, and for the assistant once for 
   computer, with Ollama, sends nothing out. Ollama also has models that run on its own servers: the app
   marks them, and your text goes there. Where Ollama does not say which of the two a model is, for
   instance because it is not running, the app says so and sends nothing.
+- **The rules of a journal.** You can have an AI model read the page of a journal that you saved and
+  propose its rules. That page goes to the provider you choose, with the type of article you give and the
+  engine's own instructions. Nothing of your paper goes, not even its title. The type of article tells the
+  provider what kind of paper you are preparing. The app shows what would be sent, to whom and on what
+  terms, and asks you each time.
 - **The assistant.** You ask an AI model about the paper that is open, and it reads the paper through
   tools. Before the first message, the page shows the provider and the model, what the provider says it
   does with a text, and what can go: your messages, the paper, its results, its references, the passages

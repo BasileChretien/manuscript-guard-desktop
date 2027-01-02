@@ -1072,7 +1072,7 @@
   "journal": {
     "title": "The journal and its rules",
     "says": "These are the rules that the engine holds your paper to for this journal. Each was read from the journal’s own page. A rule that was read wrong holds the paper to something the journal never asked, so a person compares each with the page.",
-    "sends": "Nothing on this page is sent anywhere, and no model is asked anything.",
+    "sends": "Nothing on this page is sent anywhere, unless you have a model look for the rules and say yes to what it would be sent.",
     "back": "Back to “Send it”",
     "again": "Look again",
     "open": "See its rules",
@@ -1107,6 +1107,8 @@
       "confirmed_zero": "None is confirmed.",
       "confirmed_one": "{{count, number}} is confirmed.",
       "confirmed_other": "{{count, number}} are confirmed.",
+      "proposed_one": "A model proposes {{count, number}} more, which your paper is not held to until somebody confirms it.",
+      "proposed_other": "Models propose {{count, number}} more, which your paper is not held to until somebody confirms them.",
       "open_one": "Of {{count, number}} more, nobody has said whether the journal has such a rule.",
       "open_other": "Of {{count, number}} more, nobody has said whether the journal has such a rule."
     },
@@ -1133,10 +1135,70 @@
       "changed": "Its text is not the text that the rules were read from.",
       "absent": "Its text is not in this copy of the project, so no words can be looked for on it."
     },
+    "ask": {
+      "title": "Have a model look for the rules",
+      "says": "A model reads the saved pages and proposes each rule it finds there, with the words of the page. Your paper is held to none of them until a person confirms it here.",
+      "nothing_of_paper": "What goes is the text of the journal’s pages, the type of article, and the engine’s instructions. Nothing of your paper goes.",
+      "no_pages": "No page of the journal is saved in this copy of the project, so there is nothing for a model to read.",
+      "open": "Choose a model",
+      "which": "Which model reads the pages",
+      "of_ollama": "A model of Ollama runs on this computer, or on servers that the pages would go to. The engine says which before you are asked.",
+      "chosen": "It would be read by:",
+      "article": {
+        "label": "The type of article",
+        "help": "In the words of the journal’s page, such as “Original article”. The model is asked only for the rules of this type. It goes to the model with the pages."
+      },
+      "no_model": "Choose a model first.",
+      "now": "What the model is asked, and how it went",
+      "pages": "The whole text of:",
+      "type": "The type of article:",
+      "in_it": "What the request has:",
+      "as_text": "To read the request as it would go, open this file:",
+      "custodian": "The custodian of your data restricts what may be sent. None of the data, and nothing computed from them, is in this request, so the engine does not stop it.",
+      "model": "The model:",
+      "host": "The address:",
+      "size": "About {{size, number}} kB, which is about {{tokens, number}} tokens, the unit most providers charge by. That is an estimate, and the answer comes on top.",
+      "on_file": "This model has answered this very request already, so it is not sent again. What it proposes is on this page, and its answer is in:",
+      "of_another": "The paper names another journal since, so this can no longer be sent. Look once more at what would be sent.",
+      "send": "Send the pages to be read",
+      "title_send": "Send the journal’s pages to this model?",
+      "back": "What is sent cannot be called back. If a page or anything else of the request has changed since this was shown, nothing is sent.",
+      "sending": "The model is reading the pages. It can take some minutes.",
+      "kept": "The model has answered. What it proposes for the rules that nobody has settled is further down, for you to confirm or not.",
+      "had": "This model had answered this very request by then, so nothing was sent again. What it proposes is further down.",
+      "unkept": "The model was asked, and its answer could not be kept.",
+      "stopped": "You stopped it. The pages may have gone already, and then cannot be called back. The provider can charge for it.",
+      "lost": "The engine stopped while it was asking. The pages may have gone already, and then cannot be called back.",
+      "not": "It did not finish. If it had begun to ask, the pages may have gone."
+    },
+    "read": {
+      "title": "What models have answered",
+      "by": "Read by:",
+      "on": "on {{date, datetime(dateStyle: long; timeZone: UTC)}}.",
+      "old": "The pages have changed since.",
+      "unread": "The engine cannot read this answer, so nothing of it is proposed.",
+      "proposes_zero": "None of its rules says what the pages say.",
+      "proposes_one": "{{count, number}} of its rules says what the pages say.",
+      "proposes_other": "{{count, number}} of its rules say what the pages say.",
+      "refused_one": "{{count, number}} more does not, and is not shown as a rule",
+      "refused_other": "{{count, number}} more do not, and are not shown as rules",
+      "times": "{{count, number}} of them:",
+      "file": "Its answer is kept in:"
+    },
     "who": {
       "label": "Your name",
       "help": "It is written beside each rule you confirm, and beside each that you say the pages do not have. Leave the page, and the next person gives their own.",
       "missing": "Give your name first. What you say of a rule is written under it."
+    },
+    "proposed": {
+      "title": "What a model proposes",
+      "says": "Your paper is not checked against these yet. The engine found the words on the page and the value in them. It cannot tell whether that is the rule for your type of article. Read the lines around it before you confirm it.",
+      "of": "What models propose: {{rule}}",
+      "by": "Proposed by:",
+      "nth": "{{rule}}, proposal {{number, number}}",
+      "left_out": "If you confirm it, these values go out of the rule, since its new words do not say them:",
+      "confirm": "Confirm the proposal",
+      "change": "Change it first"
     },
     "stated": {
       "title": "The rules your paper is held to",
@@ -1159,7 +1221,8 @@
     "by_hand": {
       "title": "What no check reads",
       "says": "The journal asks for these, and the engine cannot tell whether your paper has them. Read them, and see to them yourself.",
-      "proposed": "A model proposes more rules of this kind. This page does not show them yet."
+      "proposed": "A model proposes these. They are added in its own words, with the words of the page:",
+      "take": "Add it"
     },
     "others": {
       "title": "What else the file of rules says",
@@ -1178,8 +1241,6 @@
       "block": "{{name}} said on {{date, datetime(dateStyle: long; timeZone: UTC)}} that the pages have none of these.",
       "moved": "What they said it of has changed since, so their word no longer counts."
     },
-    "proposals_one": "A model proposes {{count, number}} value for it. This page does not show it yet.",
-    "proposals_other": "Models propose {{count, number}} values for it. This page does not show them yet.",
     "looked_for": "The pattern by which the engine finds it in the paper",
     "no_words": "The file of rules has no words of the journal for it. Give them from the page, with the rule.",
     "not_there": "These words are on none of the saved pages, so nobody can confirm it as it is. Give the words that are there, or say that the pages have no such rule.",

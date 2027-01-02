@@ -54,19 +54,25 @@ export function Value({ value }: Pick<Rule, "value">): ReactNode {
     <dl>
       {parts
         .filter(([name]) => name !== "id")
-        .map(([name, one]) => {
-          const known = PARTS.find((each) => each === name);
-          return (
-            <div key={name}>
-              <dt>{known ? t(`journal.field.${known}`) : <EngineText>{name}</EngineText>}</dt>
-              <dd>
-                <Plain name={name} value={name === "heading" ? headingOf(String(one)) : one} />
-              </dd>
-            </div>
-          );
-        })}
+        .map(([name, one]) => (
+          <div key={name}>
+            <dt>
+              <PartName name={name} />
+            </dt>
+            <dd>
+              <Plain name={name} value={name === "heading" ? headingOf(String(one)) : one} />
+            </dd>
+          </div>
+        ))}
     </dl>
   );
+}
+
+/** What a part of a rule is called: in the app's words, or by the engine's name for it. */
+export function PartName({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const known = PARTS.find((each) => each === name);
+  return known ? t(`journal.field.${known}`) : <EngineText>{name}</EngineText>;
 }
 
 function Plain({ name, value }: { name: string; value: unknown }) {

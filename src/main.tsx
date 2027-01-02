@@ -93,7 +93,7 @@ createRoot(root).render(
       builds={builds}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
-      journals={new Journals(turns)}
+      journals={new Journals(turns, providers)}
       writing={writing}
       assistant={assistant}
       rounds={rounds}

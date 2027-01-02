@@ -10,23 +10,45 @@ import type { Journal, Rule } from "./told.ts";
 import { Value } from "./Value.tsx";
 import { Where } from "./Where.tsx";
 
-export function Stated({ told: { rules }, ...acting }: Acting & { told: Journal }) {
+type Given = Acting & { told: Journal };
+
+/** What a model proposes and the project has no rule of: what there is to read first. */
+export function Proposed({ told, ...acting }: Given) {
   const { t } = useTranslation();
-  const stated = rules.filter(({ state, value }) => state !== null && value !== null);
+  const proposed = told.rules.filter(({ state }) => state === "proposed");
+  if (proposed.length === 0) return null;
+  return (
+    <section>
+      <h2>{t("journal.proposed.title")}</h2>
+      <p>{t("journal.proposed.says")}</p>
+      <Rules {...{ ...acting, told }} all={proposed} />
+    </section>
+  );
+}
+
+export function Stated({ told, ...acting }: Given) {
+  const { t } = useTranslation();
+  const stated = told.rules.filter(({ state, value }) => state !== null && value !== null);
   return (
     <section>
       <h2>{t("journal.stated.title")}</h2>
       <p>{t(stated.length > 0 ? "journal.stated.says" : "journal.stated.none")}</p>
-      <ul className="rules">
-        {stated.map((one) =>
-          isRule(one.rule) ? (
-            <OneRule key={one.rule} {...acting} rule={one} of={one.rule} />
-          ) : (
-            <Unnamed key={one.rule} rule={one} />
-          ),
-        )}
-      </ul>
+      <Rules {...{ ...acting, told }} all={stated} />
     </section>
+  );
+}
+
+export function Rules({ all, ...given }: Given & { all: readonly Rule[] }) {
+  return (
+    <ul className="rules">
+      {all.map((one) =>
+        isRule(one.rule) ? (
+          <OneRule key={one.rule} {...given} rule={one} of={one.rule} />
+        ) : (
+          <Unnamed key={one.rule} rule={one} />
+        ),
+      )}
+    </ul>
   );
 }
 

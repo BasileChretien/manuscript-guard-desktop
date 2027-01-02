@@ -34,6 +34,7 @@ import {
   UNREAD,
   word,
 } from "../support/journal.ts";
+import { providersWith } from "../support/journal-proposals.ts";
 
 const words = (key: string, given = {}) => i18n.t(key as "name", given);
 const LONGEST = "The most words in the abstract";
@@ -42,14 +43,15 @@ const LONGEST = "The most words in the abstract";
 async function page(json: object | null = told(), { line = false } = {}) {
   const one = engine();
   const paper = project();
-  const rules = new Journals(one.turns).of(ROOT);
+  const { providers } = providersWith();
+  const rules = new Journals(one.turns, providers).of(ROOT);
   const leads = vi.fn();
   render(
     line ? (
       <JournalLine rules={rules} project={paper} go={leads} />
     ) : (
       <JournalScreen
-        {...{ rules, project: paper, open: leads, tool: JOURNAL_COMMAND }}
+        {...{ rules, providers, project: paper, open: leads, tool: JOURNAL_COMMAND }}
         back={() => {}}
       />
     ),
@@ -147,17 +149,6 @@ describe("a rule is shown", () => {
     await page(told([stated("limits.later", 4, "Four of them"), open("figures.later")]));
     expect(screen.getByText("limits.later").closest("li")).toHaveTextContent("Four of them");
     expect(screen.getByText("figures.later")).toBeInTheDocument();
-  });
-
-  test("and what a model proposes is said to be there, and not shown", async () => {
-    const proposed = { proposals: [{ value: 4 }] };
-    await page(
-      told([open("limits.tables", { ...proposed, state: "proposed" })], {
-        proposed_manual: [{}],
-      }),
-    );
-    expect(row("The most tables")).toHaveTextContent(/A model proposes 1 value/);
-    expect(screen.getByText(words("journal.by_hand.proposed"))).toBeInTheDocument();
   });
 });
 

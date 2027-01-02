@@ -54,11 +54,7 @@ export function AskToSend({ sending, open, answer }: Given) {
                 <Added to={one} />
               </dd>
             )}
-            {one.terms ? (
-              <Said terms={one.terms} />
-            ) : (
-              <dd className="wrong">{t("ask_panel.no_terms")}</dd>
-            )}
+            <AskedOf terms={one.terms} />
           </div>
         ))}
       </dl>
@@ -68,8 +64,9 @@ export function AskToSend({ sending, open, answer }: Given) {
 }
 
 /** What a provider says it does with a text, and the day its pages were read. */
-function Said({ terms }: { terms: Terms }) {
+export function AskedOf({ terms }: { terms: Terms | null }) {
   const { t } = useTranslation();
+  if (!terms) return <dd className="wrong">{t("ask_panel.no_terms")}</dd>;
   return (
     <>
       {(["trained", "kept", "mind"] as const).map(

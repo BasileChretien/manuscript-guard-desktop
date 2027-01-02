@@ -1,8 +1,7 @@
 // One rule that a person is asked about: what is known of it, what they can say of it, and how the last of
 // it went.
 
-import { type ReactNode, useState } from "react";
-import { Button } from "react-aria-components/Button";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Not } from "../panel/NotRun.tsx";
 import { Question } from "../question.tsx";
@@ -10,15 +9,23 @@ import { EngineText } from "../quoted.tsx";
 import { dayOf } from "./About.tsx";
 import { type Acting, GiveRule, inNameOf, SayNone } from "./Forms.tsx";
 import { draftOf, type Of, type RulesState } from "./journal.ts";
-import type { RuleName } from "./rules.ts";
+import { Press } from "./Press.tsx";
+import { Proposals } from "./Proposals.tsx";
+import { type RuleName, typedOf } from "./rules.ts";
 import { Now } from "./Stands.tsx";
-import type { Rule, Word } from "./told.ts";
+import type { Journal, Rule, Word } from "./told.ts";
 import { Value } from "./Value.tsx";
 import { Where } from "./Where.tsx";
 
-export function OneRule({ rule, of, ...acting }: Acting & { rule: Rule; of: RuleName }) {
+interface Given extends Acting {
+  told: Journal;
+  rule: Rule;
+  of: RuleName;
+}
+
+export function OneRule({ rule, of, told, ...acting }: Given) {
   const { t } = useTranslation();
-  const { state } = acting;
+  const { state, rules } = acting;
   const called = t(`journal.rule.${of}`);
   const isStated = rule.value !== null;
   return (
@@ -35,9 +42,15 @@ export function OneRule({ rule, of, ...acting }: Acting & { rule: Rule; of: Rule
       {(isStated || rule.quote !== null) && <Where {...rule} />}
       {/* What was said of a part as a whole is said there. */}
       {rule.person && rule.person.of === null && <Said word={rule.person} />}
-      {rule.proposals > 0 && (
-        <p className="note">{t("journal.proposals", { count: rule.proposals })}</p>
-      )}
+      <Proposals
+        {...{ ...acting, told, of, called }}
+        proposals={rule.proposals}
+        shown={({ value }) => <Value value={value} />}
+        says={t("journal.proposed.confirm")}
+        change={({ value, quote }) =>
+          rules.fill(of, { act: "confirm", typed: typedOf(of, value), quote })
+        }
+      />
       <Saying {...acting} of={of} called={called} rule={rule} />
       <Went state={state} of={of} />
     </li>
@@ -61,6 +74,8 @@ function Saying({
   rules,
   state,
   say,
+  take,
+  isHeld,
   of,
   called,
   rule,
@@ -69,7 +84,7 @@ function Saying({
   const [isAsking, setAsking] = useState(false);
   const draft = draftOf(state, of);
   const isStated = rule.value !== null;
-  const given = { rules, state, say, called };
+  const given = { rules, state, say, take, isHeld, called };
   if (draft?.act === "confirm") return <GiveRule {...given} draft={draft} of={of} rule={rule} />;
   if (draft?.act === "none") {
     return <SayNone {...given} draft={draft} of={of} isStated={isStated} />;
@@ -80,25 +95,25 @@ function Saying({
   return (
     <div className="buttons">
       {canConfirm && (
-        <Press {...{ state, called }} main press={() => say(of, "confirm", false)}>
+        <Press {...{ isHeld, called }} main press={() => say(of, "confirm", false)}>
           {inNameOf(t("journal.confirm"), state.who.trim(), (name) => t("journal.as", { name }))}
         </Press>
       )}
-      <Press {...{ state, called }} press={() => rules.fill(of, { act: "confirm" })}>
+      <Press {...{ isHeld, called }} press={() => rules.fill(of, { act: "confirm" })}>
         {t(isStated ? "journal.change" : "journal.give.open")}
       </Press>
       {!isNone && (
-        <Press {...{ state, called }} press={() => rules.fill(of, { act: "none" })}>
+        <Press {...{ isHeld, called }} press={() => rules.fill(of, { act: "none" })}>
           {t("journal.none.open")}
         </Press>
       )}
       {isNone && rule.person?.of === null && (
-        <Press {...{ state, called }} press={() => say(of, "open", false)}>
+        <Press {...{ isHeld, called }} press={() => say(of, "open", false)}>
           {t("journal.out.again")}
         </Press>
       )}
       {isStated && (
-        <Press {...{ state, called }} press={() => setAsking(true)}>
+        <Press {...{ isHeld, called }} press={() => setAsking(true)}>
           {t("journal.out.open")}
         </Press>
       )}
@@ -116,32 +131,6 @@ function Saying({
         <p>{t("journal.out.says")}</p>
       </Question>
     </div>
-  );
-}
-
-/** A button of a rule, which a screen reader tells from the same one of another. */
-export function Press({
-  state: { doing },
-  called,
-  main = false,
-  press,
-  children,
-}: {
-  state: RulesState;
-  called: string;
-  main?: boolean;
-  press: () => void;
-  children: string;
-}): ReactNode {
-  return (
-    <Button
-      className={main ? "main-button" : "quiet-button"}
-      aria-label={`${children}: ${called}`}
-      aria-disabled={doing !== null}
-      onPress={() => doing === null && press()}
-    >
-      {children}
-    </Button>
   );
 }
 

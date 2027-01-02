@@ -44,8 +44,37 @@ export interface Rule {
   places: readonly Place[];
   times: number;
   person: Word | null;
-  /** How many different values models propose for it. */
+  /** What models propose for it, for as long as nobody has settled it. */
+  proposals: readonly Proposal[];
+}
+
+/** What one or more models say that the pages say of a rule. Its words are on a page, and the engine held its
+ * value to them. Whether it is the rule for this paper, it cannot tell. */
+export interface Proposal extends Pick<Rule, "places" | "times"> {
+  value: unknown;
+  /** Stands for its value and its words. */
+  sha256: string;
+  quote: string;
+  /** What the project has of the same box and these words do not say: a yes takes it out. */
+  leftOut: readonly string[];
+  /** The files of the readings that propose it. */
+  readings: readonly string[];
+}
+
+/** What a model answered once, when it was given the pages. */
+export interface Reading {
+  path: string;
+  /** Why its file cannot be read, where it cannot. */
+  whyUnread: string | null;
+  reader: string | null;
+  on: string | null;
+  articleType: string | null;
+  /** Whether the pages were changed since. `null` where that cannot be told. */
+  isOld: boolean | null;
+  /** How many of its rules say what the pages say. */
   proposals: number;
+  /** Those that do not, and why, in the engine's words. */
+  refused: readonly { says: string; times: number }[];
 }
 
 /** A rule that no check reads. */
@@ -81,8 +110,12 @@ export interface Journal {
   pages: readonly Page[];
   rules: readonly Rule[];
   byHand: readonly ByHand[];
-  /** How many rules of that kind models propose. */
-  proposedByHand: number;
+  /** The rules of that kind that models propose, each in the model's words. */
+  proposedByHand: readonly Proposal[];
+  /** The newest first. */
+  readings: readonly Reading[];
+  /** The reading that this run of the engine kept, where it kept one. */
+  kept: string | null;
   /** Why the engine did not do what it was asked. */
   error: { code: string; says: string } | null;
 }
@@ -101,14 +134,18 @@ export function readJournal(json: unknown): Journal | null {
   const rules = every(json.rules, readRule);
   const byHand = every(json.manual, readByHand);
   const error = json.error === null ? null : readError(json.error);
-  const { proposed_manual: proposed } = json;
+  const proposedByHand = every(json.proposed_manual, readProposal);
+  const readings = every(json.readings, readReading);
+  const wrote = every(json.wrote, readWrote);
   if (profile === undefined || error === undefined || !isMaybe(target)) return null;
-  if (!pages || !rules || !byHand || !Array.isArray(proposed)) return null;
+  if (!pages || !rules || !byHand || !proposedByHand || !readings || !wrote) return null;
   if (ok !== (error === null)) return null;
-  return { ...{ target, profile, pages, rules, byHand, error }, proposedByHand: proposed.length };
+  const kept = wrote.find(({ what }) => what === "reading")?.path ?? null;
+  return { target, profile, pages, rules, byHand, error, proposedByHand, readings, kept };
 }
 
 const isMaybe = (one: unknown): one is string | null => one === null || isText(one);
+const isTexts = (all: unknown): all is string[] => Array.isArray(all) && all.every(isText);
 const isWritten = (one: unknown): one is string => typeof one === "string";
 
 /** `undefined` where it cannot be read. */
@@ -147,16 +184,40 @@ const readByHand: Read<ByHand> = ({ rule, quote, places: all, times }) => {
     : null;
 };
 
+const readProposal: Read<Proposal> = ({ value, sha256, quote, times, ...one }) => {
+  const places = every(one.places, readPlace);
+  const { left_out: leftOut, readings } = one;
+  if (value === undefined || value === null || !isText(sha256) || !isText(quote)) return null;
+  if (!places || !isNumber(times) || !isTexts(leftOut) || !isTexts(readings)) return null;
+  return { value, sha256, quote, places, times, leftOut, readings };
+};
+
+const readReading: Read<Reading> = (one) => {
+  const { path, why_unread: whyUnread, reader, read_on: on, article_type: articleType } = one;
+  const { old: isOld, proposals } = one;
+  const refused = every(one.refused, ({ says, times }) =>
+    isText(says) && isNumber(times) ? { says, times } : null,
+  );
+  if (!isText(path) || !isMaybe(whyUnread) || !isMaybe(reader) || !isMaybe(on)) return null;
+  if (!isMaybe(articleType) || !isNumber(proposals) || !refused) return null;
+  if (isOld !== null && typeof isOld !== "boolean") return null;
+  return { path, whyUnread, reader, on, articleType, isOld, proposals, refused };
+};
+
+const readWrote: Read<{ what: string; path: string }> = ({ what, path }) =>
+  isText(what) && isText(path) ? { what, path } : null;
+
 const readRule: Read<Rule> = (one) => {
   const words = readByHand(one);
-  const { asked, value, sha256, proposals } = one;
+  const proposals = every(one.proposals, readProposal);
+  const { asked, value, sha256 } = one;
   const state = STATES.find((each) => each === one.state) ?? null;
   const person = one.person === null ? null : readWord(one.person);
   if (!words || person === undefined || value === undefined || !isMaybe(sha256)) return null;
   // One that somebody is asked about in a way the app does not know is no rule that nobody is asked about.
   if (typeof asked !== "boolean" || asked !== (state !== null)) return null;
-  if (!Array.isArray(proposals)) return null;
-  return { ...words, state, value, sha256, person, proposals: proposals.length };
+  if (!proposals) return null;
+  return { ...words, state, value, sha256, person, proposals };
 };
 
 /** `undefined` where it cannot be read. */
@@ -166,3 +227,8 @@ function readWord(one: unknown): Word | undefined {
   if ((says !== "confirmed" && says !== "none") || typeof stands !== "boolean") return undefined;
   return { says, by, on, stands, of };
 }
+
+/** Whether the engine came as far as the rules, or says why it cannot read them. Where it stopped before, as
+ * in a project that it could not read, there is none in what it says, and that is no word on the journal. */
+export const isRead = ({ error, profile, rules }: Journal): boolean =>
+  error === null || (profile !== null && (profile.whyUnread !== null || rules.length > 0));

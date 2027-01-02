@@ -134,6 +134,9 @@ const NUMBERED = ["numbered", "not-numbered"] as const;
 export type Worded = (typeof YES_NO)[number] | (typeof NUMBERED)[number];
 export const isWorded = (value: string): value is Worded =>
   [...YES_NO, ...NUMBERED].some((one) => one === value);
+/** What a person would type for this value of it, field by field. */
+export const typedOf = (rule: RuleName, value: unknown): Typed =>
+  Object.fromEntries(fieldsOf(rule, value).map(({ name, now }) => [name, now]));
 /** What a yes or a no is of this part of a rule, as it is typed. */
 export const typedFlag = (name: string, isSo: boolean): Worded =>
   (name === "numbered" ? NUMBERED : YES_NO)[isSo ? 0 : 1];
