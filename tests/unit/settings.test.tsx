@@ -21,6 +21,7 @@ import {
   AI_USES,
   BUILDS,
   CO_AUTHORS,
+  DATA_CODE,
   FILES,
   KEPT,
   noWriting,
@@ -50,6 +51,7 @@ async function opened(keys = new StandInKeys()) {
       audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}

@@ -22,6 +22,7 @@ import {
   BUILDS,
   CO_AUTHORS,
   command,
+  DATA_CODE,
   DOCUMENT,
   FILES,
   KEPT,
@@ -74,6 +75,7 @@ async function drawn(name: keyof typeof STATES) {
       audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(new Turns(session), WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}

@@ -12,6 +12,7 @@ import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { DataAndCode } from "../../src/send/data-code.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { noLetters } from "./letters.ts";
@@ -166,6 +167,12 @@ export const BUILDS = new Builds(
   { open: async () => {}, show: async () => {} },
   { built: () => {} },
 );
+
+/** Of a test in which the data and the code are not looked at. */
+export const DATA_CODE = new DataAndCode({
+  run: () => assert.fail("no test here makes a file of the data and the code"),
+  own: () => assert.fail("no test here looks at the data and the code"),
+});
 
 /** Of a test in which nobody looks at how AI was used. */
 export const AI_USES = new AiUses({

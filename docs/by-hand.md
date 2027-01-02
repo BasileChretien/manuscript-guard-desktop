@@ -140,6 +140,23 @@ servers is marked.
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
 
+## A file with the data and the code
+
+It needs no account, and nothing is deposited. Somebody has to judge whether the page says clearly what a
+reader of the deposit would get. The worked example will do.
+
+1. Open the copy of the example and press **Send it**. "Data and code" says that something keeps the file from
+   being made: the example has no licence file. Put a file named `LICENSE` in its folder, with any text. The
+   line then says that nothing keeps the file from being made.
+2. Turn `data/event_terms.txt` off and press **Write which data go in**. It stays out now, and the page says
+   that something keeps the file from being made where the paper does not say how to ask for it. Write that,
+   and press **Write how to ask**.
+3. Press **Make the file**, then the button that shows it in its folder. Open the file in Windows: what is in
+   it is what the page lists, with the package's own list and its checksums beside that.
+4. Change a word of the paper. The line says that the project has changed since the file was made.
+5. Type a DOI of your own making under "The DOI of the deposit" and press **Write the DOI**. In the project's
+   page, the check says that the paper's statement on its data does not name it.
+
 ## A pack for a journal
 
 It needs no account, but a person has to look at what a journal would receive. The worked example will do,

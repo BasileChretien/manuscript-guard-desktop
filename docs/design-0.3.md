@@ -257,6 +257,28 @@ so. (`submit`, R15)
 and shows what is in it, what is left out and why. The person puts it on the repository's site, and types
 here the DOI it gives. (`package`, R16)
 
+As built (2027-01-02): the line comes after the pack. It says what would go in the file and what keeps it from
+being made before anything is made, and follows the project's files. Which data go in, how to ask for the
+rest, the licence and the DOI are four forms, and each is written in `paper.yaml` on a press of its own. The
+person is asked about the inputs the engine asks about, and sees why each of the others goes in or stays out.
+
+The engine writes the list of shared inputs whole. So the app keeps the person's choices alone, and puts them
+on the list as the project has it at the press: where a file has changed since, it reads the project first,
+and writes nothing where it cannot. Of a project that is not watched, as on another computer, nobody says that
+a file changed, so there it is read at each press. An input that stands in the list though the analysis declares it
+restricted leaves the list then, and the page says so beside it: the engine refuses a list that names one.
+
+Each of the other three can be changed here and not taken out: the engine takes no empty one. Nor does the
+page write the licence file, without which the engine makes no file to deposit. It says so, in the engine's
+words, and the person adds it.
+
+The file is made from what is written. So no file is made while one of the first three holds something that is
+not written yet, and the page says which to do first. The DOI holds nothing up: it comes after the deposit.
+
+A file is said to be made only for as long as the app has heard of no change in the project since. The app
+cannot know whether it was deposited, and no part of the line says that it was. The DOI is itself a change, so
+the line says to leave a file that is deposited as it is.
+
 **7. The proof.** Later, when the publisher sends the paper set in type, the person drops it here. The app
 lists where it differs from what was sent: a digit, a sign, a name, a line left out. (`proof`)
 

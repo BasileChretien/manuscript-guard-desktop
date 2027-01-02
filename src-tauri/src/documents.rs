@@ -10,7 +10,7 @@ use engine_host::Fault;
 /// How the documents end that are opened.
 const OPENED: &[&str] = &["docx", "pdf"];
 /// How the files end that are shown in their folder.
-const SHOWN: &[&str] = &["docx", "pdf", "html"];
+const SHOWN: &[&str] = &["docx", "pdf", "html", "zip"];
 
 #[tauri::command(async)]
 pub fn document_open(path: PathBuf) -> Result<(), Fault> {
@@ -106,7 +106,7 @@ mod tests {
         let own = Own::new("else");
         let folder = own.0.join("folder.docx");
         fs::create_dir(&folder).unwrap();
-        let others = ["run.exe", "macro.docm", "paper.docx.lnk", "docx", "page.html"];
+        let others = ["run.exe", "macro.docm", "paper.docx.lnk", "docx", "page.html", "data.zip"];
         let mut paths = others.map(|name| own.file(name)).to_vec();
         paths.extend([folder, own.0.join("gone.docx"), "paper.docx".into(), PathBuf::new()]);
         for path in paths {
@@ -119,12 +119,14 @@ mod tests {
     }
 
     #[test]
-    fn a_page_is_shown_in_its_folder_and_a_program_is_not() {
+    fn a_page_and_a_file_to_deposit_are_shown_in_their_folder_and_a_program_is_not() {
         let own = Own::new("page");
-        let page = own.file("code-links.html");
-        let (went, all) = used(&page, SHOWN);
-        assert!(went.is_ok());
-        assert_eq!(all, [page]);
+        for name in ["code-links.html", "論文-package.zip"] {
+            let path = own.file(name);
+            let (went, all) = used(&path, SHOWN);
+            assert!(went.is_ok());
+            assert_eq!(all, [path]);
+        }
         let (went, all) = used(&own.file("run.exe"), SHOWN);
         assert_eq!(went.unwrap_err().code, "not-opened");
         assert!(all.is_empty());

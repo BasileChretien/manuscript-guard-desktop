@@ -193,7 +193,7 @@ export function readDiagnostic(one: unknown, path: string, lines: Lines): Findin
 
 export const isObject = (one: unknown): one is Record<string, unknown> =>
   typeof one === "object" && one !== null && !Array.isArray(one);
-const isNumber = (one: unknown): one is number => typeof one === "number";
+export const isNumber = (one: unknown): one is number => typeof one === "number";
 export const isText = (one: unknown): one is string => typeof one === "string" && one !== "";
 const text = (one: unknown) => (isText(one) ? one : null);
 

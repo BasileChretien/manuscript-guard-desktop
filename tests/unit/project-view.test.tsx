@@ -25,6 +25,7 @@ import { panelParts } from "../support/panel-parts.ts";
 import {
   BUILDS,
   command,
+  DATA_CODE,
   DOCUMENT,
   FILES,
   KEPT,
@@ -118,6 +119,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       audit={new Audit(new Desk(turns), FILES, THEIR_FOLDER)}
       project={new Project(turns, watcher, () => joins)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
       rounds={ROUNDS}

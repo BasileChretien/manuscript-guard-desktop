@@ -25,6 +25,7 @@ import {
   AI_USES,
   BUILDS,
   CO_AUTHORS,
+  DATA_CODE,
   FILES,
   KEPT,
   noWriting,
@@ -67,6 +68,7 @@ export async function opened(
       audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}

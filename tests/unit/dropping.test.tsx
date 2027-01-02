@@ -26,6 +26,7 @@ import {
   BUILDS,
   CO_AUTHORS,
   command,
+  DATA_CODE,
   DOCUMENT,
   FILES,
   KEPT,
@@ -109,6 +110,7 @@ async function ready({
       audit={new Audit(new Desk(turns), FILES, theirs)}
       project={new Project(turns, WATCHER)}
       builds={BUILDS}
+      dataCode={DATA_CODE}
       aiUses={AI_USES}
       coAuthors={coAuthors}
       rounds={ROUNDS}
