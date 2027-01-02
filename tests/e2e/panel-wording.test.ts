@@ -120,6 +120,27 @@ describe("a wording that the panel asks for", () => {
     await button(`Accept: ${EACH}`).waitFor(LONG);
   });
 
+  test("once it is undone in the text, it is not said to be there", LONG, async () => {
+    const said = app.page.getByText(/^The change is in the text and saved/);
+    await button("See it in the text").first().click();
+    await app.page.locator(".cm-content").waitFor(LONG);
+    await app.page.waitForFunction(
+      (words) => document.getSelection()?.toString() === words,
+      TWO,
+      LONG,
+    );
+    await app.page.keyboard.press("Control+z");
+    await app.page.keyboard.press("Control+s");
+    await says("All of this text is saved.");
+    assert.ok(inText().includes(PARAGRAPH), inText());
+    await button("Review panel").click();
+    await button(`Accept: ${EACH}`).waitFor(LONG);
+    await said.waitFor({ state: "detached", ...LONG });
+    // Its point keeps the answer, until the person takes that back.
+    await says("What was done:");
+    await says(/^This point has its answer/);
+  });
+
   test("once it is refused, nothing is written and its point is open", LONG, async () => {
     const [text, held] = [inText(), inRecord()];
     await free(`Refuse: ${EACH}`).click(LONG);

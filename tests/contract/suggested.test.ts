@@ -211,6 +211,36 @@ test(
   LONG,
 );
 
+test(
+  "and it is so where the records were not read again between the two",
+  async () => {
+    writeFileSync(join(folder, MAIN), `${onDisk()}\nThey were asked twice.\n`);
+    await rests();
+    const { which } = asked(NOWHERE);
+    await panel.wordings.take(asked(READ).which);
+    await panel.wordings.refuse(which);
+    expect(went()).toEqual({ kind: "refused", isWritten: true });
+    expect(inRecord()).toMatch(/“They were asked twice”\s+was\s+refused/);
+  },
+  LONG,
+);
+
+test(
+  "one that was taken is said to be in the text until the old words are back",
+  async () => {
+    const before = onDisk();
+    await panel.wordings.take(asked(COUNTED).which);
+    await rests();
+    expect(went()).toMatchObject({ kind: "taken", file: MAIN });
+    writeFileSync(join(folder, MAIN), before);
+    await rests();
+    expect(went()).toBeUndefined();
+    // Its point keeps the answer, as the page says.
+    expect(asked(COUNTED).shown?.wording.answered).toBe(true);
+  },
+  LONG,
+);
+
 test("a round that is not there is refused in the engine's words", async () => {
   await panel.wordings.ask(folder, 7);
   expect(panel.wordings.state.failed).toMatchObject({

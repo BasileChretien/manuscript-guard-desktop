@@ -10,6 +10,7 @@ import { type How, isGone, type NotDone, Proposing } from "../engine/proposed.ts
 import { type LeftOut, offered, type Wording } from "../engine/suggested.ts";
 import { Store } from "../settings/store.ts";
 import { type Around, aroundIn, isSameAround } from "../write/around.ts";
+import { placesOf } from "../write/differences.ts";
 import type { Paper } from "../write/paper.ts";
 import type { Told } from "./told.ts";
 
@@ -143,8 +144,20 @@ export class Wordings extends Store<WordingsState> {
     const { wordings, leftOut } = got.value;
     const around = await this.#around(folder, wordings);
     if (asked !== this.#asked) return;
+    const isUndone = await this.#isUndone(folder);
+    if (asked !== this.#asked) return;
     const shown = wordings.map((one) => this.#shown(folder, one, around.get(one) ?? null));
-    this.become({ asking: false, shown, leftOut });
+    this.become({ asking: false, shown, leftOut, ...(isUndone && { last: null }) });
+  }
+
+  /** Whether the words of the last that was taken are in its file no more. */
+  async #isUndone(folder: string): Promise<boolean> {
+    const { last } = this.state;
+    if (last?.went.kind !== "taken" || !samePath(last.folder, folder)) return false;
+    // Where words only went, there are none to look for.
+    if (last.went.words === "") return false;
+    const text = await this.text(folder).says(last.went.file);
+    return text !== null && placesOf(text, last.went.words).length === 0;
   }
 
   /** The paragraph of each that can be put in, as the text has it on the screen, or else in its file. */
@@ -263,11 +276,14 @@ export class Wordings extends Store<WordingsState> {
 
   #ends({ folder, which }: Of, went: Went): void {
     const isOver = went.kind === "taken" || went.kind === "refused";
-    const shown = this.state.shown?.map((one) =>
-      isOver && isWhich(one.wording, which)
-        ? { ...one, taking: null, isRefused: went.kind === "refused" }
-        : one,
-    );
+    const shown = this.state.shown?.map((one) => {
+      // The point has its answer by it, and so each of its wordings.
+      const isAnswered = went.kind === "taken" && isOfPoint(one.wording, which);
+      const now = isAnswered ? { ...one, wording: { ...one.wording, answered: true } } : one;
+      return isOver && isWhich(one.wording, which)
+        ? { ...now, taking: null, isRefused: went.kind === "refused" }
+        : now;
+    });
     this.become({ doing: null, last: { folder, which, went }, shown: shown ?? null });
     this.#given.ended(folder);
   }
@@ -298,6 +314,9 @@ function notTaken(got: NotTaken): Went {
   const isThere = got.kind === "unsettled" || got.kind === "not-opened" || !isGone(got);
   return isThere ? { kind: "not-taken", trouble: got } : { kind: "gone" };
 }
+
+const isOfPoint = (one: Which, other: Which): boolean =>
+  one.record === other.record && one.point === other.point;
 
 const keyOf = (folder: string, { record, point, edit }: Which): string =>
   [folder.toLowerCase(), record, point, edit].join("\n");

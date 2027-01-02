@@ -1,6 +1,6 @@
 // The wordings of a round and the person's answers to them, without the page.
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Told } from "../../src/panel/told.ts";
 import { isWhich } from "../../src/panel/wordings.ts";
 import { FIRST, raised, reading, SECOND, TOLD } from "../support/panel-rounds.ts";
@@ -336,6 +336,94 @@ test("one that is refused beside another that was taken is said in the answer", 
   void store.refuse(ONE);
   await engine.answers(given(null));
   expect(last()).toEqual({ kind: "refused", isWritten: true });
+});
+
+test.each([
+  { of: "the same point", which: { ...ONE, edit: 2 }, isWritten: true },
+  { of: "another point", which: { ...ONE, point: 2 }, isWritten: false },
+])(
+  "refused right after one was taken, a wording of $of is said as the engine writes it",
+  async ({ which, isWritten }) => {
+    const second = {
+      ...ASKED,
+      ...{ place: which.point, edit: which.edit, old: "all of it", new: "each of them" },
+    };
+    const [passage, words] = [second.old, second.new];
+    const parts = [{ was: passage, now: words }];
+    const other = { ...CHANGE, proposal: "b".repeat(16), passage, words, parts };
+    const { store, engine, last, writes } = await offeredIn(
+      TEXT,
+      offering({
+        suggestions: [ASKED, second],
+        proposals: [
+          { suggestion: 1, change: CHANGE },
+          { suggestion: 2, change: other },
+        ],
+      }),
+    );
+    const taking = store.take(ONE);
+    await writes(TAKEN);
+    await taking;
+    // The records were not read again yet.
+    void store.refuse(which);
+    await engine.answers(given(null));
+    expect(last()).toEqual({ kind: "refused", isWritten });
+  },
+);
+
+test("one that was taken is said to be in the text for as long as it is", async () => {
+  const { store, engine, last, writes, texts } = await offeredIn();
+  const taking = store.take(ONE);
+  await writes(TAKEN);
+  await taking;
+  const now = offering({ suggestions: [{ ...ASKED, answered: true }], proposals: [] });
+  const reads = async () => {
+    const asking = store.ask(FOLDER, 2);
+    await engine.answers(given(now));
+    await asking;
+  };
+  await reads();
+  expect(last()).toMatchObject({ kind: "taken" });
+  // The person undid it in "Write", or another program did.
+  texts.files.set(MAIN, TEXT);
+  await reads();
+  expect(last()).toBeUndefined();
+});
+
+test("nothing is said to be undone by a text that cannot be read, nor by another paper's", async () => {
+  const { store, engine, last, writes, texts, writing } = await offeredIn();
+  const taking = store.take(ONE);
+  await writes(TAKEN);
+  await taking;
+  const reads = async (folder: string) => {
+    const asking = store.ask(folder, 2);
+    await engine.answers(given(offering({ proposals: [] })));
+    await asking;
+  };
+  const says = vi.spyOn(writing.of(FOLDER), "says").mockResolvedValue(null);
+  await reads(FOLDER);
+  expect(says).toHaveBeenCalled();
+  expect(last()).toMatchObject({ kind: "taken" });
+  says.mockRestore();
+  // The other has a text of the same name, where nothing was taken.
+  texts.files.set(MAIN, TEXT);
+  await reads("C:/papers/another");
+  expect(last()).toMatchObject({ kind: "taken" });
+});
+
+test("where words were only taken out, what was said of it stays", async () => {
+  const gone = { ...CHANGE, words: "", parts: [{ was: "We counted", now: "" }] };
+  const { store, engine, last, writes } = await offeredIn(
+    TEXT,
+    offering({ proposals: [{ suggestion: 1, change: gone }] }),
+  );
+  const taking = store.take(ONE);
+  await writes({ ...TAKEN, text: TEXT.replace("We counted", "") });
+  await taking;
+  const asking = store.ask(FOLDER, 2);
+  await engine.answers(given(offering({ proposals: [] })));
+  await asking;
+  expect(last()).toMatchObject({ kind: "taken" });
 });
 
 test("a refusal that the engine does not take is said", async () => {

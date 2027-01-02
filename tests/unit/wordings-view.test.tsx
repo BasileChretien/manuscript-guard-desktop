@@ -273,6 +273,42 @@ describe("a wording that can be put in the text", () => {
     expect(page().split(say("refused"))).toHaveLength(3);
   });
 
+  const ANSWER = { resolution: "Done.", resolved_on: null, overridden: null, overridden_by: null };
+
+  test("once it is refused and its point answered below, the point is not said to have no answer", async () => {
+    const { press, gives, answers, offers } = await shown();
+    await press(REFUSE);
+    await gives(given(null));
+    const told = asking({ answered: true, answer: ANSWER });
+    await answers({ result: { exit: 0, line: [], json: told } });
+    await offers(offering({ suggestions: [{ ...ASKED, answered: true }], proposals: [] }));
+    expect(page()).not.toContain(say("refused"));
+    expect(page()).toContain(say("decided"));
+  });
+
+  test("nor where another of its point was taken after it", async () => {
+    const edits = [EDIT, OTHER];
+    const { press, gives, writes, answers, offers, runs } = await shown(TWO, asking({ edits }));
+    await press(say("refuse_for", { words: OTHER.new }));
+    await gives(given(null));
+    await press(ACCEPT);
+    await writes(TAKEN);
+    const told = asking({ edits, answered: true, answer: ANSWER });
+    const reads = () => answers({ result: { exit: 0, line: [], json: told } });
+    // The app let go of the reading after the first, and begins another once that has ended.
+    await reads();
+    await waitFor(() => expect(runs()).toHaveLength(3));
+    await reads();
+    const suggestions = [
+      { ...ASKED, state: "reads-so", answered: true, passage: null },
+      { ...ASKED, ...OTHER, edit: 2, answered: true },
+    ];
+    await offers(offering({ suggestions, proposals: [] }));
+    expect(page()).toContain(say("taken.as proposed"));
+    expect(page()).not.toContain(say("refused"));
+    expect(page()).toContain(say("decided"));
+  });
+
   test("as it is written, the app lets go of the records it was reading", async () => {
     const { press, gives, runs, sent } = await shown(TWO, asking({ edits: [EDIT, OTHER] }));
     const ended = () => sent().filter((one) => one.method === "$/cancelRequest").length;

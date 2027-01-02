@@ -110,7 +110,11 @@ function One({ edit, which, ...given }: OneGiven) {
   const isIts = (of: { folder: string; which: Which } | null): boolean =>
     of !== null && samePath(of.folder, folder) && isWhich(of.which, which);
   const shown = wordings.of(folder, which, edit);
-  const went = last && isIts(last) ? last.went : null;
+  const came = last && isIts(last) ? last.went : null;
+  // The point was answered since, or its answer was taken back.
+  const isPast =
+    came?.kind === "refused" && shown !== null && came.isWritten !== shown.wording.answered;
+  const went = isPast ? null : came;
   const taking = shown?.taking ?? null;
   const box = useRef<HTMLDivElement>(null);
   const had = useRef(taking !== null);
@@ -190,7 +194,7 @@ function WhyNot({ wording, isRefused }: Shown) {
       </>
     );
   }
-  if (isRefused) return <p>{t("wording.refused")}</p>;
+  if (isRefused && !answered) return <p>{t("wording.refused")}</p>;
   return (
     <>
       <p>{t(answered ? "wording.decided" : "wording.not_offered")}</p>
