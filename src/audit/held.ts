@@ -28,6 +28,8 @@ export interface Held {
   /** Files that are there and in no list, such as a report. In the app those of an audit that are its own
    * are left out. */
   other: string[];
+  /** What a model that runs on this computer said of the paper, a file for each time it read it. */
+  readings: string[];
   /** What making the folder left to the person. */
   started?: {
     copied_from: string[];
@@ -51,6 +53,8 @@ export interface Deletion {
   /** Whether the folder is gone. */
   deleted: boolean;
   left: { path: string; why: string }[];
+  /** As in the folder. Where there is one, the program that ran the model can keep what it read. */
+  readings: string[];
 }
 
 export const heldOf = (outcome: Outcome) =>
@@ -61,7 +65,7 @@ export const deletionOf = (outcome: Outcome) =>
   documentOf<Deletion>(outcome, "manuscript-guard/confidential-deletion/1", [0, 1]);
 
 /** Whether all that was in the folder is gone. The folder itself can stay, empty and with no mark, where
- * a program is in it. */
+ * a program is in it or the person may not delete it. */
 export const isGone = ({ deleted, left }: Deletion): boolean =>
   deleted || (left.length === 1 && left[0]?.path === ".");
 

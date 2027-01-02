@@ -66,15 +66,15 @@ wheels = [
 
 [[package]]
 name = "manuscript-guard"
-version = "0.2.583"
+version = "0.2.584"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/31/99539c2475a7f19e4ea42ff8e641980c7bf896575cb577973382aae68c25/manuscript_guard-0.2.583.tar.gz", hash = "sha256:6e96f5f34feb03faeabddab5fbe7bfcd32f18c08c64ae070d3ce665e022c8f05", size = 20478282, upload-time = "2027-01-01T16:33:32.771Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5b/5a/fa8deb36c27f4e4db78b7ed80d51fa3019e1aa7cec21ae0272b1d1f427a9/manuscript_guard-0.2.584.tar.gz", hash = "sha256:9a3ef1e8f351c91f0676e0d7b7e096079a36cc08b0893b9ff55a9fdac589c490", size = 20743643, upload-time = "2027-01-02T12:32:22.75Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9f/7d/c51c0aa1243d2407314c0364fc4aa665735ab27f4ac1f698054f6f5b892c/manuscript_guard-0.2.583-py3-none-any.whl", hash = "sha256:945ca4e40151cacb366fd450dea49a40bd94b13dd983105cdb1e6ff1922edfef", size = 5120247, upload-time = "2027-01-01T16:33:30.569Z" },
+    { url = "https://files.pythonhosted.org/packages/13/fe/58330facf9bfcf166d9da7a2517d1ca254f59853347aa9865318f5e2711a/manuscript_guard-0.2.584-py3-none-any.whl", hash = "sha256:281c0d4b5811194553b5d74a7fd3be2bdc8ba4025c95ca4c2488fc1cb9f733f9", size = 5272227, upload-time = "2027-01-02T12:32:20.76Z" },
 ]
 
 [package.optional-dependencies]
@@ -91,7 +91,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "manuscript-guard", extras = ["editor"], specifier = "==0.2.583" }]
+requires-dist = [{ name = "manuscript-guard", extras = ["editor"], specifier = "==0.2.584" }]
 
 [[package]]
 name = "pygls"

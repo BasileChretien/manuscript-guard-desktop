@@ -61,6 +61,7 @@ export function TheFolder({ command, audit, held, choose }: Given) {
         </ol>
       )}
       <Files says={t("audit.held.gone")} files={gone.map(from)} />
+      <Files says={t("audit.held.readings")} files={held.readings.map(from)} />
       <Files says={t("audit.held.other")} files={held.other.map(from)} />
       <Files says={t("audit.held.copied")} files={copied.map(shown)} />
       <Left held={held} />

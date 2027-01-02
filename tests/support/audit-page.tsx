@@ -121,6 +121,7 @@ export const FOLDER = "C:/reviews/Review A";
 export const kept = (more: Partial<Held> = {}): Held => ({
   ...({ schema: "manuscript-guard/confidential-told/1" } as object),
   ...{ folder: FOLDER, since: "2026-12-30", unread: null, gone: [], other: [] },
+  readings: [],
   versions: [{ files: ["version-1/theirs.pdf"] }],
   ...more,
 });
@@ -138,7 +139,7 @@ export const REVISED = kept({ versions: [FIRST, SECOND] });
 export const going = (more: Partial<Deletion> = {}): Deletion => ({
   ...({ schema: "manuscript-guard/confidential-deletion/1" } as object),
   ...{ folder: FOLDER, folders: ["version-1"], bytes: 2_500_300, repository: null },
-  ...{ fingerprint: "one", deleted: false, left: [] },
+  ...{ fingerprint: "one", deleted: false, left: [], readings: [] },
   files: [
     { path: "confidential-paper.yaml", size: 300, link: false },
     { path: "version-1/theirs.pdf", size: 2_500_000, link: false },

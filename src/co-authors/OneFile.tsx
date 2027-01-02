@@ -9,10 +9,12 @@ import { Words } from "../respond/Words.tsx";
 import { Lines, Says, When } from "./shared.tsx";
 import {
   ANSWERS,
+  type ApprovalGiven,
   answerIn,
   type Filing,
   type Given,
   isOlder,
+  isOnRecord,
   type Returned,
   toSee,
 } from "./told.ts";
@@ -20,7 +22,7 @@ import {
 /** `isRecorded`: the person has said yes, so nothing in it waits to be looked at. */
 export function OneFile({ of, isRecorded }: { of: Returned; isRecorded: boolean }) {
   const { t } = useTranslation();
-  const { file, answers, counts, comments, screened } = of;
+  const { file, answers, counts, comments, approval, screened } = of;
   const id = useId();
   const see = isRecorded ? [] : toSee(of);
   const odd = answers.filter(({ status }) => answerIn(status) === null).length;
@@ -62,6 +64,7 @@ export function OneFile({ of, isRecorded }: { of: Returned; isRecorded: boolean 
       {comments.map((one) => (
         <Notes key={one.file} of={one} isRecorded={isRecorded} />
       ))}
+      {approval && <Approves of={approval} isRecorded={isRecorded} />}
     </article>
   );
 }
@@ -186,5 +189,32 @@ function Notes({
       {already > 0 && <p>{t("co_authors.notes.already", { count: already })}</p>}
       {reworded.length > 0 && <p>{t("co_authors.notes.reworded", { count: reworded.length })}</p>}
     </>
+  );
+}
+
+const AS_IT_BECAME = {
+  approves: "as_it_is",
+  earlier: "earlier",
+  already: "already",
+  stands: "stands",
+  "not-recorded": "not_recorded",
+} as const satisfies Record<ApprovalGiven["became"], string>;
+
+/** Their approval of the paper. It stands apart, since a yes to what they answered is a yes to it too. */
+function Approves({ of, isRecorded }: { of: ApprovalGiven; isRecorded: boolean }) {
+  const { t } = useTranslation();
+  const { at, became, why } = of;
+  return (
+    <div className="note">
+      <p>
+        <strong>{t("co_authors.approves.title")}</strong> {t("co_authors.approves.given")}{" "}
+        <When at={at} />
+      </p>
+      <p>
+        {t(`co_authors.approves.${AS_IT_BECAME[became]}`)}{" "}
+        {isOnRecord(of) && t(`co_authors.approves.${isRecorded ? "on_record" : "yes"}`)}
+        {why !== null && <EngineText>{why}</EngineText>}
+      </p>
+    </div>
   );
 }

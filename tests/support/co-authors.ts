@@ -3,6 +3,7 @@
 
 import type {
   Approval,
+  ApprovalGiven,
   Given,
   Look,
   Pages,
@@ -107,9 +108,15 @@ export const SOME_ANSWERED: Standing = {
 };
 
 export const APPROVALS: Approval[] = [
-  { name: ADA, state: "approved", approved_on: "2026-12-30" },
-  { name: BLAISE, state: "earlier", approved_on: "2026-12-21" },
-  { name: CLEO, state: "none", approved_on: null },
+  {
+    ...{ name: ADA, state: "approved", approved_on: "2026-12-30" },
+    came_by: {
+      ...{ page: "b3f1c2d4", answered_at: "2026-12-30T18:31:10+09:00" },
+      file_sha256: "c".repeat(64),
+    },
+  },
+  { name: BLAISE, state: "earlier", approved_on: "2026-12-21", came_by: null },
+  { name: CLEO, state: "none", approved_on: null, came_by: null },
 ];
 
 export const PAGES: Pages = {
@@ -143,6 +150,7 @@ export const returned = (more: Partial<Returned> = {}): Returned => {
   return {
     ...{ file: "C:\\back\\answers-ada.json", by: ADA, says_by: ADA },
     ...{ author: true, orcid_differs: false, comments: [], screened: { said: [] } },
+    approval: null,
     page: {
       built_for: ADA,
       built_on: "2026-12-29T18:21:48+09:00",
@@ -154,6 +162,12 @@ export const returned = (more: Partial<Returned> = {}): Returned => {
     counts: countsOf(answers),
   };
 };
+
+/** An approval of the paper, as the engine says it of a file. */
+export const approval = (more: Partial<ApprovalGiven> = {}): ApprovalGiven => ({
+  ...{ at: "2026-12-30T18:31:10+09:00", became: "approves", why: null },
+  ...more,
+});
 
 export const PRINT = "1acbf0747b736a54";
 export const look = (more: Partial<Look> = {}): Look => ({

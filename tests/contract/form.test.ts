@@ -18,9 +18,9 @@ import {
 import { WAITING } from "../../src/commands/stages.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 
-/** What gives the person's yes and is more than a yes: the plan of installs, and the list of what is to be
- * deleted, as they have seen it. */
-const MORE_THAN_A_YES = ["doctor agreed", "confidential agreed"];
+/** What gives the person's yes and is more than a yes: the plan of installs, the list of what is to be
+ * deleted, and what a model on this computer would read, as they have seen it. */
+const MORE_THAN_A_YES = ["doctor agreed", "confidential agreed", "confidential agreed"];
 
 const JUDGE = `
 import contextlib, io, json, sys
@@ -87,6 +87,7 @@ function example({ kind, argument }: Field): Entry {
   if (kind === "switch") return true;
   if (kind === "choice") return argument.enum?.at(-1) ?? "";
   if (kind === "number") return String(Math.max(3, argument.minimum ?? 3));
+  if (kind === "decimal") return "3.5";
   if (kind === "list" && argument.items?.type === "integer") {
     const { minimum = 3 } = argument.items;
     return [String(minimum), String(minimum + 1)];

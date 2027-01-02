@@ -2,31 +2,40 @@
 
 import { useTranslation } from "react-i18next";
 import { EngineText, PersonText } from "../quoted.tsx";
-import type { AiUse, Assisted, Damaged, OnRecord, Purpose } from "./told.ts";
+import {
+  type AiUse,
+  type Assisted,
+  type Damaged,
+  type Kind,
+  type OnRecord,
+  onRecord,
+  type Purpose,
+} from "./told.ts";
 
 export function Records({ told }: { told: AiUse }) {
   const { t } = useTranslation();
   const { kinds, damaged = [], purposes } = told;
-  const some = kinds.filter((one) => one.records.length > 0);
+  const { named, apart } = onRecord(told);
   const none = kinds.filter((one) => one.records.length === 0);
   return (
     <section className="records" aria-labelledby="on-record">
       <h2 id="on-record">{t("ai_use.records.title")}</h2>
       {damaged.length > 0 && <CannotBeRead damaged={damaged} />}
-      {some.length === 0 && damaged.length === 0 && <p>{t("ai_use.records.none")}</p>}
-      {some.map(({ kind, title, records }) => (
-        <section key={kind} aria-labelledby={`kind-${kind}`}>
-          <h3 id={`kind-${kind}`}>
-            <EngineText>{title}</EngineText>
-          </h3>
-          <ul className="on-record">
-            {records.map((one, at) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: one file can hold several, in its order
-              <One key={`${one.record} ${at}`} of={one} purposes={purposes} />
-            ))}
-          </ul>
-        </section>
+      {named.length === 0 && damaged.length === 0 && (
+        <p>{t(apart.length > 0 ? "ai_use.records.none_on_paper" : "ai_use.records.none")}</p>
+      )}
+      {named.map((one) => (
+        <OfKind key={one.kind} of={one} purposes={purposes} heading="h3" />
       ))}
+      {apart.length > 0 && (
+        <section aria-labelledby="records-apart">
+          <h3 id="records-apart">{t("ai_use.records.apart")}</h3>
+          <p>{t("ai_use.records.apart_says")}</p>
+          {apart.map((one) => (
+            <OfKind key={one.kind} of={one} purposes={purposes} heading="h4" />
+          ))}
+        </section>
+      )}
       {none.length > 0 && (
         <details>
           <summary>{t("ai_use.records.empty", { count: none.length })}</summary>
@@ -39,6 +48,30 @@ export function Records({ told }: { told: AiUse }) {
           </ul>
         </details>
       )}
+    </section>
+  );
+}
+
+function OfKind({
+  of: { kind, title, records },
+  purposes,
+  heading: Heading,
+}: {
+  of: Kind;
+  purposes: readonly Purpose[];
+  heading: "h3" | "h4";
+}) {
+  return (
+    <section aria-labelledby={`kind-${kind}`}>
+      <Heading id={`kind-${kind}`}>
+        <EngineText>{title}</EngineText>
+      </Heading>
+      <ul className="on-record">
+        {records.map((one, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: one file can hold several, in its order
+          <One key={`${one.record} ${at}`} of={one} purposes={purposes} />
+        ))}
+      </ul>
     </section>
   );
 }

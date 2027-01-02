@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { CoAuthorsOf, checksIn } from "../../src/co-authors/co-authors.ts";
-import type { Look, Pages, Standing } from "../../src/co-authors/told.ts";
+import { hasNew, type Look, type Pages, type Standing } from "../../src/co-authors/told.ts";
 import type { Capabilities } from "../../src/engine/capabilities.ts";
 import type { Panel } from "../../src/panel/panel.ts";
 import { placedIn, toldOf } from "../../src/panel/told.ts";
@@ -25,6 +25,7 @@ import { Turns } from "../../src/project/turns.ts";
 import {
   ADA,
   APPROVALS,
+  approval,
   BLAISE,
   comment,
   commented,
@@ -111,6 +112,8 @@ interface Page {
   state: string;
   items: { id: string; digest: string; title: string }[];
   paper: { notes: { built_from: string; paragraphs: Record<string, unknown> } };
+  /** What an approval that is given on it is of. */
+  approves?: { of: Record<string, string> };
 }
 function pageOf(name: string): Page {
   const file = made().pages.find(({ by }) => by === name)?.path ?? "";
@@ -179,7 +182,8 @@ test.skipIf(!HAS_PANDOC)(
     expect(one("Cleo Third")?.page).toBeNull();
     // The tests of the page have an engine of their own: what that says, this one says by the same names.
     expect(namesIn(made())).toMatchObject(namesIn(PAGES) as object);
-    expect(namesIn(people.state.approvals)).toMatchObject(namesIn(APPROVALS) as object);
+    const [, ...others] = APPROVALS;
+    expect(namesIn(people.state.approvals)).toMatchObject(namesIn(others) as object);
   },
 );
 
@@ -254,6 +258,65 @@ test.skipIf(!HAS_PANDOC)(
     await people.record();
     expect(people.state.came?.went).toBe("recorded");
     expect(record()).not.toEqual(before);
+  },
+);
+
+/** A file in which its author approves the paper, and answers nothing. */
+function approving(page: Page, change: object = {}): string {
+  const at = "2026-12-28T10:00:00+09:00";
+  return saved(page, "approves", {
+    schema: "manuscript-guard/checking-answers/4",
+    ...{ answers: [], notes: [], approves: { at, of: page.approves?.of } },
+    ...change,
+  });
+}
+const approvalOf = (name: string) => people.state.approvals?.find((each) => each.name === name);
+
+test.skipIf(!HAS_PANDOC)(
+  "an approval that came with a page is shown, and is on record once the person says yes",
+  async () => {
+    await people.bring([approving(pageOf(ADA))]);
+    expect(shown()).toMatchObject({ refused: null, written: false });
+    expect(shown().files[0]?.approval).toMatchObject({ became: "approves", why: null });
+    expect(approvalOf(ADA)).toMatchObject({ state: "none", came_by: null });
+    await people.record();
+    expect(people.state.came).toMatchObject({ went: "recorded", look: { written: true } });
+    expect(approvalOf(ADA)).toMatchObject({ state: "approved", approved_on: "2026-12-28" });
+    // The tests of the page have an engine of their own, which says both by the same names.
+    expect(namesIn(approvalOf(ADA))).toMatchObject(namesIn(APPROVALS[0]) as object);
+    expect(namesIn(shown().files[0]?.approval)).toMatchObject(namesIn(approval()) as object);
+    // The same file again has nothing new.
+    await people.bring([approving(pageOf(ADA))]);
+    expect(shown().files[0]?.approval).toMatchObject({
+      became: "already",
+      why: expect.stringMatching(/\w/),
+    });
+    expect(hasNew(shown())).toBe(false);
+  },
+);
+
+test.skipIf(!HAS_PANDOC)("one from no page made here is not put on record", async () => {
+  await people.bring([approving(pageOf(BLAISE), { bundle: "made elsewhere" })]);
+  expect(shown().files[0]?.approval).toMatchObject({
+    became: "not-recorded",
+    why: expect.stringMatching(/\w/),
+  });
+  expect(hasNew(shown())).toBe(false);
+  expect(approvalOf(BLAISE)).toMatchObject({ state: "none" });
+});
+
+test.skipIf(!HAS_PANDOC)(
+  "one of a version that has changed since goes on record as that, and approves nothing",
+  async () => {
+    const main = path("manuscript/main.md");
+    const text = readFileSync(main);
+    writeFileSync(main, `${text.toString("utf8")}\nOne more sentence.\n`);
+    await people.bring([approving(pageOf(BLAISE))]);
+    expect(shown().files[0]?.approval).toMatchObject({ became: "earlier", why: null });
+    await people.record();
+    expect(people.state.came?.went).toBe("recorded");
+    expect(approvalOf(BLAISE)).toMatchObject({ state: "earlier", approved_on: "2026-12-28" });
+    writeFileSync(main, text);
   },
 );
 
