@@ -285,6 +285,17 @@ test("a model that the statement does not name is listed apart, and it is said w
   expect(screen.getByText("large-latest").closest("section")).not.toBe(apart);
 });
 
+test("a model that read the paper too is not said to have read nothing of it", async () => {
+  const both = { ...APART, records: [{ ...READING, taken: 0 }] };
+  await page({ ...NOTHING_SAID, kinds: [...NOTHING_SAID.kinds, both] });
+  const apart = part("ai_use.records.apart");
+  expect(apart).toHaveTextContent("large-latest (mistral)");
+  expect(screen.getAllByText("large-latest")).toHaveLength(2);
+  // What is said is of the work, since the statement names the model for the other.
+  expect(apart).toHaveTextContent("Nothing of the paper was read for this");
+  expect(apart).not.toHaveTextContent(/these models/i);
+});
+
 test("where such a model is all there is, none worked on the paper, and there is nothing to review", async () => {
   const { answers } = await page(withApart(EMPTY));
   expect(screen.getByText(words("ai_use.records.none_on_paper"))).toBeInTheDocument();
