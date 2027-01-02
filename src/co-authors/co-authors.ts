@@ -1,12 +1,14 @@
 // The co-authors of each paper whose page was opened since the app began: where the checking of each
 // stands, which follows the paper's files, the pages that are made for them, and the files that they sent
 // back. A file is looked at first, which writes nothing. What it says is recorded on the person's own yes,
-// as they were shown it or not at all.
+// as they were shown it or not at all. Their comments are read and answered with the points of the panel's
+// readers (panel.ts), since the engine says and writes both in one way.
 
 import { samePath } from "../commands/paths.ts";
 import type { Capabilities } from "../engine/capabilities.ts";
 import { type Outcome, waitsAfter } from "../engine/client.ts";
 import type { NotDone } from "../panel/models.ts";
+import type { Panel } from "../panel/panel.ts";
 import type { Project } from "../project/project.ts";
 import type { Turns } from "../project/turns.ts";
 import { Store } from "../settings/store.ts";
@@ -35,6 +37,12 @@ export const checksIn = ({ commands }: Pick<Capabilities, "commands">): boolean 
 type Engine = Pick<Turns, "run" | "own">;
 /** The project that is open, whose files the page follows. */
 export type Followed = Pick<Project, "state" | "subscribe">;
+
+/** What reads the comments, and writes what is answered to them. */
+export type Reviews = Pick<
+  Panel,
+  "wrote" | "answers" | "models" | "who" | "readings" | "held" | "busy" | "subscribe"
+>;
 
 /** Files that came back, and what is known of them. */
 export interface Came {
@@ -85,17 +93,21 @@ const UNANSWERED: readonly Outcome["kind"][] = ["late", "lost", "stopped"];
 
 export class CoAuthorsOf extends Store<State> {
   readonly root: string;
+  readonly reviews: Reviews;
   readonly #engine: Engine;
   /** Counts the changes of the files that are to be read, and those that were. */
   readonly #changes = { heard: 0, read: 0 };
   #isFollowing = false;
   #isOn = false;
+  /** Whether there can be other comments than those that were last read. */
+  #isDue = false;
   /** Ends once all that the person asked for is done. One thing goes after another. */
   #last: Promise<void> = Promise.resolve();
 
-  constructor(engine: Engine, root: string) {
+  constructor(engine: Engine, root: string, reviews: Reviews) {
     super(NONE);
     this.#engine = engine;
+    this.reviews = reviews;
     this.root = root;
   }
 
@@ -103,17 +115,20 @@ export class CoAuthorsOf extends Store<State> {
   enter(project: Followed): () => void {
     let heard = project.state.changes;
     this.#isOn = true;
-    const leave = project.subscribe(() => {
+    this.#isDue = true;
+    const unfollow = project.subscribe(() => {
       const { changes, changing } = project.state;
       if (changing || changes === heard) return;
       heard = changes;
       this.#changes.heard += 1;
       void this.#follow();
     });
+    const { wrote, answers } = this.reviews;
+    const leaves = [unfollow, ...[wrote, answers].map((one) => one.subscribe(this.#readComments))];
     void this.look();
     return () => {
       this.#isOn = false;
-      leave();
+      for (const leave of leaves) leave();
       // The person was led to the tool for it, or has left it.
       this.become({ word: null });
     };
@@ -122,6 +137,7 @@ export class CoAuthorsOf extends Store<State> {
   /** Reads where they stand, since the person came or asked. */
   readonly look = async (): Promise<void> => {
     if (this.state.doing) return;
+    this.#isDue = true;
     await this.#next("reading", async () => this.become(await this.#read("run")));
   };
 
@@ -192,6 +208,7 @@ export class CoAuthorsOf extends Store<State> {
     await this.#next("recording", async () => {
       const done = await this.#run("run", CHECKER, { ...importOf(files), agreed });
       this.become({ doing: "answered" });
+      this.#isDue = true;
       const then = cameOf(came, done);
       if (this.state.came?.files === files) this.become({ came: then });
       this.become(await this.#read("run"));
@@ -208,10 +225,33 @@ export class CoAuthorsOf extends Store<State> {
   #next(doing: Doing, work: () => Promise<void>): Promise<void> {
     this.become({ doing });
     const done = this.#last.then(work).then(() => {
-      if (this.#last === done) this.become({ doing: null });
+      if (this.#last !== done) return;
+      this.become({ doing: null });
+      this.#readComments();
     });
     this.#last = done;
     return done;
+  }
+
+  /** Has the comments read where that is due, or where those of another paper were read since, once
+   * nothing else that was asked for is at work. */
+  readonly #readComments = (): void => {
+    const { wrote, answers } = this.reviews;
+    if (!this.#isOn || this.state.doing || wrote.busy || answers.busy) return;
+    if (!this.#isDue && wrote.state.folder === this.root) return;
+    this.#isDue = false;
+    void wrote.look(this.root);
+  };
+
+  /** The same after a change of the files. Nobody asked for it, so it holds nothing up where it can. */
+  #followComments(): void {
+    const { wrote, answers } = this.reviews;
+    if (!wrote.busy && !answers.busy && wrote.state.folder === this.root) {
+      void wrote.again(this.root);
+      return;
+    }
+    this.#isDue = true;
+    this.#readComments();
   }
 
   /** Reads it again after a change of the files, which nobody asked for. */
@@ -225,6 +265,7 @@ export class CoAuthorsOf extends Store<State> {
       if (now === null) continue;
       this.#changes.read = heard;
       this.become(now);
+      this.#followComments();
     }
     this.#isFollowing = false;
   }
@@ -292,19 +333,21 @@ function cameOf(came: Came, done: NotDone): Came {
 
 export class CoAuthors {
   readonly #engine: Engine;
+  readonly #reviews: Reviews;
   #all: readonly CoAuthorsOf[] = [];
   /** The paper whose co-authors the person is at, to whom what is dropped on the window goes. */
   here: CoAuthorsOf | null = null;
 
-  constructor(engine: Engine) {
+  constructor(engine: Engine, reviews: Reviews) {
     this.#engine = engine;
+    this.#reviews = reviews;
   }
 
   /** Those of the paper in this folder, the same as long as the app runs. */
   of(root: string): CoAuthorsOf {
     const known = this.#all.find((one) => samePath(one.root, root));
     if (known) return known;
-    const made = new CoAuthorsOf(this.#engine, root);
+    const made = new CoAuthorsOf(this.#engine, root, this.#reviews);
     this.#all = [...this.#all, made];
     return made;
   }

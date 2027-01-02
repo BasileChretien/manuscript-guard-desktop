@@ -210,5 +210,6 @@ export const TOLD: Told & { schema: string } = {
   rounds_complete: 0,
   not_printed: null,
   rounds: [FIRST, SECOND],
+  comments: [],
   findings: [found("rounds-outstanding", "0 of 2 review round(s) complete", "fail")],
 };

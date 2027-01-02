@@ -15,6 +15,7 @@ import { Rounds } from "../../src/respond/rounds.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { noLetters } from "./letters.ts";
+import { panelOf } from "./panel-answers.ts";
 import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
 
 /** A command that takes a paper, a stage and a flag. */
@@ -173,10 +174,11 @@ export const AI_USES = new AiUses({
   own: () => assert.fail("no test here looks at how AI was used"),
 });
 /** Of a test in which nobody looks at the co-authors. */
-export const CO_AUTHORS = new CoAuthors({
+const NO_CO_AUTHOR = {
   run: () => assert.fail("no test here asks a co-author"),
   own: () => assert.fail("no test here looks at where a co-author stands"),
-});
+};
+export const CO_AUTHORS = new CoAuthors(NO_CO_AUTHOR, panelOf(NO_CO_AUTHOR));
 /** Of a test in which no reviewer is answered. */
 export const ROUNDS = new Rounds(
   {
