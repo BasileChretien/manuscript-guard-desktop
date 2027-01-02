@@ -1,7 +1,7 @@
 // The line of the pack: whether there is one and of which version of the paper, the button that has it
 // made, how that goes, and what is in it.
 
-import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { IMPORT } from "../build/After.tsx";
@@ -9,12 +9,14 @@ import { useStep, Web } from "../build/BuildScreen.tsx";
 import { NotAllSaved, useSavedFirst } from "../build/saved-first.tsx";
 import { askedOf } from "../commands/effects.ts";
 import { OnOff } from "../commands/FieldInput.tsx";
+import { Doing } from "../commands/InUse.tsx";
 import { samePath } from "../commands/paths.ts";
 import { RunView } from "../commands/RunView.tsx";
-import { placed } from "../findings/findings.ts";
+import { Not } from "../panel/NotRun.tsx";
 import { Question } from "../question.tsx";
 import { EngineText, OutsideText } from "../quoted.tsx";
 import { AfterPack } from "./AfterPack.tsx";
+import { InPack } from "./InPack.tsx";
 import {
   asShown,
   givenFor,
@@ -22,10 +24,12 @@ import {
   make,
   STEPS,
   type Standing,
+  saidOf,
   standing,
   wentHow,
 } from "./pack.ts";
 import type { SendGiven } from "./SendScreen.tsx";
+import type { Pack, PackOf } from "./there.ts";
 
 export function PackLine({
   submit,
@@ -36,10 +40,12 @@ export function PackLine({
   root,
   write,
   open,
-}: SendGiven) {
+  there,
+}: SendGiven & { there: PackOf }) {
   const { t } = useTranslation();
   const id = useId();
   const state = useSyncExternalStore(project.subscribe, () => project.state);
+  const found = useSyncExternalStore(there.subscribe, () => there.state);
   useSyncExternalStore(desk.subscribe, () => desk.state);
   const last = desk.of(submit).run;
   const run = last && samePath(last.folder, root) ? last : null;
@@ -48,11 +54,19 @@ export function PackLine({
   const [asking, setAsking] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const step = useStepOfPack();
-  const stands = standing(run, state);
+  const stands = standing(run, found);
+  const isMaking = run?.kind === "running";
+  const pack = isMaking ? null : (found.told?.pack ?? null);
+  useEffect(() => there.enter(project), [there, project]);
+  useEffect(() => {
+    // What another program did to the folder of a pack is no change of the project's files.
+    globalThis.addEventListener("focus", there.again);
+    return () => globalThis.removeEventListener("focus", there.again);
+  }, [there]);
   const web = (live: boolean) =>
     askedOf(submit, givenFor(live))?.effects.map(({ says }) => says) ?? [];
   const start = async (live: boolean) => {
-    if (await save()) await make(desk, project, submit, root, live);
+    if (await save()) await make(desk, project, there, submit, root, live);
   };
   const begin = (event: FormEvent) => {
     event.preventDefault();
@@ -66,27 +80,29 @@ export function PackLine({
     void start(false);
   };
   const went = run && wentHow(run);
-  const isOld = stands.kind === "old";
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>{t("send.pack.title")}</h2>
-      <Stands stands={stands} root={root} />
+      <Stands stands={stands} pack={pack} waitsFor={isMaking ? run.waitsFor : found.waitsFor} />
       {state.unwatched !== null && (
         <p className="note">
-          {t("project.faults.not-watched")} <OutsideText>{state.unwatched}</OutsideText>
+          {t("send.pack.unwatched")} <OutsideText>{state.unwatched}</OutsideText>
         </p>
       )}
-      {(state.unwatched !== null || stands.kind === "unsure") && (
-        <div className="buttons">
-          <Button
-            className="quiet-button"
-            onPress={() => project.look()}
-            aria-disabled={state.doing !== null}
-          >
-            {t("project.look")}
-          </Button>
-        </div>
-      )}
+      <div className="buttons">
+        <Button
+          className="quiet-button"
+          onPress={() => {
+            if (!isMaking) void there.look();
+          }}
+          aria-disabled={isMaking || found.doing !== null}
+        >
+          {t("send.pack.look")}
+        </Button>
+      </div>
+      {/* While one is made, the engine refuses to look. It is asked again after it. */}
+      {!isMaking && found.failed && <Not title={t("send.pack.failed")} done={found.failed} />}
+      {pack && found.told && <InPack {...{ pack, root, documents }} there={found.told} />}
       <p>{t("send.pack.says")}</p>
       <p>{t("send.pack.replaces")}</p>
       <Web says={t("build.web")} all={web(false)} />
@@ -117,7 +133,7 @@ export function PackLine({
         open={open}
         own={{
           step,
-          ended: went && t(`send.pack.went.${went === "made" && isOld ? "old" : went}`),
+          ended: went && t(`send.pack.went.${saidOf(went, stands.kind)}`),
           verdict: run && isApart(run) ? t("send.pack.apart") : null,
           after: run && (
             <AfterPack
@@ -147,27 +163,36 @@ export function PackLine({
   );
 }
 
+interface StandsGiven {
+  stands: Standing;
+  pack: Pack | null;
+  /** The command of an agent that what runs waits for, where it does. */
+  waitsFor: string | null;
+}
+
 /** Whether the line is done, in a word or two, and what is known of the pack. */
-function Stands({ stands, root }: { stands: Standing; root: string }) {
+function Stands({ stands, pack, waitsFor }: StandsGiven) {
   const { t } = useTranslation();
-  const folder = "folder" in stands ? stands.folder : null;
+  // The button makes one of the most common kind. Where that is another, the engine says what to do.
+  const again = pack?.again;
+  const isApart =
+    again !== undefined && (again.values === null || Object.keys(again.values).length > 0);
+  const says = t(`send.pack.stands.${stands.kind}`);
+  // Nobody is told to make one again that is as it has to be, or may be.
+  const isToDo = stands.kind !== "done" && stands.kind !== "looking";
+  const isWaiting = waitsFor !== null && (stands.kind === "looking" || stands.kind === "making");
   return (
     <div role="status">
       <p>
         <span className="chip" data-stands={stands.kind}>
-          {t(`send.pack.is.${stands.kind}`)}
+          {t(isWaiting ? "tools.waiting" : `send.pack.is.${stands.kind}`)}
         </span>{" "}
-        {t(`send.pack.stands.${stands.kind}`)}{" "}
-        {stands.kind === "old" && <EngineText>{stands.says}</EngineText>}
+        {isWaiting ? <Doing says={says} waitsFor={waitsFor} /> : says}{" "}
+        {"all" in stands && <EngineText>{stands.all.join(", ")}</EngineText>}
       </p>
-      {stands.kind === "old" && stands.hint !== null && (
+      {isApart && (
         <p>
-          {t("findings.hint")} <EngineText>{stands.hint}</EngineText>
-        </p>
-      )}
-      {folder !== null && (
-        <p>
-          {t("send.pack.where")} <EngineText>{placed(folder, root)}</EngineText>
+          {t(isToDo ? "findings.hint" : "send.pack.again")} <EngineText>{again.says}</EngineText>
         </p>
       )}
     </div>

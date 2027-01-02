@@ -16,6 +16,7 @@ import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Assents } from "../../src/send/assents.ts";
+import { Packs } from "../../src/send/there.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { NOTHING_SAID, READING } from "../support/ai-use.ts";
 import { ASSISTANT, ended, SENDING } from "../support/assistant.ts";
@@ -122,6 +123,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
       assents={new Assents(turns)}
+      packs={new Packs(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}

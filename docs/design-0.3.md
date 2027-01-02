@@ -250,8 +250,18 @@ Word file. (R14)
 the title page, who did what, the declarations, the checklist, the figures, the letter, the answers to
 reviewers when there are some, and the list of them all. It says what is not there and why. "Show the
 folder" opens it. **The app does not send it to the journal.** The person does that, on the journal's site.
-If the text changes afterwards, the page says that the pack is of an earlier version; today nothing says
-so. (`submit`, R15)
+If the text changes afterwards, the page says that the pack is of an earlier version. (`submit`, R15)
+
+**As built (2027-01-01).** What the page says of the pack is what the engine finds in its folder
+(`submit --made`), whoever made it and when, and never what the app remembers of its own last run: the folder
+can have been deleted since, or the pack made again in another program without its checks. It is asked as the
+person comes, as they come back to the window, as a file of the paper changes, and once a pack was asked for.
+A pack is "Done" where its checks passed, it is for this submission, no file of it is gone and the engine
+finds no change in the paper since. Anything else says what is the matter, and what cannot be told is said so. One thing
+the app does remember: a pack this page had made, and that the engine said not to send, is not "Done" until the
+page has another made, or the engine finds none there. How the last one went is said beside that, and never
+against it. While an agent's tool is at work in the paper, the page says that it has not looked yet, or not begun to
+make one, and which command it waits for.
 
 **6. Data and code.** Where the journal asks for them in a repository, the app makes the file to deposit,
 and shows what is in it, what is left out and why. The person puts it on the repository's site, and types
@@ -272,15 +282,12 @@ data's custodian for a provider. The person says who they are, may say why, and 
 engine refuses anybody else, as was tried. (`sign`, R13)
 
 **The limit, said on the page.** The app cannot know who is at the keyboard. An approval says who pressed
-the button here, not that they read. So the page says: "Press only for yourself." An approval that came by
-e-mail is still one, and the pack can be made without it.
+the button here, not that they read. So the page says: "Press only for yourself", and nobody is chosen when
+somebody comes to it. An approval that came by e-mail is still one, and the pack can be made without it.
 
 **As built (2027-01-01).** The engine says of each document which version of the paper it was made from, and
 not its day, so the page says the version. It offers no document of an earlier version, and nobody can
-approve by one. An old document that no build makes again, as the supplement of a paper that has none any
-more, would hold that up for good, since the engine lists it all the same: the page names it and says to
-move it away. Two authors with one e-mail address have one file in the engine, so neither can approve until
-each has their own. The page shows the title page, who did what and the declarations beside the document, since an
+approve by one. The page shows the title page, who did what and the declarations beside the document, since an
 approval is of those too. What the engine leaves out of its list of sign-offs is named under it, so that an
 empty list does not say that nothing is left to sign.
 

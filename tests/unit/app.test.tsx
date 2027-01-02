@@ -27,6 +27,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   THEIR_FOLDER,
@@ -78,6 +79,7 @@ async function drawn(name: keyof typeof STATES) {
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

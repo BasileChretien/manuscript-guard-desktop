@@ -15,6 +15,7 @@ import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Assents } from "../../src/send/assents.ts";
+import { Packs } from "../../src/send/there.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "../support/assistant.ts";
 import {
@@ -115,6 +116,7 @@ async function ready(document: unknown = CAPABLE) {
       aiUses={new AiUses(turns)}
       coAuthors={CO_AUTHORS}
       assents={new Assents(turns)}
+      packs={new Packs(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

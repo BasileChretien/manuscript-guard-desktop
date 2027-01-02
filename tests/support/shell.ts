@@ -13,6 +13,7 @@ import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { Assents } from "../../src/send/assents.ts";
+import { Packs } from "../../src/send/there.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
 import { noLetters } from "./letters.ts";
@@ -171,12 +172,20 @@ export const BUILDS = new Builds(
 /** Of a test in which nobody looks at how AI was used. */
 export const AI_USES = new AiUses({
   run: () => assert.fail("no test here declares how AI was used"),
-  own: () => assert.fail("no test here looks at how AI was used"),
+  look: () => assert.fail("no test here looks at how AI was used"),
+  own: () => assert.fail("no test here looks at how AI was used again"),
 });
 /** Of a test in which nobody approves or signs. */
 export const ASSENTS = new Assents({
   run: () => assert.fail("no test here approves or signs anything"),
-  own: () => assert.fail("no test here looks at who approved"),
+  look: () => assert.fail("no test here looks at who approved"),
+  own: () => assert.fail("no test here looks at who approved again"),
+});
+/** Of a test in which nobody comes to a pack. */
+export const PACKS = new Packs({
+  run: () => assert.fail("no test here has a pack made"),
+  look: () => assert.fail("no test here looks at a pack"),
+  own: () => assert.fail("no test here looks at a pack again"),
 });
 
 /** Of a test in which nobody looks at the co-authors. */

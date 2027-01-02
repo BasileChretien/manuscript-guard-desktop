@@ -1,5 +1,6 @@
-// What the engine's `submit --json` says of a submission pack, for the tests of the page that has one
-// made. The contract test holds its fields to the engine's schema.
+// What the engine's `submit --json` says of a submission pack, and its `submit --made --json` of the one
+// that is there, for the tests of the page that has one made. The contract test holds their fields to the
+// engine's schemas.
 
 import { command, DOCUMENT } from "./shell.ts";
 
@@ -29,6 +30,7 @@ export const CAPABLE = {
         offline: flag("--offline"),
         skip_checks: flag("--skip-checks"),
         json: flag("--json"),
+        made: flag("--made"),
       }),
       effects: [
         sends("It downloads a filter from GitHub.", [{ argument: "offline" }]),
@@ -70,7 +72,15 @@ export const FILES = [
 export const said = (otherwise: object = {}) => ({
   ...{ ok: true, stage: "submission", mode: "offline", mode_why: null },
   ...{ pack: { folder: PACK, checked: true, files: FILES }, earlier_pack: null },
-  ...{ not_packed: [], before_sending: [], kept: [], error: null, counts: {}, findings: [] },
+  ...{
+    emptied: false,
+    not_packed: [],
+    before_sending: [],
+    kept: [],
+    error: null,
+    counts: {},
+    findings: [],
+  },
   ...otherwise,
 });
 
@@ -95,10 +105,31 @@ export const REFUSED = stopped(
   { findings: [FINDING] },
 );
 
-/** What a check finds of a pack that was made before the paper changed. */
-export const STALE = {
-  ...{ gate: "G1", code: "pack-stale", severity: "info", key: "G1|pack-stale|~1|-" },
-  message: "the submission pack is of an earlier version: what has changed since is the text",
-  path: `${PACK}\\MANIFEST.yaml`,
-  hint: "`manuscript-guard submit --latex` makes it again, in place of this one",
-};
+/** A file of the pack that is there, and what became of it. */
+export const put = (name: string, kind: string | null, since = "as-made") => ({
+  ...packed(name, kind ?? ""),
+  ...{ kind, since },
+});
+
+/** What is there: a pack that passed its checks and is of the paper as it is, but for what a test says. */
+export const there = (pack: object = {}, otherwise: object = {}) => ({
+  ...{ schema: "manuscript-guard/submit-made/1", tool_version: "0.2.584", folder: PACK },
+  state: "made",
+  pack: {
+    ...{ made_on: "2027-01-04", checked: true, journal: "thorax", this_submission: true },
+    ...{ version: "current", changed: [], not_compared: [] },
+    files: FILES.map(({ name, kind }) => put(name, kind)),
+    again: { says: "`manuscript-guard submit` makes it again", values: {} },
+    ...pack,
+  },
+  ...{ unlisted: [], findings: [] },
+  ...otherwise,
+});
+
+/** No pack: nothing, a part of one, or what nobody can read. */
+export const without = (state: "none" | "part" | "unread", unlisted: string[] = []) =>
+  there({}, { state, pack: null, unlisted });
+
+/** What has changed in the paper since a pack was made. */
+export const TEXT = "the manuscript's text";
+export const EARLIER = there({ version: "earlier", changed: [TEXT] });

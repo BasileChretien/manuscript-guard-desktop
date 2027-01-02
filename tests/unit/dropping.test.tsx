@@ -31,6 +31,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -113,6 +114,7 @@ async function ready({
       aiUses={AI_USES}
       coAuthors={coAuthors}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

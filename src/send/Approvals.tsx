@@ -31,11 +31,10 @@ export function Approvals({ assents, state, documents, build }: Given) {
       {told && told.authors.length > 0 && (
         <>
           <ul aria-label={t("send.assent.approvals.authors")} className="assent-list">
-            {told.authors.map((one, at) => {
-              const isAlone = !sharesFile(one, told.authors);
+            {told.authors.map((one, at) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: two whom authors.yaml does not tell apart have one file
-              return <OfAuthor key={`${one.file} ${at}`} author={one} isAlone={isAlone} />;
-            })}
+              <OfAuthor key={`${one.file} ${at}`} author={one} />
+            ))}
           </ul>
           {told.authors.some(isLeft) && (
             <Approve {...{ assents, state, documents, build, told, root: assents.root }} />
@@ -49,11 +48,6 @@ export function Approvals({ assents, state, documents, build }: Given) {
 
 const isLeft = ({ state }: Author): boolean => state !== "approved";
 
-/** Whether the engine keeps another author's approval in the same file, so that one would take the place of
- * the other. */
-const sharesFile = (author: Author, all: readonly Author[]): boolean =>
-  all.filter(({ file }) => file === author.file).length > 1;
-
 const isOld = ({ version }: Built): boolean => version === "earlier";
 
 /** Whether the manuscript itself is there, and can be of this version. */
@@ -65,7 +59,7 @@ const hasManuscript = (documents: readonly Built[]): boolean =>
 const canBeRead = (documents: readonly Built[]): boolean =>
   hasManuscript(documents) && !documents.some(isOld);
 
-function OfAuthor({ author, isAlone }: { author: Author; isAlone: boolean }) {
+function OfAuthor({ author }: { author: Author }) {
   const { t } = useTranslation();
   const { name, as, state, approved_on: on, note, findings } = author;
   const isTheirs = state === "approved" || state === "earlier";
@@ -96,7 +90,6 @@ function OfAuthor({ author, isAlone }: { author: Author; isAlone: boolean }) {
           </p>
         ))}
       {as === null && isLeft(author) && <p>{t("send.assent.approvals.unnamed")}</p>}
-      {as !== null && isLeft(author) && !isAlone && <p>{t("send.assent.approvals.shared")}</p>}
     </li>
   );
 }
@@ -112,7 +105,6 @@ function Approve({
   const { t } = useTranslation();
   const { refused, press } = usePressed();
   const canRead = canBeRead(told.documents);
-  // The engine lists what a build once made and none makes now, as the supplement of a paper without one.
   const isBuilt = hasManuscript(told.documents);
   return (
     <>
@@ -126,17 +118,6 @@ function Approve({
               </strong>{" "}
               {t(`send.assent.approvals.version.${version}`)}
             </p>
-            {version === "earlier" && isBuilt && (
-              <>
-                <p>{t("send.assent.approvals.left")}</p>
-                <Button
-                  className="quiet-button"
-                  onPress={() => void press(documents.show, pathOf(root, file))}
-                >
-                  {t("build.show", { name: calledIn(file) })}
-                </Button>
-              </>
-            )}
             {version !== "earlier" && (
               <Button
                 className="quiet-button"
@@ -164,7 +145,7 @@ function Approve({
           {...{ assents, state }}
           of={APPROVAL}
           called={t("send.assent.approvals.give")}
-          who={told.authors.filter((one) => isLeft(one) && !sharesFile(one, told.authors))}
+          who={told.authors.filter(isLeft)}
           button={t("send.assent.approvals.button")}
         />
       )}

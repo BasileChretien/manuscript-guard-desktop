@@ -383,6 +383,17 @@ test("the line is done once every author approved and all is signed, and no soon
   expect(await stands({ ...NOBODY, authors: [] }, NONE_TO_SIGN)).toMatchObject({ kind: "left" });
 });
 
+test("nothing is done while an agent's tool is at work, and what is given says beside its button that it waits", async () => {
+  const { state } = (await read(ALL, NONE_TO_SIGN)).assents;
+  const waiting = { kind: "waiting", waitsFor: "bind" };
+  for (const doing of [null, "reading"] as const) {
+    expect(standingOf({ ...state, doing, waitsFor: "bind" })).toEqual(waiting);
+  }
+  expect(standingOf({ ...state, doing: "writing", waitsFor: "bind" })).toMatchObject({
+    kind: "done",
+  });
+});
+
 test("before the engine has said both, nothing is said to be done", async () => {
   const { turns, ends } = engine();
   const assents = new Assents(turns).of(ROOT);

@@ -34,14 +34,20 @@ export const shown = (path: string): string =>
 export const shownIn = (folder: string, file: string): string =>
   OF_WINDOWS.test(folder) ? file.replaceAll("/", "\\") : file;
 
-/** Whether two paths are written for the same folder. Windows takes capitals and small letters for the
- * same. */
-export function samePath(one: string, other: string): boolean {
-  const plain = (path: string) => {
-    const bare = shown(path).replace(/(?<=.)[\\/]+$/, "");
-    return OF_WINDOWS.test(path) ? bare.toLowerCase() : bare;
-  };
-  return plain(one) === plain(other);
+/** A path as it can be held to another. Windows takes capitals and small letters for the same. */
+function plain(path: string): string {
+  const bare = shown(path).replace(/(?<=.)[\\/]+$/, "");
+  return OF_WINDOWS.test(path) ? bare.toLowerCase() : bare;
+}
+
+/** Whether two paths are written for the same folder. */
+export const samePath = (one: string, other: string): boolean => plain(one) === plain(other);
+
+/** Whether a path is written for this folder, or for something in it. */
+export function isWithin(path: string, folder: string): boolean {
+  const slash = OF_WINDOWS.test(folder) ? "\\" : "/";
+  const whole = plain(folder);
+  return plain(path) === whole || plain(path).startsWith(whole === slash ? whole : whole + slash);
 }
 
 /** What a file or a folder is called. */

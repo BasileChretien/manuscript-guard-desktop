@@ -134,13 +134,13 @@ export function engine() {
     jobs.at(-1)?.end(how, said);
     return settled();
   };
-  return { jobs, ends, turns: { run: start(false), own: start(true) } };
+  return { jobs, ends, turns: { run: start(false), look: start(false), own: start(true) } };
 }
 
 /** The project that is open, whose files change when the test says so. */
 export function project() {
   const watchers = new Set<() => void>();
-  let state = { changes: 0, changing: false } as ProjectState;
+  let state = { changes: 0, own: 0, changing: false } as ProjectState;
   return {
     get state() {
       return state;

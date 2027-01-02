@@ -1,5 +1,6 @@
 // The pack that the page "Send it" has made, against the pinned engine: what the page gives by name is
-// there, it reads what `submit --json` says, and an old pack is not taken for one of the paper as it is.
+// there, it reads what `submit --json` says of how it went and `submit --made --json` of the one that is
+// there, and an old pack is not taken for one of the paper as it is.
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -20,22 +21,13 @@ import { Desk } from "../../src/commands/desk.ts";
 import { askedOf } from "../../src/commands/effects.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
-import { readReport } from "../../src/findings/findings.ts";
-import { CLOSED } from "../../src/project/project.ts";
-import {
-  givenFor,
-  KNOWN,
-  make,
-  paperOf,
-  STALE,
-  standing,
-  toldOf,
-  wentHow,
-} from "../../src/send/pack.ts";
-import { KINDS } from "../../src/send/told.ts";
+import { Turns } from "../../src/project/turns.ts";
+import { Assents } from "../../src/send/assents.ts";
+import { givenFor, KNOWN, make, paperOf, standing, toldOf, wentHow } from "../../src/send/pack.ts";
+import { foundOf, KINDS, LOOK, PackOf } from "../../src/send/there.ts";
 import { HAS_PANDOC } from "../support/pandoc.ts";
 import { readyPaper, SENTENCE } from "../support/ready-paper.ts";
-import { packed, said } from "../support/send.ts";
+import { EARLIER, packed, said, TEXT, there } from "../support/send.ts";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文 2-")));
 const text = join(root, "manuscript", "main.md");
@@ -66,12 +58,13 @@ afterAll(async () => {
 async function pack() {
   const steps: string[] = [];
   const project = { built: vi.fn() };
+  const renewed = { renew: vi.fn() };
   const desk = new Desk(engine.client);
   const stop = desk.subscribe(() => {
     const step = desk.of(command).run?.step?.step;
     if (step && steps.at(-1) !== step) steps.push(step);
   });
-  await make(desk, project, command, root, false);
+  await make(desk, project, renewed, command, root, false);
   stop();
   const { run } = desk.of(command);
   const told = run && toldOf(run);
@@ -79,16 +72,12 @@ async function pack() {
   return { run, told, went: wentHow(run), steps, project };
 }
 
-/** What a check of the project finds now, as the app has it then. */
-async function checked() {
-  const { ended } = engine.client.run(
-    { command: "check", values: { json: true }, folder: root },
-    () => {},
-  );
-  const outcome = await ended;
-  const report = readReport(outcome.kind === "done" ? outcome.json : null);
-  if (!report) throw new Error(`the project cannot be checked: ${JSON.stringify(outcome)}`);
-  return { ...CLOSED, folder: root, report };
+/** Which pack is there, as the page asks it. */
+async function found() {
+  const pack = new PackOf(new Turns(engine.client), root);
+  await pack.look();
+  if (!pack.state.told) throw new Error(`it cannot be read: ${JSON.stringify(pack.state)}`);
+  return pack.state;
 }
 
 /** Each file in the folder of the pack, by its name there. */
@@ -108,6 +97,9 @@ test("the engine takes what the page gives it by name, and a yes is asked for wh
   const live = askedOf(command, givenFor(true));
   expect(live?.unsaid).toEqual([]);
   expect(live?.effects.map((one) => one.kind)).toEqual(["sends", "sends"]);
+  // To look at the one that is there is no act, and nothing is sent for it.
+  expect(switches.map((one) => one.name)).toEqual(expect.arrayContaining(Object.keys(LOOK)));
+  expect(askedOf(command, LOOK)).toBeNull();
 });
 
 test("the app has a word for each kind of file, and its tests say what the engine's schema does", () => {
@@ -118,8 +110,30 @@ test("the app has a word for each kind of file, and its tests say what the engin
   expect(Object.keys(said().pack).toSorted()).toEqual($defs.pack?.required?.toSorted());
 });
 
-test("the engine knows the finding by which the page tells an old pack", () => {
-  expect(document.codes.map((one) => one.code)).toContain(STALE);
+test("its tests say what the engine's schema does of the pack that is there", () => {
+  const made = document.output_schemas["submit-made.schema.json"] as Schema;
+  const { pack, file } = made.$defs;
+  const sorted = (one: object) => Object.keys(one).toSorted();
+  const one = there();
+  expect(sorted(one)).toEqual(made.required.toSorted());
+  expect(sorted(one.pack)).toEqual(pack?.required?.toSorted());
+  expect(sorted(one.pack.files[0] ?? {})).toEqual(file?.required?.toSorted());
+  const again = pack?.properties?.again as { required?: string[] } | undefined;
+  expect(sorted(one.pack.again)).toEqual(again?.required?.toSorted());
+});
+
+test("the lines of the page are read side by side, and neither is refused for the other", async () => {
+  const turns = new Turns(engine.client);
+  const assents = new Assents(turns).of(root);
+  const one = new PackOf(turns, root);
+  const looks = [assents.look(), one.look()];
+  // Nor is what the person presses meanwhile.
+  const { ended } = turns.run({ command: "submit", values: LOOK, folder: root }, () => {});
+  await Promise.all(looks);
+  const { approvals, signOffs } = assents.state;
+  expect([approvals.failed, signOffs.failed, one.state.failed]).toEqual([null, null, null]);
+  expect(one.state.told?.state).toBe("none");
+  expect(await ended).toMatchObject({ kind: "done" });
 });
 
 test("a rule that is broken makes no pack, and the page says which", async () => {
@@ -135,7 +149,7 @@ test("a rule that is broken makes no pack, and the page says which", async () =>
   expect(report?.findings.map((one) => `${one.severity} ${one.code}`)).toContain(
     "fail unclassified-number",
   );
-  expect(standing(run, await checked())).toEqual({ kind: "none" });
+  expect(standing(run, await found())).toEqual({ kind: "none" });
   expect(project.built).not.toHaveBeenCalled();
 });
 
@@ -144,31 +158,44 @@ test.skipIf(!HAS_PANDOC)(
   async () => {
     const { run, told, went, steps, project } = await pack();
     expect(went, JSON.stringify(told)).toBe("made");
+    const now = await found();
+    expect(standing(run, now)).toEqual({ kind: "done" });
     // Its list of files is the folder's.
-    expect(told.pack?.files.map((one) => one.name).toSorted()).toEqual(inFolder());
-    expect(told.pack?.folder).toBe(folder);
-    expect(told.pack?.files.every((one) => one.kind !== null)).toBe(true);
-    expect(paperOf(told.pack)).toBe(join(folder, "manuscript.docx"));
+    const { pack: made = null, folder: where, unlisted } = now.told ?? {};
+    expect(made?.files.map((one) => one.name).toSorted()).toEqual(inFolder());
+    expect(made?.files.every((one) => one.kind !== null && one.since === "as-made")).toBe(true);
+    expect(where).toBe(folder);
+    expect(unlisted).toEqual([]);
+    expect(paperOf(made)).toBe(join(folder, "manuscript.docx"));
     expect(steps).toEqual(["check", "write", "look-over", "pack"]);
     // An author's approval and the covering letter are a person's, and are said.
     expect(told.before.join()).toMatch(/Ada Example has not approved.*covering letter/);
     expect(project.built).toHaveBeenCalledExactlyOnceWith(root);
-    expect(standing(run, await checked())).toEqual({ kind: "done" });
 
     change(SENTENCE, "They are not very old.");
-    const old = {
-      ...{ kind: "old", says: expect.stringMatching(/the manuscript's text/), folder },
-      hint: expect.stringMatching(/makes it again, in place of this one/),
-    };
-    expect(standing(run, await checked())).toEqual(old);
+    const earlier = await found();
+    const [part] = EARLIER.pack.changed;
+    expect(part).toBe(TEXT);
+    expect(standing(run, earlier)).toEqual({ kind: "old", all: [part] });
+    // That it is old is the one thing the engine finds of it, and the line says it.
+    expect(earlier.told?.findings).toHaveLength(1);
+    expect(earlier.told && foundOf(earlier.told)).toEqual([]);
+    expect(earlier.told?.pack?.again.values).toEqual({});
     // Nobody has read it since, so that none is made, and the one of before is still there.
     const refused = await pack();
-    expect(refused.went).toBe("not");
+    expect(refused.went).toBe("kept");
     expect(refused.told.earlier).toBe(folder);
-    expect(standing(refused.run, await checked())).toEqual(old);
+    expect(standing(refused.run, await found())).toEqual({ kind: "old", all: [part] });
     // And as it was, it is of this paper again.
     change("They are not very old.", SENTENCE);
-    expect(standing(run, await checked())).toEqual({ kind: "done" });
+    expect(standing(run, await found())).toEqual({ kind: "done" });
+
+    // What another program does to its folder is seen, and the app's own last run says nothing of it.
+    rmSync(join(folder, "title-page.md"));
+    writeFileSync(join(folder, "notes.txt"), "To the editor");
+    const less = await found();
+    expect(standing(run, less)).toEqual({ kind: "lacking", all: ["title-page.md"] });
+    expect(less.told?.unlisted).toEqual(["notes.txt"]);
 
     // Windows takes no folder away in which a program works, and the files in it are gone by then.
     if (process.platform !== "win32") return;
@@ -176,16 +203,16 @@ test.skipIf(!HAS_PANDOC)(
     try {
       await once(works, "spawn");
       const failed = await pack();
-      expect(failed.went).toBe("not");
+      expect(failed.went).toBe("gone");
       expect(failed.told.error).toMatch(/PermissionError/);
       expect(readdirSync(folder)).toEqual([]);
-      expect(standing(failed.run, await checked())).toEqual({ kind: "part" });
+      expect(standing(failed.run, await found())).toEqual({ kind: "none" });
     } finally {
       const gone = once(works, "exit");
       works.kill();
       await gone;
     }
   },
-  // It is made once, fails once, is refused once, and is checked five times.
+  // It is made once, fails once, is refused once, and is looked at six times.
   400_000,
 );

@@ -3,10 +3,10 @@
 // press writes one, and it is of what the page showed as they chose their name.
 
 import { fieldsOf } from "../commands/form.ts";
-import { samePath } from "../commands/paths.ts";
 import type { Capabilities } from "../engine/capabilities.ts";
 import type { NotDone } from "../panel/models.ts";
 import {
+  EachPaper,
   type Engine,
   type Followed,
   isUnanswered,
@@ -135,7 +135,7 @@ export class AssentsOf extends OfPaper<AssentState> {
       const how: Last = { of: last.of, name: last.name, ...wentHow(asked, done, now) };
       if (!isNotKnown(how)) return how;
       // The page shows how each stands. Once they have looked, there is nothing to say.
-      return whose === "run" ? null : last;
+      return whose === "own" ? last : null;
     }
     const isOther = printOf({ ...this.state, ...now }, last.of) !== printOf(this.state, last.of);
     return isOther ? null : last;
@@ -237,6 +237,8 @@ export type Standing =
   | { kind: "reading" }
   /** The engine could not say all of it. */
   | { kind: "unknown" }
+  /** An AI agent's tool is at work in the paper, and can change what was approved. */
+  | { kind: "waiting"; waitsFor: string }
   | ({ kind: "done" | "left" } & Counted);
 export interface Counted {
   authors: number;
@@ -245,7 +247,9 @@ export interface Counted {
   signed: number;
 }
 
-export function standingOf({ approvals, signOffs, doing }: AssentState): Standing {
+export function standingOf({ approvals, signOffs, doing, waitsFor }: AssentState): Standing {
+  // What the person gives is said to wait beside its button.
+  if (waitsFor !== null && doing !== "writing") return { kind: "waiting", waitsFor };
   if (approvals.failed || signOffs.failed) return { kind: "unknown" };
   if (!approvals.told || !signOffs.told) return { kind: doing ? "reading" : "unknown" };
   const { authors } = approvals.told;
@@ -268,20 +272,8 @@ export const canSay = ({ commands }: Capabilities): boolean =>
     return [KNOWN.json, KNOWN.as, KNOWN.agreed, KNOWN.note].every((one) => taken.includes(one));
   });
 
-export class Assents {
-  readonly #engine: Engine;
-  #all: readonly AssentsOf[] = [];
-
+export class Assents extends EachPaper<AssentsOf> {
   constructor(engine: Engine) {
-    this.#engine = engine;
-  }
-
-  /** Those of the paper in this folder, the same as long as the app runs. */
-  of(root: string): AssentsOf {
-    const known = this.#all.find((one) => samePath(one.root, root));
-    if (known) return known;
-    const made = new AssentsOf(this.#engine, root);
-    this.#all = [...this.#all, made];
-    return made;
+    super((root) => new AssentsOf(engine, root));
   }
 }

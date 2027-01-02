@@ -3,6 +3,7 @@ import {
   fileUri,
   folderOf,
   inFolder,
+  isWithin,
   nameOf,
   pathFrom,
   samePath,
@@ -63,6 +64,20 @@ test.each([
   ["/", "/", true],
 ])("%s and %s are the same folder: %s", (one, other, same) => {
   expect(samePath(one, other)).toBe(same);
+});
+
+test.each([
+  ["C:\\papers\\one", "C:\\papers\\one", true],
+  ["c:/papers/one/manuscript", "C:\\papers\\one\\", true],
+  ["C:\\papers\\one", "C:\\", true],
+  ["C:\\papers\\one-more", "C:\\papers\\one", false],
+  ["C:\\papers", "C:\\papers\\one", false],
+  ["D:\\papers\\one", "C:\\papers\\one", false],
+  ["/home/one/two", "/home/one", true],
+  ["/home/one", "/", true],
+  ["/home/One/two", "/home/one", false],
+])("whether %s is %s or in it is %s", (path, folder, is) => {
+  expect(isWithin(path, folder)).toBe(is);
 });
 
 test("a file is named from its folder, and has the address other programs know it by", () => {

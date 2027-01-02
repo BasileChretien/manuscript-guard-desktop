@@ -31,6 +31,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   WATCHER,
@@ -183,6 +184,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

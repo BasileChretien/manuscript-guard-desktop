@@ -24,6 +24,7 @@ import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import type { Rounds } from "./respond/rounds.ts";
 import type { Assents } from "./send/assents.ts";
+import type { Packs } from "./send/there.ts";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
@@ -41,6 +42,7 @@ interface Given {
   aiUses: AiUses;
   coAuthors: CoAuthors;
   assents: Assents;
+  packs: Packs;
   writing: Writing;
   assistant: Assistant;
   rounds: Rounds;
@@ -60,6 +62,7 @@ export function App({
   aiUses,
   coAuthors,
   assents,
+  packs,
   writing,
   assistant,
   rounds,
@@ -199,6 +202,7 @@ export function App({
               aiUses={aiUses}
               coAuthors={coAuthors}
               assents={assents}
+              packs={packs}
               writing={writing}
               assistant={assistant}
               providers={providers}

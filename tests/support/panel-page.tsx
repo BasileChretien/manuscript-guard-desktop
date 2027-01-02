@@ -29,6 +29,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   THEIR_FOLDER,
@@ -71,6 +72,7 @@ export async function opened(
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

@@ -25,6 +25,7 @@ import {
   FILES,
   KEPT,
   noWriting,
+  PACKS,
   ROUNDS,
   StandInShell,
   THEIR_FOLDER,
@@ -54,6 +55,7 @@ async function opened(keys = new StandInKeys()) {
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       assents={ASSENTS}
+      packs={PACKS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
