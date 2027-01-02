@@ -172,4 +172,7 @@ With Ollama running, a model of yours that writes text, and a paper you invent o
    Manager shows Ollama at rest.
 5. Say yes again and let it end. What it said is under its name, by section. Look for two of the words it
    quotes: they are in the paper. What is not for use is closed, at the end.
-6. Press **My review is sent**. The question names `readings\1.json` and what Ollama can keep. Say yes.
+6. Press **Start my report from what a model said**. Windows asks where, and begins in the paper's folder.
+   Word opens the file: each paragraph of the model's begins with `[Model]`, and two headings have nothing
+   under them. Press it again and choose the same name: the file is not written over, whatever Windows asked.
+7. Press **My review is sent**. The question names `readings\1.json` and what Ollama can keep. Say yes.

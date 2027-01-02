@@ -7,12 +7,12 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { OnOff, TextInput, useWhy } from "../commands/FieldInput.tsx";
 import { Doing } from "../commands/InUse.tsx";
-import { shownIn } from "../commands/paths.ts";
+import { nameOf, shown, shownIn } from "../commands/paths.ts";
 import { Not } from "../panel/NotRun.tsx";
 import { Question } from "../question.tsx";
-import { EngineText, OutsideText } from "../quoted.tsx";
+import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import type { Audit } from "./audit.ts";
-import type { Held } from "./held.ts";
+import { filesIn, type Held } from "./held.ts";
 import { ModelSaid, NotRead } from "./ModelSaid.tsx";
 import { type Failed, type HereState, LIMITS, minutesOf } from "./model-here.ts";
 import type { Told } from "./model-said.ts";
@@ -62,8 +62,11 @@ export function ModelHere({ audit, held }: Given) {
           {t("audit.model.stop")}
         </Button>
       )}
-      {failed && failed.outcome.kind !== "stopped" && <NoReading failed={failed} />}
+      {failed && failed.what !== "drafting" && failed.outcome.kind !== "stopped" && (
+        <NoReading failed={failed} />
+      )}
       {read && <ModelSaid {...read} held={held} />}
+      {here.canDraft && !isReading && <TheReport audit={audit} held={held} state={state} />}
       <MayItRead audit={audit} state={state} />
     </section>
   );
@@ -208,6 +211,49 @@ function NoReading({ failed }: { failed: Failed }) {
     <>
       <Not title={t(isRead ? "audit.model.none" : "audit.model.nothing_read")} done={failed} />
       {isRead && isKept !== false && <p>{t(keptAs(isKept))}</p>}
+    </>
+  );
+}
+
+/** The start of the person's own report, from what a model said. It is theirs to finish in Word. */
+function TheReport({ audit, held, state: { read, draft, failed } }: Given & { state: HereState }) {
+  const { t } = useTranslation();
+  const { model: here, theirs } = audit;
+  const isBusy = !theirs.isFree || audit.isReading;
+  const paper = nameOf(filesIn(held)[0] ?? "");
+  const make = () => void (isBusy || here.draftReport(t("audit.model.report.name", { paper })));
+  return (
+    <>
+      <h3>{t("audit.model.report.title")}</h3>
+      <p>{t("audit.model.report.says")}</p>
+      {!read && <p>{t("audit.model.report.newest")}</p>}
+      <p>{t("audit.model.report.place")}</p>
+      <div className="buttons">
+        <Button className="quiet-button" aria-disabled={isBusy} onPress={make}>
+          {t("audit.model.report.make")}
+        </Button>
+      </div>
+      <p role="status" className="status">
+        {theirs.state.doing === "drafting" && (
+          <Doing says={t("audit.model.report.doing")} waitsFor={theirs.state.waitsFor} />
+        )}
+        {draft && (
+          <>
+            {t(
+              draft.notOpened === null
+                ? "audit.model.report.made"
+                : "audit.model.report.not_opened",
+            )}{" "}
+            <PersonText>{shown(draft.path)}</PersonText>
+          </>
+        )}
+      </p>
+      {draft?.notOpened && (
+        <p>
+          <OutsideText>{draft.notOpened}</OutsideText>
+        </p>
+      )}
+      {failed?.what === "drafting" && <Not title={t("audit.model.report.failed")} done={failed} />}
     </>
   );
 }

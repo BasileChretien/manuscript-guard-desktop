@@ -31,7 +31,9 @@ const NOTHING: Adding = { version: "", letter: "", comments: "" };
  * would read, and one reads. */
 const WITH_MODEL = ["looking", "asking", "reading"] as const;
 export type WithModel = (typeof WITH_MODEL)[number];
-export type Doing = "keeping" | "opening" | "adding" | "listing" | "deleting" | WithModel;
+/** Those, and the draft of a report from what one said, which asks no model anything. */
+export type OfModel = WithModel | "drafting";
+export type Doing = "keeping" | "opening" | "adding" | "listing" | "deleting" | OfModel;
 
 export interface TheirState {
   /** The folder that is open, as the engine said last. */
@@ -169,11 +171,11 @@ export class TheirFolder extends Store<TheirState> {
     if (now && this.state.held === held) this.become({ held: withStarted(now, held) });
   }
 
-  /** Has the engine ask a model, or about one, while nothing else is done with the folder. After a reading
-   * the folder is looked at again, to tell whether one is kept there whatever the engine answered: it
-   * gives `readings`, or `null` where the app cannot tell. */
+  /** Has the engine ask a model, or about one, or draft a report from what one said, while nothing else is
+   * done with the folder. Where it can have written something there the folder is looked at again, to tell
+   * what is kept there whatever the engine answered: `readings`, or `null` where the app cannot tell. */
   async withModel(
-    doing: WithModel,
+    doing: OfModel,
     values: Readonly<Record<string, unknown>>,
     how: How,
   ): Promise<(NotDone & { readings: readonly string[] | null }) | null> {
@@ -181,7 +183,7 @@ export class TheirFolder extends Store<TheirState> {
     if (!held || !this.isFree) return null;
     this.become({ doing, failed: null, went: null, putOff: null });
     const done = await this.#run(held.folder, values, how);
-    if (doing !== "reading") {
+    if (doing === "looking" || doing === "asking") {
       this.become({ doing: null });
       return { ...done, readings: held.readings };
     }

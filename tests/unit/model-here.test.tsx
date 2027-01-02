@@ -20,7 +20,16 @@ import {
   words,
 } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
-import { came, MODELS, READS, reading, shownTo, told } from "../support/model-here.ts";
+import {
+  came,
+  drafted,
+  MODELS,
+  READS,
+  REPORT,
+  reading,
+  shownTo,
+  told,
+} from "../support/model-here.ts";
 
 const NEITHER = { json: null, exit: 2 };
 const button = (key: string) => screen.getByRole("button", { name: words(key) });
@@ -75,6 +84,31 @@ async function ended(json = came(), exit = 0, readings = ["readings/1.json"]) {
   return app;
 }
 
+const LOST = { why: "not-kept", said: "the disk is full" };
+/** One that is kept, where the last is not. */
+const EARLIER = ["readings/1.json"];
+const ONE = kept({
+  versions: [{ files: ["version-1/theirs.docx"] }],
+  readings: ["readings/1.json"],
+});
+
+/** The page while the engine writes the start of a report, where the person said. */
+async function drafting(app: Ready) {
+  app.files.place.mockResolvedValue(REPORT);
+  const before = app.folders().length;
+  await app.press(words("audit.model.report.make"));
+  await waitFor(() => expect(app.folders()).toHaveLength(before + 1));
+}
+/** The page once that has ended so. */
+async function written(app: Ready, json = drafted(), exit = 0) {
+  await drafting(app);
+  const count = app.folders().length;
+  await app.tells(count, json, exit);
+  await app.tells(count + 1, ONE);
+}
+const opens = (app: Ready, quoted: string) =>
+  app.files.open.mockRejectedValue({ code: "not-opened", quoted });
+
 const SCREENS: Record<string, () => Promise<unknown>> = {
   "before anything is asked": () => reviewing(),
   "while Ollama is asked": async () => {
@@ -128,6 +162,17 @@ const SCREENS: Record<string, () => Promise<unknown>> = {
     await waitFor(() => expect(app.folders()).toHaveLength(3));
     await writes(app, "the paper is too long for it\n");
     await app.ends(NEITHER);
+  },
+  "a report that is being written": async () => drafting(await reviewing(ONE)),
+  "a report that was begun": async () => written(await ended()),
+  "a report that was not opened": async () => {
+    const app = await reviewing(ONE);
+    opens(app, "No program opens such a file.");
+    await written(app);
+  },
+  "a report that was not written": async () => {
+    const failed = { why: "no-draft", said: "it is there already" };
+    await written(await reviewing(ONE), drafted({ draft: null, failed }), 1);
   },
   "the question whether a paper goes that a model read": async () => {
     const app = await reviewing(kept({ readings: ["readings/1.json"] }));
@@ -358,8 +403,9 @@ describe("while it reads", () => {
     await app.press(words("audit.model.stop"));
     await stopped(app);
     await app.tells(5, kept({ readings: ["readings/1.json"] }));
-    expect(section().getByRole("status")).toHaveTextContent(words("audit.model.was_kept"));
-    expect(section().getByRole("status")).not.toHaveTextContent(words("audit.model.none_kept"));
+    const [status] = section().getAllByRole("status");
+    expect(status).toHaveTextContent(words("audit.model.was_kept"));
+    expect(status).not.toHaveTextContent(words("audit.model.none_kept"));
   });
 
   test("where the folder cannot be looked at then, the page says that it cannot tell", async () => {
@@ -388,7 +434,8 @@ describe("what it said", () => {
 
   test("is a model's, by section, and none of it is drawn as a finding", async () => {
     await ended();
-    expect(section().getByRole("heading", { level: 3 })).toHaveTextContent(READS);
+    const named = words("audit.model.said", { model: READS });
+    expect(section().getByRole("heading", { level: 3, name: named })).toBeInTheDocument();
     expect(says(words("audit.model.often_wrong"))).toBeInTheDocument();
     const headings = section()
       .getAllByRole("heading", { level: 4 })
@@ -512,6 +559,90 @@ describe("a paper that a model read", () => {
     await app.tells(3, going({ readings: ["readings/1.json"], deleted: true }));
     expect(screen.getByText(words("audit.delete.ollama"))).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: title })).toBeNull();
+  });
+});
+
+describe("the start of the person's report", () => {
+  const make = words("audit.model.report.make");
+  const begins = () => screen.queryByRole("button", { name: make });
+  const last = (app: Ready) => app.folders().at(-1).params.values;
+
+  test("is made of what a model said, where the person says, and opened there", async () => {
+    const app = await ended();
+    await drafting(app);
+    expect(app.files.place).toHaveBeenCalledWith(
+      words("audit.model.report.name", { paper: "theirs" }),
+      FOLDER,
+    );
+    // No model is asked, so there is no yes to give.
+    expect(last(app)).toEqual({ verb: "read", folder: FOLDER, json: true, report_draft: REPORT });
+    expect(app.files.open).not.toHaveBeenCalled();
+    await app.tells(6, drafted());
+    await app.tells(7, ONE);
+    await waitFor(() => expect(app.files.open).toHaveBeenCalledWith(REPORT));
+    const says = await section().findByText(new RegExp(words("audit.model.report.made")));
+    expect(says).toHaveTextContent("C:\\reviews\\Review A\\theirs - from a model.docx");
+  });
+
+  test("is not begun where they choose no place", async () => {
+    const app = await ended();
+    await app.press(make);
+    await waitFor(() => expect(app.files.place).toHaveBeenCalled());
+    expect(app.folders()).toHaveLength(5);
+    expect(begins()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  test("can be made once the folder is opened again, and shows what it is from", async () => {
+    const app = await reviewing(ONE);
+    expect(section().queryByRole("heading", { level: 3, name: new RegExp(READS) })).toBeNull();
+    await written(app, drafted({ reading: reading({ day: "2026-12-31" }) }));
+    expect(section().getByText("No group got nothing.")).toHaveAttribute("data-from", "model");
+    expect(section().getByText(/December 31, 2026/)).toBeInTheDocument();
+  });
+
+  test.each([
+    ["none has read it", () => reviewing()],
+    ["what one said is not kept", () => ended(came({}, { kept: null, failed: LOST }), 1, EARLIER)],
+    ["one reads it now", () => begun(ONE)],
+  ])("is not offered where %s", async (_, page) => {
+    await page();
+    expect(begins()).toBeNull();
+  });
+
+  test("is not written over a file that is there, and the page gives the engine's words", async () => {
+    await SCREENS["a report that was not written"]?.();
+    expect(section().getByRole("alert")).toHaveTextContent(words("audit.model.report.failed"));
+    expect(section().getByText("it is there already")).toHaveAttribute("data-from", "engine");
+    expect(section().queryByText(new RegExp(words("audit.model.report.made")))).toBeNull();
+  });
+
+  test("is said to be there where no program opens it", async () => {
+    await SCREENS["a report that was not opened"]?.();
+    const why = await section().findByText("No program opens such a file.");
+    expect(why).toHaveAttribute("data-from", "outside");
+    expect(section().getByText(/theirs - from a model\.docx/)).toBeInTheDocument();
+  });
+
+  test("is not written for another paper than the one it was asked for", async () => {
+    const app = await ended();
+    const place = Promise.withResolvers<string | null>();
+    app.files.place.mockReturnValue(place.promise);
+    await app.press(make);
+    await act(async () => {
+      app.audit.theirs.leave();
+      void app.audit.theirs.open("C:/reviews/Review B");
+    });
+    await app.tells(6, kept({ folder: "C:/reviews/Review B", readings: ["readings/1.json"] }));
+    await act(async () => place.resolve(REPORT));
+    expect(app.folders()).toHaveLength(6);
+  });
+
+  test("waits until the checks have read the paper", async () => {
+    const app = await reviewing(ONE);
+    await run(app);
+    expect(begins()).toHaveAttribute("aria-disabled", "true");
+    await app.press(make);
+    expect(app.files.place).not.toHaveBeenCalled();
   });
 });
 

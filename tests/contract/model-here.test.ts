@@ -2,7 +2,7 @@
 // an Ollama of the test's own. What the page asks and shows is what the engine says and does, and the
 // paper is given to that Ollama alone, only after the person's yes.
 
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
@@ -46,15 +46,23 @@ afterAll(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 let theirs: TheirFolder;
+/** Where the person has the start of their report written, and what was opened. */
+let chosen: string | null;
+const opened: string[] = [];
 let here: ModelHere;
 beforeEach(() => {
   const shell = { marked: async () => null, copied: async () => false, ours: async () => [] };
   const list = { read: async () => [], write: async () => {} };
   theirs = new TheirFolder(engine.client, shell, new Recent(list));
-  here = new ModelHere(theirs, () => false);
+  const files = {
+    place: async () => chosen,
+    open: async (path: string) => void opened.push(path),
+  };
+  here = new ModelHere(theirs, files, () => false);
 });
 afterEach(() => {
   ollama.given.length = 0;
+  opened.length = 0;
   ollama.models = [row("reads-here:latest")];
   ollama.version = "0.40.0";
   ollama.says = { summary: "The treatment prevents falls.", points: [] };
@@ -207,6 +215,48 @@ test("a model that gives nothing of use is said in the engine's words", async ()
   await here.answer(true);
   expect(here.state.failed).toMatchObject({ outcome: { kind: "done", exit: 1 }, isKept: false });
   expect(here.state.failed?.said).toMatch(/cannot be used/);
+});
+
+test("the start of a report is made of what it said, and no model is asked for it", async () => {
+  const folder = await keeping();
+  ollama.says = {
+    summary: "The treatment prevents falls.",
+    points: [
+      {
+        ...{ severity: "major", point: "No trial shows this." },
+        quote: "The treatment prevents falls in everyone",
+      },
+    ],
+  };
+  await asked();
+  await here.answer(true);
+  expect(here.canDraft).toBe(true);
+  // The folder is opened again, as on another day: the page has nothing of what was said.
+  theirs.leave();
+  await theirs.open(folder);
+  expect(here.state.read).toBeNull();
+  expect(here.canDraft).toBe(true);
+  ollama.given.length = 0;
+  chosen = join(folder, "my report.docx");
+  await here.draftReport("論文");
+  expect(here.state).toMatchObject({ failed: null, draft: { path: chosen, notOpened: null } });
+  expect(opened).toEqual([chosen]);
+  expect(readFileSync(chosen).subarray(0, 2).toString()).toBe("PK");
+  expect(ollama.given).toEqual([]);
+  expect(here.state.read?.reading.points.map(({ point }) => point)).toEqual([
+    "No trial shows this.",
+  ]);
+  // It is in the folder, and goes with it.
+  expect(theirs.state.held?.other).toEqual(["my report.docx"]);
+
+  // A second one is not written over what the person may have changed.
+  const first = readFileSync(chosen);
+  await here.draftReport("論文");
+  expect(here.state.failed).toMatchObject({ what: "drafting" });
+  expect(here.state.failed?.said).toMatch(/there already/);
+  expect(here.state.draft).toBeNull();
+  expect(readFileSync(chosen)).toEqual(first);
+  expect(opened).toHaveLength(1);
 });
 
 test("what a model said is named and goes as the paper is deleted", async () => {

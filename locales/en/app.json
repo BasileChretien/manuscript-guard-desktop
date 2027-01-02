@@ -222,7 +222,19 @@
         "other": "The engine set this one apart."
       },
       "kept": "It is kept in the paper’s folder, and goes when you delete the paper.",
-      "not_kept": "It could not be kept in the paper’s folder, so it is gone once you leave this paper. The engine says why:"
+      "not_kept": "It could not be kept in the paper’s folder, so it is gone once you leave this paper. The engine says why:",
+      "report": {
+        "title": "Your report",
+        "says": "What a model said can be the start of your report, as a Word file. Each paragraph of the model’s begins with [Model]: put what you keep in your own words, and delete the rest. Two places are left empty, since they are yours: whether the paper should be published, and what you say to the editor alone. One sentence tells the journal which model it was, and what it did.",
+        "newest": "It is made from the newest reading that is kept. This page then shows that reading again.",
+        "place": "You say where it is saved, and it then opens in Word, or in the program that opens Word files on this computer. It quotes the paper. Saved in the paper’s folder, it goes when you delete the paper. Saved elsewhere, it stays: keep it as safe as the paper itself.",
+        "make": "Start my report from what a model said",
+        "name": "{{paper}} - from a model",
+        "doing": "The start of your report is being written…",
+        "made": "It is written, and opened:",
+        "not_opened": "It is written, but it was not opened:",
+        "failed": "The start of your report was not written."
+      }
     },
     "way": {
       "ask": "What is to be read?",

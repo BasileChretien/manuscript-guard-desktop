@@ -221,7 +221,7 @@ export class Audit {
     this.desk = desk;
     this.files = files;
     this.theirs = theirs;
-    this.model = new ModelHere(theirs, () => this.isReading);
+    this.model = new ModelHere(theirs, files, () => this.isReading);
   }
 
   last(command: Command): Asked | null {

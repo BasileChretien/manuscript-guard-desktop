@@ -160,6 +160,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
   const files = {
     ...{ make: vi.fn(FILES.make), save: vi.fn(FILES.save) },
     ...{ note: vi.fn(FILES.note), drop: vi.fn(FILES.drop) },
+    ...{ place: vi.fn(FILES.place), open: vi.fn(FILES.open) },
   };
   const their = {
     marked: vi.fn(async (_: string): Promise<string | null> => null),

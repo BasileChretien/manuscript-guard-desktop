@@ -146,6 +146,8 @@ export const FILES: AuditFiles = {
   save: async () => false,
   note: async () => {},
   drop: async () => {},
+  place: async () => null,
+  open: async () => {},
 };
 
 /** A folder in which nothing changes. */

@@ -157,7 +157,8 @@ You have such a paper in confidence, so the app does more for it than for your o
 - **A model on this computer reads it only once you say that the journal allows it.** It is a model that
   Ollama says it runs here. One that Ollama passes on to its own servers cannot be used, and no provider
   can, so the paper goes to no other computer. Before each reading the page names the files the model would
-  read, and asks. What the model says is kept in the folder, and goes when you delete the paper. Ollama is
+  read, and asks. What the model says is kept in the folder, and goes when you delete the paper. The start of a report made
+  of it goes where you say, and no model is asked for that. Ollama is
   a program of its own, and can keep what it was given: on some Macs it does, on the disk, for a day after
   its last use. The app does not see that, and cannot remove it.
 - **What the app writes about it goes into that folder too**: its report, the copy with comments, the

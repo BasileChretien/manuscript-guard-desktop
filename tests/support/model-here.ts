@@ -62,6 +62,13 @@ export const reading = (more: Partial<Reading> = {}): Reading => ({
   ...more,
 });
 
+/** Where the person has the start of their report written. */
+export const REPORT = `${FOLDER}/theirs - from a model.docx`;
+
+/** That it was written there, from a reading that is kept. */
+export const drafted = (more: Partial<Told> = {}): Told =>
+  told({ reading: reading(), kept: "readings/1.json", draft: REPORT, ...more });
+
 /** A reading that came, and is kept. */
 export const came = (more: Partial<Reading> = {}, about: Partial<Told> = {}): Told =>
   shownTo(READS, { reading: reading(more), kept: "readings/1.json", ...about });

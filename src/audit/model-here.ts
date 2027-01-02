@@ -7,9 +7,10 @@
 import { wholeNumber } from "../commands/digits.ts";
 import type { NotDone } from "../panel/models.ts";
 import { Store } from "../settings/store.ts";
+import { type AuditFiles, saidOf } from "../shell/audit-files.ts";
 import { filesIn } from "./held.ts";
 import { type Reading, type Told, toldOf } from "./model-said.ts";
-import type { TheirFolder, WithModel } from "./their-folder.ts";
+import type { OfModel, TheirFolder } from "./their-folder.ts";
 
 /** How long a model may take, in minutes: what the engine takes for it, and the most the app lets a person
  * ask for. The engine ends any job after six hours. */
@@ -32,7 +33,7 @@ export interface Asks {
 
 /** What did not come about. */
 export interface Failed extends NotDone {
-  what: WithModel;
+  what: OfModel;
   /** Whether a reading is kept in the folder all the same, or `null` where the app cannot tell. */
   isKept: boolean | null;
 }
@@ -51,24 +52,34 @@ export interface HereState {
   failed: Failed | null;
   /** What a model said last, and why that is not kept, where it is not. */
   read: { reading: Reading; notKept: string | null } | null;
+  /** Where the draft of a report was written last, and why it was not opened then, or `null` where it
+   * was. */
+  draft: { path: string; notOpened: string | null } | null;
 }
 
 /** What is known of a paper that no model was asked about. */
 const BLANK: HereState = {
   ...{ models: null, model: null, alone: false, minutes: String(MINUTES) },
   ...{ asks: null, reads: null, isStopping: false, failed: null, read: null },
+  draft: null,
 };
 
 export class ModelHere extends Store<HereState> {
   readonly #theirs: TheirFolder;
+  readonly #files: Pick<AuditFiles, "place" | "open">;
   /** Whether the checks read a paper now. */
   readonly #isChecked: () => boolean;
   #folder: string | null = null;
   #stopping: AbortController | null = null;
 
-  constructor(theirs: TheirFolder, isChecked: () => boolean) {
+  constructor(
+    theirs: TheirFolder,
+    files: Pick<AuditFiles, "place" | "open">,
+    isChecked: () => boolean,
+  ) {
     super(BLANK);
     this.#theirs = theirs;
+    this.#files = files;
     this.#isChecked = isChecked;
     theirs.subscribe(() => this.#follow());
   }
@@ -141,6 +152,41 @@ export class ModelHere extends Store<HereState> {
     this.become({ failed: { what: "reading", outcome, said, isKept } });
   }
 
+  /** Whether a draft can be made of what a model said: the engine makes it from the newest reading that is
+   * kept, so not while the page shows one that is not. */
+  get canDraft(): boolean {
+    const { held } = this.#theirs.state;
+    return (held?.readings.length ?? 0) > 0 && (this.state.read?.notKept ?? null) === null;
+  }
+
+  /** Has the beginning of the person's report written where they say, and opens it there. The engine gives
+   * the reading it is from, which the page then shows: no other can be taken for it. */
+  async draftReport(name: string): Promise<void> {
+    const { held } = this.#theirs.state;
+    if (!held || !this.canDraft || !this.#isReady) return;
+    const path = await this.#files.place(name, held.folder);
+    // Another paper can have been dropped on the window meanwhile.
+    if (path === null || this.#folder !== held.folder) return;
+    const done = await this.#do("drafting", { report_draft: path });
+    if (!done) return;
+    const now = toldOf(done.outcome);
+    if (now?.reading) this.become({ read: { reading: now.reading, notKept: null } });
+    if (!now?.draft) {
+      const said = now?.failed?.said ?? done.said;
+      this.become({ failed: { what: "drafting", outcome: done.outcome, said, isKept: null } });
+      return;
+    }
+    const notOpened = await this.#files.open(path).then(
+      () => null,
+      (error: unknown) => saidOf(error),
+    );
+    if (this.#folder === held.folder) this.become({ draft: { path, notOpened } });
+  }
+
+  get #isReady(): boolean {
+    return this.#theirs.isFree && !this.#isChecked();
+  }
+
   /** Ends what goes on now. */
   stop(): void {
     if (!this.#stopping || this.state.isStopping) return;
@@ -148,11 +194,11 @@ export class ModelHere extends Store<HereState> {
     this.#stopping.abort();
   }
 
-  async #do(what: WithModel, values: Readonly<Record<string, unknown>>, begins = () => {}) {
-    if (!this.#theirs.isFree || this.#isChecked()) return null;
+  async #do(what: OfModel, values: Readonly<Record<string, unknown>>, begins = () => {}) {
+    if (!this.#isReady) return null;
     const stopping = new AbortController();
     this.#stopping = stopping;
-    this.become({ failed: null });
+    this.become({ failed: null, draft: null });
     const how = { signal: stopping.signal, begins };
     const done = await this.#theirs.withModel(what, { verb: "read", ...values }, how);
     this.#stopping = null;
