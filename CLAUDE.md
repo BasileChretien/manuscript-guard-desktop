@@ -76,7 +76,9 @@ which installs the pinned engine in `engine/.venv`.
   paper, a line for each once it is built. `pack.ts` is the submission pack and where its line stands, and
   `covering.ts` the covering letter, which is written on the page for writing (`WriteLetter.tsx`).
   `figures.ts` is what a person sees in each figure (`FigureScreen.tsx`), which only its `give` has filed, on
-  their yes, and `kept-figures.ts` keeps what is typed until then. No part of it sends, mails or deposits.
+  their yes, and `kept-figures.ts` keeps what is typed until then. `checklist.ts` is what the paper answers to
+  a reporting guideline (`ChecklistScreen.tsx`): only its `fetch` gets a guideline and only its `give` has an
+  answer written, each on their yes. No part of it sends, mails or deposits.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes; and what its

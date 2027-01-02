@@ -31,6 +31,7 @@ import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
 import { panelParts } from "../support/panel-parts.ts";
 import {
+  CHECKLISTS,
   CO_AUTHORS,
   COVERING,
   command,
@@ -118,6 +119,7 @@ async function ready(document: unknown = CAPABLE) {
       rounds={ROUNDS}
       covering={COVERING}
       figures={FIGURES}
+      checklists={CHECKLISTS}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

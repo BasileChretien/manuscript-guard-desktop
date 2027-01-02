@@ -876,6 +876,28 @@ main:has(.write) {
   }
 }
 
+/* The items of a guideline are many, so they scroll by themselves, as the paper beside them does. */
+.checklist .write-files {
+  max-height: var(--sheet);
+  overflow-y: auto;
+}
+
+@media (width < 78rem) {
+  .checklist .write-files {
+    max-height: 14rem;
+    margin-bottom: 1rem;
+  }
+}
+
+.built .asks {
+  margin-top: 0.75rem;
+}
+
+.paper-beside {
+  flex: 3 1 22rem;
+  min-width: 0;
+}
+
 /* The points of a round, by reviewer, and beside them the one the person is at. */
 main:has(.answers) {
   max-width: 76rem;
@@ -1382,7 +1404,7 @@ main:has(.figure) {
   min-width: 0;
 }
 
-.asked :is(h3, h4) {
+.asked :is(h2, h3, h4) {
   margin: 0 0 0.6rem;
 }
 

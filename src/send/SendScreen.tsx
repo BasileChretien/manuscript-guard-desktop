@@ -30,6 +30,8 @@ export interface SendGiven {
   open: (command: Command, filled?: Entries) => void;
   /** The line of the figures, or nothing where the engine cannot say where they stand. */
   figures: ReactNode;
+  /** The line of the reporting checklists, or nothing where the engine cannot write an answer. */
+  checklist: ReactNode;
   /** The line of the covering letter, or `null` where the engine cannot begin one. */
   letter: ReactNode;
 }
@@ -49,6 +51,7 @@ export function SendScreen({ back, ...given }: SendGiven & { back: () => void })
       </div>
       <ol className="lines" aria-label={t("send.lines")}>
         {given.figures && <li className="send-line">{given.figures}</li>}
+        {given.checklist && <li className="send-line">{given.checklist}</li>}
         {given.letter && <li className="send-line">{given.letter}</li>}
         <li className="send-line">
           <PackLine {...given} />

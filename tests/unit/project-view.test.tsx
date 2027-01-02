@@ -24,6 +24,7 @@ import { MISTRAL, PROVIDERS, StandInKeys } from "../support/keys.ts";
 import { panelParts } from "../support/panel-parts.ts";
 import {
   BUILDS,
+  CHECKLISTS,
   COVERING,
   command,
   DOCUMENT,
@@ -125,6 +126,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       rounds={ROUNDS}
       covering={COVERING}
       figures={FIGURES}
+      checklists={CHECKLISTS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}
       recent={new Recent(KEPT)}

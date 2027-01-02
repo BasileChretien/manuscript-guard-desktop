@@ -1,5 +1,6 @@
-// The paper as a person reads it for the panel: its files as they are saved, with the numbers and the
-// works they name as a reader sees them, and the digest by which the engine knows the paper again.
+// The paper as a person reads it and selects words in it: its files as they are saved, with the numbers and
+// the works they name as a reader sees them. Where it is read for the panel, the digest by which the engine
+// knows the paper again goes with it.
 
 import type { EngineClient, Outcome } from "../engine/client.ts";
 import { type Failure, type LeftOut, type TextFile, Texts } from "../engine/texts.ts";
@@ -11,12 +12,17 @@ import { readUsable, type Usable } from "../write/usable.ts";
 import type { NotDone } from "./models.ts";
 import { toldOf } from "./told.ts";
 
-export type NotRead = { kind: "not-run"; done: NotDone } | { kind: "not-given"; why: Failure };
+/** The engine gave its text, or not all of it. */
+export type NotGiven = { kind: "not-given"; why: Failure };
+export type NotRead = { kind: "not-run"; done: NotDone } | NotGiven;
 
-interface Given {
-  run: Turns["run"];
+/** What its text needs. */
+export interface ForText {
   text: EngineClient["text"];
   edit: Edit;
+}
+interface Given extends ForText {
+  run: Turns["run"];
 }
 
 /** The words of the paper that a point is about. */
@@ -34,8 +40,26 @@ interface OneFile {
   text: string;
 }
 
-export class PaperToRead {
-  readonly digest: string;
+interface Files {
+  files: readonly OneFile[];
+  leftOut: readonly LeftOut[];
+}
+
+async function filesIn(text: EngineClient["text"], folder: string): Promise<Files | NotGiven> {
+  const texts = new Texts({ text });
+  const listed = await texts.files(folder);
+  if (listed.kind !== "given") return { kind: "not-given", why: listed };
+  const files: OneFile[] = [];
+  // The covering letter is no part of the paper.
+  for (const of of listed.value.files.filter(({ part }) => part !== "letter")) {
+    const one = await texts.read(folder, of.file);
+    if (one.kind !== "given") return { kind: "not-given", why: one };
+    files.push({ of, text: one.value.text });
+  }
+  return { files, leftOut: listed.value.leftOut };
+}
+
+export class PaperText {
   readonly leftOut: readonly LeftOut[];
   readonly #files: readonly OneFile[];
   readonly #edit: Edit;
@@ -44,38 +68,25 @@ export class PaperToRead {
   #isTold = false;
   #isEnded = false;
 
-  private constructor(edit: Edit, digest: string, files: readonly OneFile[], leftOut: LeftOut[]) {
+  protected constructor(edit: Edit, { files, leftOut }: Files) {
     this.#edit = edit;
-    this.digest = digest;
     this.#files = files;
     this.leftOut = leftOut;
   }
 
-  /** Reads it all. The digest comes first: where the paper changes while it is read, it is then that of
-   * another paper than the one shown, and the engine files nothing on it. */
-  static async read({ run, text, edit }: Given, folder: string): Promise<PaperToRead | NotRead> {
-    let said = "";
-    const job = { command: "review", values: { json: true }, folder };
-    const outcome = await run(job, (event) => {
-      if (event.kind === "output" && event.stream === "stderr") said += event.text;
-    }).ended;
-    const digest = toldOf(outcome)?.manuscript_sha256;
-    if (digest === undefined) return { kind: "not-run", done: { outcome, said } };
-    const texts = new Texts({ text });
-    const listed = await texts.files(folder);
-    if (listed.kind !== "given") return { kind: "not-given", why: listed };
-    const files: OneFile[] = [];
-    // The covering letter is no part of the paper.
-    for (const of of listed.value.files.filter(({ part }) => part !== "letter")) {
-      const one = await texts.read(folder, of.file);
-      if (one.kind !== "given") return { kind: "not-given", why: one };
-      files.push({ of, text: one.value.text });
-    }
-    return new PaperToRead(edit, digest, files, listed.value.leftOut);
+  static async of({ text, edit }: ForText, folder: string): Promise<PaperText | NotGiven> {
+    const files = await filesIn(text, folder);
+    return "kind" in files ? files : new PaperText(edit, files);
   }
 
   get files(): readonly TextFile[] {
     return this.#files.map(({ of }) => of);
+  }
+
+  /** Whether every file of it says what it does in the other. */
+  isAs(other: PaperText): boolean {
+    const said = (one: PaperText) => one.#files.map(({ of: { file }, text }) => [file, text]);
+    return JSON.stringify(said(this)) === JSON.stringify(said(other));
   }
 
   /** How what the text names is shown: as a reader sees it, or as it is written, since it is still looked
@@ -132,6 +143,30 @@ export class PaperToRead {
     this.#isEnded = true;
     for (const editor of this.#editors.values()) editor.end();
     this.#editors.clear();
+  }
+}
+
+/** The same for the panel. */
+export class PaperToRead extends PaperText {
+  readonly digest: string;
+
+  private constructor(edit: Edit, digest: string, files: Files) {
+    super(edit, files);
+    this.digest = digest;
+  }
+
+  /** Reads it all. The digest comes first: where the paper changes while it is read, it is then that of
+   * another paper than the one shown, and the engine files nothing on it. */
+  static async read({ run, text, edit }: Given, folder: string): Promise<PaperToRead | NotRead> {
+    let said = "";
+    const job = { command: "review", values: { json: true }, folder };
+    const outcome = await run(job, (event) => {
+      if (event.kind === "output" && event.stream === "stderr") said += event.text;
+    }).ended;
+    const digest = toldOf(outcome)?.manuscript_sha256;
+    if (digest === undefined) return { kind: "not-run", done: { outcome, said } };
+    const files = await filesIn(text, folder);
+    return "kind" in files ? files : new PaperToRead(edit, digest, files);
   }
 }
 
