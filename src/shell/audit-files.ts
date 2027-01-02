@@ -17,6 +17,11 @@ export interface AuditFiles {
   note: () => Promise<void>;
   /** Removes those in the folder of somebody else's paper. */
   drop: (theirs: string) => Promise<void>;
+  /** Has Windows ask where the engine is to write a Word file of the person's own, and gives its path, or
+   * `null` where they chose no place. It begins in this folder, under this name without an ending. */
+  place: (name: string, folder: string) => Promise<string | null>;
+  /** Opens that one, once it is written. */
+  open: (path: string) => Promise<void>;
 }
 
 /** Whether the file is saved all the same, and what failed is that it was not opened then. */

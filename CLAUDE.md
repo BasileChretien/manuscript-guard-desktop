@@ -54,7 +54,9 @@ which installs the pinned engine in `engine/.venv`.
   answers; only its `take` has one written, on their own yes.
 - `src/audit/`: "Audit a paper", the person's own or one a journal sent them to review. `their-folder.ts` is
   the marked folder the latter is kept in, what is added to it, and its deletion on the person's own yes;
-  `revision.ts` is for its revised version, set beside the one before it with the engine's `compare`.
+  `model-here.ts` has a model on this computer read it once, on their yes that the journal allows it, and
+  a report begun from what that said; `revision.ts` is for its revised version, set beside the one before
+  it with the engine's `compare`.
 - `src/ai-use/`: "How AI was used", a page of the project that is open: the records, what an author declares,
   and the statement. `declaring.ts` is what is asked of the engine, and only on the author's own yes.
 - `src/build/`: "Build the paper", a page of the project that is open.

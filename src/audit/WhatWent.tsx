@@ -15,7 +15,7 @@ import { type Deletion, isGone } from "./held.ts";
 /** What is said at the top of the page, wherever the person was when they pressed. */
 export function WhatWent({ audit }: { audit: Audit }) {
   const { t } = useTranslation();
-  const { doing, waitsFor, went, failed } = audit.theirs.state;
+  const { doing, waitsFor, went, failed, putOff } = audit.theirs.state;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // What was pressed went with the paper.
@@ -25,6 +25,7 @@ export function WhatWent({ audit }: { audit: Audit }) {
     <div ref={box} role="status" className="what-went">
       {doing === "opening" && <Doing says={t("audit.keep.opening")} waitsFor={waitsFor} />}
       {failed?.what === "opening" && <Not title={t("audit.keep.not_opened")} done={failed} />}
+      {putOff !== null && <PutOff paths={putOff} isOver={doing === null} />}
       {went && isGone(went) && (
         <div className="note">
           <p>
@@ -33,6 +34,7 @@ export function WhatWent({ audit }: { audit: Audit }) {
             })}
           </p>
           <p>{t("audit.delete.beyond")}</p>
+          <p>{t("audit.delete.ollama")}</p>
           {!went.deleted && (
             <p>
               {t("audit.delete.empty")} <PersonText>{shown(went.folder)}</PersonText>
@@ -44,6 +46,25 @@ export function WhatWent({ audit }: { audit: Audit }) {
       {(failed?.what === "listing" || failed?.what === "deleting") && (
         <Not title={t(failed.isHalf ? "audit.delete.half" : "audit.delete.failed")} done={failed} />
       )}
+    </div>
+  );
+}
+
+/** What was not taken while the app was at work on this paper, so that nothing is lost without a word. */
+function PutOff({ paths, isOver }: { paths: readonly string[]; isOver: boolean }) {
+  const { t } = useTranslation();
+  const on = { count: paths.length };
+  const says = isOver ? t("audit.keep.put_off_then", on) : t("audit.keep.put_off", on);
+  return (
+    <div className="wrong">
+      <p>{says}</p>
+      <ul aria-label={says}>
+        {paths.map((one) => (
+          <li key={one}>
+            <PersonText>{shown(one)}</PersonText>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

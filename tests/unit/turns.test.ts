@@ -126,3 +126,14 @@ test("the app's own says when it begins", async () => {
   await one.end("build");
   expect(begun).toEqual(["check"]);
 });
+
+test("nothing waits for what can take an hour, nor is stopped for it", async () => {
+  const one = engine();
+  const turns = new Turns(one);
+  turns.own(job("check"), nothing, nothing);
+  turns.beside({ ...job("confidential"), folder: "C:/papers" }, nothing);
+  expect(one.stopped).toEqual([]);
+  await one.end("check");
+  turns.own(job("next"), nothing, nothing);
+  expect(one.started()).toEqual(["check", "confidential", "next"]);
+});

@@ -23,6 +23,7 @@ import {
   saidOf,
 } from "../shell/audit-files.ts";
 import { filesIn, type Held } from "./held.ts";
+import { ModelHere } from "./model-here.ts";
 import type { TheirFolder } from "./their-folder.ts";
 
 /** The arguments of the engine's `audit` this screen knows by name. */
@@ -200,6 +201,8 @@ export class Audit {
   readonly files: AuditFiles;
   /** Where a paper somebody else wrote is kept. */
   readonly theirs: TheirFolder;
+  /** What a model of this computer makes of that one, where the journal allows it. */
+  readonly model: ModelHere;
   readonly #watchers = new Set<() => void>();
   /** Whose paper it is, as was said last, and of which: of none yet where it was said before one was
    * named. */
@@ -218,6 +221,7 @@ export class Audit {
     this.desk = desk;
     this.files = files;
     this.theirs = theirs;
+    this.model = new ModelHere(theirs, files, () => this.isReading);
   }
 
   last(command: Command): Asked | null {
@@ -334,11 +338,18 @@ export class Audit {
   }
 
   /** Puts in the form what was dropped on the window. What it held already goes with this paper, and
-   * not with another one: the folder of one that a journal sent is left as it is. A paper is never where
-   * its own numbers come from. */
+   * not with another one: the folder of one that a journal sent is left as it is, or this one is put off
+   * where that is in use. A paper is never where its own numbers come from. */
   take(command: Command, dropped: { paper: string | null; outputs: readonly string[] }): void {
     const { paper, outputs } = dropped;
-    if (paper !== null) this.leave(command);
+    if (paper !== null) {
+      this.leave(command);
+      // It stays open while something is done with it, and takes no other paper.
+      if (this.theirs.state.held) {
+        this.theirs.putOff([paper, ...outputs]);
+        return;
+      }
+    }
     this.settle(command);
     const { entries } = this.desk.of(command);
     const named = pathsIn(entries.paper);

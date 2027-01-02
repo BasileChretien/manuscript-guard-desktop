@@ -600,6 +600,21 @@ dd {
   margin-top: 1rem;
 }
 
+/* Below the checks, and no part of what they found. */
+.model-here {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.model-here:focus {
+  outline: none;
+}
+
+.model-here > .buttons {
+  margin-bottom: 1rem;
+}
+
 .kept-before {
   margin-top: 1rem;
 }

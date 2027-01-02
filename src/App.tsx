@@ -129,7 +129,7 @@ export function App({
     }
     if (where === null || (where.to !== "again" && !pages.includes(where.to))) return false;
     if (where.to === "project") void openFolder(where.folder);
-    else if (where.to === "again") audit.theirs.fillAdding({ version: where.paper });
+    else if (where.to === "again") audit.theirs.takeVersion(where.paper);
     else if (auditing) {
       const put = () => {
         audit.take(auditing, where);

@@ -17,6 +17,7 @@ import { type Asked, type Audit, filesOf, type Said, STEPS } from "./audit.ts";
 import { Compared } from "./Compared.tsx";
 import { Deleting } from "./Deleting.tsx";
 import { KeptBefore } from "./KeepIt.tsx";
+import { ModelHere } from "./ModelHere.tsx";
 import { COMPARE_STEPS } from "./revision.ts";
 import { TheFolder } from "./TheFolder.tsx";
 import { ThePaper } from "./TheirPaper.tsx";
@@ -97,6 +98,7 @@ export function AuditScreen(given: Given) {
           ),
         }}
       />
+      {held && <ModelHere key={`${held.folder} model`} audit={audit} held={held} />}
       <Deleting command={command} audit={audit} />
       <Question
         title={t("audit.ask")}

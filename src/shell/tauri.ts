@@ -4,6 +4,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Documents } from "../build/build.ts";
+import { inFolder } from "../commands/paths.ts";
 import type { Drag, Drops } from "../dropped/landing.ts";
 import type { LiveShell } from "../engine/live.ts";
 import type { EngineEvent, Shell } from "../engine/shell.ts";
@@ -64,6 +65,12 @@ export const tauriAuditFiles: AuditFiles = {
   save: (which, name, theirs) => invoke("audit_file_save", { which, name, theirs }),
   note: () => invoke("audit_files_note"),
   drop: (theirs) => invoke("audit_files_drop", { theirs }),
+  place: (name, folder) =>
+    save({
+      defaultPath: inFolder(folder, `${name}.docx`),
+      filters: [{ name: "docx", extensions: ["docx"] }],
+    }),
+  open: (path) => invoke("document_open", { path }),
 };
 
 export const tauriTheirs: TheirShell = {
