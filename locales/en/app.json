@@ -136,7 +136,7 @@
       "size": "({{size}})",
       "link": "(a link: what it leads to stays)",
       "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, what Word or another program kept of a file it opened, and a backup.",
-      "ollama": "A model on this computer read the paper. Ollama can keep what it read: on some Macs, on the disk for a day after its last use. Deleting the folder does not reach that.",
+      "ollama": "If a model on this computer was given the paper, Ollama can keep what it read: on some Macs, on the disk for a day after its last use. Deleting the folder does not reach that.",
       "repository": "Nor does it reach the git repository the folder is in, where a commit may hold the paper:",
       "changed": "Nothing was deleted: something in the folder is not as it was when you were asked. This is what is there now.",
       "stopped": "The engine stopped before it had deleted all of it, and some of what you were shown is gone. This is what is left.",

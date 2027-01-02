@@ -52,8 +52,6 @@ export interface Deletion {
   fingerprint: string;
   /** Whether the folder is gone. */
   deleted: boolean;
-  /** What a model said of it, among the files. Where there is any, Ollama can still keep the text. */
-  readings: string[];
   left: { path: string; why: string }[];
 }
 

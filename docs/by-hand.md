@@ -167,9 +167,10 @@ With Ollama running, a model of yours that writes text, and a paper you invent o
    servers, or a copy of one, is in the list of those that cannot be used, with why.
 3. Choose one and press **See what it would read**. The question names the files and asks whether the journal
    allows it. Press Enter at once: that is a no, and nothing was read.
-4. Ask again and say yes. The page says since when the model reads. Go to another page of the app and come
-   back: it still does. Press **Stop the model**: the page says that nothing was kept, and the Task
-   Manager shows Ollama at rest.
+4. Ask again and say yes. The page says since when the model reads. Open a project of your own: it is
+   checked, and the model reads on. Come back and press **Stop the model**: the page says that nothing was
+   kept, and the Task Manager shows Ollama at rest. Press **My review is sent**: the question says what
+   Ollama can keep, though no reading is there. Answer no.
 5. Say yes again and let it end. What it said is under its name, by section. Look for two of the words it
    quotes: they are in the paper. What is not for use is closed, at the end.
 6. Press **Start my report from what a model said**. Windows asks where, and begins in the paper's folder.

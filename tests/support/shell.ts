@@ -158,7 +158,10 @@ export const KEPT: Kept = { read: async () => [], write: async () => {} };
 
 /** Of a test in which nobody opens a paper that somebody else wrote. */
 export const THEIR_FOLDER = new TheirFolder(
-  { run: () => assert.fail("no test here opens somebody else's paper") },
+  {
+    run: () => assert.fail("no test here opens somebody else's paper"),
+    beside: () => assert.fail("no test here has a model read one"),
+  },
   { marked: async () => null, copied: async () => false, ours: async () => [] },
   new Recent(KEPT),
 );

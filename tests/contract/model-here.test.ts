@@ -11,6 +11,7 @@ import { ModelHere } from "../../src/audit/model-here.ts";
 import { placesOf } from "../../src/audit/model-said.ts";
 import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { reading as invented, told as inventedTold } from "../support/model-here.ts";
 import { row, StandInOllama } from "../support/ollama.ts";
 
@@ -45,6 +46,7 @@ afterAll(async () => {
   await ollama.close();
   rmSync(home, { recursive: true, force: true });
 });
+let turns: Turns;
 let theirs: TheirFolder;
 /** Where the person has the start of their report written, and what was opened. */
 let chosen: string | null;
@@ -53,7 +55,8 @@ let here: ModelHere;
 beforeEach(() => {
   const shell = { marked: async () => null, copied: async () => false, ours: async () => [] };
   const list = { read: async () => [], write: async () => {} };
-  theirs = new TheirFolder(engine.client, shell, new Recent(list));
+  turns = new Turns(engine.client);
+  theirs = new TheirFolder(turns, shell, new Recent(list));
   const files = {
     place: async () => chosen,
     open: async (path: string) => void opened.push(path),
@@ -197,7 +200,15 @@ test("a model that is stopped leaves nothing, and the folder is free again", asy
   const given = ollama.asked();
   const ends = here.answer(true);
   await given;
-  // Nothing else is done with the paper meanwhile, and another one is not opened.
+  // What the app does by itself in a paper of the person's own goes on beside it.
+  const own = { command: "check", values: { json: true }, folder: home };
+  const { ended } = turns.own(
+    own,
+    () => {},
+    () => {},
+  );
+  expect(await ended).toMatchObject({ kind: "done" });
+  // Nothing else is done with this paper meanwhile, and another one is not opened.
   expect(await theirs.open(join(home, "another"))).toBe(false);
   expect(theirs.state.putOff).toBe(join(home, "another"));
   theirs.leave();
@@ -264,10 +275,9 @@ test("what a model said is named and goes as the paper is deleted", async () => 
   await asked();
   await here.answer(true);
   await theirs.askToDelete();
-  expect(theirs.state.asks?.readings).toEqual(["readings/1.json"]);
+  expect(theirs.state.asks?.files.map(({ path }) => path)).toContain("readings/1.json");
   await theirs.answer(true);
   expect(theirs.state).toMatchObject({ held: null, went: { deleted: true } });
-  expect(theirs.state.went?.readings).toEqual(["readings/1.json"]);
   expect(here.state).toMatchObject({ read: null, models: null, model: null });
   expect(readdirSync(join(folder, ".."))).toEqual([]);
 });
