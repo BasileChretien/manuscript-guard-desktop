@@ -28,6 +28,8 @@ export interface Held {
   /** Files that are there and in no list, such as a report. In the app those of an audit that are its own
    * are left out. */
   other: string[];
+  /** What a model on this computer said of the paper, a file for each time. */
+  readings: string[];
   /** What making the folder left to the person. */
   started?: {
     copied_from: string[];

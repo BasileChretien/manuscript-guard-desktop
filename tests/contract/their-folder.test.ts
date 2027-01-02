@@ -25,6 +25,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { FILES } from "../support/shell.ts";
 
 const paper = (others: number, says: string) => `# Abstract
@@ -89,7 +90,7 @@ function page(place: string) {
       return noted.get(file) === readFileSync(file, "base64");
     });
   const theirs = new TheirFolder(
-    engine.client,
+    new Turns(engine.client),
     {
       ...{ marked: async () => null, copied: async () => false },
       ours: async (folder) => ours(folder),
