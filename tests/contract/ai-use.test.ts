@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine } from "../../scripts/pinned-engine.ts";
 import { UseOfAi } from "../../src/ai-use/ai-use.ts";
 import { type Asked, askedOf, begun, type Draft } from "../../src/ai-use/declaring.ts";
-import type { AiUse, OnRecord } from "../../src/ai-use/told.ts";
+import { type AiUse, hasRecords, type OnRecord, onRecord } from "../../src/ai-use/told.ts";
 import type { Capabilities } from "../../src/engine/capabilities.ts";
 import { CLOSED } from "../../src/project/project.ts";
 import { Turns } from "../../src/project/turns.ts";
@@ -40,6 +40,22 @@ reviewed_on: 2026-12-20
 verdict: pass
 summary: What was counted is said.
 findings: []
+`;
+const DIGEST = "a".repeat(64);
+/** The engine's record of what a model found on the pages of the journal. */
+const PAGE_READ = `schema: manuscript-guard/journal-reading/1
+journal: an-invented-journal
+article_type: Original research
+reader: lab/a-page-reader
+read_on: 2026-12-21
+pages_sha256: ${DIGEST}
+pages:
+  - {path: profiles/journals/sources/an-invented-journal.txt, sha256: ${DIGEST}}
+provenance: {provider: lab, model: a-page-reader, model_reported: null, host: example.org,
+  prompt_sha256: ${DIGEST}, response_id: null, finish: stop, input_tokens: null, output_tokens: null,
+  tool_version: 0.2.584}
+proposals: []
+refused: []
 `;
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), "manuscript-guard-test-論文-")));
 const paper = join(home, "論文 1");
@@ -190,6 +206,24 @@ test("words that are no declaration are said, and go only with a yes that showed
   await page.declare(shown);
   expect(page.state.last).toEqual({ kind: "declared" });
   expect(told()).toMatchObject({ unread: [], declaration: { uses: [CHAT] } });
+});
+
+test("a model that read the journal's page alone is apart, and the statement does not name it", async () => {
+  const folder = "profiles/journals/readings/an-invented-journal";
+  mkdirSync(path(folder), { recursive: true });
+  writeFileSync(path(`${folder}/one.yaml`), PAGE_READ);
+  await came(AUTHORS);
+  const { named, apart } = onRecord(told());
+  expect(named).toEqual([]);
+  expect(apart.flatMap(({ records }) => records)).toMatchObject([
+    { record: `${folder}/one.yaml`, on: "2026-12-21" },
+  ]);
+  // So there is no work on the paper that the authors could say they reviewed.
+  expect(hasRecords(told())).toBe(false);
+  await page.declare(asked({ more: false }));
+  expect(told().statement.text).toMatch(/\w/);
+  expect(told().statement.text).not.toContain("a-page-reader");
+  rmSync(path(folder), { recursive: true });
 });
 
 test("a model's record is on the page, and so is the file that has the statement", async () => {

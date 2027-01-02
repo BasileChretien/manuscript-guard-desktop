@@ -15,6 +15,7 @@ import { done, engine, project, ROOT, settled } from "../support/ai-use.ts";
 import {
   ADA,
   APPROVALS,
+  approval,
   approved,
   BLAISE,
   CLEO,
@@ -225,6 +226,29 @@ const STATES: Record<string, Reach> = {
     const { back } = await to();
     const { page: from } = returned();
     await back(look({ files: [returned({ page: from && { ...from, asks_now: false } })] }));
+  },
+  "with a file in which they approve the paper": async (to) => {
+    const { back } = await to();
+    await back(look({ files: [returned({ approval: approval() })] }));
+  },
+  "with approvals that are not put on record": async (to) => {
+    const { back } = await to();
+    const why = "theirs of 2026-12-30 is of this version";
+    const files = (["earlier", "already", "stands", "not-recorded"] as const).map((became) =>
+      returned({
+        file: `C:\\back\\${became}.json`,
+        approval: approval({ became, why: became === "earlier" ? null : why }),
+      }),
+    );
+    await back(look({ files }));
+  },
+  "once an approval is recorded": async (to) => {
+    const { back, ends, press, stand } = await to();
+    const files = [returned({ approval: approval() })];
+    await back(look({ files }));
+    await press(words(YES));
+    await ends(looks(look({ files, written: true })));
+    await stand(SOME_ANSWERED);
   },
   "with a file of no use": async (to) => {
     const { back } = await to();
@@ -442,6 +466,70 @@ test("what is written beside a yes is shown before it is recorded", async () => 
   expect(yes()).toBeInTheDocument();
 });
 
+const approves = (key: string) => words(`co_authors.approves.${key}`);
+
+test("an approval of the paper is shown apart from the answers, before the yes that records it", async () => {
+  const { back } = await page();
+  await back(look({ files: [returned({ answers: [], approval: approval() })] }));
+  const file = screen.getByRole("article");
+  expect(file).toHaveTextContent(approves("title"));
+  expect(file).toHaveTextContent("December 30, 2026");
+  expect(file).toHaveTextContent(approves("as_it_is"));
+  expect(file).toHaveTextContent(approves("yes"));
+  // It is all that the file has, and it is something to record.
+  expect(screen.queryByText(words("co_authors.look.nothing"))).toBeNull();
+  expect(yes()).toBeInTheDocument();
+});
+
+test("a file with no approval says nothing of one", async () => {
+  const { back } = await page();
+  await back();
+  expect(screen.getByRole("article")).not.toHaveTextContent(approves("title"));
+});
+
+test("an approval of an earlier version is said to be that, before the yes and after it", async () => {
+  const { back, ends, press, stand } = await page();
+  const files = [returned({ answers: [], approval: approval({ became: "earlier" }) })];
+  await back(look({ files }));
+  expect(screen.getByRole("article")).toHaveTextContent(approves("earlier"));
+  expect(screen.getByRole("article")).not.toHaveTextContent(approves("as_it_is"));
+  await press(words(YES));
+  await ends(looks(look({ files, written: true }), 1));
+  await stand(SOME_ANSWERED);
+  expect(screen.getByRole("heading", { name: words("co_authors.look.recorded") })).toBeVisible();
+  expect(screen.getByRole("article")).toHaveTextContent(approves("earlier"));
+  expect(screen.getByRole("article")).toHaveTextContent(approves("on_record"));
+  expect(screen.getByRole("article")).not.toHaveTextContent(approves("yes"));
+});
+
+test.each(["already", "stands", "not-recorded"] as const)(
+  "one that is not put on record (%s) is told with why, and alone it asks for no yes",
+  async (became) => {
+    const { back } = await page();
+    const why = "the file comes from no page made here";
+    await back(look({ files: [returned({ answers: [], approval: approval({ became, why }) })] }));
+    const file = screen.getByRole("article");
+    expect(file).toHaveTextContent(approves(became.replace("-", "_")));
+    expect(within(file).getByText(why)).toHaveAttribute("data-from", "engine");
+    expect(file).not.toHaveTextContent(approves("yes"));
+    expect(yes()).toBeNull();
+  },
+);
+
+test("one that could not be written is not said to be recorded, though the answers are", async () => {
+  const { back, ends, press, stand } = await page();
+  await back(look({ files: [returned({ approval: approval() })] }));
+  await press(words(YES));
+  const why = "the file could not be written";
+  const files = [returned({ approval: approval({ became: "not-recorded", why }) })];
+  await ends(looks(look({ files, written: true })));
+  await stand(SOME_ANSWERED);
+  const file = screen.getByRole("article");
+  expect(file).toHaveTextContent(approves("not_recorded"));
+  expect(file).toHaveTextContent(why);
+  expect(file).not.toHaveTextContent(approves("on_record"));
+});
+
 test("notes that could not be written are not said to be recorded", async () => {
   const { back, ends, press, stand } = await page();
   await back(look({ files: [returned({ answers: [], comments: [NOTED] })] }));
@@ -508,10 +596,12 @@ test("where each stands is one line of facts for each, and what they said is wro
   expect(ada).toHaveTextContent("Their answers: Right: 7. Wrong: 1.");
   expect(ada).toHaveTextContent("3 comments of theirs on the paper. 2 wait for an answer.");
   expect(ada).toHaveTextContent("They approved the paper as it is. (December 30, 2026)");
+  expect(ada).toHaveTextContent(words("co_authors.stands.by_page"));
   expect(blaise).toHaveTextContent(words("co_authors.stands.page_gone"));
   expect(blaise).toHaveTextContent(words("co_authors.pages.old"));
   expect(blaise).toHaveTextContent("3 of these answers came from no page made here");
   expect(blaise).toHaveTextContent("They approved an earlier version.");
+  expect(blaise).not.toHaveTextContent(words("co_authors.stands.by_page"));
   expect(cleo).toHaveTextContent(words("co_authors.stands.page_none"));
   expect(cleo).toHaveTextContent(words("co_authors.stands.answers_none"));
   expect(cleo).toHaveTextContent("They have not approved the paper.");
@@ -526,7 +616,7 @@ test("whose approval it is, is not said where two authors have one name", async 
   const { stand } = await page(null);
   const [first] = APPROVALS;
   if (!first) throw new Error("nobody approved");
-  await stand(NOBODY_YET, [first, { ...first, state: "none", approved_on: null }]);
+  await stand(NOBODY_YET, [first, { ...first, state: "none", approved_on: null, came_by: null }]);
   const list = screen.getByRole("list", { name: words("co_authors.stands.title") });
   expect(list).not.toHaveTextContent(/approved/);
 });

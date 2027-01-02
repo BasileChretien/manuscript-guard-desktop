@@ -128,6 +128,7 @@ function OnePerson({ of, approval }: { of: Person; approval: readonly Approval[]
               {")"}
             </>
           )}
+          {whose.came_by !== null && <span className="said">{t("co_authors.stands.by_page")}</span>}
         </p>
       )}
     </li>

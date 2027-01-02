@@ -33,9 +33,11 @@ export function WhatWent({ audit }: { audit: Audit }) {
             })}
           </p>
           <p>{t("audit.delete.beyond")}</p>
+          {went.readings.length > 0 && <p>{t("audit.delete.model")}</p>}
           {!went.deleted && (
             <p>
-              {t("audit.delete.empty")} <PersonText>{shown(went.folder)}</PersonText>
+              {t("audit.delete.empty")} <PersonText>{shown(went.folder)}</PersonText>{" "}
+              <OutsideText>{went.left[0]?.why}</OutsideText>
             </p>
           )}
         </div>

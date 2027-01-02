@@ -1,5 +1,5 @@
 {
-  "engine": "0.2.583",
+  "engine": "0.2.584",
   "commands": [
     {"name":"approve","shows":"generic"},
     {"name":"audit","shows":"generic"},
@@ -107,6 +107,7 @@
     {"name":"communicate","shows":"generic"},
     {"name":"compare","shows":"generic"},
     {"name":"confidential-paper","shows":"generic"},
+    {"name":"confidential-read","shows":"generic"},
     {"name":"controls","shows":"generic"},
     {"name":"covering-letter","shows":"generic"},
     {"name":"currency","shows":"generic"},
@@ -581,6 +582,7 @@
     {"name":"journal-profile-stale","shows":"generic"},
     {"name":"journal-quote-names-no-rule","shows":"generic"},
     {"name":"journal-quote-not-on-page","shows":"generic"},
+    {"name":"journal-rule-unconfirmed","shows":"generic"},
     {"name":"journal-rule-unquoted","shows":"generic"},
     {"name":"journal-style-changed","shows":"generic"},
     {"name":"journal-style-format","shows":"generic"},

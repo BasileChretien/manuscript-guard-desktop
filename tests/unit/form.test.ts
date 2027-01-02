@@ -209,10 +209,39 @@ test("each line of a list that has its choices is one of them", () => {
 test("a kind of argument the app does not know is shown as text, and not left out", () => {
   const odd = structuredClone(COMMAND);
   odd.arguments.properties = {
-    size: { type: "number", "x-argv": { option: "--size" } } as never,
+    size: { type: "object", "x-argv": { option: "--size" } } as never,
   };
   odd.arguments.required = [];
   expect(fieldsOf(odd)).toMatchObject([{ name: "size", kind: "text" }]);
+});
+
+/** A number that need not be whole. */
+function measured(text: string) {
+  const properties = { minutes: { type: "number", "x-argv": { option: "--minutes" } } };
+  const command = { ...COMMAND, arguments: { type: "object", properties } } as unknown as Command;
+  return filled(command, { minutes: text });
+}
+
+test.each([
+  ["60", 60],
+  [" 1.5 ", 1.5],
+  ["+0.25", 0.25],
+  ["-3", -3],
+  ["９０．５", 90.5],
+  ["٩٠٫٥", 90.5],
+])("a number that need not be whole goes to the engine as a number: %s", (text, minutes) => {
+  expect(measured(text)).toEqual({ values: { minutes }, wrong: {} });
+});
+
+test.each(["ten", "1,5", "1,000", "1.", ".5", "1.5.2", "1e3", "½", "1²", "9".repeat(400)])(
+  "what is no such number, or could be two, is not taken: %s",
+  (text) => {
+    expect(measured(text).wrong).toEqual({ minutes: { kind: "not-decimal" } });
+  },
+);
+
+test("one that is left empty is left out", () => {
+  expect(measured(" ")).toEqual({ values: {}, wrong: {} });
 });
 
 /** A number the engine gives the limits of. */

@@ -2,13 +2,15 @@
 // command: what a field takes, and what the engine would refuse, is read from the description.
 
 import type { Argument, Command } from "../engine/capabilities.ts";
-import { wholeNumber } from "./digits.ts";
+import { anyNumber, wholeNumber } from "./digits.ts";
 import { pathFrom } from "./paths.ts";
 
 export type FieldKind =
   | "switch"
   | "choice"
   | "number"
+  /** A number that need not be whole. */
+  | "decimal"
   | "text"
   | "path"
   | "list"
@@ -35,6 +37,7 @@ export type Wrong =
   /** A path that does not say where it is. */
   | { kind: "not-whole" }
   | { kind: "not-a-number" }
+  | { kind: "not-decimal" }
   | { kind: "not-seconds" }
   | { kind: "limits"; least: number | null; most: number | null }
   /** A line of a list of numbers that is none, or that is past what each has to be within. */
@@ -69,6 +72,7 @@ function kindOf(argument: Argument): FieldKind {
   if (argument.type === "boolean") return "switch";
   if (argument.type === "array") return isBare(argument) ? "optional-list" : "list";
   if (argument.type === "integer") return "number";
+  if (argument.type === "number") return "decimal";
   if (argument["x-const"] !== undefined) return "optional-text";
   if (argument.enum) return "choice";
   return argument["x-kind"] === "path" ? "path" : "text";
@@ -138,6 +142,7 @@ function valueFrom({ kind, argument }: Field, entry: Entry): unknown {
     const text = plain(entry);
     if (text === "") return undefined;
     if (kind === "number") return wholeNumber(text) ?? text;
+    if (kind === "decimal") return anyNumber(text) ?? text;
     return argument["x-kind"] === "seconds" ? String(wholeNumber(text) ?? text) : text;
   }
   if (typeof entry === "object" && "on" in entry) {
@@ -160,6 +165,7 @@ function refused(field: Field, value: unknown): Wrong | undefined {
     return { kind: "not-seconds" };
   }
   if (kind === "number" && typeof value !== "number") return { kind: "not-a-number" };
+  if (kind === "decimal" && typeof value !== "number") return { kind: "not-decimal" };
   if (kind === "optional-text" && value === argument["x-const"] && !canBeBare(field)) {
     return { kind: "missing" };
   }

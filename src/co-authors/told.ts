@@ -120,6 +120,18 @@ export interface Filing {
   reworded: string[];
 }
 
+/** An approval of the paper that a file holds, as its author gave it on their page. */
+export interface ApprovalGiven {
+  /** When they gave it, as the file says. */
+  at: string;
+  /** What an import makes of it. `approves` and `earlier` go on record: the first is of the paper as it
+   * is, the other of a version that has changed since. `already` is on record, and where it `stands`
+   * another of theirs is kept in its place. */
+  became: "approves" | "earlier" | "already" | "stands" | "not-recorded";
+  /** Why it is not put on record. Null where it is. */
+  why: string | null;
+}
+
 /** A file that came back. */
 export interface Returned {
   file: string;
@@ -134,6 +146,8 @@ export interface Returned {
   counts: Record<Became, number>;
   answers: Given[];
   comments: Filing[];
+  /** Null where it holds none. A yes to the file is a yes to this as well. */
+  approval: ApprovalGiven | null;
   /** What it hides from its reader, and what in it speaks to a model. */
   screened: { said: string[] };
 }
@@ -155,6 +169,8 @@ export interface Approval {
   state: "approved" | "none" | "earlier" | "another" | "unread";
   /** The day, as 2026-12-24. */
   approved_on: string | null;
+  /** The file of answers that it came in, where they gave it on their own page. */
+  came_by: { page: string; answered_at: string; file_sha256: string } | null;
 }
 
 /** The engine gives its object where it stopped as well, with why. */
@@ -194,10 +210,15 @@ export function isOlder({ at, replaces }: Given): boolean {
   return Date.parse(at) < Date.parse(replaces.at);
 }
 
+/** Whether an approval goes on record. */
+export const isOnRecord = ({ became }: ApprovalGiven): boolean =>
+  became === "approves" || became === "earlier";
+
 /** Whether anything in the files would be written. */
 export const hasNew = ({ files }: Look): boolean =>
   files.some(
-    ({ counts, comments }) =>
+    ({ counts, comments, approval }) =>
       counts.counts + counts.changed + counts.gone > 0 ||
-      comments.some(({ filed }) => filed.length > 0),
+      comments.some(({ filed }) => filed.length > 0) ||
+      (approval !== null && isOnRecord(approval)),
   );

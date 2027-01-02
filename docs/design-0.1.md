@@ -265,8 +265,8 @@ on the same computer (watched on 2026-12-23).
 ## The map and the parity test
 
 `engine/app-map.json` lists each command, gate, feature, code and start of a code, and says how the
-app shows it: `screen` or `generic`. At engine 0.2.583 that is 59 commands, 17 gates, 109 features,
-912 codes and one start.
+app shows it: `screen` or `generic`. At engine 0.2.584 that is 59 commands, 17 gates, 110 features,
+913 codes and one start.
 
 The test starts the pinned engine, sends `parity` with the map, and fails on any `missing` or
 `unknown` item. Its own failing cases take one name of each kind out of the map, then add an

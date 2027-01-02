@@ -6,7 +6,7 @@ export const KNOWN_VERSION = 1;
 
 /** An argument of a command, as the engine describes it (its docs/serve.md, "Arguments"). */
 export interface Argument {
-  type: "boolean" | "integer" | "string" | "array";
+  type: "boolean" | "integer" | "number" | "string" | "array";
   description?: string;
   enum?: string[];
   items?: {

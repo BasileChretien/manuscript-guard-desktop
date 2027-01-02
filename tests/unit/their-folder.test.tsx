@@ -78,21 +78,22 @@ const SCREENS: Record<string, () => Promise<Ready>> = {
   "a folder with all there is to say of it": () =>
     reviewing({
       ...REVISED,
-      ...{ gone: ["version-1/s1.pdf"], other: ["my report.docx"] },
+      ...{ gone: ["version-1/s1.pdf"], other: ["my report.docx"], readings: ["readings/1.json"] },
       started: { ...MADE.started, repository: "C:/reviews" },
     }),
   "a folder whose list cannot be read": () =>
     reviewing(kept({ versions: null, since: null, unread: "line 1: this is no list" })),
   "the question whether the paper goes": async () => {
     const app = await reviewing();
-    await asking(app, { repository: "C:/reviews" });
+    await asking(app, { repository: "C:/reviews", readings: ["readings/1.json"] });
     return app;
   },
   "a paper that is deleted": async () => {
     const app = await reviewing();
     await asking(app);
     await app.press(words("audit.delete.yes"));
-    await app.tells(3, going({ left: [{ path: ".", why: "in use" }] }), 1);
+    const left = [{ path: ".", why: "in use" }];
+    await app.tells(3, going({ left, readings: ["readings/1.json"] }), 1);
     return app;
   },
   "a paper of which something is left": async () => {
@@ -561,7 +562,34 @@ describe("once the review is sent", () => {
     expect(document.body).toHaveTextContent(words("audit.delete.emptied", { count: 2 }));
     expect(document.body).toHaveTextContent(words("audit.delete.empty"));
     expect(document.body).toHaveTextContent(IN);
+    expect(screen.getByText("in use")).toHaveAttribute("data-from", "outside");
     expect(isShown()).toBeNull();
+  });
+
+  test("what a model on this computer said of it is listed in the folder, apart from the rest", async () => {
+    await SCREENS["a folder with all there is to say of it"]?.();
+    expect(says("audit.held.readings").getAllByRole("listitem")).toHaveLength(1);
+    expect(says("audit.held.readings").getByText("readings\\1.json")).toBeInTheDocument();
+    expect(says("audit.held.other").queryByText("readings\\1.json")).toBeNull();
+  });
+
+  test("where a model read it, what its program can keep is said before the yes and after it", async () => {
+    const app = await reviewing();
+    const readings = ["readings/1.json"];
+    expect(await asking(app, { readings })).toHaveTextContent(words("audit.delete.model"));
+    await app.press(words("audit.delete.yes"));
+    await app.tells(3, going({ deleted: true, readings }));
+    expect(document.body).toHaveTextContent(words("audit.delete.gone", { count: 2 }));
+    expect(document.body).toHaveTextContent(words("audit.delete.model"));
+  });
+
+  test("where none read it, nothing is said of a model", async () => {
+    const app = await reviewing();
+    expect(screen.queryByText(words("audit.held.readings"))).toBeNull();
+    expect(await asking(app)).not.toHaveTextContent(words("audit.delete.model"));
+    await app.press(words("audit.delete.yes"));
+    await app.tells(3, going({ deleted: true }));
+    expect(document.body).not.toHaveTextContent(words("audit.delete.model"));
   });
 
   test("nothing is asked while the paper is read, nor by a second press", async () => {
