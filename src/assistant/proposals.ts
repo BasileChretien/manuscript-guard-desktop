@@ -35,16 +35,20 @@ export const isLeft = ({ answer }: Offer): boolean =>
 /** Why it is not answered, though the person did. */
 export type NotTaken = Exclude<Took, { kind: "taken" }> | NotOpened;
 
-export interface Offer {
+/** A change, and what the person takes of it. */
+export interface Taking {
   proposal: Proposal;
-  /** The conversation it was made in, or null for one that an engine did not write before it stopped. */
-  talk: string | null;
-  /** Whether it is to be answered now. While the model answers, what it proposes waits for its end. */
-  isShown: boolean;
   /** The differences the person does not take, by their place among its parts. */
   left: readonly number[];
   /** The words of their own that they put in their place. */
   own: string | null;
+}
+
+export interface Offer extends Taking {
+  /** The conversation it was made in, or null for one that an engine did not write before it stopped. */
+  talk: string | null;
+  /** Whether it is to be answered now. While the model answers, what it proposes waits for its end. */
+  isShown: boolean;
   purpose: Purpose;
   doing: "taking" | "leaving" | null;
   answer: Answer | null;
@@ -170,9 +174,7 @@ export class Proposals extends Store<ProposalsState> {
   /** Takes one difference of a change, or leaves it. */
   tick(id: string, part: number, isTaken: boolean): void {
     const offer = this.#free(id);
-    if (!offer) return;
-    const others = offer.left.filter((one) => one !== part);
-    this.#change(id, { left: isTaken ? others : [...others, part], trouble: null });
+    if (offer) this.#change(id, { left: ticked(offer, part, isTaken), trouble: null });
   }
 
   /** Puts words of the person's in the place of those proposed, or with null has these back. */
@@ -192,8 +194,7 @@ export class Proposals extends Store<ProposalsState> {
     if (!offer) return;
     const { proposal, purpose } = offer;
     this.#change(id, { doing: "taking", trouble: null });
-    const now = wordsOf(offer);
-    const words = now === proposal.words ? null : now;
+    const words = otherWords(offer);
     const put = purpose === proposal.purpose ? null : purpose;
     const got = await text.take(proposal.file, (typed) =>
       this.#engine.accept(id, typed, words, put),
@@ -268,11 +269,23 @@ const offerOf = (proposal: Proposal, talk: string | null, isShown: boolean): Off
 });
 
 /** The passage as it is to read. */
-export const wordsOf = ({ proposal, left, own }: Offer): string =>
+export const wordsOf = ({ proposal, left, own }: Taking): string =>
   own ?? proposal.parts.map(({ was, now }, at) => (left.includes(at) ? was : now)).join("");
 
+/** The same where it is not as it was proposed, and `null` where it is. */
+export function otherWords(taking: Taking): string | null {
+  const now = wordsOf(taking);
+  return now === taking.proposal.words ? null : now;
+}
+
+/** The differences that are not taken, once this one is, or is not. */
+export function ticked({ left }: Taking, part: number, isTaken: boolean): readonly number[] {
+  const others = left.filter((one) => one !== part);
+  return isTaken ? others : [...others, part];
+}
+
 /** The same as the person is shown it: what stands there beside what would, in stretches. */
-export const piecesOf = ({ proposal: { passage, parts }, left, own }: Offer): readonly Part[] =>
+export const piecesOf = ({ proposal: { passage, parts }, left, own }: Taking): readonly Part[] =>
   own === null
     ? parts.map((one, at) => (left.includes(at) ? { was: one.was, now: one.was } : one))
     : wordsBeside(passage, own);

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Doing } from "../commands/InUse.tsx";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import { LeftTyped, NotSaved } from "./AnswerPoint.tsx";
+import { OfRound, type Worded } from "./Asked.tsx";
 import type { Answers } from "./answers.ts";
 import { Checked } from "./Checked.tsx";
 import { Not } from "./NotRun.tsx";
@@ -28,6 +29,7 @@ import { readOf, type Wrote as Store } from "./wrote.ts";
 interface Given {
   wrote: Store;
   answers: Answers;
+  worded: Worded;
   /** The paper's folder, as the person has typed it. */
   folder: string;
   /** Whether the engine does something else for the panel. */
@@ -37,7 +39,7 @@ interface Given {
   ask: (round: number) => void;
 }
 
-export function Wrote({ wrote, answers, folder, held, show, ask }: Given) {
+export function Wrote({ wrote, answers, worded, folder, held, show, ask }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(wrote.subscribe, () => wrote.state);
   const { doing, waitsFor, told, failed } = readOf(state, folder);
@@ -62,12 +64,12 @@ export function Wrote({ wrote, answers, folder, held, show, ask }: Given) {
       </p>
       {failed && <Not title={t("wrote.failed")} done={failed} />}
       {failed && told && <p className="note">{t("wrote.old")}</p>}
-      {told && <Rounds {...{ told, answers, folder, held, ask }} />}
+      {told && <Rounds {...{ told, answers, worded, folder, held, ask }} />}
     </section>
   );
 }
 
-type Shown = Pick<Given, "answers" | "folder" | "held" | "ask">;
+type Shown = Pick<Given, "answers" | "worded" | "folder" | "held" | "ask">;
 
 function Rounds({ told, ...given }: { told: Told } & Shown) {
   const { t } = useTranslation();
@@ -166,6 +168,7 @@ function OneRound({ round, isPrinted, ask, ...answering }: OneGiven) {
           <p>
             <Count points={points} />
           </p>
+          <OfRound round={round} {...answering} />
           <Points points={points} isPrinted={isPrinted} {...answering} />
         </>
       )}

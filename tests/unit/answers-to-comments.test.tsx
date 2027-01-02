@@ -10,6 +10,7 @@ import { Wrote } from "../../src/panel/Wrote.tsx";
 import { comment, commented } from "../support/co-authors.ts";
 import { ANSWER, FILE, FOLDER, page } from "../support/panel-answers.ts";
 import { digest, TOLD } from "../support/panel-rounds.ts";
+import { wordings } from "../support/wordings.ts";
 
 const RECORD = commented({ raised: [comment(), comment({ finding: "And the others?" })] });
 const ALL = { ...TOLD, comments: [RECORD] };
@@ -21,7 +22,9 @@ const SECOND = placedIn(RECORD)[1] as ReturnType<typeof placedIn>[number];
 async function typedFor(mark: Mark) {
   const { answers, wrote } = await page(ALL);
   answers.type(FOLDER, mark, { ...begun(null), kind: "done", done: "Half of it" });
-  render(<Wrote {...{ wrote, answers }} folder={FOLDER} held show={() => {}} ask={() => {}} />);
+  const worded = { wordings: wordings().store, isOpen: false, write: () => {} };
+  const given = { wrote, answers, worded, folder: FOLDER };
+  render(<Wrote {...given} held show={() => {}} ask={() => {}} />);
   return answers;
 }
 

@@ -13,6 +13,7 @@ import { Doing } from "../commands/InUse.tsx";
 import { samePath } from "../commands/paths.ts";
 import { At, Printed, Progress } from "../commands/RunView.tsx";
 import type { Outcome } from "../engine/client.ts";
+import { type Project, rootOf } from "../project/project.ts";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { Providers } from "../settings/providers.ts";
 import type { Choose } from "../shell/choose.ts";
@@ -29,6 +30,10 @@ interface Given {
   panel: Panel;
   providers: Providers;
   desk: Desk;
+  /** The one that is open. */
+  project: Project;
+  /** Leads to where the text of the paper in this folder is written. */
+  toText: (folder: string) => void;
   choose: Choose;
 }
 
@@ -45,24 +50,26 @@ export function ReviewPanel(given: Given) {
 }
 
 /** Draws the page again as each part of the panel begins and ends what it does. */
-function useHeld({ models, wrote, answers, who, readings }: Panel): void {
+function useHeld({ models, wrote, answers, wordings, who, readings }: Panel): void {
   useSyncExternalStore(models.subscribe, () => models.state);
   useSyncExternalStore(wrote.subscribe, () => wrote.state);
   useSyncExternalStore(answers.subscribe, () => answers.busy);
+  useSyncExternalStore(wordings.subscribe, () => wordings.busy);
   useSyncExternalStore(who.subscribe, () => who.busy);
   useSyncExternalStore(readings.subscribe, () => readings.busy);
 }
 
-function PanelPage({ panel, providers, desk, choose }: Given) {
+function PanelPage({ panel, providers, desk, project, toText, choose }: Given) {
   const { t } = useTranslation();
   const { folder } = useSyncExternalStore(desk.subscribe, () => desk.state);
   const { design, oneEach, phase } = useSyncExternalStore(panel.subscribe, () => panel.state);
-  const { models, wrote, answers, who, readings } = panel;
+  const { models, wrote, answers, wordings, who, readings } = panel;
   // It is said once, as the person comes back from their reading.
   const [filed] = useState(readings.state.filed);
   useEffect(() => readings.seen(), [readings]);
   const [tried, setTried] = useState(false);
   const at = folder.trim();
+  const isOpen = useSyncExternalStore(project.subscribe, () => rootOf(project.state, at) !== null);
   const { held } = panel;
   /** Does what needs a paper, where one is named. */
   const inPaper = (todo: () => Promise<void>) => {
@@ -128,6 +135,7 @@ function PanelPage({ panel, providers, desk, choose }: Given) {
       <Wrote
         wrote={wrote}
         answers={answers}
+        worded={{ wordings, isOpen, write: () => toText(at) }}
         folder={at}
         held={held}
         show={() => inPaper(() => wrote.look(at))}

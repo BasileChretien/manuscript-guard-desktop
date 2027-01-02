@@ -53,6 +53,8 @@ export async function opened(
   store: ProjectStore = new StandInStore(),
   /** What a person's own reading needs. */
   parts: Partial<Parts> = {},
+  /** The text of the papers, where the person goes to it. */
+  writing = noWriting(),
 ) {
   const shell = new StandInShell();
   const session = new Session(shell);
@@ -70,7 +72,7 @@ export async function opened(
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
-      writing={noWriting()}
+      writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}
       drops={() => {}}

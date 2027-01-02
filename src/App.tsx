@@ -19,7 +19,7 @@ import type { Session, SessionState } from "./engine/session.ts";
 import type { Panel } from "./panel/panel.ts";
 import { ReviewPanel } from "./panel/ReviewPanel.tsx";
 import { ProjectScreen } from "./project/ProjectScreen.tsx";
-import type { Project } from "./project/project.ts";
+import { type Project, rootOf } from "./project/project.ts";
 import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import type { Rounds } from "./respond/rounds.ts";
@@ -72,7 +72,7 @@ export function App({
   // Counted, since a press on the page the person is at leads back to its beginning.
   const [visit, setVisit] = useState(0);
   // What a button on another screen opened. That button is gone, so the focus goes to the title.
-  const [from, setFrom] = useState<{ tool: Command | null } | null>(null);
+  const [from, setFrom] = useState<{ tool: Command | null; isToText?: boolean } | null>(null);
   // Whether the engine was lost since the person came to this page. Ready again, the page comes back
   // with no press of theirs, and has to say so.
   const [lost, setLost] = useState(false);
@@ -99,6 +99,13 @@ export function App({
   const comparing = commands.find((one) => one.name === "compare");
   const pages = PAGES.filter((one) => WITH[one].every(has));
   const at = ready && !pages.includes(page) ? "start" : page;
+  /** To where the text of the paper in this folder is written, in its project. */
+  const toText = (folder: string) => {
+    const root = rootOf(project.state, folder);
+    if (root === null) project.open(folder);
+    writing.on = root ?? folder;
+    go("project", { tool: null, isToText: true });
+  };
   const openProject = (folder: string) => {
     project.open(folder);
     go("project", { tool: null });
@@ -182,6 +189,8 @@ export function App({
               panel={panel}
               providers={providers}
               desk={desk}
+              project={project}
+              toText={toText}
               choose={choose}
             />
           )}
@@ -206,7 +215,7 @@ export function App({
                 go("tools", { tool });
               }}
               focused={lost || from !== null}
-              back={lost}
+              back={lost || from?.isToText === true}
             />
           )}
           {ready && at === "settings" && <Settings key={visit} providers={providers} />}

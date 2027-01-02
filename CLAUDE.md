@@ -78,7 +78,9 @@ which installs the pinned engine in `engine/.venv`.
   what the authors answer to it, which only its `write` has written, on their own press, and
   `kept-answers.ts` keeps what is typed until then. `who.ts` is who reads a round (`WhoReads.tsx`), and
   `readings.ts` what a person finds as they read (`PersonReads.tsx`), which only its `file` has filed, on
-  their yes to what its `look` said. `kept.ts` is how answers and readings are kept.
+  their yes to what its `look` said. `kept.ts` is how answers and readings are kept. `wordings.ts` has the
+  wordings that the readers ask for (`Asked.tsx`), which only its `take` has written, on the person's own
+  press and for the paragraph they were shown.
 - `src/write/`: "Write", a page of the project that is open. `writing.ts` is all the text that is open or
   was not saved, `open-text.ts` one file of it, `found-in-text.ts` what was found in it, and only
   `editor.ts`, `marks.ts`, `values.ts`, `offering.ts` and `differences.ts` name CodeMirror.
