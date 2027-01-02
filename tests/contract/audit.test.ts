@@ -33,6 +33,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import { type Entry, fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { FILES, THEIR_FOLDER } from "../support/shell.ts";
+import { wordsOf } from "../support/word.ts";
 
 /** Says the engine's steps, and writes a Word file with one number that is in no result. */
 const PREPARE = `
@@ -87,7 +88,7 @@ async function audited(
   const folder = mkdtempSync(join(home, "files-"));
   const places = {
     ...{ report: join(folder, "audit.pdf"), commented: join(folder, "audit.docx") },
-    ...{ cited: join(folder, "audit.html"), draft: join(folder, "draft.md") },
+    ...{ cited: join(folder, "audit.html"), draft: join(folder, "draft.docx") },
   };
   const audit = new Audit(desk, { ...FILES, make: async () => places }, THEIR_FOLDER);
   desk.fill(command, "paper", [paper]);
@@ -188,9 +189,9 @@ test("each citation is beside its sentence in a file to save, with what it does 
 
 test("the start of a reviewer's report is written, and names no agent's skill or judgement", async () => {
   const { run, places } = await reviewed();
-  const draft = readFileSync(places.draft, "utf-8");
+  const draft = wordsOf(places.draft);
   // What the page says is in it.
-  expect(draft).toMatch(/## What was read/);
+  expect(draft).toMatch(/^What was read$/m);
   expect(draft).toMatch(/the judgement is yours/);
   for (const one of run.report?.findings.filter((each) => each.severity === "warn") ?? []) {
     expect(draft).toContain(one.message);
@@ -272,26 +273,33 @@ test.each([
 // A bare name puts the file beside the paper, whose numbers it holds. The engine 0.2.574 read it as a
 // result in the next audit of the folder, and said that all was well.
 test.each([
-  ["cited", {}],
-  ["report_draft", {}],
-  ["letter", { editor: true }],
-])("a file that `%s` left beside the paper is no result of it", async (option, also) => {
-  const folder = mkdtempSync(join(home, "kept-"));
-  const itself = join(folder, "paper.md");
-  writeFileSync(
-    itself,
-    "# Results\n\nOf 120 participants, 45 improved [1].\n\n# References\n\n1. A trial.\n",
-  );
-  writeFileSync(join(folder, "results.csv"), "group,n,improved\nall,120,46\n");
-  const missing = async (more: Record<string, Entry>) => {
-    const { run } = await audited(undefined, { paper: [itself], against: [folder], ...more });
-    return run.report?.findings.filter((one) => one.code === "not-found").map((one) => one.message);
-  };
-  const named = [expect.stringMatching(/45/)];
-  expect(await missing({ ...also, [option]: "kept.md" })).toEqual(named);
-  expect(readFileSync(join(folder, "kept.md"), "utf-8")).toMatch(/45/);
-  expect(await missing({})).toEqual(named);
-});
+  ["cited", "kept.md", {}],
+  ["report_draft", "kept.md", {}],
+  ["report_draft", "kept.docx", {}],
+  ["letter", "kept.md", { editor: true }],
+])(
+  "a file that `%s` left beside the paper as %s is no result of it",
+  async (option, name, also) => {
+    const folder = mkdtempSync(join(home, "kept-"));
+    const itself = join(folder, "paper.md");
+    writeFileSync(
+      itself,
+      "# Results\n\nOf 120 participants, 45 improved [1].\n\n# References\n\n1. A trial.\n",
+    );
+    writeFileSync(join(folder, "results.csv"), "group,n,improved\nall,120,46\n");
+    const missing = async (more: Record<string, Entry>) => {
+      const { run } = await audited(undefined, { paper: [itself], against: [folder], ...more });
+      return run.report?.findings
+        .filter((one) => one.code === "not-found")
+        .map((one) => one.message);
+    };
+    const named = [expect.stringMatching(/45/)];
+    expect(await missing({ ...also, [option]: name })).toEqual(named);
+    const left = join(folder, name);
+    expect(name.endsWith(".docx") ? wordsOf(left) : readFileSync(left, "utf-8")).toMatch(/45/);
+    expect(await missing({})).toEqual(named);
+  },
+);
 
 // The engine 0.2.574 gave none.
 test("an audit that cannot write one of its files gives its findings all the same", async () => {

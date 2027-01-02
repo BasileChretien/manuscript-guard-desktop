@@ -29,6 +29,14 @@ const WIDTHS = [
 const settings = mkdtempSync(join(tmpdir(), "manuscript-guard-settings-"));
 const kept = join(ownFolder(settings), "panel-readings");
 const held = () => (existsSync(kept) ? readdirSync(kept) : []);
+/** What is kept in it, or nothing while the app writes it. */
+const wordsOf = (copy: string) => {
+  try {
+    return readFileSync(join(kept, copy), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EBUSY") throw error;
+  }
+};
 
 describe("a person's reading for the panel", () => {
   let app: RunningApp;
@@ -144,7 +152,7 @@ describe("a person's reading for the panel", () => {
       await until("what was found is kept", () => held().length === 1 || undefined);
       await until("all of it is", () => {
         const [copy = ""] = held();
-        return readFileSync(join(kept, copy), "utf8").includes("Whose age?") || undefined;
+        return wordsOf(copy)?.includes("Whose age?") || undefined;
       });
       await app.crash();
       await begin();
@@ -178,7 +186,7 @@ describe("a person's reading for the panel", () => {
     // Nobody does anything.
     await until("the one with the point is gone", () => !held().includes(copy) || undefined);
     const [left = ""] = held();
-    const words = readFileSync(join(kept, left), "utf8");
+    const words = await until("what is left can be read", () => wordsOf(left));
     assert.ok(words.includes(WHY) && !words.includes("Whose age?"));
     await said.waitFor({ ...LONG, state: "detached" });
   });

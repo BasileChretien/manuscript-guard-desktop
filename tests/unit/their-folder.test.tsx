@@ -286,14 +286,14 @@ describe("a paper that is kept", () => {
     app.files.save.mockResolvedValueOnce(true);
     await app.press("Start my report");
     // The person wrote in one of the app's: it has become theirs.
-    const [report, draft] = ["audit.pdf", "draft.md"].map(
+    const [report, draft] = ["audit.pdf", "draft.docx"].map(
       (one) => `manuscript-guard-audit-4x/${one}`,
     );
     app.their.ours.mockResolvedValueOnce([report ?? ""]);
     await app.tells(2, kept({ other: ["my report.docx", report ?? "", draft ?? ""] }));
     const others = await waitFor(() => says("audit.held.other").getAllByRole("listitem"));
     expect(others.map((one) => one.textContent)).toEqual([
-      ...["my report.docx", "manuscript-guard-audit-4x\\draft.md"],
+      ...["my report.docx", "manuscript-guard-audit-4x\\draft.docx"],
     ]);
     expect(app.their.ours).toHaveBeenLastCalledWith(FOLDER);
     // What making the folder left to the person is still said.
@@ -347,6 +347,22 @@ describe("a paper that is kept", () => {
     expect(app.files.make).toHaveBeenCalledTimes(3);
     expect(app.files.note).toHaveBeenCalledTimes(1);
   });
+
+  test.each([
+    ["not opened", "not-opened", 2],
+    ["not saved", "not-saved", 1],
+  ])(
+    "is looked at again after a report that was %s only where it is there",
+    async (_, code, looks) => {
+      const app = await reviewing();
+      await run(app);
+      await app.ends({ json: FOUND });
+      app.files.save.mockRejectedValueOnce({ code, quoted: "This is why." });
+      await app.press("Start my report");
+      await screen.findByText("This is why.");
+      await waitFor(() => expect(app.folders()).toHaveLength(looks));
+    },
+  );
 
   test("is asked about at once where the app still looks at what was saved there", async () => {
     const app = await reviewing();

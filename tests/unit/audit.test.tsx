@@ -92,6 +92,15 @@ const SCREENS: Record<string, () => Promise<Ready>> = {
     await screen.findByText("The disk is full.");
     return app;
   },
+  "the start of a report that was saved and not opened": async () => {
+    const app = await reviewing();
+    await run(app);
+    await app.ends({ json: FOUND });
+    app.files.save.mockRejectedValueOnce({ code: "not-opened", quoted: "No program opens it." });
+    await app.press(words("audit.save_draft"));
+    await screen.findByText("No program opens it.");
+    return app;
+  },
   "an audit without a folder for its files": async () => {
     const app = await auditing();
     app.files.make.mockRejectedValueOnce({ code: "no-folder", quoted: "Access is denied." });
@@ -533,7 +542,7 @@ describe("somebody else's paper", () => {
       values: {
         paper: [FOLDER],
         json: true,
-        ...{ pdf: "C:/temp/audit.pdf", report_draft: "C:/temp/draft.md" },
+        ...{ pdf: "C:/temp/audit.pdf", report_draft: "C:/temp/draft.docx" },
       },
     });
     expect(app.files.make).toHaveBeenLastCalledWith(FOLDER);
@@ -651,7 +660,7 @@ describe("somebody else's paper", () => {
   test("has the start of a report to save, which the person's own has not", async () => {
     const app = await reviewing();
     await run(app);
-    expect(app.runs()[0].params.values).toMatchObject({ report_draft: "C:/temp/draft.md" });
+    expect(app.runs()[0].params.values).toMatchObject({ report_draft: "C:/temp/draft.docx" });
     await app.ends({ json: FOUND });
     expect(screen.getByText(words("audit.draft_is"))).toBeInTheDocument();
     await app.press("Start my report");
@@ -663,6 +672,25 @@ describe("somebody else's paper", () => {
     await own.ends({ json: FOUND });
     expect(screen.queryByRole("button", { name: "Start my report" })).toBeNull();
     expect(screen.queryByText(words("audit.draft_is"))).toBeNull();
+  });
+
+  test("has the start of a report saved, and is told where that could not be opened then", async () => {
+    const app = await reviewing();
+    await run(app);
+    await app.ends({ json: FOUND });
+    const notOpened = words("audit.faults.not-opened");
+    app.files.save.mockRejectedValueOnce({ code: "not-opened", quoted: "No program opens it." });
+    await app.press("Start my report");
+    expect(await screen.findByRole("region", { name: notOpened })).toHaveTextContent(
+      "No program opens it.",
+    );
+    expect(screen.getByText(notOpened, { selector: "[role=status]" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(words("audit.faults.not-saved"));
+    // Once it is, what was said of the one before goes.
+    app.files.save.mockResolvedValueOnce(true);
+    await app.press("Start my report");
+    expect(await screen.findByText("It is saved.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(notOpened);
   });
 
   test("does not take over where the start of a report on one's own was to go", async () => {

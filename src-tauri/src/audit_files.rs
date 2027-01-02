@@ -2,7 +2,8 @@
 //! each citation beside its sentence, and the start of a reviewer's own report, which a comparison of
 //! two versions has too. The engine writes them as it reads, to a folder made here for that run alone.
 //! The person saves a copy of one, and Windows asks them where: the window says which file, and never
-//! names a place. The files hold what the paper says, so the folder goes when another audit begins and
+//! names a place. So the start of their report, which they go on with in Word, is opened from here once it
+//! is saved. The files hold what the paper says, so the folder goes when another audit begins and
 //! when the app ends. One that a crash left goes when the app starts again. An empty one goes at the
 //! first audit or start once it is a minute old: another app may be making it.
 //!
@@ -24,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::theirs;
+use crate::{documents, theirs};
 
 /// How the name of each folder begins.
 const NAME: &str = "manuscript-guard-audit-";
@@ -51,13 +52,13 @@ impl Which {
     fn ending(self) -> &'static str {
         match self {
             Self::Report => "pdf",
-            Self::Commented => "docx",
             Self::Cited => "html",
-            Self::Draft => "md",
+            // Word opens it with its headings in place, and the engine makes it with no other program.
+            Self::Commented | Self::Draft => "docx",
         }
     }
 
-    /// Two kinds can come to have one ending, so the draft has a name of its own.
+    /// Two of them are Word files, so the draft has a name of its own.
     fn within(self, folder: &Path) -> PathBuf {
         let name = if matches!(self, Self::Draft) { "draft" } else { "audit" };
         folder.join(name).with_extension(self.ending())
@@ -337,8 +338,28 @@ pub fn audit_files_drop(files: State<'_, AuditFiles>, theirs: PathBuf) {
     }
 }
 
+fn not_saved(why: impl ToString) -> Fault {
+    Fault::new("not-saved", Some(why.to_string()))
+}
+
+/// Saves a copy of one, and has the start of the person's own report opened where it is now. That one is
+/// saved, whether or not it is opened.
+fn save(
+    files: &AuditFiles,
+    which: Which,
+    to: &Path,
+    open: impl FnOnce(PathBuf) -> Result<(), Fault>,
+) -> Result<(), Fault> {
+    files.copy(which, to).map_err(not_saved)?;
+    if !matches!(which, Which::Draft) {
+        return Ok(());
+    }
+    open(to.to_path_buf()).map_err(|fault| Fault::new("not-opened", fault.quoted))
+}
+
 /// Has Windows ask where a copy of one goes, under the name proposed, and gives whether the person
-/// chose a place. It begins in the folder of the paper, where somebody else wrote it.
+/// chose a place. It begins in the folder of the paper, where somebody else wrote it. The start of a
+/// report is opened there.
 #[tauri::command(async)]
 pub fn audit_file_save(
     window: WebviewWindow,
@@ -358,9 +379,8 @@ pub fn audit_file_save(
         ask = ask.set_directory(folder);
     }
     let Some(place) = ask.blocking_save_file() else { return Ok(false) };
-    let not_saved = |why: String| Fault::new("not-saved", Some(why));
-    let to = place.into_path().map_err(|error| not_saved(error.to_string()))?;
-    files.copy(which, &to).map_err(|error| not_saved(error.to_string()))?;
+    let to = place.into_path().map_err(not_saved)?;
+    save(&files, which, &to, documents::document_open)?;
     Ok(true)
 }
 
@@ -409,7 +429,9 @@ mod tests {
         assert_eq!(places.report.extension().unwrap(), "pdf");
         assert_eq!(places.commented.extension().unwrap(), "docx");
         assert_eq!(places.cited.extension().unwrap(), "html");
-        assert_eq!(places.draft.extension().unwrap(), "md");
+        assert_eq!(places.draft.extension().unwrap(), "docx");
+        // Two of them are Word files, and neither is written over the other.
+        assert_ne!(places.draft, places.commented);
     }
 
     #[test]
@@ -451,6 +473,56 @@ mod tests {
         files.make(&among.0, Within::Temporary).unwrap();
         assert!(files.copy(Which::Commented, &to).is_err());
         assert!(!to.exists());
+    }
+
+    /// Saves one under this name, and gives how it went and what was opened.
+    fn saved(
+        files: &AuditFiles,
+        which: Which,
+        to: &Path,
+        opens: Result<(), Fault>,
+    ) -> (Result<(), Fault>, Vec<PathBuf>) {
+        let mut opened = Vec::new();
+        let went = save(files, which, to, |path| {
+            // It is there by then.
+            assert!(path.is_file());
+            opened.push(path);
+            opens
+        });
+        (went, opened)
+    }
+
+    #[test]
+    fn the_start_of_a_report_is_opened_where_it_was_saved_and_nothing_else_is() {
+        let among = Among::new("opened");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0, Within::Temporary).unwrap();
+        write_all(&places);
+        for which in Which::ALL {
+            let to = among.0.join("論文").with_extension(which.ending());
+            let (went, opened) = saved(&files, which, &to, Ok(()));
+            assert!(went.is_ok());
+            let is_draft = matches!(which, Which::Draft);
+            assert_eq!(opened, if is_draft { vec![to] } else { vec![] }, "{which:?}");
+        }
+    }
+
+    #[test]
+    fn a_report_that_was_not_saved_is_not_opened_and_one_that_was_not_opened_is_saved() {
+        let among = Among::new("not-opened");
+        let files = AuditFiles::default();
+        let places = files.make(&among.0, Within::Temporary).unwrap();
+        let to = among.0.join("my report.docx");
+        let (went, opened) = saved(&files, Which::Draft, &to, Ok(()));
+        assert_eq!(went.unwrap_err().code, "not-saved");
+        assert!(opened.is_empty());
+        fs::write(&places.draft, "what was found").unwrap();
+        let none = Err(Fault::new("another-code", Some("no program opens it".into())));
+        let (went, _) = saved(&files, Which::Draft, &to, none);
+        let fault = went.unwrap_err();
+        assert_eq!(fault.code, "not-opened");
+        assert_eq!(fault.quoted.as_deref(), Some("no program opens it"));
+        assert_eq!(fs::read_to_string(&to).unwrap(), "what was found");
     }
 
     #[test]
@@ -562,13 +634,13 @@ mod tests {
             let own = places.draft.with_file_name("notes.txt");
             fs::write(&own, "mine").unwrap();
             end(&files, &among.0);
-            assert_eq!(held_with(&places), ["draft.md", "notes.txt"], "{says}");
+            assert_eq!(held_with(&places), ["draft.docx", "notes.txt"], "{says}");
             let kept = fs::read_to_string(&places.draft).unwrap();
             assert!(kept.ends_with("my own judgement of it"), "{says}");
             // It is the person's folder from here on, whatever the app does there.
             files.finish();
             sweep(&among.0, Within::TheirPaper, SystemTime::now() + BEING_MADE * 2);
-            assert_eq!(held_with(&places), ["draft.md", "notes.txt"], "{says}");
+            assert_eq!(held_with(&places), ["draft.docx", "notes.txt"], "{says}");
         }
     }
 
@@ -585,7 +657,7 @@ mod tests {
         draft.set_modified(later).unwrap();
         drop(draft);
         files.finish();
-        assert_eq!(held_with(&places), ["draft.md"]);
+        assert_eq!(held_with(&places), ["draft.docx"]);
     }
 
     #[test]
@@ -595,7 +667,7 @@ mod tests {
         let places = files.make(&among.0, Within::TheirPaper).unwrap();
         write_all(&places);
         files.finish();
-        assert_eq!(held_with(&places), ["audit.docx", "audit.html", "audit.pdf", "draft.md"]);
+        assert_eq!(held_with(&places), ["audit.docx", "audit.html", "audit.pdf", "draft.docx"]);
         assert!(files.ours(&among.0).is_empty());
     }
 
@@ -616,7 +688,7 @@ mod tests {
         write_all(&places);
         let own = places.draft.with_file_name("notes.txt");
         fs::write(&own, "mine").unwrap();
-        let all = ["audit.docx", "audit.html", "audit.pdf", "draft.md", "in-use"];
+        let all = ["audit.docx", "audit.html", "audit.pdf", "draft.docx", "in-use"];
         // While the engine writes them, and once they are noted.
         assert_eq!(ours(&files), of(&all));
         files.note().unwrap();
@@ -686,7 +758,7 @@ mod tests {
         let words: Value = serde_json::from_str(include_str!("../../locales/en/app.json")).unwrap();
         let source = include_str!("audit_files.rs").split("mod tests").next().unwrap();
         let codes: Vec<_> = source.split("Fault::new(\"").skip(1).collect();
-        assert_eq!(codes.len(), 2);
+        assert_eq!(codes.len(), 3);
         for code in codes.iter().map(|rest| rest.split('"').next().unwrap()) {
             assert!(words["audit"]["faults"][code].is_string(), "{code}");
         }

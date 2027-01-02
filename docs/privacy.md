@@ -159,6 +159,10 @@ You have such a paper in confidence, so the app does more for it than for your o
   do not save go when the next one is read, and when the app closes. One that you wrote in stays, and
   so does a file you put beside it. Where the app closes before an audit has ended, its files stay too. What
   stays there goes when you delete the paper.
+- **The start of your report opens in Word** once you have said where to save it, or in the program that opens
+  Word files on your computer. That program has its own list of the files opened last, and can keep copies of
+  them to recover. The app does not see those, and cannot remove them. The file asks Word to leave out the
+  name of whoever saves it. Another program may write that name into it.
 - **Nothing of it is sent, but for a lookup you say yes to.** First the page lists what a lookup would send,
   and it sends that only after another yes. A request can point to the paper, a trial's number most of all.
 - **Where OneDrive copies the place you chose to the internet**, the app asks before it puts the paper there.
@@ -166,7 +170,8 @@ You have such a paper in confidence, so the app does more for it than for your o
 - **Once your review is sent, the app deletes the paper when you say so.** It first names every file that
   would go, those you put there too. They are deleted for good, and do not go to the bin. The folder leaves
   the app's list as well. This does not reach a copy you saved or made elsewhere, one that a cloud drive has
-  on the internet, a backup, or a git repository that the folder is in. A file that is open in another
+  on the internet, what Word or another program kept of a file it opened, a backup, or a git repository that
+  the folder is in. A file that is open in another
   program stays until you close it there and delete the paper again. The page names it.
 
 The name of the folder is not protected: it stands in the list of the app and in every path. Choose one that

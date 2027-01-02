@@ -12,6 +12,7 @@ import { Checked } from "./Checked.tsx";
 import { Not } from "./NotRun.tsx";
 import { OnePoint, type PointsGiven, toneOf } from "./OnePoint.tsx";
 import {
+  answerablesOf,
   awaited,
   lacksOf,
   namedOf,
@@ -22,7 +23,7 @@ import {
   SEVERITIES,
   type Told,
 } from "./told.ts";
-import type { Wrote as Store } from "./wrote.ts";
+import { readOf, type Wrote as Store } from "./wrote.ts";
 
 interface Given {
   wrote: Store;
@@ -39,8 +40,7 @@ interface Given {
 export function Wrote({ wrote, answers, folder, held, show, ask }: Given) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(wrote.subscribe, () => wrote.state);
-  // What was read of another paper is not shown for this one.
-  const { doing, waitsFor, told, failed } = state.folder === folder ? state : NOTHING;
+  const { doing, waitsFor, told, failed } = readOf(state, folder);
   const [came] = useState({ again: told !== null && !held });
   useEffect(() => {
     // The paper can have changed while the person was elsewhere.
@@ -67,8 +67,6 @@ export function Wrote({ wrote, answers, folder, held, show, ask }: Given) {
   );
 }
 
-const NOTHING = { doing: false, waitsFor: null, told: null, failed: null };
-
 type Shown = Pick<Given, "answers" | "folder" | "held" | "ask">;
 
 function Rounds({ told, ...given }: { told: Told } & Shown) {
@@ -87,7 +85,7 @@ function Rounds({ told, ...given }: { told: Told } & Shown) {
       )}
       <Checked findings={told.findings} folder={given.folder} label={t("wrote.checked_review")} />
       <NotSaved {...given} points={rounds.flatMap(pointsOf)} />
-      <LeftTyped {...given} points={rounds.flatMap(pointsOf)} />
+      <LeftTyped {...given} points={answerablesOf(told)} />
       {last && (
         <>
           <h3>{t("wrote.round", { round: last.round })}</h3>

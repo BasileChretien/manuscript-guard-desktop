@@ -122,7 +122,7 @@ function Edits({ edits }: { edits: readonly { old: string; new: string }[] }) {
   );
 }
 
-function Answered({ answer }: { answer: Answer }) {
+export function Answered({ answer }: { answer: Answer }) {
   const { t } = useTranslation();
   const { resolution, resolved_on: day, overridden, overridden_by: by } = answer;
   return (

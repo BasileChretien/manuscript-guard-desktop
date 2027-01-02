@@ -20,6 +20,7 @@ import { noAssistant } from "../support/assistant.ts";
 import { COMPARE, CONFIDENTIAL, label, kept as told } from "../support/audit-page.tsx";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
 import { StandInKeys } from "../support/keys.ts";
+import { panelOf } from "../support/panel-answers.ts";
 import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
@@ -459,10 +460,11 @@ test("each word of it can be translated, and each part be read by everyone", asy
 });
 
 test("what a co-author sent back goes to their page while that is shown", async () => {
-  const coAuthors = new CoAuthors({
+  const nobody = {
     run: () => assert.fail("nothing is run here"),
     own: () => assert.fail("nothing is read here"),
-  });
+  };
+  const coAuthors = new CoAuthors(nobody, panelOf(nobody));
   const people = coAuthors.of("C:/papers/one");
   const take = vi.spyOn(people, "take").mockImplementation(() => {});
   const app = await ready({ coAuthors });

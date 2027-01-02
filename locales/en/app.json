@@ -134,7 +134,7 @@
       "files_other": "{{count, number}} files, {{size}}:",
       "size": "({{size}})",
       "link": "(a link: what it leads to stays)",
-      "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, and a backup.",
+      "beyond": "What this does not reach: the file you chose at first, a copy you saved or made elsewhere, one that a cloud drive has on the internet, what Word or another program kept of a file it opened, and a backup.",
       "repository": "Nor does it reach the git repository the folder is in, where a commit may hold the paper:",
       "changed": "Nothing was deleted: something in the folder is not as it was when you were asked. This is what is there now.",
       "stopped": "The engine stopped before it had deleted all of it, and some of what you were shown is gone. This is what is left.",
@@ -169,7 +169,7 @@
     "cited": "Set each citation beside its sentence",
     "cited_help": "In a file with an empty column for your own judgement: does the work say what the sentence says it does? The engine does not judge it.",
     "cited_is": "The file of citations opens in a browser. To write in its last column, open it in Word. What it could not list is said at its top.",
-    "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a text file, which Word or any text editor opens.",
+    "draft_is": "The start of your report lists what was read, and what was found and where. The judgement is yours to add. It is a Word file. Once you say where to save it, it opens in Word, or in the program that opens Word files on this computer. It asks Word to leave out the name of whoever saves it. Another program may write that name into it.",
     "quote_it": "What you save here quotes the paper. Saved in the paper’s folder, it goes when you delete the paper. Saved elsewhere, it has no mark and stays: keep it as safe as the paper itself. The app’s own copies go when the next audit or comparison begins and when the app closes, so save what you want to keep. One that you wrote in stays in the paper’s folder.",
     "files_went": "The app’s own copies of the files of this one are gone: something was read after it, or you were asked whether to delete the paper. To have them again, run it again.",
     "waits": "Another paper is being read. This can start once that has ended.",
@@ -246,7 +246,8 @@
     "unread_files": "The app cannot read which files were written, so it offers none to save. What the audit printed, below, says it.",
     "faults": {
       "no-folder": "Windows made no folder for the files, so there is nothing to save. This is what it said:",
-      "not-saved": "Windows could not save it. This is what it said:"
+      "not-saved": "Windows could not save it. This is what it said:",
+      "not-opened": "It is saved, but it was not opened. This is why:"
     }
   },
   "tools": {
@@ -1249,6 +1250,45 @@
       "changed": "What they answered has changed since:",
       "earlier": "They have answered again since:",
       "gone": "The paper no longer has this:"
+    },
+    "comments": {
+      "title": "Their comments",
+      "reading": "The engine is reading their comments.",
+      "failed": "The engine could not say what they noted on the paper.",
+      "panel_runs": "A round of the review panel is under way. You can type an answer now, and save it once the round has ended.",
+      "none": "No comment of a co-author is on record. One comes with a Word file or a file of answers that is brought back.",
+      "says": "Each needs an answer before the paper is submitted: what was done, or why it is left as it is and which author decides that. The engine makes nothing to send to the journal while one has none.",
+      "label": "The name is the one in the file that came back. It does not prove who wrote the comment.",
+      "in": {
+        "manuscript": "On the paper itself.",
+        "supplementary": "On the supplement."
+      },
+      "count_zero": "No comment.",
+      "count_one": "{{count, number}} comment, {{open, number}} with no answer.",
+      "count_other": "{{count, number}} comments, {{open, number}} with no answer.",
+      "filed": "Put on record on:",
+      "checked_all": "What the checks say of the comments that are on record:",
+      "checked": "What the checks say of this record:",
+      "checked_one": "What the checks say of this comment:",
+      "no_words": "This comment has no words. It can be a picture alone, which is in the file that came back.",
+      "from_page": "It was made on the page that was sent to them, and not in Word.",
+      "on_words": "Made on these words:",
+      "at_point": {
+        "paragraph": "Made at a point in a paragraph, and on no words of it.",
+        "heading": "Made at a point in a heading, and on no words of it.",
+        "caption": "Made at a point in a caption, and on no words of it.",
+        "table": "Made at a point in a table, and on no words of it.",
+        "list item": "Made at a point in a list, and on no words of it.",
+        "quotation": "Made at a point in a quotation, and on no words of it.",
+        "reference list": "Made at a point in the list of references, and on no words of it.",
+        "text": "Made at a point in the text, and on no words of it."
+      },
+      "stands_in": "Its paragraph is now in:",
+      "nowhere": "The engine cannot tell where its paragraph is now. It can be gone, or changed, or there can be two that read the same.",
+      "changed": "The paragraph was changed since this comment was put on record. That does not say that the change answers it.",
+      "changed_unknown": "Whether the paragraph was changed since is not known.",
+      "replies": "What was replied in Word, which is no answer here:",
+      "resolved": "It was marked as resolved in Word. Word does not say by whom, and it is no answer here."
     }
   },
   "findings": {
@@ -1650,17 +1690,22 @@
     "answer": {
       "before": "Make all your changes to the paper, then ask for the next round. One word changed in the paper makes every earlier reading out of date, and the next round reads the paper as it is then. It is not shown what this one found.",
       "open": "Answer this point",
+      "open_comment": "Answer this comment",
       "open_for": "Answer this point: {{point}}",
+      "open_for_comment": "Answer this comment: {{point}}",
       "change": "Change the answer",
       "change_for": "Change the answer: {{point}}",
       "back": "Take the answer back",
       "back_for": "Take the answer back: {{point}}",
       "closed": "This point cannot be answered from here, since its record could not be read as a file.",
+      "closed_comment": "This comment cannot be answered from here, since its record could not be read as a file.",
       "form": "Your answer to: {{point}}",
       "kind": "Your answer",
       "kept": "What you type is kept on this computer until you save it here or throw it away.",
       "is_back_one": "What you typed for {{count, number}} point before the app was closed is here again. It is not saved yet.",
       "is_back_other": "What you typed for {{count, number}} points before the app was closed is here again. It is not saved yet.",
+      "is_back_comment_one": "What you typed for {{count, number}} comment before the app was closed is here again. It is not saved yet.",
+      "is_back_comment_other": "What you typed for {{count, number}} comments before the app was closed is here again. It is not saved yet.",
       "on_disk": {
         "not_kept": "What you typed could not be kept on this computer, and is lost if you close the app before you save it. The app tries again.",
         "not_removed": "What you typed for these points is saved or thrown away, and could not be removed from this computer yet. The app tries again. If you close it before that is done, what you threw away may be here again the next time.",
@@ -1680,13 +1725,16 @@
         "leave": "I leave it as it is"
       },
       "stands": "When this page last read the paper, the words that this point is about still stood in it as they were. The engine does not judge whether your change is enough.",
+      "stands_comment": "When this page last read the paper, the paragraph that this comment was made on was still as it was. The engine does not judge whether your change is enough.",
       "words": {
         "done": "What was done",
         "leave": "Why it is left as it is"
       },
       "words_help": {
         "done": "In a sentence. It is written in this reader’s record, and what the reader wrote stays as it is.",
-        "leave": "It is written in this reader’s record, and is listed with the paper’s files when they are made ready for a journal."
+        "done_comment": "In a sentence. It is written in the record of these comments, and the comment stays as it is.",
+        "leave": "It is written in this reader’s record, and is listed with the paper’s files when they are made ready for a journal.",
+        "leave_comment": "It is written in the record of these comments, with the name of who decides it."
       },
       "by": "Who decides this",
       "by_help": "One of the authors in authors.yaml. Their name is written with this, so choose the one who decided it, and nobody else.",
@@ -1696,22 +1744,28 @@
       "unknown": "The engine could not say who the authors are.",
       "ask_again": "Ask again",
       "other": "This point has another answer than when you began. It is shown above. If you save yours, yours takes its place.",
+      "other_comment": "This comment has another answer than when you began. It is shown above. If you save yours, yours takes its place.",
       "save": "Save the answer",
       "cancel": "Cancel",
       "goes": "What you typed for this point is not saved.",
+      "goes_comment": "What you typed for this comment is not saved.",
       "keep": "Go on writing",
       "drop": "Throw it away",
       "drop_for": "Throw it away: {{point}}",
       "saving": "The engine is writing this in the reader’s record.",
+      "saving_comment": "The engine is writing this in the record of these comments.",
       "saved": "Your answer is in the reader’s record.",
+      "saved_comment": "Your answer is in the record of these comments.",
       "older": "The answer was not taken back. What you typed for this point before the app was closed could be read only now, and is in the form. Save it, or throw it away first if you want to take the answer back.",
+      "older_comment": "The answer was not taken back. What you typed for this comment before the app was closed could be read only now, and is in the form. Save it, or throw it away first if you want to take the answer back.",
       "taken_back": "This point has no answer again. The words it had are in the form, for the next one.",
+      "taken_back_comment": "This comment has no answer again. The words it had are in the form, for the next one.",
       "refused": {
         "engine": "This was not saved, and the record is as it was.",
         "changed": "This was not saved, since the record has changed since this page showed it. This page shows it as it is now, and what you typed is still here.",
         "not-known": "The app cannot tell whether this was saved. This page shows what the record says once it has read it again."
       },
-      "left": "You typed this for a point that is no longer in the records, and it is not saved:"
+      "left": "You typed this for a point or a comment that is no longer in the records, and it is not saved:"
     }
   },
   "models": {
