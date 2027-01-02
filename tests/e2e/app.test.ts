@@ -26,6 +26,7 @@ import { ownFolder } from "../support/own-folder.ts";
 import { APP_HAS_PANDOC } from "../support/pandoc.ts";
 import { readable as isReadable } from "../support/readable.ts";
 import { traces } from "../support/traces.ts";
+import { wordsOf } from "../support/word.ts";
 
 const LONG = { timeout: 120_000 };
 /** For a test that waits for the engine to read a project four times. */
@@ -267,13 +268,13 @@ describe("the app", () => {
   });
 
   /** Answers the window in which Windows asks where a copy goes, and sees that it is there. */
-  const saveAs = async (path: string) => {
+  const saveAs = async (path: string, says: string | RegExp = "It is saved.") => {
     const script = join(import.meta.dirname, "../support/save-as.ps1");
     const shell = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
     const proposed = execFileSync("powershell.exe", [...shell, "-Path", path], {
       encoding: "utf8",
     });
-    await app.page.getByText("It is saved.").waitFor();
+    await app.page.getByText(says).waitFor();
     const documents = join(homedir(), "Documents");
     const there = existsSync(documents) ? readdirSync(documents) : [];
     assert.ok(
@@ -330,7 +331,7 @@ describe("the app", () => {
       const own = readdirSync(folder).filter((one) => one.startsWith("manuscript-guard-audit-"));
       assert.equal(own.length, 1);
       assert.deepEqual(readdirSync(join(folder, own[0] ?? "")).sort(), [
-        ...["audit.pdf", "draft.md", "in-use"],
+        ...["audit.pdf", "draft.docx", "in-use"],
       ]);
 
       await say("Add the revised version, the authors’ letter or your comments");
@@ -342,15 +343,18 @@ describe("the app", () => {
       assert.match(await app.page.getByRole("main").innerText(), /comment 1: it names Table 1/);
       await readable("what a comparison found");
       await press("Start my report");
-      await saveAs(join(folder, "報告.md"));
-      assert.match(readFileSync(join(folder, "報告.md"), "utf-8"), /'24' in v1, '25' in v2/);
-      await app.page.getByText("報告.md", { exact: true }).waitFor(LONG);
+      // Under a name that is no Word file's it is not opened, so Word does not start here. It is there all
+      // the same, and the page says both.
+      await saveAs(join(folder, "報告.txt"), /^It is saved, but it was not opened/);
+      assert.match(wordsOf(join(folder, "報告.txt")), /'24' in v1, '25' in v2/);
+      await readable("the start of a report that was not opened");
+      await app.page.getByText("報告.txt", { exact: true }).waitFor(LONG);
 
       // The list of the papers that were sent names its folder, and nothing else has a word of it.
       assert.deepEqual(beyond(), [join(ownFolder(settings), "settings.json")]);
       await press("My review is sent");
       const question = app.page.getByRole("alertdialog");
-      await question.getByText(/報告\.md/).waitFor(LONG);
+      await question.getByText(/報告\.txt/).waitFor(LONG);
       await readable("the question whether the paper is deleted");
       await press("Keep it for the next round");
       assert.ok(existsSync(join(folder, "version-2", "v2.md")));
@@ -361,7 +365,7 @@ describe("the app", () => {
       // The start of a report that the person goes on with, in the folder of the audit, stays.
       await press("Compare the two versions");
       const draft = await until("the start of a report is there", () => {
-        const at = join(folder, audits()[0] ?? "", "draft.md");
+        const at = join(folder, audits()[0] ?? "", "draft.docx");
         return existsSync(at) ? at : undefined;
       });
       await app.page.getByRole("heading", { name: "What the comparison found" }).waitFor(LONG);
@@ -370,13 +374,13 @@ describe("the app", () => {
       );
       writeFileSync(draft, "My own judgement.");
       await press("My review is sent");
-      await question.getByText(/draft\.md/).waitFor(LONG);
+      await question.getByText(/draft\.docx/).waitFor(LONG);
       assert.doesNotMatch(await question.innerText(), /in-use/);
       await press("Keep it for the next round");
       assert.equal(readFileSync(draft, "utf-8"), "My own judgement.");
       await app.page
         .getByRole("listitem")
-        .filter({ hasText: /draft\.md/ })
+        .filter({ hasText: /draft\.docx/ })
         .waitFor(LONG);
       await press("My review is sent");
       await press("Delete it for good");

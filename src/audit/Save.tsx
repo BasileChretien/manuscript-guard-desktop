@@ -5,7 +5,7 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Box } from "../box.tsx";
 import { OutsideText } from "../quoted.tsx";
-import { type AuditFile, saidOf } from "../shell/audit-files.ts";
+import { type AuditFile, isOnlyNotOpened, saidOf } from "../shell/audit-files.ts";
 
 interface Given {
   files: readonly AuditFile[];
@@ -14,18 +14,24 @@ interface Given {
   /** Gives whether the person chose a place. */
   save: (which: AuditFile, name: string) => Promise<boolean>;
 }
+/** Why the person does not have the file before them, and what Windows said of it. */
+interface Fault {
+  why: "not-saved" | "not-opened";
+  said: string;
+}
 
 export function Save({ files, paper, save }: Given) {
   const { t } = useTranslation();
-  const [went, setWent] = useState<{ saved: boolean; said?: string } | null>(null);
+  const [went, setWent] = useState<"saved" | Fault | null>(null);
   const press = async (which: AuditFile) => {
     setWent(null);
     try {
-      if (await save(which, t(`audit.name_${which}`, { paper }))) setWent({ saved: true });
+      if (await save(which, t(`audit.name_${which}`, { paper }))) setWent("saved");
     } catch (error) {
-      setWent({ saved: false, said: saidOf(error) });
+      setWent({ why: isOnlyNotOpened(error) ? "not-opened" : "not-saved", said: saidOf(error) });
     }
   };
+  const fault = went === "saved" ? null : went;
   return (
     <>
       <div className="buttons">
@@ -36,11 +42,11 @@ export function Save({ files, paper, save }: Given) {
         ))}
       </div>
       <p role="status" className="status">
-        {went && t(went.saved ? "audit.saved" : "audit.faults.not-saved")}
+        {went === "saved" ? t("audit.saved") : fault && t(`audit.faults.${fault.why}`)}
       </p>
-      {went?.said && (
-        <Box label={t("audit.faults.not-saved")}>
-          <OutsideText>{went.said}</OutsideText>
+      {fault && (
+        <Box label={t(`audit.faults.${fault.why}`)}>
+          <OutsideText>{fault.said}</OutsideText>
         </Box>
       )}
     </>

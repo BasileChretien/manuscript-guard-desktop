@@ -104,7 +104,7 @@ function page(place: string) {
       const into = (name: string) => join(own, name);
       return {
         ...{ report: into("audit.pdf"), commented: into("audit.docx") },
-        ...{ cited: into("audit.html"), draft: into("draft.md") },
+        ...{ cited: into("audit.html"), draft: into("draft.docx") },
       };
     },
     note: vi.fn(async () => {
@@ -195,7 +195,7 @@ test.concurrent("the start of a report that the person wrote in is theirs, and g
   const all = await keeping("written");
   await read(all, "audit");
   const [own] = readdirSync(all.folder).filter((one) => one.startsWith("manuscript-guard-audit-"));
-  const draft = `${own}/draft.md`;
+  const draft = `${own}/draft.docx`;
   // No person is as fast as a test.
   await vi.waitFor(() => expect(all.files.note).toHaveBeenCalled());
   writeFileSync(join(all.folder, draft), "What I make of it.");
