@@ -99,6 +99,11 @@ export const WITH_AUDIT = {
   commands: [CHECK, AUDIT, COMPARE, CONFIDENTIAL],
   codes: [{ code: "sum-off", route: { skill: "paper-audit", command: ["check"], who: "agent" } }],
 };
+/** One that has a project to open too. */
+export const WITH_PROJECTS = {
+  ...WITH_AUDIT,
+  commands: [...WITH_AUDIT.commands, command("next", "say what to do now")],
+};
 export const FOUND = {
   ok: false,
   findings: [
@@ -121,6 +126,7 @@ export const FOLDER = "C:/reviews/Review A";
 export const kept = (more: Partial<Held> = {}): Held => ({
   ...({ schema: "manuscript-guard/confidential-told/1" } as object),
   ...{ folder: FOLDER, since: "2026-12-30", unread: null, gone: [], other: [] },
+  readings: [],
   versions: [{ files: ["version-1/theirs.pdf"] }],
   ...more,
 });
@@ -169,7 +175,9 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
     read: async () => [...papers],
     write: vi.fn(async (_: readonly string[]) => {}),
   };
-  const theirs = new TheirFolder(session, their, new Recent(list));
+  // One for the whole app, as it is there: what one page runs, another can wait for.
+  const turns = new Turns(session);
+  const theirs = new TheirFolder(turns, their, new Recent(list));
   const audit = new Audit(new Desk(session), files, theirs);
   const providers = new Providers(session, new StandInKeys());
   const view = render(
@@ -177,7 +185,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       session={session}
       desk={new Desk(session)}
       audit={audit}
-      project={new Project(new Turns(session), WATCHER)}
+      project={new Project(turns, WATCHER)}
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
@@ -250,8 +258,8 @@ export async function put({ user }: Pick<Ready, "user">, key: string, text: stri
 }
 
 /** The form that keeps a paper a journal sent, filled in. */
-export async function sent(paper = "C:/papers/theirs.pdf") {
-  const app = await auditing(undefined, "theirs");
+export async function sent(paper = "C:/papers/theirs.pdf", document?: unknown) {
+  const app = await auditing(document, "theirs");
   await put(app, "audit.paper", paper);
   await put(app, "audit.keep.place", "C:/reviews");
   await put(app, "audit.keep.name", "Review A");
@@ -259,8 +267,8 @@ export async function sent(paper = "C:/papers/theirs.pdf") {
 }
 
 /** The page for a paper that a journal sent, once it is kept, with what the engine says of its folder. */
-export async function reviewing(told: Held = kept(MADE)) {
-  const app = await sent();
+export async function reviewing(told: Held = kept(MADE), document?: unknown) {
+  const app = await sent(undefined, document);
   await app.press(words("audit.keep.run"));
   await app.tells(1, told);
   await screen.findByRole("heading", { level: 2, name: words("audit.held.title") });

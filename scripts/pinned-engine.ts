@@ -59,8 +59,9 @@ export class PinnedLanguageServer implements LiveShell {
   }
 }
 
-/** Starts the engine's Python as the shell does, with `args` where they are not the shell's own. */
-export function startPython(args: readonly string[]) {
+/** Starts the engine's Python as the shell does, with `args` where they are not the shell's own, and with
+ * what a test adds to its environment. */
+export function startPython(args: readonly string[], more: Readonly<Record<string, string>> = {}) {
   if (!PYTHON) {
     throw new Error("the pinned engine is not installed here: run `npm run engine`");
   }
@@ -69,12 +70,15 @@ export function startPython(args: readonly string[]) {
     ([name]) => ![...launch.remove, ...OF_AGENTS].includes(name.toUpperCase()),
   );
   // No test depends on the Ollama of the computer it runs on: the engine takes it for one that is off.
-  const env = { ...Object.fromEntries(kept), ...launch.set, MANUSCRIPT_GUARD_NO_OLLAMA: "1" };
+  const env = {
+    ...{ ...Object.fromEntries(kept), ...launch.set, MANUSCRIPT_GUARD_NO_OLLAMA: "1" },
+    ...more,
+  };
   return spawn(PYTHON, args, { stdio: ["pipe", "pipe", "pipe"], env });
 }
 
-export function startPinnedEngine(): PinnedEngine {
-  const child = startPython([...launch.args, ...launch.serve]);
+export function startPinnedEngine(more: Readonly<Record<string, string>> = {}): PinnedEngine {
+  const child = startPython([...launch.args, ...launch.serve], more);
   child.stderr.pipe(process.stderr);
   const client = connect(
     new StreamMessageReader(child.stdout),

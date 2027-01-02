@@ -133,7 +133,10 @@ no box that is ticked already.
   places empty, for the person: whether the paper should be published, and what they say to the editor alone.
   Each paragraph it wrote is marked as the model's in the Word file. The draft ends with a line for the
   journal, which names the model and says what it did.
-- **A paper too long for the model is refused**, and not cut. A small model is often wrong, and the page says
+- **It can take an hour or more.** The person says how long it may take, stops it when they like, and can
+  use the rest of the app. Nothing else is done with this paper meanwhile.
+- **A paper too long for the model is refused**, and not cut. The paper's own file can be read without what
+  came with it. A small model is often wrong, and the page says
   so where its points begin.
 
 **What stays open.** Somebody can make a project around a paper that is not theirs, with no mark, and send it

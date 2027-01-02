@@ -154,6 +154,12 @@ You have such a paper in confidence, so the app does more for it than for your o
   paper. This app gives nothing of a marked folder to an AI provider, to the assistant or to an agent,
   whatever a setting says. The file you chose at first stays where it was, with no mark: the page names it,
   so that you can delete it there yourself.
+- **A model on this computer reads it only once you say that the journal allows it.** It is a model that
+  Ollama says it runs here. One that Ollama passes on to its own servers cannot be used, and no provider
+  can, so the paper goes to no other computer. Before each reading the page names the files the model would
+  read, and asks. What the model says is kept in the folder, and goes when you delete the paper. Ollama is
+  a program of its own, and can keep what it was given: on some Macs it does, on the disk, for a day after
+  its last use. The app does not see that, and cannot remove it.
 - **What the app writes about it goes into that folder too**: its report, the copy with comments, the
   citations and the start of your own report. They are nowhere else unless you save one elsewhere. Those you
   do not save go when the next one is read, and when the app closes. One that you wrote in stays, and
@@ -170,7 +176,7 @@ You have such a paper in confidence, so the app does more for it than for your o
 - **Once your review is sent, the app deletes the paper when you say so.** It first names every file that
   would go, those you put there too. They are deleted for good, and do not go to the bin. The folder leaves
   the app's list as well. This does not reach a copy you saved or made elsewhere, one that a cloud drive has
-  on the internet, what Word or another program kept of a file it opened, a backup, or a git repository that
+  on the internet, what Word, Ollama or another program kept of it, a backup, or a git repository that
   the folder is in. A file that is open in another
   program stays until you close it there and delete the paper again. The page names it.
 

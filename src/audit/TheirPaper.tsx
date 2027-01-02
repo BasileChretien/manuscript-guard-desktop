@@ -68,7 +68,8 @@ export function KindOfStudy({ kind, fill }: { kind: string; fill: (kind: string)
   );
 }
 
-function Choice<One extends string>({
+/** One of these, each with what is said of it. */
+export function Choice<One extends string>({
   ask,
   wrong,
   among,
@@ -76,14 +77,17 @@ function Choice<One extends string>({
   choose,
   name,
   says,
+  isFixed = false,
 }: {
   ask: string;
   wrong: string | null;
   among: readonly One[];
   chosen: One | null;
   choose: (one: One) => void;
-  name: (one: One) => string;
+  name: (one: One) => ReactNode;
   says?: (one: One) => ReactNode;
+  /** Whether it cannot be changed now. */
+  isFixed?: boolean;
 }) {
   return (
     <RadioGroup
@@ -94,6 +98,7 @@ function Choice<One extends string>({
         if (one !== undefined) choose(one);
       }}
       isInvalid={wrong !== null}
+      isReadOnly={isFixed}
     >
       <Label>{ask}</Label>
       {among.map((one) => (

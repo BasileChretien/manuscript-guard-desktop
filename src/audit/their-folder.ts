@@ -2,8 +2,8 @@
 // the paper in, adds the next version, and deletes it whole (`confidential`). The app keeps no copy
 // of its own. Only the person's own yes to the list of all that would go has anything deleted.
 
-import { folderOf, pathFrom } from "../commands/paths.ts";
-import { type Outcome, waitsAfter } from "../engine/client.ts";
+import { folderOf, pathFrom, samePath } from "../commands/paths.ts";
+import { type JobEvent, type Outcome, waitsAfter } from "../engine/client.ts";
 import type { NotDone } from "../panel/models.ts";
 import type { Recent } from "../project/recent.ts";
 import type { Turns } from "../project/turns.ts";
@@ -27,7 +27,11 @@ export interface Adding {
 }
 const NOTHING: Adding = { version: "", letter: "", comments: "" };
 
-export type Doing = "keeping" | "opening" | "adding" | "listing" | "deleting";
+/** What is done with a model of this computer: Ollama is asked for them, the engine is asked what one
+ * would read, and one reads. */
+const WITH_MODEL = ["looking", "asking", "reading"] as const;
+export type WithModel = (typeof WITH_MODEL)[number];
+export type Doing = "keeping" | "opening" | "adding" | "listing" | "deleting" | WithModel;
 
 export interface TheirState {
   /** The folder that is open, as the engine said last. */
@@ -52,15 +56,25 @@ export interface TheirState {
   again: "changed" | "stopped" | null;
   /** How the last deletion went, until something else is done. */
   went: Deletion | null;
+  /** A paper the person meant to open while this one was in use, until something else is done. */
+  putOff: string | null;
 }
 
 /** What is known of no paper. */
 const CLOSED = {
   ...{ held: null, copied: [], alone: false, cites: false, adding: NOTHING },
-  ...{ failed: null, asks: null, again: null, went: null },
+  ...{ failed: null, asks: null, again: null, went: null, putOff: null },
 } as const;
 
-type Engine = Pick<Turns, "run">;
+/** How a job is stopped, and who is told once it begins: again where it waited for an agent first. */
+interface How {
+  signal?: AbortSignal;
+  /** Whether it can take an hour. What the app does by itself in another paper does not wait for it. */
+  isLong?: boolean;
+  begins?: () => void;
+}
+
+type Engine = Pick<Turns, "run" | "beside">;
 
 export class TheirFolder extends Store<TheirState> {
   readonly #engine: Engine;
@@ -82,6 +96,16 @@ export class TheirFolder extends Store<TheirState> {
   get compares(): boolean {
     const { held, alone } = this.state;
     return held !== null && isRevised(held) && !alone;
+  }
+
+  /** Whether something can be done with the folder now. */
+  get isFree(): boolean {
+    return this.state.held !== null && this.state.doing === null && this.state.asks === null;
+  }
+
+  /** Whether that is for a model to end, which can take an hour, or for the person to stop. */
+  get isWithModel(): boolean {
+    return WITH_MODEL.some((one) => one === this.state.doing);
   }
 
   /** The marked folder that this one is, or is in. Where the shell cannot say, the engine will. */
@@ -106,7 +130,14 @@ export class TheirFolder extends Store<TheirState> {
 
   /** Opens a folder in which a paper is kept. */
   async open(folder: string): Promise<boolean> {
+    const { held, doing } = this.state;
+    if (held && doing && !samePath(held.folder, folder)) this.putOff(folder);
     return this.#shows("opening", folder, { verb: "show" }, CLOSED);
+  }
+
+  /** Says that a paper was not opened, since this one is in use. */
+  putOff(path: string): void {
+    this.become({ putOff: path });
   }
 
   /** Has a paper kept in this folder, which is made for it, and opens that. */
@@ -140,6 +171,27 @@ export class TheirFolder extends Store<TheirState> {
     if (now && this.state.held === held) this.become({ held: withStarted(now, held) });
   }
 
+  /** Has the engine ask a model, or about one, while nothing else is done with the folder. After a reading
+   * the folder is looked at again, to tell whether one is kept there whatever the engine answered: it
+   * gives `readings`, or `null` where the app cannot tell. */
+  async withModel(
+    doing: WithModel,
+    values: Readonly<Record<string, unknown>>,
+    how: How,
+  ): Promise<(NotDone & { readings: readonly string[] | null }) | null> {
+    const { held } = this.state;
+    if (!held || !this.isFree) return null;
+    this.become({ doing, failed: null, went: null, putOff: null });
+    const done = await this.#run(held.folder, values, { ...how, isLong: doing === "reading" });
+    if (doing !== "reading") {
+      this.become({ doing: null });
+      return { ...done, readings: held.readings };
+    }
+    const now = await this.#heldIn((await this.#run(held.folder, { verb: "show" })).outcome);
+    this.become({ doing: null, ...(now && { held: withStarted(now, held) }) });
+    return { ...done, readings: now?.readings ?? null };
+  }
+
   /** Leaves the folder as it is. */
   leave(): void {
     if (this.state.doing) return;
@@ -157,7 +209,7 @@ export class TheirFolder extends Store<TheirState> {
     const { held, asks } = this.state;
     this.become({ asks: null, again: null });
     if (!yes || !held || !asks || this.state.doing) return;
-    this.become({ doing: "deleting", failed: null, went: null });
+    this.become({ doing: "deleting", failed: null, went: null, putOff: null });
     const done = await this.#run(held.folder, { verb: "delete", agreed: asks.fingerprint });
     const went = deletionOf(done.outcome);
     if (went && isGone(went)) {
@@ -180,7 +232,7 @@ export class TheirFolder extends Store<TheirState> {
   async #list(refused?: { asks: Deletion; done: NotDone }): Promise<void> {
     const { held } = this.state;
     if (!held) return;
-    this.become({ doing: "listing", failed: null, went: null });
+    this.become({ doing: "listing", failed: null, went: null, putOff: null });
     const done = await this.#run(held.folder, { verb: "delete", dry_run: true });
     const asks = deletionOf(done.outcome);
     const isCut = refused !== undefined && mayHaveBegun(refused.done.outcome);
@@ -216,7 +268,7 @@ export class TheirFolder extends Store<TheirState> {
     change: Partial<TheirState>,
   ): Promise<boolean> {
     if (this.state.doing) return false;
-    this.become({ doing, failed: null, went: null });
+    this.become({ doing, failed: null, went: null, putOff: null });
     const done = await this.#run(folder, values);
     const held = await this.#heldIn(done.outcome);
     if (!held) {
@@ -231,25 +283,33 @@ export class TheirFolder extends Store<TheirState> {
   }
 
   /** Runs it from beside the folder: Windows deletes none that a program works in. */
-  #run(folder: string, values: Readonly<Record<string, unknown>>): Promise<NotDone> {
-    const done = this.#before.then(() => this.#runNow(folder, values));
+  #run(folder: string, values: Readonly<Record<string, unknown>>, how: How = {}): Promise<NotDone> {
+    const done = this.#before.then(() => this.#runNow(folder, values, how));
     this.#before = done;
     return done;
   }
 
-  async #runNow(folder: string, values: Readonly<Record<string, unknown>>): Promise<NotDone> {
+  async #runNow(
+    folder: string,
+    values: Readonly<Record<string, unknown>>,
+    { signal, begins, isLong }: How,
+  ): Promise<NotDone> {
+    if (signal?.aborted) return { outcome: { kind: "stopped", isUnbegun: true }, said: "" };
     let said = "";
-    const { ended } = this.#engine.run(
-      {
-        command: "confidential",
-        values: { ...values, folder, json: true },
-        folder: folderOf(folder) ?? folder,
-      },
-      (event) => {
-        if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
-        else this.become({ waitsFor: waitsAfter(event) });
-      },
-    );
+    begins?.();
+    const job = {
+      command: "confidential",
+      values: { ...values, folder, json: true },
+      folder: folderOf(folder) ?? folder,
+    };
+    const hears = (event: JobEvent) => {
+      if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
+      else this.become({ waitsFor: waitsAfter(event) });
+      if (event.kind === "begun") begins?.();
+    };
+    const start = isLong ? this.#engine.beside : this.#engine.run;
+    const { ended, stop } = start(job, hears);
+    signal?.addEventListener("abort", stop, { once: true });
     const outcome = await ended;
     this.become({ waitsFor: null });
     return { outcome, said };

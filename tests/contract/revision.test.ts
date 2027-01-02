@@ -25,6 +25,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
 import { Recent } from "../../src/project/recent.ts";
+import { Turns } from "../../src/project/turns.ts";
 import { FILES, KEPT, THEIR_FOLDER } from "../support/shell.ts";
 import { wordsOf } from "../support/word.ts";
 
@@ -96,7 +97,7 @@ afterAll(async () => {
 /** The first version in a folder of this name, with what a journal sends in the next round. */
 async function kept(name: string): Promise<Held> {
   const shell = { marked: async () => null, copied: async () => false, ours: async () => [] };
-  const theirs = new TheirFolder(engine.client, shell, new Recent(KEPT));
+  const theirs = new TheirFolder(new Turns(engine.client), shell, new Recent(KEPT));
   await theirs.keep([at("v1.md")], at(name));
   const letter = at("letter.md");
   theirs.fillAdding({ version: at("論文 v2.md"), letter, comments: at("mine.txt") });
