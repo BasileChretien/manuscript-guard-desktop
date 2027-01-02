@@ -9,6 +9,7 @@ import { Desk } from "../../src/commands/desk.ts";
 import type { Command } from "../../src/engine/capabilities.ts";
 import type { Call } from "../../src/engine/client.ts";
 import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
+import { Journals } from "../../src/journal/journal.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
@@ -174,6 +175,12 @@ export const AI_USES = new AiUses({
 });
 /** Of a test in which nobody looks at the co-authors. */
 export const CO_AUTHORS = new CoAuthors({
+  run: () => assert.fail("no test here asks a co-author"),
+  own: () => assert.fail("no test here looks at where a co-author stands"),
+});
+
+/** The rules of journals, in an app whose test is not about them. */
+export const JOURNALS = new Journals({
   run: () => assert.fail("no test here asks a co-author"),
   own: () => assert.fail("no test here looks at where a co-author stands"),
 });

@@ -1664,3 +1664,61 @@ main:has(.answers) {
   margin: 0 0 0.35rem;
   font: 600 1.05rem / 1.3 var(--sans);
 }
+
+/* The rules of a journal, each with the words of its page. */
+.journal-name {
+  font: 600 1.1rem / 1.3 var(--serif);
+}
+
+.rules {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+
+.one-rule {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.one-rule > * {
+  margin: 0.5rem 0;
+}
+
+.rule-title:focus {
+  outline: none;
+}
+
+.rule-value {
+  font-weight: 600;
+}
+
+/* The page as it was saved, with its own lines. */
+.on-page {
+  margin: 0.4rem 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.on-page mark {
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.saying {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.chip:is([data-stands="left"], [data-stands="unconfirmed"]) {
+  outline: 1px solid var(--coral);
+}
+
+/* What is said of a part as a whole, before its rules. */
+.of-all {
+  margin: 0.75rem 0 1rem;
+}

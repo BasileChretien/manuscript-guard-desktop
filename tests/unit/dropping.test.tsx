@@ -28,6 +28,7 @@ import {
   command,
   DOCUMENT,
   FILES,
+  JOURNALS,
   KEPT,
   noWriting,
   ROUNDS,
@@ -111,6 +112,7 @@ async function ready({
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={coAuthors}
+      journals={JOURNALS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

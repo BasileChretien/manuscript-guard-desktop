@@ -14,6 +14,7 @@ import { Desk } from "./commands/desk.ts";
 import { LiveChecks } from "./engine/live.ts";
 import { Session } from "./engine/session.ts";
 import { i18n } from "./i18n/index.ts";
+import { Journals } from "./journal/journal.ts";
 import { Panel } from "./panel/panel.ts";
 import { joinsNext } from "./project/next.ts";
 import { Project } from "./project/project.ts";
@@ -92,6 +93,7 @@ createRoot(root).render(
       builds={builds}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
+      journals={new Journals(turns)}
       writing={writing}
       assistant={assistant}
       rounds={rounds}

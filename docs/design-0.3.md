@@ -225,6 +225,24 @@ takes. Rules that no check can read, such as what the covering letter must say, 
 
 (`journal`, `style`, `set`, R11)
 
+**As built**, in two parts. The first has the rules as they are, on a page of their own that the line
+leads to, since there are 57 of them:
+
+- **A rule is shown with the lines of the page around its words.** A right sentence can be the rule of another
+  type of article. One whose words are on none of the saved pages cannot be confirmed as it is.
+- **What the project has is apart from what it lacks.** A confirmed rule stays where it was, so a person goes
+  down the list. What is lacking is folded by part, and of the boxes, the graphical abstract or the figures'
+  files a person says once that the pages have none.
+- **The project is read again before each word is written**, and nothing is written where the rule, the page
+  or the journal is no longer what was shown. The engine holds a rule that is there to its mark too.
+- **Each who comes gives their own name**, and every button that writes one says it. The name goes when the
+  page is left.
+- **A rule is not confirmed by pressing Enter in a field.** Only a button that says what it writes does it.
+- **The journal's rules are begun with the engine's tool `journal`**, to which the page leads, and the
+  journal is named in `paper.yaml`. A page that is dropped here, and a sentence selected on it, come later.
+
+The second part is the run that has a model propose the rules.
+
 **2. What is left.** What the engine says for the last stage, in three groups: what stops the pack, what
 only a person can settle, and what to look at. It took about 30 to 45 seconds on the example, so the page
 keeps the last answer on screen, with its time, while it asks again. Each line has a button to where it is

@@ -11,6 +11,7 @@ import { CoAuthors } from "../../src/co-authors/co-authors.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
 import { i18n } from "../../src/i18n/index.ts";
+import { Journals } from "../../src/journal/journal.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
@@ -120,6 +121,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       builds={BUILDS}
       aiUses={new AiUses(turns)}
       coAuthors={new CoAuthors(turns)}
+      journals={new Journals(turns)}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}

@@ -140,6 +140,23 @@ servers is marked.
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
 
+## The rules of a journal
+
+It needs no account. The worked example has an invented journal, whose rules nobody has confirmed.
+
+1. Open the copy of the example, press **Send it**, then **See its rules**. Each rule has its words as they
+   stand on the journal's page, with the lines around them.
+2. Press **Confirm** beside a rule. Nothing is written: the page asks for your name first. Type it, and press
+   the button again, which now says your name. The rule says who confirmed it and when.
+3. Open `profiles/journals/demo-journal.yaml` in another program, change the number of the rule that you
+   confirmed, and save the file. The page then has the new number, and says that the word of the person who
+   confirmed it no longer counts.
+4. Press **Change it** beside a rule, type another number, and press **Write the rule**. The engine refuses
+   it, since the words of the page do not say that number, and what you typed is still there.
+5. Go back to **Send it** and press **See its rules** again. The name is empty, for whoever comes next.
+6. With a journal you know, save its page for authors as text. Under **All tools**, `journal` begins its rules
+   from that page. Give two or three of them here, with words you copy from the page.
+
 ## A pack for a journal
 
 It needs no account, but a person has to look at what a journal would receive. The worked example will do,

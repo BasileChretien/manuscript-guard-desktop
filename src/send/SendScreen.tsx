@@ -9,6 +9,7 @@ import type { Typed } from "../build/saved-first.tsx";
 import { Card } from "../card.tsx";
 import type { Entries } from "../commands/form.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
+import { JournalLine, type JournalWay } from "../journal/JournalLine.tsx";
 import type { Project } from "../project/project.ts";
 import { PersonText } from "../quoted.tsx";
 import { PackLine } from "./PackLine.tsx";
@@ -27,6 +28,8 @@ export interface SendGiven {
   write: () => void;
   /** Opens a tool, with this filled in where something is. */
   open: (command: Command, filled?: Entries) => void;
+  /** The journal's rules, or `null` where the engine cannot say them. */
+  journal: JournalWay | null;
 }
 
 export function SendScreen({ back, ...given }: SendGiven & { back: () => void }) {
@@ -43,6 +46,11 @@ export function SendScreen({ back, ...given }: SendGiven & { back: () => void })
         </Button>
       </div>
       <ol className="lines" aria-label={t("send.lines")}>
+        {given.journal && (
+          <li className="send-line">
+            <JournalLine {...given.journal} project={given.project} />
+          </li>
+        )}
         <li className="send-line">
           <PackLine {...given} />
         </li>
