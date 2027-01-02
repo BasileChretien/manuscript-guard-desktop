@@ -42,8 +42,9 @@ which installs the pinned engine in `engine/.venv`.
   OneDrive copies in `src/theirs.rs`, those that watch a project's folder in `src/watch.rs`, those for what
   the app remembers in `src/settings.rs`, those for the safety copy of text that is not saved in
   `src/unsaved.rs`, those for the versions a person did not take in `src/aside.rs`, those for a journal's
-  letter and for answers and readings that are not finished in `src/letters.rs`, those that open what was built in `src/documents.rs`, the one for what is
-  dropped on the window in `src/dropped.rs` and those that have the last words kept as it closes in
+  letter and for answers and readings that are not finished in `src/letters.rs`, those that open what was
+  built in `src/documents.rs`, the one that reads a picture of the paper in `src/pictures.rs`, the one for
+  what is dropped on the window in `src/dropped.rs` and those that have the last words kept as it closes in
   `src/closing.rs`;
   `capabilities/` says who may call them, and which pages the window may open.
 - `src/engine/`: the protocol's client, the capabilities document, the session the screens read, and the
@@ -73,8 +74,9 @@ which installs the pinned engine in `engine/.venv`.
   is asked to write in one.
 - `src/send/`: "Send it", a page of the project that is open: what there is to do before a journal has the
   paper, a line for each once it is built. `pack.ts` is the submission pack and where its line stands, and
-  `covering.ts` the covering letter, which is written on the page for writing (`WriteLetter.tsx`). No part of
-  it sends, mails or deposits.
+  `covering.ts` the covering letter, which is written on the page for writing (`WriteLetter.tsx`).
+  `figures.ts` is what a person sees in each figure (`FigureScreen.tsx`), which only its `give` has filed, on
+  their yes, and `kept-figures.ts` keeps what is typed until then. No part of it sends, mails or deposits.
 - `src/settings/`: Settings, with the AI providers and their keys. The list and the terms are the
   engine's.
 - `src/panel/`: the review panel: what would be sent, the question, and the run on a yes; and what its

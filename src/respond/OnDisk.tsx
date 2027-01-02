@@ -8,7 +8,10 @@ import type { OnDisk as State } from "./kept-text.ts";
 interface Given {
   /** Whose words say it: the journal's letter, what is typed for its points or for the panel's, or a
    * reading of the person's own. */
-  of: "respond.letter" | "respond.write" | "wrote.answer.on_disk" | "reading.on_disk";
+  of:
+    | ("respond.letter" | "respond.write")
+    | ("wrote.answer.on_disk" | "reading.on_disk")
+    | "send.figure.on_disk";
   state: State;
   /** Whether there is something to keep, beside which what is over may still be there. */
   isThere: boolean;

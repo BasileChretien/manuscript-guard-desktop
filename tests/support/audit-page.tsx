@@ -28,6 +28,7 @@ import {
   COVERING,
   command,
   DOCUMENT,
+  FIGURES,
   FILES,
   KEPT,
   noWriting,
@@ -184,6 +185,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       covering={COVERING}
+      figures={FIGURES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

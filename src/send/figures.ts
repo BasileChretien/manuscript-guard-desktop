@@ -20,7 +20,14 @@ import {
 } from "../project/of-paper.ts";
 import type { ProjectStore } from "../respond/kept-text.ts";
 import { type Answer, type Begun, type Found, keptFigures, type Shown } from "./kept-figures.ts";
-import { type Figure, type Figures, figuresOf, isDone, type Question } from "./told-figures.ts";
+import {
+  type Figure,
+  type Figures,
+  figuresOf,
+  isDone,
+  isLookedAt,
+  type Question,
+} from "./told-figures.ts";
 
 const COMMAND = "review";
 /** The arguments that the page gives by name. */
@@ -91,20 +98,36 @@ export const figureAt = (told: Figures | null, file: string): Figure | null =>
 export const isAlone = ({ figures }: Figures, { file }: Figure): boolean =>
   figures.filter((one) => one.file === file).length === 1;
 
+/** What is in the picture of this name in a project's folder (src-tauri/src/pictures.rs). */
+export type ReadPicture = (project: string, file: string) => Promise<ArrayBuffer>;
+
+interface Given {
+  text: EngineClient["text"];
+  picture: ReadPicture;
+  /** What is begun, of each project. */
+  store: ProjectStore;
+}
+type Taken = Omit<Given, "store"> & { kept: Kept<Begun> };
+
 export class FiguresOf extends OfPaperNow<FiguresState> {
   readonly #text: EngineClient["text"];
+  readonly #picture: ReadPicture;
   readonly #kept: Kept<Begun>;
   /** Who looked last. It is proposed for the next figure. */
   #who = "";
 
-  constructor(engine: Engine, root: string, text: EngineClient["text"], kept: Kept<Begun>) {
+  constructor(engine: Engine, root: string, { text, picture, kept }: Taken) {
     super(engine, root, {
       ...{ told: null, failed: null, old: false, doing: null, waitsFor: null },
       ...{ begun: [], last: null, filed: null },
     });
     this.#text = text;
+    this.#picture = picture;
     this.#kept = kept;
   }
+
+  /** What is in this file of a figure, as it is now. */
+  readonly picture = (file: string): Promise<ArrayBuffer> => this.#picture(this.root, file);
 
   override enter(project: Followed): () => void {
     // How the last one went is not said again to who comes back. One that is being filed still is.
@@ -241,8 +264,11 @@ export class FiguresOf extends OfPaperNow<FiguresState> {
   /** What was begun, beside how the paper is now: what is filed after all is no longer begun, and of what
    * is another by now the person is asked again. */
   #settles(before: Figures | null): void {
-    const { told, last, begun } = this.state;
+    const { told, last, begun, doing, filed: theirs } = this.state;
     if (!told) return;
+    const now = theirs && figureAt(told, theirs.figure);
+    // What they filed is of an earlier picture by then.
+    if (theirs && doing !== "filing" && !(now && isLookedAt(now))) this.become({ filed: null });
     const isFiled = (one: Looking) => isIn(figureAt(told, one.file)?.reading ?? null, one);
     const filed = begun.find((one) => one.file === last?.file && isFiled(one));
     if (filed) {
@@ -363,29 +389,28 @@ export function canLook({ commands }: Capabilities): boolean {
 
 export class FiguresOfPapers {
   readonly #engine: Engine;
-  readonly #text: EngineClient["text"];
-  readonly #kept: Kept<Begun>;
+  readonly #taken: Taken;
   #all: readonly FiguresOf[] = [];
 
-  constructor(engine: Engine, text: EngineClient["text"], store: ProjectStore) {
+  constructor(engine: Engine, { store, ...given }: Given) {
     this.#engine = engine;
-    this.#text = text;
-    this.#kept = keptFigures(store, () => {
+    const kept = keptFigures(store, () => {
       for (const one of this.#all) one.tell();
     });
+    this.#taken = { ...given, kept };
   }
 
   /** Those of the paper in this folder, the same as long as the app runs. */
   of(root: string): FiguresOf {
     const known = this.#all.find((one) => samePath(one.root, root));
     if (known) return known;
-    const made = new FiguresOf(this.#engine, root, this.#text, this.#kept);
+    const made = new FiguresOf(this.#engine, root, this.#taken);
     this.#all = [...this.#all, made];
     return made;
   }
 
   /** Has what is begun kept on this computer at once, as the app closes. */
   keepNow(): Promise<void> {
-    return this.#kept.now();
+    return this.#taken.kept.now();
   }
 }

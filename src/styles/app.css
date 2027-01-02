@@ -1089,6 +1089,87 @@ main:has(.answers) {
   margin-bottom: 1rem;
 }
 
+/* A figure, in view for as long as its questions are answered beside it. */
+main:has(.figure) {
+  max-width: 90rem;
+}
+
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: flex-start;
+}
+
+.picture {
+  flex: 3 1 24rem;
+  position: sticky;
+  top: 0.5rem;
+  min-width: 0;
+  max-height: calc(100vh - 1rem);
+  margin-top: 1.5rem;
+  overflow: auto;
+}
+
+/* A plot is drawn for a white page, and many have no ground of their own. */
+.picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.picture .scales {
+  width: 100%;
+  object-fit: contain;
+}
+
+.figure-words {
+  flex: 2 1 24rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.raise,
+.apart {
+  margin: 1rem 0;
+}
+
+/* The number of a question stands in its frame, before its words. */
+.questions {
+  padding: 0;
+  list-style: none;
+  counter-reset: question;
+}
+
+.questions legend::before {
+  content: counter(question) ". ";
+  counter-increment: question;
+}
+
+.figure fieldset {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.figure legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+}
+
+@media (width < 72rem) {
+  .picture {
+    position: static;
+    max-height: none;
+  }
+}
+
 .chip:is([data-stands="old"], [data-stands="part"]) {
   background: var(--coral);
   color: var(--on-teal);

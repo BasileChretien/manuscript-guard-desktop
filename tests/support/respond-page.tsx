@@ -15,6 +15,7 @@ import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { CoveringLetters } from "../../src/send/covering.ts";
+import { FiguresOfPapers, type ReadPicture } from "../../src/send/figures.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
@@ -41,6 +42,10 @@ export async function ready({
   letters = new StandInStore(),
   /** What is typed for the points and not saved. */
   answers = new StandInStore(),
+  /** What was seen in the figures and is not filed. */
+  seen = new StandInStore(),
+  /** What is in a picture of the paper. */
+  picture = (async () => new ArrayBuffer(0)) as ReadPicture,
   /** What opens a file that was built. */
   documents = { open: async () => {}, show: async () => {} } as Documents,
   /** The engine's own name for the folder that the person opens as `ROOT`. */
@@ -72,6 +77,7 @@ export async function ready({
       coAuthors={CO_AUTHORS}
       rounds={rounds}
       covering={new CoveringLetters(turns)}
+      figures={new FiguresOfPapers(turns, { text: session.text, picture, store: seen })}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

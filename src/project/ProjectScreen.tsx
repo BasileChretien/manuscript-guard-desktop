@@ -30,6 +30,9 @@ import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
 import { CoveringLine } from "../send/CoveringLine.tsx";
 import { type CoveringLetters, canBegin } from "../send/covering.ts";
+import { FigureScreen } from "../send/FigureScreen.tsx";
+import { FiguresLine } from "../send/FiguresLine.tsx";
+import { canLook, type FiguresOfPapers } from "../send/figures.ts";
 import { SendScreen } from "../send/SendScreen.tsx";
 import { WriteLetter } from "../send/WriteLetter.tsx";
 import type { Providers } from "../settings/providers.ts";
@@ -58,6 +61,7 @@ interface Given {
   providers: Providers;
   rounds: Rounds;
   covering: CoveringLetters;
+  figures: FiguresOfPapers;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
   open: (command: Command, folder: string, filled?: Entries) => void;
@@ -68,7 +72,8 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors" | "send";
+type Beside =
+  ("build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors") | ("send" | "figure");
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -89,6 +94,7 @@ export function ProjectScreen({
   providers,
   rounds,
   covering,
+  figures,
   choose,
   open,
   focused,
@@ -104,6 +110,8 @@ export function ProjectScreen({
   const [statement, setStatement] = useState<string | null>(null);
   /** The covering letter, where they went to the text to write it. */
   const [letter, setLetter] = useState<string | null>(null);
+  /** The figure that they look at, by the engine's name of its file. */
+  const [figure, setFigure] = useState<string | null>(null);
   const toText = (code: string | null = null) => {
     setStatement(code);
     setLetter(null);
@@ -234,6 +242,16 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "figure" && figure !== null) {
+    return (
+      <FigureScreen
+        {...{ project, capabilities, figures: figures.of(root), text: writing.of(root) }}
+        file={figure}
+        documents={builds.documents}
+        back={() => setBeside("send")}
+      />
+    );
+  }
   if (beside === "send" && submit) {
     return (
       <SendScreen
@@ -246,6 +264,17 @@ export function ProjectScreen({
         back={toProject}
         write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
+        figures={
+          canLook(capabilities) && (
+            <FiguresLine
+              {...{ project, figures: figures.of(root) }}
+              toFigure={(file) => {
+                setFigure(file);
+                setBeside("figure");
+              }}
+            />
+          )
+        }
         letter={
           canBegin(capabilities) && (
             <CoveringLine

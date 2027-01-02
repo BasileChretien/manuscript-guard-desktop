@@ -239,6 +239,23 @@ answered: the text, how AI was used, the panel, the co-authors, and these two:
 
 (`check --stage submission --json --next`)
 
+As built (2027-01-02), the figures: the line lists each with where it stands, who looked last and when, and
+leads to a page of its own, with the picture beside its words. The engine's questions come once the picture
+was drawn in the window, or opened in its own program where the window draws none of its kind. Nothing is
+filled in for the person. What they write is kept on this computer alone until they say that they have
+finished. The engine then says where it would be filed, the page asks, and a yes files it whole with the
+digest of the picture that they were shown. Before the yes is given to the engine the figure is read once
+more: where the picture, its caption, its text for blind readers or its record is another, nothing is filed,
+the page shows how it is now, and each question is open again with the person's words kept.
+
+The page says what the engine cannot yet be asked for: nothing in the app writes the text for blind readers,
+which the page names the file of, or an author's answer to what was raised about a figure. A picture that is
+not in the paper's folder is not shown. The engine gives it by its name alone, so two of one name cannot be
+told apart, and neither is looked at from the app. Where the paper's folder has a file of that name too, the
+page says that it can be another picture. Anybody who looks at one again at the same picture takes
+the place of who looked before, whose reading is kept beside it. Where that one had something against the
+figure, the page says so.
+
 **3. The covering letter.** A text of the project, begun by the engine with what is on record: the title,
 the journal, the authors, the statements the journal wants there. The person writes it in the
 app as they write the paper, so a number in it is checked as one in the paper is. It goes in the pack as a

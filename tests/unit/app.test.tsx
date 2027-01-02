@@ -24,6 +24,7 @@ import {
   COVERING,
   command,
   DOCUMENT,
+  FIGURES,
   FILES,
   KEPT,
   noWriting,
@@ -79,6 +80,7 @@ async function drawn(name: keyof typeof STATES) {
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       covering={COVERING}
+      figures={FIGURES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

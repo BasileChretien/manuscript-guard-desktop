@@ -76,6 +76,10 @@ function figureOf(printed: Printed): Figure | null {
   return { ...printed, findings, state: STATES.find((one) => one === printed.state) ?? "other" };
 }
 
+/** Whether somebody has looked at it, whole, as it is now. */
+export const isLookedAt = ({ state }: Figure): boolean =>
+  state === "passed" || state === "concerns";
+
 /** Whether what a reading says stops the paper until the figure is put right and looked at again. */
 export const stops = ({
   verdict,

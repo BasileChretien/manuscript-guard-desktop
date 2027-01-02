@@ -24,6 +24,7 @@ import { Recently } from "./project/Recently.tsx";
 import type { Recent } from "./project/recent.ts";
 import type { Rounds } from "./respond/rounds.ts";
 import type { CoveringLetters } from "./send/covering.ts";
+import type { FiguresOfPapers } from "./send/figures.ts";
 import type { Providers } from "./settings/providers.ts";
 import { Settings } from "./settings/Settings.tsx";
 import type { Choose } from "./shell/choose.ts";
@@ -44,6 +45,7 @@ interface Given {
   assistant: Assistant;
   rounds: Rounds;
   covering: CoveringLetters;
+  figures: FiguresOfPapers;
   recent: Recent;
   drops: Drops;
   choose: Choose;
@@ -63,6 +65,7 @@ export function App({
   assistant,
   rounds,
   covering,
+  figures,
   recent,
   drops,
   choose,
@@ -203,6 +206,7 @@ export function App({
               providers={providers}
               rounds={rounds}
               covering={covering}
+              figures={figures}
               choose={choose}
               open={(tool, folder, filled) => {
                 desk.setFolder(folder);

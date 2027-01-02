@@ -25,7 +25,16 @@ import { Writing } from "../../src/write/writing.ts";
 import { StandInKeys } from "./keys.ts";
 import { noLetters } from "./letters.ts";
 import { panelParts } from "./panel-parts.ts";
-import { CO_AUTHORS, command, DOCUMENT, FILES, KEPT, StandInShell, THEIR_FOLDER } from "./shell.ts";
+import {
+  CO_AUTHORS,
+  command,
+  DOCUMENT,
+  FIGURES,
+  FILES,
+  KEPT,
+  StandInShell,
+  THEIR_FOLDER,
+} from "./shell.ts";
 import { editors, MAIN, noChecks, ROOT, StandInFolder } from "./writing.ts";
 
 export const CAPABLE = {
@@ -83,6 +92,7 @@ export async function opened(
       coAuthors={CO_AUTHORS}
       rounds={new Rounds(turns, noLetters())}
       covering={new CoveringLetters(turns)}
+      figures={FIGURES}
       writing={writing}
       assistant={assistant}
       recent={new Recent(KEPT)}

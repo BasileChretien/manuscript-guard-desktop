@@ -27,6 +27,7 @@ import {
   COVERING,
   command,
   DOCUMENT,
+  FIGURES,
   FILES,
   KEPT,
   noWriting,
@@ -123,6 +124,7 @@ async function ready(document: unknown = CAPABLE, joins = false, keys = new Stan
       coAuthors={new CoAuthors(turns)}
       rounds={ROUNDS}
       covering={COVERING}
+      figures={FIGURES}
       writing={noWriting()}
       assistant={new Assistant(session, turns, providers)}
       recent={new Recent(KEPT)}

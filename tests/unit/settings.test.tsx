@@ -22,6 +22,7 @@ import {
   BUILDS,
   CO_AUTHORS,
   COVERING,
+  FIGURES,
   FILES,
   KEPT,
   noWriting,
@@ -55,6 +56,7 @@ async function opened(keys = new StandInKeys()) {
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       covering={COVERING}
+      figures={FIGURES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

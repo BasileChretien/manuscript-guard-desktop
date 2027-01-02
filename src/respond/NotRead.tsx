@@ -8,7 +8,7 @@ import { Sure } from "./Sure.tsx";
 
 interface Given {
   /** Whose words say it. */
-  of: "respond.write" | "wrote.answer.on_disk" | "reading.on_disk";
+  of: "respond.write" | "wrote.answer.on_disk" | "reading.on_disk" | "send.figure.on_disk";
   /** `null` where there is nothing that cannot be read. */
   unread: { said: string | null } | null;
   discard: () => void;

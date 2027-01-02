@@ -26,6 +26,7 @@ import {
   BUILDS,
   CO_AUTHORS,
   COVERING,
+  FIGURES,
   FILES,
   KEPT,
   noWriting,
@@ -72,6 +73,7 @@ export async function opened(
       coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       covering={COVERING}
+      figures={FIGURES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

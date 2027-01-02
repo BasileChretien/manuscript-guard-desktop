@@ -21,6 +21,7 @@ import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
 import { Rounds } from "./respond/rounds.ts";
 import { CoveringLetters } from "./send/covering.ts";
+import { FiguresOfPapers } from "./send/figures.ts";
 import { Providers } from "./settings/providers.ts";
 import {
   tauriAnswers,
@@ -31,11 +32,13 @@ import {
   tauriCopies,
   tauriDocuments,
   tauriDrops,
+  tauriFigureReadings,
   tauriKeys,
   tauriLetters,
   tauriLive,
   tauriPanelAnswers,
   tauriPanelReadings,
+  tauriPicture,
   tauriRecent,
   tauriShell,
   tauriTheirRecent,
@@ -71,12 +74,16 @@ const panel = new Panel(turns, providers, {
   answers: tauriPanelAnswers,
   reading: { text: session.text, edit, store: tauriPanelReadings },
 });
+const figures = new FiguresOfPapers(turns, {
+  ...{ text: session.text, picture: tauriPicture, store: tauriFigureReadings },
+});
 tauriClosing(async () => {
   await Promise.all([
     writing.keepNow(),
     rounds.letter.keepNow(),
     rounds.drafts.keepNow(),
     panel.answers.keepNow(),
+    figures.keepNow(),
     panel.readings.keepNow(),
   ]);
 });
@@ -97,6 +104,7 @@ createRoot(root).render(
       assistant={assistant}
       rounds={rounds}
       covering={new CoveringLetters(turns)}
+      figures={figures}
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}

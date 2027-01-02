@@ -35,13 +35,14 @@ import { DOCUMENT } from "../support/shell.ts";
 
 const READ = { command: "review", values: { figures: true, json: true }, folder: ROOT };
 const FILE = AGES.file;
+const picture = async () => new ArrayBuffer(0);
 
 /** The page of a paper, once the engine has said this. */
 async function read(figures: object[] = [AGES], store = new StandInStore()) {
   const one = engine();
   const files = filing();
   const open = project();
-  const papers = new FiguresOfPapers(one.turns, files.text, store);
+  const papers = new FiguresOfPapers(one.turns, { text: files.text, picture, store });
   const its = papers.of(ROOT);
   const leave = its.enter(open);
   const tells = (...now: object[]) => one.ends(says(...now));
@@ -106,7 +107,9 @@ test("where each stands is read as the person comes, as the app's own, and nothi
 
 test("it is being read until the engine has answered, and not known where it could not be", async () => {
   const one = engine();
-  const its = new FiguresOfPapers(one.turns, filing().text, new StandInStore()).of(ROOT);
+  const its = new FiguresOfPapers(one.turns, {
+    ...{ text: filing().text, picture, store: new StandInStore() },
+  }).of(ROOT);
   its.enter(project());
   expect(standingOf(its.state)).toEqual({ kind: "reading" });
   await one.ends(done(null, 2), "main.md cannot be read");

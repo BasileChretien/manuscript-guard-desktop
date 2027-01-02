@@ -10,6 +10,7 @@ import type { EngineEvent, Shell } from "../engine/shell.ts";
 import type { Said, Watcher } from "../project/project.ts";
 import type { Kept } from "../project/recent.ts";
 import type { ProjectStore } from "../respond/kept-text.ts";
+import type { ReadPicture } from "../send/figures.ts";
 import type { KeyShell } from "../settings/providers.ts";
 import type { Aside, HeldCopies } from "../write/aside.ts";
 import type { AuditFiles } from "./audit-files.ts";
@@ -130,6 +131,16 @@ export const tauriPanelReadings: ProjectStore = {
   drop: (project) => invoke("panel_readings_drop", { project }),
   dropOlder: (project) => invoke("panel_readings_older_drop", { project }),
 };
+
+export const tauriFigureReadings: ProjectStore = {
+  held: (project) => invoke("figure_readings_held", { project }),
+  keep: (project, readings) => invoke("figure_readings_keep", { project, readings }),
+  drop: (project) => invoke("figure_readings_drop", { project }),
+  dropOlder: (project) => invoke("figure_readings_older_drop", { project }),
+};
+
+export const tauriPicture: ReadPicture = (project, file) =>
+  invoke("picture_read", { project, file });
 
 export const tauriAside: Aside = {
   held: () => invoke("aside_held"),

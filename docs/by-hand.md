@@ -140,6 +140,21 @@ servers is marked.
    copy, and add it. The list says that it does not run on this computer. Do not send your paper to it
    unless you mean to. `ollama rm mine` removes the copy.
 
+## The figures
+
+The questions are for a person who looks at a picture, so one has to judge whether the page lets them. The
+worked example will do.
+
+1. Open the copy of the example and press **Send it**. "The figures" has the forest plot, with who looked at
+   it last. Press **Look at it**. The picture is beside its caption, its text for blind readers and what they
+   answered.
+2. Press **Look at it myself**. Answer the questions while you look at the picture: on a wide window it stays
+   in view. Press **Open** under it, and look at it in its own program.
+3. Draw the figure again with another colour, in the program that made it. The page shows the new one, and
+   asks each question again. What you wrote is still there.
+4. Press **I have finished**, read what would be filed, and say yes. The record beside the figure has your
+   name, and **Send it** says so.
+
 ## A covering letter
 
 An editor reads it, so a person has to judge whether the page helps somebody to write one. The worked example

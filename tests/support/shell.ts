@@ -13,9 +13,10 @@ import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
 import { CoveringLetters } from "../../src/send/covering.ts";
+import { FiguresOfPapers } from "../../src/send/figures.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
 import { Writing } from "../../src/write/writing.ts";
-import { noLetters } from "./letters.ts";
+import { noLetters, StandInStore } from "./letters.ts";
 import { editors, noChecks, StandInFolder, StandInTexts } from "./writing.ts";
 
 /** A command that takes a paper, a stage and a flag. */
@@ -183,6 +184,18 @@ export const CO_AUTHORS = new CoAuthors({
   run: () => assert.fail("no test here asks a co-author"),
   own: () => assert.fail("no test here looks at where a co-author stands"),
 });
+/** Of a test in which nobody looks at a figure. */
+export const FIGURES = new FiguresOfPapers(
+  {
+    run: () => assert.fail("no test here asks about a figure"),
+    own: () => assert.fail("no test here looks at where the figures stand"),
+  },
+  {
+    text: async () => assert.fail("no test here files what was seen in a figure"),
+    picture: async () => assert.fail("no test here shows a picture"),
+    store: new StandInStore(),
+  },
+);
 /** Of a test in which no reviewer is answered. */
 export const ROUNDS = new Rounds(
   {

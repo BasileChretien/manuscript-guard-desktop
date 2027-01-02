@@ -28,6 +28,7 @@ import {
   COVERING,
   command,
   DOCUMENT,
+  FIGURES,
   FILES,
   KEPT,
   noWriting,
@@ -114,6 +115,7 @@ async function ready({
       coAuthors={coAuthors}
       rounds={ROUNDS}
       covering={COVERING}
+      figures={FIGURES}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(kept)}
