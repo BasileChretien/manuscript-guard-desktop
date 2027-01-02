@@ -23,6 +23,8 @@ import { folderOf, pathFrom } from "../commands/paths.ts";
 import { toolsOf } from "../engine/assistant.ts";
 import type { Capabilities, Command } from "../engine/capabilities.ts";
 import { Findings } from "../findings/Findings.tsx";
+import { JournalScreen } from "../journal/JournalScreen.tsx";
+import { canSay, JOURNAL, type Journals } from "../journal/journal.ts";
 import { EngineText, OutsideText, PersonText } from "../quoted.tsx";
 import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
@@ -50,6 +52,7 @@ interface Given {
   builds: Builds;
   aiUses: AiUses;
   coAuthors: CoAuthors;
+  journals: Journals;
   writing: Writing;
   assistant: Assistant;
   providers: Providers;
@@ -64,7 +67,10 @@ interface Given {
 }
 
 /** The pages of a project that is open, beside its first one. */
-type Beside = "build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors" | "send";
+type Beside =
+  | ("build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors")
+  /** The second is a page of the first. */
+  | ("send" | "journal");
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -80,6 +86,7 @@ export function ProjectScreen({
   builds,
   aiUses,
   coAuthors,
+  journals,
   writing,
   assistant,
   providers,
@@ -215,6 +222,17 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "journal") {
+    return (
+      <JournalScreen
+        rules={journals.of(root)}
+        project={project}
+        tool={capabilities.commands.find((one) => one.name === JOURNAL) ?? null}
+        open={(tool) => open(tool, root)}
+        back={() => setBeside("send")}
+      />
+    );
+  }
   if (beside === "send" && submit) {
     return (
       <SendScreen
@@ -227,6 +245,9 @@ export function ProjectScreen({
         back={toProject}
         write={() => toText()}
         open={(tool, filled) => open(tool, root, filled)}
+        journal={
+          canSay(capabilities) ? { rules: journals.of(root), go: () => setBeside("journal") } : null
+        }
       />
     );
   }

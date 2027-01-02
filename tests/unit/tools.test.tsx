@@ -26,6 +26,7 @@ import {
   command,
   DOCUMENT,
   FILES,
+  JOURNALS,
   KEPT,
   noWriting,
   ROUNDS,
@@ -103,6 +104,7 @@ async function ready(document: unknown = WITH_SERVE) {
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
+      journals={JOURNALS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

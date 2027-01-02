@@ -1069,6 +1069,255 @@
       "absent": "What is not in it, and why"
     }
   },
+  "journal": {
+    "title": "The journal and its rules",
+    "says": "These are the rules that the engine holds your paper to for this journal. Each was read from the journal’s own page. A rule that was read wrong holds the paper to something the journal never asked, so a person compares each with the page.",
+    "sends": "Nothing on this page is sent anywhere, and no model is asked anything.",
+    "back": "Back to “Send it”",
+    "again": "Look again",
+    "open": "See its rules",
+    "tool": "Open the tool “{{command}}”",
+    "yes": "Yes",
+    "no": "No",
+    "numbered": "By number",
+    "not-numbered": "Not by number",
+    "as": ", as {{name}}",
+    "day": "{{date, datetime(dateStyle: long; timeZone: UTC)}}",
+    "is": {
+      "reading": "Being read",
+      "unknown": "Not known",
+      "no-journal": "No journal",
+      "no-profile": "No rules",
+      "unread": "Not known",
+      "empty": "No rules",
+      "left": "To confirm",
+      "done": "Confirmed"
+    },
+    "stands": {
+      "reading": "The engine is reading the rules.",
+      "unknown": "The engine could not say the rules of the journal.",
+      "no-journal": "The file paper.yaml names no journal. Name it there as target_journal.",
+      "no-profile": "The project has no rules of this journal yet. The engine’s tool begins them from the journal’s page for authors, which you save first.",
+      "unread": "The project has a file of rules for this journal, and the engine cannot read it. It says why:",
+      "empty": "The project has a file for this journal, with no rule in it yet."
+    },
+    "count": {
+      "unconfirmed_one": "{{count, number}} rule is not confirmed by anybody. The engine holds the paper to it all the same, and warns you when you send the paper.",
+      "unconfirmed_other": "{{count, number}} rules are not confirmed by anybody. The engine holds the paper to them all the same, and warns you when you send the paper.",
+      "confirmed_zero": "None is confirmed.",
+      "confirmed_one": "{{count, number}} is confirmed.",
+      "confirmed_other": "{{count, number}} are confirmed.",
+      "open_one": "Of {{count, number}} more, nobody has said whether the journal has such a rule.",
+      "open_other": "Of {{count, number}} more, nobody has said whether the journal has such a rule."
+    },
+    "failed": "The engine could not say the rules of the journal.",
+    "doing": {
+      "reading": "Reading the rules.",
+      "writing": "Comparing with what is there now, then writing it.",
+      "answered": "Reading the rules as they are now."
+    },
+    "old": "This is how the rules were the last time they were read. They are being read again.",
+    "about": {
+      "title": "The journal",
+      "article": "The type of article:",
+      "file": "The file of its rules:",
+      "pages": "Its pages, as they were saved",
+      "no_pages": "No page of the journal is saved in the project. With none, no rule can be compared with its words.",
+      "kinds": {
+        "instructions": "The page for authors:",
+        "further": "A further page:",
+        "own": "A page of your own:"
+      },
+      "from": "From:",
+      "on": "Saved on {{date, datetime(dateStyle: long; timeZone: UTC)}}.",
+      "changed": "Its text is not the text that the rules were read from.",
+      "absent": "Its text is not in this copy of the project, so no words can be looked for on it."
+    },
+    "who": {
+      "label": "Your name",
+      "help": "It is written beside each rule you confirm, and beside each that you say the pages do not have. Leave the page, and the next person gives their own.",
+      "missing": "Give your name first. What you say of a rule is written under it."
+    },
+    "stated": {
+      "title": "The rules your paper is held to",
+      "says": "Compare each with the lines of the page around it. A right sentence can be the rule of another type of article.",
+      "none": "There is none yet."
+    },
+    "silent": {
+      "title": "What the project has no rule of",
+      "says": "The paper is not checked against these. Look for each on the journal’s page. Where it is there, give the rule. Where it is not, say so, and the next person need not look again.",
+      "left_one": "{{count, number}} to look for",
+      "left_other": "{{count, number}} to look for",
+      "left_zero": "Nothing left to look for"
+    },
+    "parts": {
+      "text": "The text",
+      "boxes": "Boxes beside the text",
+      "graphical_abstract": "The graphical abstract",
+      "figures": "The figures’ files"
+    },
+    "by_hand": {
+      "title": "What no check reads",
+      "says": "The journal asks for these, and the engine cannot tell whether your paper has them. Read them, and see to them yourself.",
+      "proposed": "A model proposes more rules of this kind. This page does not show them yet."
+    },
+    "others": {
+      "title": "What else the file of rules says",
+      "says": "The engine asks nobody to confirm these."
+    },
+    "state": {
+      "confirmed": "Confirmed",
+      "unconfirmed": "To confirm",
+      "none": "Not on the pages",
+      "open": "Not looked for",
+      "proposed": "Proposed by a model"
+    },
+    "word": {
+      "confirmed": "{{name}} confirmed it on {{date, datetime(dateStyle: long; timeZone: UTC)}}.",
+      "none": "{{name}} said on {{date, datetime(dateStyle: long; timeZone: UTC)}} that the pages have no such rule.",
+      "block": "{{name}} said on {{date, datetime(dateStyle: long; timeZone: UTC)}} that the pages have none of these.",
+      "moved": "What they said it of has changed since, so their word no longer counts."
+    },
+    "proposals_one": "A model proposes {{count, number}} value for it. This page does not show it yet.",
+    "proposals_other": "Models propose {{count, number}} values for it. This page does not show them yet.",
+    "looked_for": "The pattern by which the engine finds it in the paper",
+    "no_words": "The file of rules has no words of the journal for it. Give them from the page, with the rule.",
+    "not_there": "These words are on none of the saved pages, so nobody can confirm it as it is. Give the words that are there, or say that the pages have no such rule.",
+    "on_page": "Line {{line, number}} of",
+    "more_places_one": "It is on the pages {{count, number}} time.",
+    "more_places_other": "It is on the pages {{count, number}} times. See the other places.",
+    "confirm": "Confirm",
+    "change": "Change it",
+    "give": {
+      "open": "Give the rule",
+      "form": "Give the rule: {{rule}}",
+      "yes": "Write the rule",
+      "words": "The words of the page",
+      "words_help": "Copy the sentence from the journal’s page. The engine looks for it there, and for the number in it.",
+      "kept": "Leave it empty to keep what the engine looks for now."
+    },
+    "none": {
+      "open": "The pages have no such rule",
+      "open_block": "The pages have none of these",
+      "form": "No such rule: {{rule}}",
+      "says": "Say this once you have looked for it on the journal’s page for authors.",
+      "goes": "The rule goes out of the file of rules, and your paper is no longer held to it.",
+      "words": "Words by which the page says so itself",
+      "words_help": "Leave it empty where the page says nothing of it. Where it says, for example, that there is no limit, copy that sentence.",
+      "yes": "Write that the pages have no such rule"
+    },
+    "out": {
+      "open": "Take it out",
+      "again": "Ask about it again",
+      "title": "Take this rule out?",
+      "says": "The rule and its words go out of the file of rules, with the name of whoever confirmed it. Your paper is no longer held to it, and it is asked about again.",
+      "yes": "Yes, take it out"
+    },
+    "leave": "Leave it as it is",
+    "went": {
+      "confirm": "It is written.",
+      "none": "It is written that the pages have no such rule.",
+      "open": "It is asked about again."
+    },
+    "not": {
+      "refused": "It was not written.",
+      "changed": "It was not written: it is no longer what this page showed. It is shown as it is now. Read it again, and say it again if it still holds.",
+      "unread": "It was not written: the rules could not be read first. Why is said above.",
+      "not": "It was not written.",
+      "no-answer": "No answer came, so it can have been written or not. What is shown here was read after it."
+    },
+    "field": {
+      "value": "The rule",
+      "statement": "The heading it stands under in the paper",
+      "style_name": "The name of the style",
+      "numbered": "How the references are cited",
+      "heading": "Its heading",
+      "required": "Whether every paper needs it",
+      "items_min": "The fewest points",
+      "items_max": "The most points",
+      "item_max_chars": "The most characters in a point",
+      "item_max_words": "The most words in a point",
+      "max_words": "The most words in all",
+      "headings": "The headings inside it",
+      "file": "Where it goes",
+      "halftone": "Photographs, in dots per inch",
+      "combination": "Photographs with lettering, in dots per inch",
+      "line_art": "Line drawings, in dots per inch"
+    },
+    "rule": {
+      "limits": {
+        "abstract_words": "The most words in the abstract",
+        "main_text_words": "The most words in the main text",
+        "total_words": "The most words in all",
+        "title_characters": "The most characters in the title",
+        "references": "The most references",
+        "figures": "The most figures",
+        "tables": "The most tables",
+        "display_items": "The most figures and tables together",
+        "keywords": "The most keywords",
+        "authors": "The most authors"
+      },
+      "structure": {
+        "required_sections": "The sections the paper must have",
+        "abstract_structured": "Whether the abstract has headings",
+        "abstract_headings": "The headings of the abstract",
+        "abstract_title": "What the abstract is called"
+      },
+      "required_statements": {
+        "funding": "A statement of the funding",
+        "competing-interests": "A statement of competing interests",
+        "ethics": "A statement of the ethical approval",
+        "consent": "A statement of consent",
+        "data-availability": "A statement of where the data are",
+        "author-contributions": "A statement of who did what",
+        "trial-registration": "A statement of the trial’s registration",
+        "use-of-ai": "A statement of how AI was used"
+      },
+      "references": "The style of the references",
+      "submission": {
+        "main_document": "The kinds of file the paper can be sent as"
+      },
+      "english_variant": "The English it is written in",
+      "blinding": "Who is hidden from whom in the review",
+      "reporting_guidelines": "The reporting guidelines it asks for",
+      "boxes": {
+        "highlights": "Highlights",
+        "key-points": "Key points",
+        "research-in-context": "Research in context",
+        "plain-language-summary": "A summary in plain language"
+      },
+      "graphical_abstract": {
+        "required": "Whether there must be one",
+        "width_px": "Its width, in pixels",
+        "height_px": "Its height, in pixels",
+        "min_width_px": "Its least width, in pixels",
+        "min_height_px": "Its least height, in pixels",
+        "aspect_ratio": "Its width to its height, such as 16:9",
+        "min_dpi": "Its least resolution, in dots per inch",
+        "formats": "The kinds of file it can be",
+        "max_file_mb": "The largest file, in megabytes",
+        "max_words": "The most words in it",
+        "max_labels": "The most labels in it",
+        "alt_text_max_chars": "The most characters in its text for readers who cannot see it",
+        "min_text_pt": "The smallest lettering, in points"
+      },
+      "figures": {
+        "formats": "The kinds of file they can be",
+        "min_dpi": "The least resolution",
+        "max_dpi": "The highest resolution, in dots per inch",
+        "widths_mm": "The widths they can have, in millimetres",
+        "max_height_mm": "The greatest height, in millimetres",
+        "max_file_mb": "The largest file, in megabytes",
+        "min_text_pt": "The smallest lettering, in points",
+        "min_line_pt": "The thinnest line, in points",
+        "legend_words": "The most words in a legend",
+        "alt_text": "Whether they need a text for readers who cannot see them",
+        "alt_text_max_chars": "The most characters in that text",
+        "print": "How they are printed",
+        "applies_from": "From when their files must be so"
+      }
+    }
+  },
   "ai_use": {
     "title": "How AI was used",
     "says": "Journals ask authors to say whether they used AI tools, and how. The engine keeps a record of what AI models do in this project. It cannot know of anything else, such as a chat in a browser, so an author declares that here. The statement for the paper is made from the two.",

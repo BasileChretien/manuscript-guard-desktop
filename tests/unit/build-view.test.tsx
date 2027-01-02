@@ -35,6 +35,7 @@ import {
   command,
   DOCUMENT,
   FILES,
+  JOURNALS,
   KEPT,
   noWriting,
   ROUNDS,
@@ -113,6 +114,7 @@ async function ready(document: unknown = CAPABLE) {
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
       coAuthors={CO_AUTHORS}
+      journals={JOURNALS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}

@@ -16,6 +16,7 @@ import { DropHere, Unknown, useDrops } from "./dropped/dropping.tsx";
 import { type Drops, landing, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Session, SessionState } from "./engine/session.ts";
+import type { Journals } from "./journal/journal.ts";
 import type { Panel } from "./panel/panel.ts";
 import { ReviewPanel } from "./panel/ReviewPanel.tsx";
 import { ProjectScreen } from "./project/ProjectScreen.tsx";
@@ -39,6 +40,7 @@ interface Given {
   builds: Builds;
   aiUses: AiUses;
   coAuthors: CoAuthors;
+  journals: Journals;
   writing: Writing;
   assistant: Assistant;
   rounds: Rounds;
@@ -57,6 +59,7 @@ export function App({
   builds,
   aiUses,
   coAuthors,
+  journals,
   writing,
   assistant,
   rounds,
@@ -195,6 +198,7 @@ export function App({
               builds={builds}
               aiUses={aiUses}
               coAuthors={coAuthors}
+              journals={journals}
               writing={writing}
               assistant={assistant}
               providers={providers}

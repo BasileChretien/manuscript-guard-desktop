@@ -9,6 +9,7 @@ import { Audit } from "../../src/audit/audit.ts";
 import { Builds, type Documents } from "../../src/build/build.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { Session } from "../../src/engine/session.ts";
+import { Journals } from "../../src/journal/journal.ts";
 import { Panel } from "../../src/panel/panel.ts";
 import { Project, type Said, type Watcher } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
@@ -69,6 +70,7 @@ export async function ready({
       builds={new Builds(new Desk(turns), documents, project)}
       aiUses={new AiUses(turns)}
       coAuthors={CO_AUTHORS}
+      journals={new Journals(turns)}
       rounds={rounds}
       writing={writing}
       assistant={noAssistant()}

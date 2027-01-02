@@ -6,6 +6,7 @@ import { i18n } from "../../src/i18n/index.ts";
 import type { Writing } from "../../src/write/writing.ts";
 import { kept } from "../support/build.ts";
 import { INVENTED, notTranslated } from "../support/invented-language.ts";
+import { JOURNAL_COMMAND, told } from "../support/journal.ts";
 import { FOUND, NEXT, ready } from "../support/respond-page.tsx";
 import {
   CAPABLE,
@@ -382,6 +383,31 @@ test("the pack is still there after another page, and is not another project's",
   await app.press("Send it");
   expect(stands()).toHaveTextContent(/^Not known/);
   expect(screen.queryByRole("list", { name: "What is in the pack" })).toBeNull();
+});
+
+test("the line of the journal leads to its rules, and they lead back", async () => {
+  const commands = [...CAPABLE.commands, JOURNAL_COMMAND];
+  const app = await ready({ document: { ...CAPABLE, commands } });
+  await app.press("Send it");
+  await app.ends("journal", told());
+  const journal = line().getByRole("region", { name: "The journal and its rules" });
+  expect(journal).toHaveTextContent(/1 rule is not confirmed by anybody/);
+  // It is read with nothing that would write.
+  expect(app.runs().at(-1)?.params).toMatchObject({
+    command: "journal",
+    values: { json: true },
+  });
+  await app.press("See its rules");
+  await app.ends("journal", told());
+  expect(heading()).toHaveTextContent("The journal and its rules");
+  expect(heading()).toHaveFocus();
+  await app.press("Back to “Send it”");
+  expect(heading()).toHaveTextContent("Send it");
+});
+
+test("an engine that cannot be told of a rule has no line for the journal", async () => {
+  await sending();
+  expect(screen.queryByText("The journal and its rules")).toBeNull();
 });
 
 test("an engine that makes no pack has no page for it", async () => {

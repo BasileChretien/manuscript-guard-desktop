@@ -22,6 +22,7 @@ import {
   BUILDS,
   CO_AUTHORS,
   FILES,
+  JOURNALS,
   KEPT,
   noWriting,
   ROUNDS,
@@ -52,6 +53,7 @@ async function opened(keys = new StandInKeys()) {
       builds={BUILDS}
       aiUses={AI_USES}
       coAuthors={CO_AUTHORS}
+      journals={JOURNALS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
