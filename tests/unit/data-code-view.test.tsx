@@ -87,7 +87,7 @@ test("the line comes after the pack, and nothing is written or made before a pre
     "The pack",
     "Data and code",
   ]);
-  expect(stands()).toHaveTextContent(/^Not made Nothing keeps the file from being made\./);
+  expect(stands()).toHaveTextContent(/^Can be made Nothing keeps the file from being made\./);
   expect(asked()).toEqual([PLAN]);
   expect(within(line()).getByText(WHOSE)).toBeVisible();
   // The app makes the file, and deposits nothing.
@@ -285,7 +285,7 @@ test("the file is made on a press, and is shown in its folder", async () => {
   expect(stands()).toHaveTextContent(/cannot tell whether you have deposited it/);
   const file = region("The file to deposit");
   expect(file).toHaveTextContent(
-    `It holds the 2 files listed above, with a list of them and their checksums. It is here: ${ARCHIVE}`,
+    `It holds 2 files, with a list of them and their checksums. It is here: ${ARCHIVE}`,
   );
   expect(file).toHaveTextContent(/a DOI cannot be taken back/);
   // What was found is in the list above, once.
@@ -298,6 +298,61 @@ test("the file is made on a press, and is shown in its folder", async () => {
   expect(file).toHaveTextContent("A file was made, and the project has changed since.");
   const ran = new Set(app.runs().map(({ params }) => params.command));
   expect([...ran].toSorted()).toEqual(["check", "next", "package"]);
+});
+
+test("no file is made of a choice that is not written, and the page says so", async () => {
+  const { user, asked, writes } = await sending();
+  const ages = screen.getByRole("switch", { name: "data/codes.txt" });
+  await user.click(ages);
+  const file = region("The file to deposit");
+  expect(file).toHaveTextContent(
+    /is not written in paper\.yaml, and the file is made from what is/,
+  );
+  await user.click(button("Make the file"));
+  expect(asked()).toEqual([PLAN]);
+  await user.click(button("Write which data go in"));
+  await writes(0, planned({ inputs: [AGES, { ...CODES, shared: false, included: false }] }));
+  expect(file).not.toHaveTextContent(/is not written in paper\.yaml/);
+  await user.click(button("Make the file"));
+  await waitFor(() => expect(asked().at(-1)).toEqual({ json: true }));
+});
+
+test("the DOI, which comes after the deposit, keeps no file from being made", async () => {
+  const { user, asked } = await sending();
+  await user.type(screen.getByRole("textbox", { name: "DOI" }), "10.5281/zenodo.12");
+  await user.click(button("Make the file"));
+  await waitFor(() => expect(asked().at(-1)).toEqual({ json: true }));
+});
+
+test("the file that was made is not said to hold what the lists say since", async () => {
+  const app = await sending();
+  await app.press("Make the file");
+  await waitFor(() => expect(app.asked()).toHaveLength(2));
+  await app.ends("package", made());
+  await app.changes();
+  await app.plans(planned({ files: [] }));
+  const file = region("The file to deposit");
+  expect(file).toHaveTextContent(/It holds 2 files, with/);
+  expect(file).not.toHaveTextContent(/listed above/);
+});
+
+test("a file that was made before a press that made none is not said never to have been", async () => {
+  const app = await sending();
+  await app.press("Make the file");
+  await waitFor(() => expect(app.asked()).toHaveLength(2));
+  await app.ends("package", made());
+  await app.press("Make the file");
+  await waitFor(() => expect(app.asked()).toHaveLength(3));
+  await app.ends("package", { ...held(NO_REQUEST), dry_run: false }, 1);
+  expect(stands()).not.toHaveTextContent(/Not made|has made none/);
+});
+
+test("what the engine lets no list hold can be taken from it, with no input to decide on", async () => {
+  const { user, asked } = await sending(planned({ inputs: [{ ...REGISTER, shared: true }] }));
+  const share = region("Which data go in");
+  expect(share).toHaveTextContent(/It leaves that list when you write your choice/);
+  await user.click(within(share).getByRole("button", { name: "Write which data go in" }));
+  expect(asked().at(-1)).toEqual(sets("share"));
 });
 
 test("a file that is not made leaves none to show, and says why", async () => {

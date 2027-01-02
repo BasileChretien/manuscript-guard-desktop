@@ -29,6 +29,9 @@ export const KNOWN = { plan: "dry_run", json: "json" } as const;
 export const SETTINGS = ["share", "request", "licence", "doi"] as const;
 export type Setting = (typeof SETTINGS)[number];
 
+/** Those the file is made from. The DOI comes once it is deposited. */
+const IN_FILE: readonly Setting[] = ["share", "request", "licence"];
+
 /** As the engine's `set` names it. */
 export const keyOf = (setting: Setting): string => `package.${setting}`;
 
@@ -130,6 +133,10 @@ export const isTyped = (setting: Setting, told: Packaged, drafts: Drafts): boole
   return JSON.stringify(typed) !== JSON.stringify(there);
 };
 
+/** Whether something is filled in that the file would not hold: it is made from what is written. */
+export const isUnwritten = (told: Packaged, drafts: Drafts): boolean =>
+  IN_FILE.some((one) => isTyped(one, told, drafts));
+
 /** How long the folder is waited for, in milliseconds. It is still for two seconds before it says that it
  * is. */
 const HEARD_IN = 10_000;
@@ -214,9 +221,11 @@ export class DataCodeOf extends OfPaper<DataCodeState> {
     return now && !now.changing ? now.changes : null;
   }
 
-  /** Whether the project can say something else by now than the engine said of it. */
+  /** Whether the project can say something else by now than the engine said of it. Of one that is not
+   * watched, nobody says that it changed. */
   #isBehind(): boolean {
-    return this.#readAt === null || this.#changes() !== this.#readAt;
+    const isWatched = this.#project?.state.unwatched === null;
+    return !isWatched || this.#readAt === null || this.#changes() !== this.#readAt;
   }
 
   protected override shows(now: Partial<DataCodeState>, whose: Whose): void {

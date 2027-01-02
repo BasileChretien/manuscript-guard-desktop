@@ -23,6 +23,7 @@ import { Doi, Licence, Request, Share } from "./DataCodeSettings.tsx";
 import {
   type DataCodeOf,
   type DataCodeState,
+  isUnwritten,
   keyOf,
   type Standing,
   standingOf,
@@ -62,9 +63,10 @@ export function DataCodeLine({
   const { told, failed, doing, isWaiting } = state;
   const isMaking = isWaiting || last?.kind === "running";
   const isHeldUp = doing !== null || isMaking;
+  const isBefore = told !== null && isUnwritten(told, state.drafts);
   const begin = async (event: FormEvent) => {
     event.preventDefault();
-    if (isHeldUp) return;
+    if (isHeldUp || isBefore) return;
     const before = isUnsaved ? project.state.changes : null;
     if (await save()) await files.make(desk, make, before);
   };
@@ -122,7 +124,8 @@ export function DataCodeLine({
         <p>{t("send.data.file.says")}</p>
         <form onSubmit={(event) => void begin(event)}>
           {isUnsaved && <p className="note">{t("send.data.file.unsaved")}</p>}
-          <Button className="main-button" type="submit" aria-disabled={isHeldUp}>
+          {isBefore && <p className="note">{t("send.data.file.unwritten")}</p>}
+          <Button className="main-button" type="submit" aria-disabled={isHeldUp || isBefore}>
             {t(isUnsaved ? "send.data.file.save_and_run" : "send.data.file.run")}
           </Button>
         </form>

@@ -165,6 +165,18 @@ test("a choice is put on the list as the project has it at the press", async () 
   );
 });
 
+test("of a project that is not watched, the list is read again at the press", async () => {
+  const { asked, open, files, ends } = await read();
+  await open.becomes({ unwatched: "it is on another computer" });
+  files.fill("share", { "data/ages.csv": true });
+  const before = asked().length;
+  void files.write("share");
+  // Nobody says so, and a co-author has taken the other one off meanwhile.
+  expect(asked().slice(before)).toEqual([PLAN]);
+  await ends(says(planned({ inputs: [AGES, input("data/codes.txt")] })));
+  expect(asked().at(-1)).toEqual(sets("share", "data/ages.csv"));
+});
+
 test("what was read while the files were changing is read again at the press", async () => {
   const { asked, open, files, ends } = await read();
   files.fill("share", { "data/ages.csv": true });

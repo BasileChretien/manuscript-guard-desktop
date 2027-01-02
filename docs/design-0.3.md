@@ -263,12 +263,16 @@ person is asked about the inputs the engine asks about, and sees why each of the
 
 The engine writes the list of shared inputs whole. So the app keeps the person's choices alone, and puts them
 on the list as the project has it at the press: where a file has changed since, it reads the project first,
-and writes nothing where it cannot. An input that stands in the list though the analysis declares it
+and writes nothing where it cannot. Of a project that is not watched, as on another computer, nobody says that
+a file changed, so there it is read at each press. An input that stands in the list though the analysis declares it
 restricted leaves the list then, and the page says so beside it: the engine refuses a list that names one.
 
 Each of the other three can be changed here and not taken out: the engine takes no empty one. Nor does the
 page write the licence file, without which the engine makes no file to deposit. It says so, in the engine's
 words, and the person adds it.
+
+The file is made from what is written. So no file is made while one of the first three holds something that is
+not written yet, and the page says which to do first. The DOI holds nothing up: it comes after the deposit.
 
 A file is said to be made only for as long as the app has heard of no change in the project since. The app
 cannot know whether it was deposited, and no part of the line says that it was. The DOI is itself a change, so

@@ -37,7 +37,7 @@ export function Share(given: SettingsGiven) {
   const asked = told.inputs.filter((one) => one.isAskable);
   const others = told.inputs.filter((one) => !one.isAskable);
   return (
-    <One {...given} of="share" isForm={asked.length > 0}>
+    <One {...given} of="share" isForm={asked.length > 0 || others.some(isToGo)}>
       {() => (
         <>
           {asked.length === 0 && <p>{t("send.data.share.none")}</p>}

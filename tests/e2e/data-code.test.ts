@@ -109,7 +109,7 @@ describe("the page where the data and the code are made ready to be deposited", 
 
       writeFileSync(join(folder, "LICENSE"), "An invented licence.\n");
       await says(
-        "Nothing keeps the file from being made. The app has made none since it was opened.",
+        "Nothing keeps the file from being made. The app does not look for one that was made before.",
       );
       assert.deepEqual(made(), []);
       await press("Make the file");
