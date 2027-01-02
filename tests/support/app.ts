@@ -6,9 +6,12 @@ import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { type Browser, chromium, type Page } from "playwright-core";
+import { OF_AGENTS } from "../../scripts/pinned-engine.ts";
+import CONFIG from "../../src-tauri/tauri.conf.json" with { type: "json" };
+import { ownFolder } from "./own-folder.ts";
 
 /** The port already set for the whole machine, as CI does on its runner. */
 const PORT_SET = process.env.WINDOW_PORT;
@@ -27,7 +30,8 @@ interface Process {
 export class RunningApp {
   readonly #process: ChildProcess;
   readonly #browser: Browser;
-  readonly #data: string;
+  /** Where the web view keeps what is its own, to be removed with it, or `null` where a test has it. */
+  readonly #data: string | null;
   readonly #port: number;
   readonly page: Page;
 
@@ -35,7 +39,7 @@ export class RunningApp {
     process: ChildProcess,
     browser: Browser,
     page: Page,
-    { data, port }: { data: string; port: number },
+    { data, port }: { data: string | null; port: number },
   ) {
     this.#process = process;
     this.#browser = browser;
@@ -44,7 +48,8 @@ export class RunningApp {
     this.page = page;
   }
 
-  static async start(): Promise<RunningApp> {
+  /** `kept` is the folder of its web view, where a test has one that stays. */
+  static async start(kept?: string): Promise<RunningApp> {
     if (PROGRAM === BUILT && !existsSync(BUILT))
       throw new Error("the app is not built: npm run app:build");
     if (!PORT_SET && elevated()) {
@@ -53,12 +58,16 @@ export class RunningApp {
           "an ordinary terminal, or set the port in the registry as .github/workflows/ci.yml does",
       );
     }
-    const data = mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-"));
+    const data = kept ?? mkdtempSync(join(tmpdir(), "manuscript-guard-desktop-"));
     const port = PORT_SET ? Number(PORT_SET) : await freePort();
+    // A test does what a person does, whoever runs it.
+    const env = Object.entries(process.env).filter(
+      ([name]) => !OF_AGENTS.includes(name.toUpperCase()),
+    );
     const app = spawn(PROGRAM, {
       stdio: "inherit",
       env: {
-        ...process.env,
+        ...Object.fromEntries(env),
         WEBVIEW2_USER_DATA_FOLDER: data,
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
       },
@@ -73,7 +82,7 @@ export class RunningApp {
           ?.pages()
           .find((one) => one.url().startsWith("http://tauri.localhost")),
       );
-      return new RunningApp(app, browser, page, { data, port });
+      return new RunningApp(app, browser, page, { data: kept ? null : data, port });
     } catch (error) {
       app.kill();
       await portClosed(port).catch(() => undefined);
@@ -98,6 +107,18 @@ export class RunningApp {
     const ask = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid} AND Name='msedgewebview2.exe'").CommandLine`;
     const shell = ["-NoProfile", "-NonInteractive", "-Command", ask];
     return execFileSync("powershell.exe", shell, { encoding: "utf-8" }).trim();
+  }
+
+  /** The folder in which the web view keeps what is its own. It is the app's where the test could give it
+   * none. The installed app is told its folder under AppData, and Windows puts what is written there in
+   * the private folder of the package. */
+  webViewFolder(): string {
+    const line = this.webView();
+    const told = /--user-data-dir="?([^"]+?)"?(?: --|$)/.exec(line)?.[1];
+    if (told === undefined) throw new Error(`the web view was given no folder: ${line}`);
+    return basename(dirname(told)) === CONFIG.identifier
+      ? join(ownFolder(dirname(told)), basename(told))
+      : told;
   }
 
   /** Asks the window to close, as a click on its cross does. */
@@ -150,7 +171,7 @@ export class RunningApp {
     // WebView2's processes hold their files for a moment after the app has ended, and after a crash
     // its crash reporter does for minutes. What cannot be removed by then stays among the
     // computer's temporary files.
-    for (let left = 20; left > 0; left--) {
+    for (let left = 20; this.#data !== null && left > 0; left--) {
       try {
         rmSync(this.#data, { recursive: true, force: true });
         return;

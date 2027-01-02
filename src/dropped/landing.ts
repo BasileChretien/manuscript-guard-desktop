@@ -18,8 +18,10 @@ export type Landing =
   | { to: "project"; folder: string }
   /** A paper, or none, and what its numbers come from. */
   | { to: "audit"; paper: string | null; outputs: string[] }
-  /** The revised version of a paper, for the form that asks for one. */
+  /** The revised version of a paper that somebody else wrote, whose folder is open. */
   | { to: "again"; paper: string }
+  /** What a co-author sent back, for their page. */
+  | { to: "co-authors"; files: string[] }
   /** The publisher's proof of the paper that is open. */
   | { to: "proof"; proof: string };
 
@@ -28,22 +30,29 @@ export interface Form {
   /** Whether it names a paper: what is dropped there and is no paper is where the numbers of one come
    * from. */
   named: boolean;
-  /** Whether it is for a revised version. */
-  again: boolean;
+  /** Whether the folder of a paper somebody else wrote is open there, to which a revised version can be
+   * added. */
+  held: boolean;
+  /** Whether two versions of that are compared, which takes nothing else. */
+  compares: boolean;
 }
 
-/** What is shown that takes what is dropped: the audit's form, or the line of the proof. */
-export type Shown = Form | "proof" | null;
+/** What the page that is shown takes: the audit's, by its form, the co-authors' what they sent back, and
+ * the one with the line of the proof what the publisher sent. */
+export type Place = Form | "co-authors" | "proof";
 
 const PAPER = /\.(docx|pdf|tex|md|markdown)$/i;
 /** What the engine reads both as a paper and as the output of an analysis. */
 const EITHER = /\.md$/i;
+/** What a co-author sends back: files of answers, or a Word file. */
+const ANSWERS = /\.json$/i;
+const WORD = /\.docx$/i;
 /** What the engine reads a proof from. */
 const A_PROOF = /\.(pdf|xml|nxml|html|htm|xhtml|txt)$/i;
 const OF_A_PROJECT = /[\\/]paper\.yaml$/i;
 
 /** `null` where the app cannot tell what is meant. */
-export function landing(things: readonly Thing[], form: Shown): Landing | null {
+export function landing(things: readonly Thing[], place: Place | null): Landing | null {
   const [first] = things;
   if (first === undefined) return null;
   const alone = things.length === 1;
@@ -51,14 +60,25 @@ export function landing(things: readonly Thing[], form: Shown): Landing | null {
     const folder = folderOf(first.path);
     return folder === null ? null : { to: "project", folder };
   }
-  if (form === "proof") {
+  if (place === "co-authors") {
+    if (alone && first.folder) return { to: "project", folder: first.path };
+    const isTaken = ({ path, folder }: Thing) =>
+      !folder && (ANSWERS.test(path) || (alone && WORD.test(path)));
+    return things.every(isTaken) ? { to: place, files: things.map((one) => one.path) } : null;
+  }
+  if (place === "proof") {
     if (!alone) return null;
     if (first.folder) return { to: "project", folder: first.path };
-    return A_PROOF.test(first.path) ? { to: "proof", proof: first.path } : null;
+    return A_PROOF.test(first.path) ? { to: place, proof: first.path } : null;
   }
+  const form = place;
   const papers = things.filter((one) => !one.folder && PAPER.test(one.path));
-  // Of two, one can be the letter of the authors, and which it is is the person's to say.
-  if (form?.again) return alone && papers[0] ? { to: "again", paper: papers[0].path } : null;
+  if (form?.held) {
+    // Of two, one can be the letter of the authors, and which it is is the person's to say.
+    if (papers[0]) return alone ? { to: "again", paper: papers[0].path } : null;
+    if (form.compares) return null;
+    return { to: "audit", paper: null, outputs: things.map((one) => one.path) };
+  }
   const sure = papers.filter((one) => !EITHER.test(one.path));
   // The engine reads numbers from Markdown as well, so beside a paper that is what it is for.
   const [paper, another] = sure.length > 0 || form?.named ? sure : papers;

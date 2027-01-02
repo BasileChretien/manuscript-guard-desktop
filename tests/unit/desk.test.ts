@@ -60,6 +60,28 @@ test("how a run went can be forgotten, and one that goes on is not", async () =>
   });
 });
 
+test("all of it can be forgotten, what was found before too, but for a run that goes on", async () => {
+  const engine = runner();
+  const desk = new Desk(engine);
+  desk.setFolder("C:/papers");
+  desk.fill(CHECK, "paper", "p.docx");
+  const found = { ...DONE, json: { ok: true, findings: [] } } as Outcome;
+  const run = async (at: number) => {
+    const ended = desk.run(CHECK, { folder: "C:/papers", values: {}, more: {} });
+    engine.jobs[at]?.end(found);
+    await ended;
+  };
+  await run(0);
+  void desk.run(AUDIT, { folder: "C:/papers", values: {}, more: {} });
+  desk.clear();
+  expect(desk.folder).toBe("");
+  expect(desk.of(CHECK)).toEqual({ entries: { paper: "", stage: "", json: false }, run: null });
+  expect(desk.of(AUDIT).run?.kind).toBe("running");
+  // The next run has none before it to be set beside.
+  await run(2);
+  expect(desk.of(CHECK).run).toMatchObject({ kind: "ended", before: null });
+});
+
 test("a command is run with the values of its form, in the folder", () => {
   const engine = runner();
   const desk = new Desk(engine);

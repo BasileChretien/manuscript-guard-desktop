@@ -9,6 +9,7 @@ import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type PinnedEngine, startPinnedEngine, startPython } from "../../scripts/pinned-engine.ts";
 import { Audit, filesOf, STEPS } from "../../src/audit/audit.ts";
+import type { Held } from "../../src/audit/held.ts";
 import {
   askedAgain,
   COMPARE_STEPS,
@@ -19,9 +20,12 @@ import {
   partsOf,
   STOOD,
 } from "../../src/audit/revision.ts";
+import { TheirFolder } from "../../src/audit/their-folder.ts";
 import { Desk } from "../../src/commands/desk.ts";
 import { fieldsOf } from "../../src/commands/form.ts";
 import type { Capabilities, Command } from "../../src/engine/capabilities.ts";
+import { Recent } from "../../src/project/recent.ts";
+import { FILES, KEPT, THEIR_FOLDER } from "../support/shell.ts";
 
 const NAMES = `
 import json
@@ -88,17 +92,29 @@ afterAll(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
+/** The first version in a folder of this name, with what a journal sends in the next round. */
+async function kept(name: string): Promise<Held> {
+  const shell = { marked: async () => null, copied: async () => false, ours: async () => [] };
+  const theirs = new TheirFolder(engine.client, shell, new Recent(KEPT));
+  await theirs.keep([at("v1.md")], at(name));
+  const letter = at("letter.md");
+  theirs.fillAdding({ version: at("論文 v2.md"), letter, comments: at("mine.txt") });
+  await theirs.add();
+  const { held, failed } = theirs.state;
+  if (!held) throw new Error(JSON.stringify(failed));
+  return held;
+}
+
 /** The comparison as the page makes it, once it has ended. */
-async function compared(form: Record<string, string>) {
+async function compared(held: Held) {
   const desk = new Desk(engine.client);
   const folder = mkdtempSync(join(tmpdir(), "manuscript-guard-test-files-"));
   const names = { report: "a.pdf", commented: "a.docx", cited: "a.html", draft: "draft.md" };
   const places = Object.fromEntries(
     Object.entries(names).map(([one, name]) => [one, join(folder, name)]),
   ) as typeof names;
-  const audit = new Audit(desk, { make: async () => places, save: async () => false });
-  for (const [name, value] of Object.entries(form)) desk.fill(command, name, value);
-  const { audit: wanted } = askedAgain(command, desk, at("論文 v2.md"));
+  const audit = new Audit(desk, { ...FILES, make: async () => places }, THEIR_FOLDER);
+  const { audit: wanted } = askedAgain(command, desk, held);
   if (!wanted) throw new Error("the form does not stand");
   const seen = new Set<string>();
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -116,14 +132,14 @@ async function compared(form: Record<string, string>) {
   return { run, draft, seen: [...seen] };
 }
 
-test("each argument of a comparison is asked for, given, left out, or among the others", () => {
-  const every = fieldsOf(command);
+test("each argument of a comparison is given, found by the engine, left out, or asked for", () => {
   const { first, others } = partedAgain(command);
-  expect(first.map((one) => one.name)).toEqual(COMPARED.first);
-  expect(new Set(first.map((one) => one.kind))).toEqual(new Set(["path"]));
-  const all = [...first, ...others].map((one) => one.name);
-  expect([...all, ...COMPARED.given, ...COMPARED.left].sort()).toEqual(
-    every.map((one) => one.name).sort(),
+  expect(first).toEqual([]);
+  const all = [...others.map((one) => one.name), ...Object.values(COMPARED).flat()];
+  expect(all.sort()).toEqual(
+    fieldsOf(command)
+      .map((one) => one.name)
+      .sort(),
   );
 });
 
@@ -135,12 +151,9 @@ test("the engine's parts, its mark and its steps are those the app has words for
 });
 
 test("a revision is set beside the version before it, with the letter and the comments", async () => {
-  const before = readdirSync(home).sort();
-  const { run, draft, seen } = await compared({
-    old: at("v1.md"),
-    response: at("letter.md"),
-    comments: at("mine.txt"),
-  });
+  const held = await kept("review");
+  const before = readdirSync(held.folder, { recursive: true }).sort();
+  const { run, draft, seen } = await compared(held);
   expect(run.outcome).toMatchObject({ kind: "done", exit: 0 });
   if (!run.report) throw new Error("it has no report");
   const parts = partsOf(run.report);
@@ -161,19 +174,21 @@ test("a revision is set beside the version before it, with the letter and the co
   const sections = parts.find((one) => one.id === "sections");
   expect(sections?.same.length).toBeGreaterThan(0);
   expect(sections?.found.every((one) => !/the same in both/.test(one.message))).toBe(true);
-  // What it wrote is where the app makes a copy from, and nothing is beside the papers.
+  // What it wrote is where the app makes a copy from, and nothing else is with the paper.
   expect(filesOf(run)).toEqual({ written: ["draft"], missing: [] });
   expect(draft).toMatch(/## What was read/);
-  expect(readdirSync(home).sort()).toEqual(before);
+  expect(readdirSync(held.folder, { recursive: true }).sort()).toEqual(before);
   // It audits each version, and says the steps of that as well.
   expect([...COMPARE_STEPS, ...STEPS]).toEqual(expect.arrayContaining(seen));
   expect(seen).toEqual(expect.arrayContaining(["before", "after", "comments"]));
 });
 
 test("a version that is not there is said, and there is no report of it", async () => {
-  const { run, draft } = await compared({ old: at("gone.md") });
+  const held = await kept("gone");
+  rmSync(join(held.folder, "version-1", "v1.md"));
+  const { run, draft } = await compared(held);
   expect(run.outcome).toMatchObject({ kind: "done", exit: 2 });
   expect(run.report).toBeNull();
-  expect(JSON.stringify(run.outcome)).toMatch(/gone\.md does not exist/);
+  expect(run.printed).toMatch(/version-1.v1\.md/);
   expect(draft).toBeNull();
 });

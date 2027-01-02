@@ -13,20 +13,25 @@ import type { Told } from "../../src/panel/told.ts";
 import { Project } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
+import type { ProjectStore } from "../../src/respond/kept-text.ts";
 import { Providers } from "../../src/settings/providers.ts";
 import { noAssistant } from "./assistant.ts";
 import { StandInKeys } from "./keys.ts";
+import { StandInStore } from "./letters.ts";
+import { type Parts, panelParts } from "./panel-parts.ts";
 import { TOLD } from "./panel-rounds.ts";
 import { SENDING } from "./sending.ts";
 import {
   AI_USES,
   BUILDS,
+  CO_AUTHORS,
   FILES,
   KEPT,
   noWriting,
   PROOFS,
   ROUNDS,
   StandInShell,
+  THEIR_FOLDER,
   WATCHER,
 } from "./shell.ts";
 
@@ -43,21 +48,29 @@ export const withKeys = (...places: { variable: string; address: string }[]) => 
   return keys;
 };
 
-export async function opened(keys = withKeys(MISTRAL, LAB)) {
+export async function opened(
+  keys = withKeys(MISTRAL, LAB),
+  /** Where what is typed for the points is kept. */
+  store: ProjectStore = new StandInStore(),
+  /** What a person's own reading needs. */
+  parts: Partial<Parts> = {},
+) {
   const shell = new StandInShell();
   const session = new Session(shell);
   const providers = new Providers(session, keys);
-  const panel = new Panel(session, providers);
+  const turns = new Turns(session);
+  const panel = new Panel(turns, providers, panelParts({ answers: store, ...parts }));
   const desk = new Desk(session);
   render(
     <App
       session={session}
       desk={desk}
-      audit={new Audit(new Desk(session), FILES)}
-      project={new Project(new Turns(session), WATCHER)}
+      audit={new Audit(new Desk(session), FILES, THEIR_FOLDER)}
+      project={new Project(turns, WATCHER)}
       builds={BUILDS}
       proofs={PROOFS}
       aiUses={AI_USES}
+      coAuthors={CO_AUTHORS}
       rounds={ROUNDS}
       writing={noWriting()}
       assistant={noAssistant()}
@@ -102,7 +115,7 @@ export async function opened(keys = withKeys(MISTRAL, LAB)) {
     await press(words("wrote.show"));
     await answers({ result: { exit: 0, line: [], json: { ...TOLD, ...change } } });
   };
-  return { shell, keys, user, press, sent, runs, says, answers, names, shows, sends, tells };
+  return { shell, keys, user, press, sent, runs, says, answers, names, shows, sends, tells, panel };
 }
 
 export type Opened = Awaited<ReturnType<typeof opened>>;

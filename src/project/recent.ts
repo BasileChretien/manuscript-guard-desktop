@@ -1,4 +1,5 @@
-// The projects opened last, the latest first, kept from one start of the app to the next.
+// The projects opened last, the latest first, kept from one start of the app to the next. The papers
+// somebody else wrote are in another such list.
 
 import { samePath } from "../commands/paths.ts";
 import { saidOf } from "../shell/audit-files.ts";

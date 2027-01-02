@@ -33,7 +33,7 @@ beforeAll(async () => {
   await engine.client.run({ command: "init", values, folder: root }, () => {}).ended;
   writeFileSync(join(root, "manuscript/main.md"), TEXT);
   rounds = new Rounds(new Turns(engine.client), noLetters());
-  await rounds.sent.start(command, root, { kind: "open", sent: null });
+  await rounds.sent.start(command, root, { kind: "open", sent: [] });
   opened = readFileSync(NOTE, "utf-8");
 });
 afterAll(async () => {

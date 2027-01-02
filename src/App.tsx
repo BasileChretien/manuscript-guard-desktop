@@ -9,10 +9,11 @@ import { AuditScreen } from "./audit/AuditScreen.tsx";
 import type { Audit } from "./audit/audit.ts";
 import type { Builds } from "./build/build.ts";
 import { Card } from "./card.tsx";
+import type { CoAuthors } from "./co-authors/co-authors.ts";
 import type { Desk } from "./commands/desk.ts";
 import { Tools } from "./commands/Tools.tsx";
 import { DropHere, Unknown, useDrops } from "./dropped/dropping.tsx";
-import { type Drops, landing, type Shown as On, type Thing } from "./dropped/landing.ts";
+import { type Drops, landing, type Thing } from "./dropped/landing.ts";
 import { type Capabilities, type Command, KNOWN_VERSION } from "./engine/capabilities.ts";
 import type { Session, SessionState } from "./engine/session.ts";
 import type { Panel } from "./panel/panel.ts";
@@ -39,6 +40,7 @@ interface Given {
   builds: Builds;
   proofs: Proofs;
   aiUses: AiUses;
+  coAuthors: CoAuthors;
   writing: Writing;
   assistant: Assistant;
   rounds: Rounds;
@@ -57,6 +59,7 @@ export function App({
   builds,
   proofs,
   aiUses,
+  coAuthors,
   writing,
   assistant,
   rounds,
@@ -103,29 +106,46 @@ export function App({
     project.open(folder);
     go("project", { tool: null });
   };
+  const openTheirs = (folder: string) => {
+    if (auditing) void audit.open(auditing, folder);
+    go("audit", { tool: null });
+  };
+  /** Opens a folder as what it is: of a paper that somebody else wrote it is no project. */
+  const openFolder = async (folder: string, other = openProject) => {
+    const theirs = pages.includes("audit") ? await audit.theirs.markedAt(folder) : null;
+    if (theirs === null) other(folder);
+    else openTheirs(theirs);
+  };
   // What is said there changes with no word to this one, so it is asked as it is needed.
-  const form = (): On => {
+  const place = () => {
+    if (coAuthors.here) return "co-authors";
     if (proofs.isHere) return "proof";
     if (at !== "audit" || !auditing) return null;
-    return {
-      named: audit.isNamed(auditing),
-      again: comparing !== undefined && audit.said(auditing).again,
-    };
+    const { state, compares } = audit.theirs;
+    const held = state.held !== null;
+    return { named: audit.isNamed(auditing), held, compares: compares && comparing !== undefined };
   };
   const take = (things: readonly Thing[]): boolean => {
-    const where = landing(things, form());
-    if (where === null) return false;
-    if (where.to === "proof") {
+    const where = landing(things, place());
+    if (where?.to === "co-authors") {
+      coAuthors.here?.take(where.files);
+      return true;
+    }
+    if (where?.to === "proof") {
       proofs.take(where.proof);
       return true;
     }
-    if (where.to !== "again" && !pages.includes(where.to)) return false;
-    if (where.to === "project") openProject(where.folder);
-    else if (where.to === "again") {
-      if (auditing) audit.revise(auditing, where.paper);
-    } else if (auditing) {
-      audit.take(auditing, where, comparing);
-      if (at !== "audit") go("audit", { tool: null });
+    if (where === null || (where.to !== "again" && !pages.includes(where.to))) return false;
+    if (where.to === "project") void openFolder(where.folder);
+    else if (where.to === "again") audit.theirs.fillAdding({ version: where.paper });
+    else if (auditing) {
+      const put = () => {
+        audit.take(auditing, where);
+        if (at !== "audit") go("audit", { tool: null });
+      };
+      const [one] = things;
+      if (things.length === 1 && one?.folder) void openFolder(one.path, put);
+      else put();
     }
     return true;
   };
@@ -140,8 +160,8 @@ export function App({
         {/* The first screen changes by itself. The others change when the person acts, and say aloud
             only what they mark. */}
         <main aria-live={ready && at !== "start" ? "off" : "polite"}>
-          {over && <DropHere form={form()} />}
-          {ready && unknown && <Unknown form={form()} />}
+          {over && <DropHere place={place()} />}
+          {ready && unknown && <Unknown place={place()} />}
           {ready && at === "tools" && (
             <Tools
               capabilities={state.capabilities}
@@ -177,12 +197,13 @@ export function App({
             <ProjectScreen
               key={visit}
               project={project}
-              begin={openProject}
+              begin={openFolder}
               recent={recent}
               capabilities={state.capabilities}
               builds={builds}
               proofs={proofs}
               aiUses={aiUses}
+              coAuthors={coAuthors}
               writing={writing}
               assistant={assistant}
               providers={providers}
@@ -204,7 +225,14 @@ export function App({
               again={session.start}
               ways={pages.filter(isWay)}
               go={(to) => go(to, { tool: null })}
-              recent={pages.includes("project") && <Recently recent={recent} open={openProject} />}
+              recent={
+                <>
+                  {pages.includes("project") && <Recently recent={recent} open={openProject} />}
+                  {pages.includes("audit") && (
+                    <Recently recent={audit.theirs.recent} open={openTheirs} whose="theirs" />
+                  )}
+                </>
+              }
             />
           )}
         </main>
@@ -218,7 +246,7 @@ const PAGES: readonly Page[] = ["start", "project", "audit", "panel", "tools", "
 const WITH: Record<Page, readonly string[]> = {
   start: [],
   project: ["check", "next"],
-  audit: ["audit"],
+  audit: ["audit", "confidential"],
   panel: ["review"],
   tools: [],
   settings: ["review"],
@@ -315,7 +343,7 @@ interface Begin {
   /** What a person can begin with. */
   ways: readonly Way[];
   go: (to: Way) => void;
-  /** The projects opened last. */
+  /** The projects opened last, and the papers somebody else wrote. */
   recent: ReactNode;
 }
 
