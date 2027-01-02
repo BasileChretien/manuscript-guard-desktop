@@ -155,6 +155,21 @@ worked example will do.
 4. Press **I have finished**, read what would be filed, and say yes. The record beside the figure has your
    name, and **Send it** says so.
 
+## The reporting checklist
+
+It fetches a real guideline from its publisher, which no test here does. The worked example will do.
+
+1. Open the copy of the example and press **Send it**. "The reporting checklist" names the guideline that the
+   paper follows, and says whether its items are on this computer.
+2. Where they are not, press **Fetch it**, and read what the question says. Say yes. The page says that the
+   items are here. Where the publisher's site does not give the document, the page has the engine's words,
+   which name the address and the folder: put the document there by hand, and press the button once more.
+3. Press **Answer its items**. Compare one item with the guideline itself. Read whose text it is, and what it
+   may be used for.
+4. Select a sentence of the paper, press **Take the words selected in the paper**, then **Answer with these
+   words**, and say yes. The item has the sentence, and the heading it stands under.
+5. Say why another item does not apply. Then take that back.
+
 ## A covering letter
 
 An editor reads it, so a person has to judge whether the page helps somebody to write one. The worked example

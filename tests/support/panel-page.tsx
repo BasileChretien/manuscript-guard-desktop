@@ -24,6 +24,7 @@ import { SENDING } from "./sending.ts";
 import {
   AI_USES,
   BUILDS,
+  CHECKLISTS,
   CO_AUTHORS,
   COVERING,
   FIGURES,
@@ -74,6 +75,7 @@ export async function opened(
       rounds={ROUNDS}
       covering={COVERING}
       figures={FIGURES}
+      checklists={CHECKLISTS}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

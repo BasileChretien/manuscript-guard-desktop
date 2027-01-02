@@ -6,7 +6,6 @@ import { Button } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { Card } from "../card.tsx";
 import { TextInput } from "../commands/FieldInput.tsx";
-import type { TextFile } from "../engine/texts.ts";
 import { PersonText } from "../quoted.tsx";
 import { FilesOfText } from "../write/FilesOfText.tsx";
 import { Why } from "../write/WriteScreen.tsx";
@@ -15,6 +14,7 @@ import { FoundByPerson } from "./FoundByPerson.tsx";
 import { Not } from "./NotRun.tsx";
 import { type About, type NotRead, PaperToRead } from "./paper-to-read.ts";
 import { ReadingNotKept } from "./ReadingNotKept.tsx";
+import { type Led, ReadSheet } from "./ReadSheet.tsx";
 import { missingOf, type Reading, type Readings } from "./readings.ts";
 
 interface Given {
@@ -112,11 +112,6 @@ interface PaperGiven extends Given {
   missing: ReturnType<typeof missingOf> | null;
 }
 
-/** Where the person is led: these words of the text, once more each time they ask. */
-interface Led {
-  about: About;
-}
-
 function ThePaper({ readings, reading, held, paper, missing }: PaperGiven) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -172,22 +167,4 @@ function ThePaper({ readings, reading, held, paper, missing }: PaperGiven) {
       </div>
     </>
   );
-}
-
-/** One file of the paper, which cannot be changed here. */
-function ReadSheet({ paper, at, led }: { paper: PaperToRead; at: TextFile; led: Led | null }) {
-  const { t } = useTranslation();
-  const host = useRef<HTMLDivElement>(null);
-  const label = t("write.text_of", { file: at.file });
-  useEffect(() => {
-    const sheet = paper.sheet(at.file, label);
-    if (host.current) sheet?.place(host.current);
-    return () => sheet?.leave();
-  }, [paper, at, label]);
-  useEffect(() => {
-    if (led?.about.file !== at.file) return;
-    const place = paper.placeOf(led.about);
-    if (place) paper.sheet(at.file, label)?.select(place);
-  }, [paper, at, label, led]);
-  return <div className="sheet" ref={host} />;
 }

@@ -20,6 +20,7 @@ import { panelParts } from "../support/panel-parts.ts";
 import {
   AI_USES,
   BUILDS,
+  CHECKLISTS,
   CO_AUTHORS,
   COVERING,
   command,
@@ -81,6 +82,7 @@ async function drawn(name: keyof typeof STATES) {
       rounds={ROUNDS}
       covering={COVERING}
       figures={FIGURES}
+      checklists={CHECKLISTS}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

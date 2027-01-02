@@ -28,7 +28,10 @@ import { AnswerScreen } from "../respond/AnswerScreen.tsx";
 import { COMMAND as ANSWERING, type Rounds } from "../respond/rounds.ts";
 import type { At } from "../respond/told.ts";
 import { WriteForPoint } from "../respond/WriteForPoint.tsx";
+import { ChecklistLine } from "../send/ChecklistLine.tsx";
+import { ChecklistScreen } from "../send/ChecklistScreen.tsx";
 import { CoveringLine } from "../send/CoveringLine.tsx";
+import { type ChecklistsOfPapers, canAnswer } from "../send/checklist.ts";
 import { type CoveringLetters, canBegin } from "../send/covering.ts";
 import { FigureScreen } from "../send/FigureScreen.tsx";
 import { FiguresLine } from "../send/FiguresLine.tsx";
@@ -62,6 +65,7 @@ interface Given {
   rounds: Rounds;
   covering: CoveringLetters;
   figures: FiguresOfPapers;
+  checklists: ChecklistsOfPapers;
   choose: Choose;
   /** Opens a tool, to work in this folder, with this filled in where something is. */
   open: (command: Command, folder: string, filled?: Entries) => void;
@@ -73,7 +77,8 @@ interface Given {
 
 /** The pages of a project that is open, beside its first one. */
 type Beside =
-  ("build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors") | ("send" | "figure");
+  | ("build" | "write" | "ai-use" | "assistant" | "answer" | "co-authors")
+  | ("send" | "figure" | "checklist");
 
 /** Where the person was as the engine stopped, to be led back to. */
 function wasAt(writing: Writing, assistant: Assistant): Beside | null {
@@ -95,6 +100,7 @@ export function ProjectScreen({
   rounds,
   covering,
   figures,
+  checklists,
   choose,
   open,
   focused,
@@ -112,6 +118,8 @@ export function ProjectScreen({
   const [letter, setLetter] = useState<string | null>(null);
   /** The figure that they look at, by the engine's name of its file. */
   const [figure, setFigure] = useState<string | null>(null);
+  /** The reporting guideline whose items they answer. */
+  const [guideline, setGuideline] = useState<string | null>(null);
   const toText = (code: string | null = null) => {
     setStatement(code);
     setLetter(null);
@@ -252,6 +260,15 @@ export function ProjectScreen({
       />
     );
   }
+  if (beside === "checklist" && guideline !== null) {
+    return (
+      <ChecklistScreen
+        {...{ project, capabilities, lists: checklists.of(root), text: writing.of(root) }}
+        name={guideline}
+        back={() => setBeside("send")}
+      />
+    );
+  }
   if (beside === "send" && submit) {
     return (
       <SendScreen
@@ -272,6 +289,18 @@ export function ProjectScreen({
                 setFigure(file);
                 setBeside("figure");
               }}
+            />
+          )
+        }
+        checklist={
+          canAnswer(capabilities) && (
+            <ChecklistLine
+              {...{ project, capabilities, lists: checklists.of(root) }}
+              toList={(name) => {
+                setGuideline(name);
+                setBeside("checklist");
+              }}
+              open={(tool, filled) => open(tool, root, filled)}
             />
           )
         }

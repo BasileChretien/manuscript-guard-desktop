@@ -255,6 +255,23 @@ put it. The engine gives such a one by its name alone, so where two pictures hav
 at from the app. Anybody who looks at one again at the same picture takes the place of who looked before,
 whose reading is kept beside it. Where that one had something against the figure, the page says so.
 
+As built (2027-01-02), the reporting checklist: the line names each guideline that the paper follows, with how
+many of its items are answered. One whose items are not on this computer is fetched from its publisher, or
+from an open archive that has it, and made a list of, on a yes to a question that says what that site sees. The page has the items in the
+guideline's words, with whose they are and what they may be used for, and the paper beside them as a reader
+sees it. The person selects words in it and takes them, or types them, or says why the item does not apply.
+The page shows what would be written, and where. On a yes the paper is read once more: where it is another than
+the one that was shown, nothing is written and the page shows it as it is. The engine holds the item, with the
+answer it had, to what was shown, and writes the answer or says why it does not.
+
+What the page does not do:
+
+- What is typed for an item and not written is kept as long as the app runs, and in no file. A crash loses it.
+- The title is in `paper.yaml` and not in the paper's text, so its words have to be typed.
+- Before a guideline is fetched, the engine does not say where it is fetched from or under which licence, so the
+  question says that the licence is known after it. The page shows both where the engine gives them.
+- It says that an item is answered, and not that the words do what the item asks. The page says so.
+
 **3. The covering letter.** A text of the project, begun by the engine with what is on record: the title,
 the journal, the authors, the statements the journal wants there. The person writes it in the
 app as they write the paper, so a number in it is checked as one in the paper is. It goes in the pack as a

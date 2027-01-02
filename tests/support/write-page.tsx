@@ -26,6 +26,7 @@ import { StandInKeys } from "./keys.ts";
 import { noLetters } from "./letters.ts";
 import { panelParts } from "./panel-parts.ts";
 import {
+  CHECKLISTS,
   CO_AUTHORS,
   command,
   DOCUMENT,
@@ -93,6 +94,7 @@ export async function opened(
       rounds={new Rounds(turns, noLetters())}
       covering={new CoveringLetters(turns)}
       figures={FIGURES}
+      checklists={CHECKLISTS}
       writing={writing}
       assistant={assistant}
       recent={new Recent(KEPT)}

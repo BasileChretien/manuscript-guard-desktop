@@ -24,6 +24,7 @@ import { panelParts } from "./panel-parts.ts";
 import {
   AI_USES,
   BUILDS,
+  CHECKLISTS,
   CO_AUTHORS,
   COVERING,
   command,
@@ -186,6 +187,7 @@ export async function ready(document: unknown = WITH_AUDIT, papers: readonly str
       rounds={ROUNDS}
       covering={COVERING}
       figures={FIGURES}
+      checklists={CHECKLISTS}
       writing={noWriting()}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

@@ -1167,6 +1167,130 @@
         "discarded": "What could not be read is thrown away."
       }
     },
+    "checklists": {
+      "title": "The reporting checklist",
+      "is": {
+        "reading": "Being read",
+        "unknown": "Not known",
+        "none": "None",
+        "left": "Not done",
+        "done": "Done"
+      },
+      "stands": {
+        "reading": "The app is reading where the checklist stands.",
+        "unknown": "The app could not read where the checklist stands.",
+        "none": "The paper names no reporting guideline.",
+        "left_one": "{{count, number}} item has no answer yet, or one to put right.",
+        "left_other": "{{count, number}} items have no answer yet, or one to put right.",
+        "away_one": "The items of {{count, number}} guideline are not on this computer yet.",
+        "away_other": "The items of {{count, number}} guidelines are not on this computer yet.",
+        "unread_one": "The items of {{count, number}} guideline, or the paper’s answers to them, cannot be read. Why is below.",
+        "unread_other": "The items of {{count, number}} guidelines, or the paper’s answers to them, cannot be read. Why is below.",
+        "other": "The checks found something in the answers. It is listed below.",
+        "done": "Each item is answered with words of the paper, or says why it does not apply. That does not say that the words do what it asks."
+      },
+      "says": "A reporting guideline lists what a paper of this kind has to tell its readers. For each item, you select the sentence of the paper that does it, or say why it does not apply. Many journals ask for the list with the paper.",
+      "list": "The guidelines the paper follows",
+      "states": {
+        "not-retrieved": "Not here yet",
+        "unreadable": "Cannot be read",
+        "not-started": "Not begun",
+        "open": "Not done",
+        "complete": "Answered",
+        "other": "Not known"
+      },
+      "answered_one": "{{count, number}} of {{all, number}} items is answered.",
+      "answered_other": "{{count, number}} of {{all, number}} items are answered.",
+      "to_list": "Answer its items",
+      "to_list_for": "Answer its items: {{name}}",
+      "name": "Name the guideline",
+      "look": "Look again where it stands",
+      "old": "This may be from before the last change. The app reads the checklist again.",
+      "failed": "The app could not read where the checklist stands.",
+      "doing": {
+        "reading": "The app is reading where the checklist stands.",
+        "fetching": "The engine is fetching the guideline.",
+        "building": "The engine is making the list of its items out of that document.",
+        "writing": "The engine is writing the answer.",
+        "answered": "The app is reading the checklist again."
+      },
+      "away": "The items of this guideline are its publisher’s, so the app does not bring them along. The engine can fetch its document.",
+      "fetch": "Fetch it",
+      "fetch_for": "Fetch it: {{name}}",
+      "ask": {
+        "title": "Fetch {{name}}?",
+        "says": "The engine asks the site it knows for the guideline’s own document: its publisher’s, or an open archive that has it, such as Europe PMC. It keeps the document in your project, with the list of its items. That site sees that somebody at your address asked for it. Nothing of your paper is sent.",
+        "no_licence": "What the document may be used for is known once it is here. The app shows it above the items.",
+        "yes": "Yes, fetch it",
+        "no": "No, not now"
+      },
+      "here": "The items of {{name}} are here, and can be answered.",
+      "doubt": "The engine made the list, and is not sure of all of it. Compare it with the guideline itself. It said:",
+      "not_fetched": "{{name}} was not fetched.",
+      "not_built": "The document of {{name}} is here, and the engine could not make a list of its items out of it.",
+      "by_hand": "Publishers move their files often. You can also download the document yourself, put it in the folder that is named above, and press the button once more: the engine then takes it from there."
+    },
+    "checklist": {
+      "title": "The checklist {{name}}",
+      "says": "Take one item after the other. Select the words of the paper that do what it asks, or say why it does not apply. Nothing is written before you say yes to it.",
+      "gone": "The items of this guideline are not here, or cannot be read. The page “Send it” says why.",
+      "source": "From:",
+      "licence": "What its document says of its use:",
+      "items": "The items",
+      "states": {
+        "answered": "Answered",
+        "excluded": "Does not apply",
+        "left": "To put right"
+      },
+      "unsaved": "You typed something in the paper that is not saved. The text here is the paper as it is saved.",
+      "file": "The file of the paper",
+      "file_help": "The one that is shown below."
+    },
+    "item": {
+      "answer": "What the paper answers",
+      "none": "Nothing yet.",
+      "words_are": "These words of the paper:",
+      "under": "They stand under:",
+      "names": "It names a place in the paper, and quotes no words there:",
+      "excluded": "It does not apply, since:",
+      "note": "Noted beside it:",
+      "designs": "The guideline asks it of these studies alone:",
+      "options": "What each score stands for:",
+      "by_words": "Answer with words of the paper",
+      "take": "Take the words selected in the paper",
+      "words": "The words that do what it asks",
+      "words_help": "Four words or more, as the paper has them. What you cannot select, such as the title of the paper, you can type. Put ... for words you leave out.",
+      "where": "The heading they stand under",
+      "where_help": "The engine finds it by itself where the words stand in one place. Where they stand in more, give the one you mean. For the title of the paper, give “Title”.",
+      "words_done": "Answer with these words",
+      "by_reason": "Or say why it does not apply",
+      "reason": "Why it does not apply to this study",
+      "reason_help": "In words a reviewer can read. “Not applicable” alone is no reason.",
+      "reason_done": "It does not apply",
+      "back": "Take the answer back",
+      "next": "Go to the next item without an answer",
+      "done": {
+        "quote": "The answer is written.",
+        "reason": "It is written that it does not apply.",
+        "back": "The answer is taken back."
+      },
+      "not": "The answer was not written.",
+      "not_known": "The app could not find out whether the answer was written.",
+      "changed_item": "Nothing was written. The item, or the answer it had, has changed since you were shown it. This is how it is now.",
+      "changed_paper": "Nothing was written. The paper has changed since you were shown it. This is how it is now.",
+      "paper_unread": "Nothing was written. The app could not read the paper once more, to see whether it is still as you were shown it.",
+      "ask": {
+        "title": "Write this as the answer to",
+        "instead": "It takes the place of the answer above.",
+        "file": "It goes in this file:",
+        "held": "The engine writes it only where the saved paper has these words.",
+        "yes": "Yes, write it",
+        "no": "No, not now",
+        "back": "Take back the answer to",
+        "back_says": "The item has no answer then.",
+        "back_yes": "Yes, take it back"
+      }
+    },
     "letter": {
       "title": "The covering letter",
       "is": {

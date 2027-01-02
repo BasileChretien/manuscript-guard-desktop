@@ -20,6 +20,7 @@ import { Project } from "./project/project.ts";
 import { Recent } from "./project/recent.ts";
 import { Turns } from "./project/turns.ts";
 import { Rounds } from "./respond/rounds.ts";
+import { ChecklistsOfPapers } from "./send/checklist.ts";
 import { CoveringLetters } from "./send/covering.ts";
 import { FiguresOfPapers } from "./send/figures.ts";
 import { Providers } from "./settings/providers.ts";
@@ -105,6 +106,7 @@ createRoot(root).render(
       rounds={rounds}
       covering={new CoveringLetters(turns)}
       figures={figures}
+      checklists={new ChecklistsOfPapers(turns, { text: session.text, edit })}
       recent={recent}
       drops={tauriDrops}
       choose={tauriChoose}

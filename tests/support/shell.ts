@@ -12,6 +12,7 @@ import type { EngineEvent, Shell } from "../../src/engine/shell.ts";
 import type { Watcher } from "../../src/project/project.ts";
 import { type Kept, Recent } from "../../src/project/recent.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { ChecklistsOfPapers } from "../../src/send/checklist.ts";
 import { CoveringLetters } from "../../src/send/covering.ts";
 import { FiguresOfPapers } from "../../src/send/figures.ts";
 import type { AuditFiles } from "../../src/shell/audit-files.ts";
@@ -194,6 +195,17 @@ export const FIGURES = new FiguresOfPapers(
     text: async () => assert.fail("no test here files what was seen in a figure"),
     picture: async () => assert.fail("no test here shows a picture"),
     store: new StandInStore(),
+  },
+);
+/** Of a test in which nobody looks at a reporting checklist. */
+export const CHECKLISTS = new ChecklistsOfPapers(
+  {
+    run: () => assert.fail("no test here answers an item of a guideline"),
+    own: () => assert.fail("no test here looks at where a checklist stands"),
+  },
+  {
+    text: async () => assert.fail("no test here reads the paper for its checklist"),
+    edit: () => assert.fail("no test here shows the paper beside its checklist"),
   },
 );
 /** Of a test in which no reviewer is answered. */

@@ -14,6 +14,7 @@ import { Project, type Said, type Watcher } from "../../src/project/project.ts";
 import { Recent } from "../../src/project/recent.ts";
 import { Turns } from "../../src/project/turns.ts";
 import { Rounds } from "../../src/respond/rounds.ts";
+import { ChecklistsOfPapers } from "../../src/send/checklist.ts";
 import { CoveringLetters } from "../../src/send/covering.ts";
 import { FiguresOfPapers, type ReadPicture } from "../../src/send/figures.ts";
 import { Providers } from "../../src/settings/providers.ts";
@@ -23,6 +24,7 @@ import { StandInStore } from "./letters.ts";
 import { panelParts } from "./panel-parts.ts";
 import { CAPABLE, ROOT, said } from "./respond.ts";
 import { CO_AUTHORS, FILES, KEPT, noWriting, StandInShell, THEIR_FOLDER } from "./shell.ts";
+import { editors } from "./writing.ts";
 
 /** What the engine says of the project at `ROOT`. */
 export const NEXT = {
@@ -78,6 +80,7 @@ export async function ready({
       rounds={rounds}
       covering={new CoveringLetters(turns)}
       figures={new FiguresOfPapers(turns, { text: session.text, picture, store: seen })}
+      checklists={new ChecklistsOfPapers(turns, { text: session.text, edit: editors().edit })}
       writing={writing}
       assistant={noAssistant()}
       recent={new Recent(KEPT)}

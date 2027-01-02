@@ -107,17 +107,20 @@ export abstract class OfPaper<State extends Reads> extends Store<State> {
     this.become({ doing } as Partial<State>);
   }
 
+  /** Runs a command, and gives what it said beside its answer: all of it, where `isAll`, as of one that
+   * answers in words alone. */
   protected async runs(
     whose: Whose,
     command: string,
     values: Readonly<Record<string, unknown>>,
+    isAll = false,
   ): Promise<NotDone> {
     const waits = (waitsFor: string | null) => this.become({ waitsFor } as Partial<State>);
     let said = "";
     const running = this.#engine[whose](
       { command, values, folder: this.root },
       (event) => {
-        if (event.kind === "output") said += event.stream === "stderr" ? event.text : "";
+        if (event.kind === "output") said += isAll || event.stream === "stderr" ? event.text : "";
         else if (whose === "run") waits(waitsAfter(event));
       },
       () => {},
@@ -158,6 +161,11 @@ export abstract class OfPaperNow<State extends Reads & { old: boolean }> extends
       // What the folder tells of is read once its files are still.
       if (!isTold && !now.changing) this.again();
     });
+  }
+
+  /** What was read since this last changed is of the files as they are. */
+  protected get changes(): number {
+    return this.#changes;
   }
 
   #changed(): void {
