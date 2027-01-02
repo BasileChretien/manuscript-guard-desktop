@@ -96,7 +96,7 @@ createRoot(root).render(
       project={project}
       builds={builds}
       aiUses={new AiUses(turns)}
-      coAuthors={new CoAuthors(turns)}
+      coAuthors={new CoAuthors(turns, panel)}
       writing={writing}
       assistant={assistant}
       rounds={rounds}

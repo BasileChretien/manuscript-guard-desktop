@@ -1,5 +1,5 @@
 // "Co-authors", a page of the project that is open: a page for each of them to read and answer, what they
-// sent back, and where each stands.
+// sent back, where each stands, and the comments they made.
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components/Button";
@@ -12,6 +12,7 @@ import { Not } from "../panel/NotRun.tsx";
 import { EngineText, PersonText } from "../quoted.tsx";
 import type { Choose } from "../shell/choose.ts";
 import { CameBack } from "./CameBack.tsx";
+import { Comments } from "./Comments.tsx";
 import type { CoAuthors, Followed } from "./co-authors.ts";
 import { MakePages } from "./MakePages.tsx";
 import { Stands } from "./Stands.tsx";
@@ -84,6 +85,11 @@ export function CoAuthorsScreen({ coAuthors, root, project, back, ...given }: Gi
       )}
       <CameBack people={people} state={state} {...given} />
       {standing && !refused && <Stands standing={standing} approvals={state.approvals} />}
+      <Comments
+        reviews={people.reviews}
+        folder={root}
+        isRecording={doing === "recording" || doing === "answered"}
+      />
     </Card>
   );
 }

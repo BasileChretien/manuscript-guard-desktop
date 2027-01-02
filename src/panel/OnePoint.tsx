@@ -112,7 +112,7 @@ function Stands({ standing, filed, today }: { standing: Standing; filed: Looked;
   );
 }
 
-function Answered({ answer }: { answer: Answer }) {
+export function Answered({ answer }: { answer: Answer }) {
   const { t } = useTranslation();
   const { resolution, resolved_on: day, overridden, overridden_by: by } = answer;
   return (
