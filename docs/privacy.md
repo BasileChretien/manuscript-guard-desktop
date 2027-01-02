@@ -54,7 +54,7 @@ SmartScreen in its window.
 
 When WebView2 crashes, it writes a report with a part of what was in memory. By default it sends the
 report to Microsoft where the settings of Windows allow it. The app turns that off, and the report stays
-on your computer. **The testers' version of 31 December 2026 does not turn it off yet.** In the reports
+on your computer. **The testers' version of 31 December 2026 does not: take the newer one.** In the reports
 that were looked into, your name in Windows was there, in the names of folders, and the words typed in the
 app were not. Nobody can promise that they never are. If another part of the app stops with a fault,
 Windows may report it as it does for any program, by its own settings.
@@ -86,9 +86,9 @@ folders of the last ten papers you were sent to review are in a list of their ow
 either list in the app. That deletes nothing in the folder.
 
 A browser keeps what is typed in the fields of a page, to offer it again. The part of Windows that draws the
-window does so too, and the app turns that off. **The testers' version of 31 December 2026 does not turn it
-off yet**: a word typed there, or the path of a paper, can be in the app's private folder. A later version
-removes it as it starts.
+window does so too, and the app turns that off. **The testers' versions of 31 December 2026 and of 1 January
+2027 do not turn it off yet**: a word typed there, or the path of a paper, can be in the app's private folder.
+A later version removes it as it starts.
 
 Text you type and have not saved is copied to the app's private folder within ten seconds, and as you
 close the window, so that a crash does not lose it. The copy goes when you save the text or drop it. Where

@@ -1,7 +1,7 @@
 # Manuscript Guard Desktop
 
-**In development. There is a first version for anyone to try, on Windows 11.**
-[Download it here](https://github.com/BasileChretien/manuscript-guard-desktop/releases/tag/testers-2026-12-31):
+**In development. There is an early version for anyone to try, on Windows 11.**
+[Download it here](https://github.com/BasileChretien/manuscript-guard-desktop/releases/tag/testers-2027-01-01):
 the page says how to install it, and what to try first.
 
 The desktop app of [manuscript-guard](https://github.com/BasileChretien/manuscript-guard), free and
